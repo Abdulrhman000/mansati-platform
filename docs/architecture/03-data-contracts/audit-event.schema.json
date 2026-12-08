@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:audit-event:v1",
+  "x-version": "1.0.0",
+  "title": "AuditEvent",
+  "description": "حدث في سجل تدقيق إلحاقي بسلسلة تجزئة: hash = sha256(prev_hash || canonical_json(الحدث دون hash)).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seq", "id", "tenant_id", "occurred_at", "actor", "action", "resource", "outcome", "prev_hash", "hash"],
+  "properties": {
+    "seq": { "type": "integer", "minimum": 1, "description": "تسلسل صارم بلا فجوات", "x-sensitivity": "internal" },
+    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "occurred_at": { "type": "string", "format": "date-time", "x-sensitivity": "internal" },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "x-sensitivity": "personal",
+      "properties": {
+        "type": { "type": "string", "enum": ["user", "system", "job"] },
+        "id": { "type": "string", "description": "معرف المستخدم، أو اسم المكوّن؛ يُستبدل بمعرف مُخفى بعد حذف الحساب" },
+        "ip": { "type": ["string", "null"], "maxLength": 45 }
+      }
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "auth.login_succeeded", "auth.login_failed", "auth.logout",
+        "user.created", "user.role_assigned", "user.role_revoked", "user.anonymized",
+        "org.imported",
+        "framework.published", "criterion.owner_assigned",
+        "evidence.submitted", "evidence.approved", "evidence.rejected", "kpi.updated",
+        "coverage.computed",
+        "draft.requested", "draft.generated", "draft.gate_failed", "draft.provenance_failed", "draft.review_decided", "draft.text_edited",
+        "export.generated",
+        "model.invoked", "model.blocked_by_classification", "model.token_cap_reached",
+        "license.validated", "license.expired", "license.clock_rollback",
+        "retention.deleted", "tenant.exported", "audit.verified"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "x-sensitivity": "internal",
+      "properties": {
+        "type": { "type": "string", "maxLength": 50 },
+        "id": { "type": ["string", "null"], "maxLength": 100 }
+      }
+    },
+    "outcome": { "type": "string", "enum": ["success", "denied", "failure"], "x-sensitivity": "internal" },
+    "details": { "type": "object", "description": "بيانات وصفية مختصرة؛ لا محتوى أدلة ولا أسرار", "x-sensitivity": "internal" },
+    "prev_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "x-sensitivity": "internal" },
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "x-sensitivity": "internal" }
+  }
+}

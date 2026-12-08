@@ -1,0 +1,15 @@
+# استبدل @OWNER-PLACEHOLDER بحساب المالك على GitHub قبل أول رفع.
+# CODEOWNERS لا يحمي شيئاً دون تفعيل Branch protection على main مع "Require review from Code Owners".
+
+*                                   @OWNER-PLACEHOLDER
+
+/CLAUDE.md                          @OWNER-PLACEHOLDER
+/docs/decisions/                    @OWNER-PLACEHOLDER
+/docs/acceptance-criteria/          @OWNER-PLACEHOLDER
+/docs/architecture/03-data-contracts/ @OWNER-PLACEHOLDER
+/security/                          @OWNER-PLACEHOLDER
+/tests/evaluations/                 @OWNER-PLACEHOLDER
+/skills/                            @OWNER-PLACEHOLDER
+/.claude/                           @OWNER-PLACEHOLDER
+/.github/                           @OWNER-PLACEHOLDER
+/scripts/hooks/                     @OWNER-PLACEHOLDER

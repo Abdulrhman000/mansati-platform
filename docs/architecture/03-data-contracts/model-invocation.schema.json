@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:model-invocation:v1",
+  "x-version": "1.0.0",
+  "title": "ModelInvocation",
+  "description": "سجل استدعاء واحد عبر بوابة النماذج. لا يُخزن نص المدخلات كاملاً.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "task_type", "adapter", "model", "data_classification", "status", "started_at"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "task_type": { "type": "string", "enum": ["draft_subcriterion"], "description": "يُوسَّع بإضافة MINOR", "x-sensitivity": "internal" },
+    "skill_id": { "type": "string", "maxLength": 100, "x-sensitivity": "internal" },
+    "skill_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "x-sensitivity": "internal" },
+    "adapter": { "type": "string", "enum": ["local_openai_compatible", "hosted"], "x-sensitivity": "internal" },
+    "model": { "type": "string", "maxLength": 200, "x-sensitivity": "internal" },
+    "data_classification": { "type": "string", "enum": ["public", "internal", "confidential", "secret"], "x-sensitivity": "internal" },
+    "prompt_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$", "x-sensitivity": "internal" },
+    "prompt_chars": { "type": ["integer", "null"], "minimum": 0, "x-sensitivity": "internal" },
+    "input_tokens": { "type": ["integer", "null"], "minimum": 0, "x-sensitivity": "internal" },
+    "output_tokens": { "type": ["integer", "null"], "minimum": 0, "x-sensitivity": "internal" },
+    "latency_ms": { "type": ["integer", "null"], "minimum": 0, "x-sensitivity": "internal" },
+    "status": { "type": "string", "enum": ["success", "error", "timeout", "blocked_by_classification", "blocked_by_cap"], "x-sensitivity": "internal" },
+    "error_code": { "type": ["string", "null"], "maxLength": 100, "x-sensitivity": "internal" },
+    "started_at": { "type": "string", "format": "date-time", "x-sensitivity": "internal" },
+    "finished_at": { "type": ["string", "null"], "format": "date-time", "x-sensitivity": "internal" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "data_classification": { "enum": ["confidential", "secret"] }, "adapter": { "const": "hosted" } } },
+      "then": { "properties": { "status": { "const": "blocked_by_classification" } } }
+    }
+  ]
+}

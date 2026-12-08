@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:kpi-series:v1",
+  "x-version": "1.0.0",
+  "title": "KpiSeries",
+  "description": "سلسلة مؤشر أداء بقيمها. كل قيمة لها دليل مصدر.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "name_ar", "unit", "direction", "values"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "name_ar": { "type": "string", "minLength": 1, "maxLength": 300, "x-sensitivity": "internal" },
+    "unit": { "type": "string", "enum": ["percent", "count", "days", "hours", "currency", "score", "ratio"], "x-sensitivity": "internal" },
+    "direction": { "type": "string", "enum": ["higher_is_better", "lower_is_better"], "x-sensitivity": "internal" },
+    "baseline": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["period", "value", "source_evidence_item_id"],
+      "x-sensitivity": "confidential",
+      "properties": {
+        "period": { "type": "string", "pattern": "^\\d{4}(-Q[1-4]|-H[12]|-\\d{2})?$" },
+        "value": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+        "source_evidence_item_id": { "type": "string", "format": "uuid" }
+      }
+    },
+    "target": { "type": ["string", "null"], "pattern": "^-?\\d+(\\.\\d+)?$", "x-sensitivity": "confidential" },
+    "values": {
+      "type": "array",
+      "x-sensitivity": "confidential",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["period", "value", "source_evidence_item_id"],
+        "properties": {
+          "period": { "type": "string", "pattern": "^\\d{4}(-Q[1-4]|-H[12]|-\\d{2})?$" },
+          "value": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$", "description": "عشري كنص" },
+          "source_evidence_item_id": { "type": "string", "format": "uuid" }
+        }
+      }
+    }
+  }
+}

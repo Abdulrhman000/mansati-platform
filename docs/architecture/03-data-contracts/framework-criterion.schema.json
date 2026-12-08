@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:framework-criterion:v1",
+  "x-version": "1.0.0",
+  "title": "FrameworkCriterion",
+  "description": "معيار أو معيار فرعي في نسخة منشورة من إطار الجائزة، بمتطلبات أدلته.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "framework_version_id", "code", "title_ar", "kind", "weight", "evidence_requirements"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "framework_version_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "code": { "type": "string", "pattern": "^[0-9A-Za-z.]{1,20}$", "description": "مثل 3 أو 3.2", "x-sensitivity": "public" },
+    "title_ar": { "type": "string", "minLength": 1, "maxLength": 300, "x-sensitivity": "public" },
+    "kind": { "type": "string", "enum": ["criterion", "subcriterion"], "x-sensitivity": "public" },
+    "parent_id": { "type": ["string", "null"], "format": "uuid", "description": "إلزامي للمعيار الفرعي", "x-sensitivity": "internal" },
+    "weight": { "type": "string", "pattern": "^\\d{1,3}(\\.\\d{1,4})?$", "description": "نسبة عشرية كنص لتفادي أخطاء float؛ مجموع أوزان الإخوة = 100", "x-sensitivity": "public" },
+    "owner_user_id": { "type": ["string", "null"], "format": "uuid", "description": "مالك المعيار", "x-sensitivity": "personal" },
+    "results_periods_required": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^\\d{4}(-Q[1-4]|-H[12])?$" },
+      "description": "الفترات المطلوب توفر نتائجها، مثل 2023 أو 2024-Q2",
+      "x-sensitivity": "public"
+    },
+    "evidence_requirements": {
+      "type": "array",
+      "x-sensitivity": "public",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description_ar", "weight", "type"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "description_ar": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "weight": { "type": "string", "pattern": "^\\d{1,3}(\\.\\d{1,4})?$" },
+          "type": { "type": "string", "enum": ["document", "kpi_series"] },
+          "requires_baseline": { "type": "boolean", "default": false }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "subcriterion" } } },
+      "then": { "required": ["parent_id"], "properties": { "parent_id": { "type": "string" } } }
+    }
+  ]
+}

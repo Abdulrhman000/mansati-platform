@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:evidence-item:v1",
+  "x-version": "1.0.0",
+  "title": "EvidenceItem",
+  "description": "دليل مربوط بمعيار فرعي. لا يدخل الحساب ولا الصياغة إلا في حالة approved.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "subcriterion_id", "kind", "title_ar", "status", "submitted_by", "created_at"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "subcriterion_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "requirement_id": { "type": ["string", "null"], "format": "uuid", "description": "متطلب الدليل الذي يستوفيه", "x-sensitivity": "internal" },
+    "kind": { "type": "string", "enum": ["file", "kpi_series"], "x-sensitivity": "internal" },
+    "title_ar": { "type": "string", "minLength": 1, "maxLength": 300, "x-sensitivity": "confidential" },
+    "description_ar": { "type": ["string", "null"], "maxLength": 2000, "x-sensitivity": "confidential" },
+    "file": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["sha256", "media_type", "size_bytes", "original_name"],
+      "x-sensitivity": "confidential",
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "media_type": { "type": "string", "enum": ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv"] },
+        "size_bytes": { "type": "integer", "minimum": 1, "maximum": 52428800 },
+        "original_name": { "type": "string", "maxLength": 255 }
+      }
+    },
+    "kpi_series_id": { "type": ["string", "null"], "format": "uuid", "x-sensitivity": "internal" },
+    "evidence_date": { "type": ["string", "null"], "format": "date", "x-sensitivity": "internal" },
+    "status": { "type": "string", "enum": ["draft", "submitted", "approved", "rejected"], "x-sensitivity": "internal" },
+    "submitted_by": { "type": "string", "format": "uuid", "x-sensitivity": "personal" },
+    "decided_by": { "type": ["string", "null"], "format": "uuid", "description": "يجب أن يختلف عن submitted_by", "x-sensitivity": "personal" },
+    "decided_at": { "type": ["string", "null"], "format": "date-time", "x-sensitivity": "internal" },
+    "rejection_reason_ar": { "type": ["string", "null"], "maxLength": 1000, "x-sensitivity": "internal" },
+    "created_at": { "type": "string", "format": "date-time", "x-sensitivity": "internal" }
+  },
+  "allOf": [
+    { "if": { "properties": { "kind": { "const": "file" } } }, "then": { "required": ["file"], "properties": { "file": { "type": "object" } } } },
+    { "if": { "properties": { "kind": { "const": "kpi_series" } } }, "then": { "required": ["kpi_series_id"], "properties": { "kpi_series_id": { "type": "string" } } } },
+    { "if": { "properties": { "status": { "enum": ["approved", "rejected"] } } }, "then": { "required": ["decided_by", "decided_at"], "properties": { "decided_by": { "type": "string" } } } },
+    { "if": { "properties": { "status": { "const": "rejected" } } }, "then": { "required": ["rejection_reason_ar"], "properties": { "rejection_reason_ar": { "type": "string", "minLength": 1 } } } }
+  ]
+}

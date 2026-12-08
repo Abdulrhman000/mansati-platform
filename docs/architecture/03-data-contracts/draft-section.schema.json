@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:draft-section:v1",
+  "x-version": "1.0.0",
+  "title": "DraftSection",
+  "description": "مسودة نص لمعيار فرعي. كل رقم في النص له إسناد إلى دليل approved. لا تصل إلى approved دون قرار مراجعة بشري.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "subcriterion_id", "status", "kind", "evidence_item_ids", "requested_by", "created_at"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "subcriterion_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "status": { "type": "string", "enum": ["requested", "generating", "gate_failed", "provenance_failed", "awaiting_review", "changes_requested", "approved"], "x-sensitivity": "internal" },
+    "kind": { "const": "llm_assisted", "description": "تسمية صادقة لطبيعة المخرج (ADR-004)", "x-sensitivity": "public" },
+    "text_ar": { "type": ["string", "null"], "maxLength": 20000, "description": "النص مع وسوم [[EV:<uuid>]] بعد كل رقم", "x-sensitivity": "confidential" },
+    "evidence_item_ids": { "type": "array", "items": { "type": "string", "format": "uuid" }, "uniqueItems": true, "description": "الأدلة التي دخلت السياق", "x-sensitivity": "internal" },
+    "citations": {
+      "type": "array",
+      "x-sensitivity": "confidential",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number_text", "offset", "evidence_item_id", "verified"],
+        "properties": {
+          "number_text": { "type": "string", "maxLength": 50 },
+          "offset": { "type": "integer", "minimum": 0 },
+          "evidence_item_id": { "type": "string", "format": "uuid" },
+          "verified": { "type": "boolean", "description": "نتيجة المدقق الرقمي" }
+        }
+      }
+    },
+    "gate_findings": {
+      "type": "array",
+      "x-sensitivity": "internal",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_id", "severity", "message_ar"],
+        "properties": {
+          "rule_id": { "type": "string", "pattern": "^(TG|PC)-\\d{3}$", "description": "TG بوابة النص، PC المدقق الرقمي" },
+          "severity": { "type": "string", "enum": ["block", "warn"] },
+          "message_ar": { "type": "string", "maxLength": 500 },
+          "offset": { "type": ["integer", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "model_invocation_id": { "type": ["string", "null"], "format": "uuid", "x-sensitivity": "internal" },
+    "requested_by": { "type": "string", "format": "uuid", "x-sensitivity": "personal" },
+    "review": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["decision", "reviewer_id", "decided_at"],
+      "x-sensitivity": "internal",
+      "properties": {
+        "decision": { "type": "string", "enum": ["approve", "request_changes"] },
+        "reviewer_id": { "type": "string", "format": "uuid" },
+        "notes_ar": { "type": ["string", "null"], "maxLength": 2000 },
+        "decided_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "created_at": { "type": "string", "format": "date-time", "x-sensitivity": "internal" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "approved" } } },
+      "then": {
+        "required": ["review", "text_ar", "citations"],
+        "properties": {
+          "review": { "type": "object", "properties": { "decision": { "const": "approve" } } },
+          "citations": { "items": { "properties": { "verified": { "const": true } } } }
+        }
+      }
+    }
+  ]
+}

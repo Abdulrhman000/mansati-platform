@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:coverage-result:v1",
+  "x-version": "1.0.0",
+  "title": "CoverageResult",
+  "description": "ناتج حتمي لحساب التغطية والفجوات. المدخل نفسه (input_hash) يعطي الناتج نفسه (output_hash).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "framework_version_id", "engine_version", "computed_at", "input_hash", "output_hash", "criteria"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "framework_version_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "engine_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "x-sensitivity": "internal" },
+    "computed_at": { "type": "string", "format": "date-time", "description": "لا يدخل في output_hash", "x-sensitivity": "internal" },
+    "input_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "x-sensitivity": "internal" },
+    "output_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "sha256 لـ criteria بصيغة JSON قانونية", "x-sensitivity": "internal" },
+    "criteria": {
+      "type": "array",
+      "x-sensitivity": "internal",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterion_id", "coverage", "subcriteria"],
+        "properties": {
+          "criterion_id": { "type": "string", "format": "uuid" },
+          "coverage": { "$ref": "#/$defs/ratio" },
+          "subcriteria": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["subcriterion_id", "coverage", "gaps"],
+              "properties": {
+                "subcriterion_id": { "type": "string", "format": "uuid" },
+                "coverage": { "$ref": "#/$defs/ratio" },
+                "gaps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type", "requirement_id"],
+                    "properties": {
+                      "type": { "type": "string", "enum": ["missing_evidence", "unapproved_evidence", "incomplete_results_period", "kpi_without_baseline"] },
+                      "requirement_id": { "type": "string", "format": "uuid" },
+                      "detail": { "type": "string", "maxLength": 500, "description": "مثل الفترة الناقصة 2024" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ratio": { "type": "string", "pattern": "^(0(\\.\\d{1,4})?|1(\\.0{1,4})?)$", "description": "نسبة بين 0 و 1 بأربع خانات عشرية كحد أقصى، كنص" }
+  }
+}
