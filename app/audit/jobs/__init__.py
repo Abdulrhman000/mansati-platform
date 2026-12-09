@@ -18,6 +18,7 @@ from app.audit.jobs.schedules import (
     create_schedule,
     fire_due,
     set_schedule_enabled,
+    update_schedule,
 )
 from app.audit.jobs.settings import JobSettings
 from app.audit.jobs.worker import JobWorker
@@ -46,5 +47,6 @@ __all__ = [
     "fire_due",
     "load_zone",
     "set_schedule_enabled",
+    "update_schedule",
     "utc_now",
 ]

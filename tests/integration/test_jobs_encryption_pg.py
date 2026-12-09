@@ -208,6 +208,8 @@ def test_migration_encrypts_existing_plaintext_payloads_and_drops_the_columns(jo
             (tenant_id,),
         ).fetchone()[0]
         assert created == 1
+        (timezone,) = conn.execute("SELECT timezone FROM audit.job_schedules").fetchone()
+        assert timezone == "UTC"  # الجداول القائمة كانت بتوقيت UTC (T-008، الهجرة 0015)
         for table in ("audit.jobs", "audit.job_schedules"):
             with pytest.raises(psycopg.errors.UndefinedColumn), conn.transaction():
                 conn.execute(f"SELECT payload FROM {table}")  # noqa: S608
