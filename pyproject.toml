@@ -1,0 +1,24 @@
+[project]
+name = "mansati"
+version = "0.0.0"
+description = "MANSATI: نظام تشغيل للقوى العاملة الرقمية المؤسسية بخمس ركائز"
+requires-python = "==3.12.*"
+# إصدارات مثبتة (T-001). القفل بالبصمات و pip-audit في T-003، ومراجعة المكتبات في T-012.
+dependencies = [
+    "fastapi==0.165.0",
+    "pydantic==2.14.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers --cov=app --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+branch = true
