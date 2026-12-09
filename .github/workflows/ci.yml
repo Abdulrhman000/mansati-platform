@@ -54,6 +54,30 @@ jobs:
   python:
     name: lint, types, tests, lock, claims
     runs-on: ubuntu-latest
+    # PostgreSQL حقيقي لاختبارات tests/integration (T-005). حاوية مؤقتة على المشغّل، تُحذف مع المهمة؛
+    # كلمة مرورها قيمة وهمية ثابتة لا تحمي شيئاً (ليست سراً). الصورة نفسها أساس docker/postgres.Dockerfile.
+    services:
+      postgres:
+        image: postgres:16.16-alpine3.25@sha256:8b1bbf3ac5d470303d7527c747efb286ceda32b3eded14a0af0f5be860c1f8c6
+        env:
+          POSTGRES_USER: mansati
+          POSTGRES_PASSWORD: change-me-ci-ephemeral
+          POSTGRES_DB: mansati
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U mansati -d mansati"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MANSATI_TEST_DB_HOST: 127.0.0.1
+      MANSATI_TEST_DB_PORT: "5432"
+      MANSATI_TEST_DB_ADMIN_USER: mansati
+      MANSATI_TEST_DB_ADMIN_PASSWORD: change-me-ci-ephemeral
+      MANSATI_TEST_DB_ADMIN_DB: mansati
+      MANSATI_TEST_DB_CONNECT_TIMEOUT_SECONDS: "5"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -167,7 +191,11 @@ jobs:
             ref="$registry/mansati-$name:${GITHUB_SHA}"
             docker tag "mansati/$name:ci" "$ref"
             docker push "$ref"
-            digest_ref="$(docker inspect --format '{{index .RepoDigests 0}}' "$ref")"
+            # RepoDigests يحمل أيضاً الاسم المحلي mansati/<name> (من docker load)، وترتيبه غير ثابت؛
+            # نأخذ البصمة التي يعيدها السجل نفسه لمستودع GHCR فقط.
+            repo="$registry/mansati-$name"
+            digest_ref="$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" | grep -F "$repo@sha256:" | head -n1)"
+            [ -n "$digest_ref" ] || { echo "لا بصمة GHCR للصورة $ref"; exit 1; }
             cosign sign --yes "$digest_ref"
             cosign attest --yes --type cyclonedx --predicate "sbom/$name.cdx.json" "$digest_ref"
             cosign verify "$digest_ref" \
