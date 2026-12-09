@@ -299,3 +299,8 @@ def test_provider_admin_uses_its_own_action(role):
     subject = Subject(uuid.uuid4(), tenant, frozenset({Grant(role)}))
     decision = authorize(subject, sso_providers.ACTION, Resource("sso_provider", tenant))
     assert decision.allowed is (role is Role.SYSTEM_ADMIN)
+
+
+def test_certificate_list_cannot_be_empty():
+    with pytest.raises(ValueError, match="شهادة"):
+        sso_providers.normalize_certificates([])

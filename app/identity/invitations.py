@@ -40,9 +40,15 @@ class Invitation:
 
 
 def revoke_open(
-    conn: Connection, tenant_id: UUID, user_id: UUID, actor: Actor, now: datetime
+    conn: Connection,
+    tenant_id: UUID,
+    user_id: UUID,
+    actor: Actor,
+    now: datetime,
+    reason: str | None = None,
 ) -> int:
-    """يبطل كل رمز لم يُستخدم للمستخدم (أي غرض)، ويسجل ``user.invitation_revoked`` إن أبطل شيئاً."""
+    """يبطل كل رمز لم يُستخدم للمستخدم (أي غرض)، ويسجل ``user.invitation_revoked`` إن أبطل شيئاً.
+    ``reason``: سبب غير الإصدار الجديد، مثل ``sso_login`` (Q-44)."""
     count = conn.execute(
         "UPDATE identity.invitations SET revoked_at = %s "
         "WHERE user_id = %s AND used_at IS NULL AND revoked_at IS NULL",
@@ -56,7 +62,7 @@ def revoke_open(
             action="user.invitation_revoked",
             resource_type="user",
             resource_id=str(user_id),
-            details={"count": count},
+            details={"count": count} | ({"reason": reason} if reason else {}),
         )
     return count
 

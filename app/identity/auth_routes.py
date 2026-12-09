@@ -2,19 +2,23 @@
 بعد إعادة تعيين MFA: ``/auth/mfa/reenroll/begin`` ثم ``/auth/mfa/reenroll`` (T-022).
 OIDC (T-019a): ``GET /auth/sso/{id}/start`` ثم ``POST /auth/sso/{id}/callback`` (من صفحة العودة في
 الواجهة بـ ``code`` و ``state``)، ثم ``/auth/mfa/verify`` إن لم يثبت المزود عاملاً ثانياً.
+SAML (T-019b): ``GET /auth/sso/{id}/start`` نفسها، ثم ``POST /auth/saml/acs`` من مزود الهوية (ربط
+HTTP-POST) تعيد التوجيه إلى ``/sso/callback?saml=<active|mfa_pending|failed>``.
 
 كل فشل دخول أو تحقق يعيد 401 برسالة واحدة (``GENERIC_FAILURE``) لا تكشف السبب ولا وجود الحساب.
 """
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import parse_qs
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
-from app.identity import auth, invitations, oidc, sessions, sso
+from app.identity import auth, invitations, oidc, saml, sessions, sso
 from app.identity.passwords import PasswordPolicyError
 from app.identity.routes import GrantBody
 from app.identity.web import (
@@ -210,6 +214,9 @@ def mfa_reenroll(body: InvitationAccept, request: Request, conn: ConnDep) -> Rec
 
 
 SSO_COOKIE = "__Host-mansati_sso"
+SAML_COOKIE = "__Host-mansati_saml"
+SAML_DONE = "/sso/callback?saml="
+_FORM_LIMIT = 2 * saml.MAX_RESPONSE_BYTES
 
 
 def _transport(request: Request) -> oidc.Transport:
@@ -230,7 +237,8 @@ def sso_start(
     conn: ConnDep,
     tenant: str = Query(min_length=1, max_length=63),
 ) -> SsoStartOut:
-    """رابط مزود الهوية، و cookie ربط المتصفح (``HttpOnly`` و ``SameSite=Strict``)."""
+    """رابط مزود الهوية، و cookie ربط المتصفح ``HttpOnly``: ``SameSite=Strict`` لـ OIDC (العودة من
+    الواجهة نفسها)، و ``SameSite=None`` لـ SAML لأن مزود الهوية يرسل التأكيد بـ POST من موقعه."""
     try:
         started = sso.start(
             conn, tenant_slug=tenant, provider_id=provider_id, transport=_transport(request),
@@ -238,9 +246,14 @@ def sso_start(
         )  # fmt: skip
     except auth.AuthFailed as exc:
         raise _failed() from exc
-    response.set_cookie(
-        SSO_COOKIE, started.binding, httponly=True, secure=True, samesite="strict", path="/"
-    )
+    if started.protocol == "saml":
+        response.set_cookie(
+            SAML_COOKIE, started.binding, httponly=True, secure=True, samesite="none", path="/"
+        )
+    else:
+        response.set_cookie(
+            SSO_COOKIE, started.binding, httponly=True, secure=True, samesite="strict", path="/"
+        )
     return SsoStartOut(authorization_url=started.authorization_url)
 
 
@@ -265,3 +278,45 @@ def sso_callback(
     response.delete_cookie(SSO_COOKIE, path="/", secure=True, samesite="strict")
     set_session_cookies(response, issued)
     return SessionOut(state=issued.state, csrf_token=issued.csrf)  # type: ignore[arg-type]
+
+
+async def _saml_form(request: Request) -> dict[str, str]:
+    """جسم ``application/x-www-form-urlencoded`` بحد للحجم (بلا مكتبة multipart)؛ غيره ← فارغ."""
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if content_type != "application/x-www-form-urlencoded":
+        return {}
+    body, size = bytearray(), 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > _FORM_LIMIT:
+            return {}
+        body.extend(chunk)
+    try:
+        fields = parse_qs(body.decode("ascii"), max_num_fields=10)
+    except ValueError:  # غير ASCII أو حقول كثيرة
+        return {}
+    return {name: values[0] for name, values in fields.items()}
+
+
+@router.post("/saml/acs", status_code=status.HTTP_303_SEE_OTHER)
+def saml_acs(
+    request: Request, conn: ConnDep, form: Annotated[dict[str, str], Depends(_saml_form)]
+) -> Response:
+    """يعيد التوجيه دائماً (303) دون كشف السبب؛ النجاح يضع cookies الجلسة كما في ``/auth/login``.
+    لا RelayState (رد يبدأ من المزود) ← فشل بلا مستأجر يُكتب في سلسلته."""
+    relay, encoded = form.get("RelayState", ""), form.get("SAMLResponse", "")
+    redirect = RedirectResponse(f"{SAML_DONE}failed", status.HTTP_303_SEE_OTHER)
+    if 16 <= len(relay) <= 128 and encoded:
+        try:
+            issued = sso.acs(
+                conn, relay_state=relay, saml_response=encoded,
+                binding=request.cookies.get(SAML_COOKIE), ip=client_ip(request), now=now(),
+            )  # fmt: skip
+        except auth.AuthFailed:
+            pass
+        else:
+            redirect = RedirectResponse(f"{SAML_DONE}{issued.state}", status.HTTP_303_SEE_OTHER)
+            redirect.delete_cookie(SAML_COOKIE, path="/", secure=True, httponly=True,
+                                   samesite="none")  # fmt: skip
+            set_session_cookies(redirect, issued)
+    return redirect
