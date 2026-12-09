@@ -28,6 +28,10 @@ RENAMED_STEPS = {
         "فحص تغطية المواصفات العميقة وربط السجل (build.py --check)"
     ),
 }
+# خطوات تغيّر أمرها (run) تغييراً معتمداً؛ تُقارن بلا run، وأمرها الجديد يُختبر وحده.
+# إصلاح التوقيع: البصمة من مستودع GHCR لا من أول RepoDigests
+# (المعماري، بعد فشل التشغيلات #5–#9).
+CHANGED_RUN_STEPS = {"دفع الصور الممسوحة نفسها، وتوقيعها، وإرفاق SBOM"}
 PINNED_USES = re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
 
 
@@ -38,6 +42,8 @@ def _normalized(step):
         step["uses"] = step["uses"].split("@", 1)[0]
     if "name" in step:
         step["name"] = RENAMED_STEPS.get(step["name"], step["name"])
+        if step["name"] in CHANGED_RUN_STEPS:
+            step.pop("run", None)
     return step
 
 
@@ -145,3 +151,9 @@ def test_python_job_runs_integration_tests_on_a_pinned_postgres_16():
     assert env["MANSATI_TEST_DB_HOST"] == "127.0.0.1"
     assert env["MANSATI_TEST_DB_ADMIN_PASSWORD"] == service["env"]["POSTGRES_PASSWORD"]
     assert env["MANSATI_TEST_DB_ADMIN_PASSWORD"].startswith("change-me")
+
+
+def test_sign_step_takes_the_ghcr_digest_not_the_first_repo_digest():
+    sign = next(s for s in PROPOSED["jobs"]["sign"]["steps"] if s.get("name") in CHANGED_RUN_STEPS)
+    assert "index .RepoDigests 0" not in sign["run"]
+    assert 'grep -F "$repo@sha256:"' in sign["run"]
