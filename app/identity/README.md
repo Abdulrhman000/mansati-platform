@@ -17,6 +17,12 @@
   - **لا إنشاء تلقائي (Q-17):** أول دخول يربط (المزود، `sub`) بمستخدم نشط بالبريد نفسه إن كان `email_verified` صحيحاً ونطاقه مسموحاً؛ وبعده (المزود، `sub`) وحده.
   - **MFA (Q-12):** `amr` بعامل ثانٍ ← جلسة نشطة؛ وإلا `mfa_pending` تكملها `/auth/mfa/verify`؛ ومن لا TOTP له لا جلسة.
   - التدقيق: `auth.login_succeeded` و `auth.login_failed` (بالسبب) و `auth.session_revoked` (تعطيل المزود) مع `details.method = "oidc"`.
+- **الدخول بـ SAML 2.0 (T-019b، `sso.py` و `saml.py`):** نقطة البدء نفسها تعيد رابط المزود (AuthnRequest بربط HTTP-Redirect و `RelayState`) وتضع cookie الربط `__Host-mansati_saml` (`SameSite=None`، لأن المزود يرسل بـ POST من موقعه)؛ ثم `POST /auth/saml/acs` (ربط HTTP-POST) يعيد التوجيه إلى `/sso/callback?saml=<active|mfa_pending|failed>`.
+  - بدء من مزود الخدمة وحده: معرّف الطلب مخزن sha256 لمرة واحدة بمدة `identity.sso.state_ttl` ويُطابق `InResponseTo`؛ والرد بلا `InResponseTo` مرفوض.
+  - `signxml` فوق `lxml` (Q-41): XML بلا DTD ولا كيانات ولا شبكة؛ توقيع التأكيد إلزامي (أو توقيع الـ Response الذي يغطيه) بشهادات المزود المضبوطة وحدها، RSA-SHA256 فأقوى؛ ومنع التغليف بتأكيد واحد ولا يُقرأ إلا العنصر الموقّع.
+  - `Issuer` و `Audience` و `Destination`/`Recipient` و `NotBefore`/`NotOnOrAfter` بسماحية `identity.sso.clock_skew`، و `SubjectConfirmation` بطريقة bearer.
+  - الربط كما في OIDC بـ NameID، والبريد من سمة مضبوطة أو NameID بصيغة emailAddress. MFA من `AuthnContextClassRef` (ملف REFEDS MFA والأصناف الشائعة)، وإلا TOTP المحلي.
+- **المدعو قبل قبول دعوته (Q-44):** يدخل بـ SSO فقط إن أثبت المزود MFA، فتُبطل دعوته (`user.invitation_revoked` و `details.reason = "sso_login"`)؛ وإلا لا جلسة.
 - **الجلسة للواجهة (Q-21):** `GET /auth/session`.
 - **الإدارة:**
   - `PATCH /users/{id}` (الاسم والحالة).
@@ -24,9 +30,10 @@
   - `POST /users/{id}/invitation` (Q-23): يمحو كلمة المرور و MFA ورموز الاسترداد، ويبطل الجلسات والرموز السابقة، ويعيد دعوة جديدة مرة واحدة. لا يعيد المدير إصدار دعوته لنفسه.
   - `POST /users/{id}/password` للمستخدم نفسه فقط.
   - تغيير الدور أو كلمة المرور، والتعطيل، وإعادة تعيين MFA، وإعادة الإصدار: كلها تبطل كل جلسات المستخدم (`auth.session_revoked`).
-- **مزودو OIDC (T-019a):** `GET/POST /sso/providers` و `PATCH /sso/providers/{id}` (ومنه التعطيل `enabled: false`) لمدير النظام (`settings.manage`).
-  - لكل مستأجر تحت RLS: المُصدِر، و `client_id`، ورابط العودة، ونطاقات البريد المسموحة، والتفعيل.
-  - سر العميل مشفر بمفتاح بيانات المستأجر (T-021) مرتبطاً بصف المزود، ولا يظهر في أي استجابة.
+- **مزودو SSO (T-019a و T-019b):** `GET/POST /sso/providers` و `PATCH /sso/providers/{id}` (ومنه التعطيل `enabled: false`) بإجراء `sso.provider.manage` لمدير النظام (Q-42).
+  - لكل مستأجر تحت RLS، والبروتوكول (`oidc` أو `saml`) ثابت بعد الإنشاء. OIDC: المُصدِر، و `client_id`، ورابط العودة. SAML: EntityID المزود، ورابط SSO، وشهادات التوقيع (أكثر من واحدة للتدوير)، و EntityID مزود الخدمة، ورابط ACS، وسمة البريد اختيارياً. ومعهما نطاقات البريد المسموحة والتفعيل.
+  - سر العميل مشفر بمفتاح بيانات المستأجر (T-021) مرتبطاً بصف المزود، ولا يظهر في أي استجابة؛ والشهادات تُعرض بصماتها (sha256) لا نصها.
+  - التدقيق (Q-49): `sso.provider_created` و `sso.provider_updated` و `sso.provider_disabled` مرة لكل تغيير فعلي، و `details.fields` أسماء الحقول وحدها.
 - **الرموز لمرة واحدة (T-022):** الدعوة ورمز إعادة التسجيل جدول واحد (`identity.invitations`) بعمود `purpose` (`invitation` أو `mfa_reset`)، فلا يصلح أحدهما مكان الآخر. إصدار أي رمز يبطل كل رمز سابق للمستخدم لم يُستخدم (`user.invitation_revoked`)، والإصدار والقبول يُسجَّلان (`user.invitation_issued` و `user.invitation_accepted`).
 - **عنوان العميل (Q-18):** `X-Forwarded-For` يُقبل فقط من `config/trusted_proxies.toml`، أي شبكة backend في Compose.
 
@@ -48,6 +55,6 @@
    - إن صار مالك الهجرات غير superuser، يُمنح BYPASSRLS لدور مخصص لهذه الدوال فقط.
 4. **رمز إعادة التسجيل يُسلَّم يدوياً** كرابط الدعوة (لا بريد صادر).
 5. **خطوة تشفير الأسرار القائمة وأمر التدوير يعملان بدور المالك** ويريان كل المستأجرين، أي بافتراض Q-19 (مالك superuser).
-6. **تغيير إعداد مزود OIDC لا يُدقَّق بعد:** العقد `audit-event` 1.3.0 بلا نوع له (طلب تغيير عقد مفتوح).
+6. **SAML بلا تشفير تأكيد ولا توقيع AuthnRequest ولا Single Logout:** `EncryptedAssertion` يُرفض؛ ولا مفتاح لمزود الخدمة. وشهادة المزود المنتهية ترفض التوقيع (فشل مغلق) حتى تُحدَّث.
 7. **طلبات الدخول المنتهية (`identity.sso_login_states`) لا تُحذف آلياً بعد:** تُنظف مع مهام الاحتفاظ (C12/C13).
 8. **الاتصال بمزود الهوية** صادر بطبيعته (DS-11.R004): إلى مُصدِر يضبطه مدير المستأجر، HTTPS فقط وبلا تحويل.
