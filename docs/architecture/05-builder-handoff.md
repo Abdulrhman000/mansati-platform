@@ -122,7 +122,8 @@
 | T-005 | مدموج في `main` (`fdb0843`) | `phase-0/audit` |
 | T-006a | مدموج في `main` (`e81457d`) | `phase-0/identity-users` |
 | T-006b | مدموج في `main` (`fcc91e9`) | `phase-0/identity-sessions` |
-| T-006c | بانتظار المراجعة (فرع `phase-0/identity-bootstrap`): `bootstrap`، والدعوات (Q-17)، و `PATCH /users`، وتغيير كلمة المرور، و `GET /auth/session`، و `trusted_proxies` | يدمجه المعماري (D03) |
+| T-006c | مدموج في `main` (`2083f28`) | `phase-0/identity-bootstrap` |
+| T-021 | بانتظار المراجعة (فرع `phase-0/field-encryption`): التشفير بالمغلف بمفتاح بيانات لكل مستأجر، و `KeyProvider` (ملف محلي للتطوير، و KMS و Vault و HSM واجهات)، وتشفير أسرار TOTP بهجرة، وأمر التدوير | يدمجه المعماري (D03) |
 
 ## 4. الافتراضات
 | # | الافتراض | يُحسم من |

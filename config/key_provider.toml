@@ -1,0 +1,7 @@
+# مزود المفتاح الرئيسي للتشفير بالمغلف (T-021، DS-11.R010، DS-11.R011): local_file أو kms أو vault أو hsm.
+# local_file للتطوير والاختبار فقط، ويرفض الإقلاع إن كانت MANSATI_ENVIRONMENT=production.
+# kms و vault و hsm واجهات فقط في هذه المهمة: لا SDK سحابي ولا اتصال صادر (انظر app/shared/crypto.py).
+value = "local_file"
+unit = "provider"
+status = "قرار"
+source = "05-builder-handoff.md T-021؛ DS-11.R010 (KMS/Vault/HSM)"

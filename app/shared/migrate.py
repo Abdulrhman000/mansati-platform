@@ -15,12 +15,14 @@ from __future__ import annotations
 import hashlib
 import re
 import sys
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 import psycopg
 from psycopg import sql
 
+from app.shared import keyring
 from app.shared.db import DbSettings
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +38,12 @@ CREATE TABLE IF NOT EXISTS public.schema_migrations (
     applied_at timestamptz NOT NULL DEFAULT now()
 )
 """
+
+
+# خطوات بيانات بلغة Python تجري بعد هجرة SQL بالرقم نفسه، في المعاملة نفسها (T-021): ما لا يكتبه
+# SQL وحده، مثل تشفير الأسرار القائمة بمفتاح من مزود المفاتيح قبل أن تحذف 0006 العمود الصريح.
+DataStep = Callable[[psycopg.Connection[tuple[object, ...]]], object]
+DATA_STEPS: Mapping[str, DataStep] = {"0005": keyring.encrypt_plaintext_totp}
 
 
 class MigrationError(RuntimeError):
@@ -69,7 +77,11 @@ def discover(directory: Path = MIGRATIONS_DIR) -> list[Migration]:
     return migrations
 
 
-def apply(conn: psycopg.Connection[tuple[object, ...]], migrations: list[Migration]) -> list[str]:
+def apply(
+    conn: psycopg.Connection[tuple[object, ...]],
+    migrations: list[Migration],
+    data_steps: Mapping[str, DataStep] = DATA_STEPS,
+) -> list[str]:
     """يطبّق غير المطبَّق في معاملة واحدة ويعيد أسماءه. يرفض أي هجرة مطبَّقة تغيّرت بصمتها."""
     applied_now: list[str] = []
     with conn.transaction(), conn.cursor() as cur:
@@ -86,6 +98,8 @@ def apply(conn: psycopg.Connection[tuple[object, ...]], migrations: list[Migrati
                     )
                 continue
             cur.execute(migration.sql.encode("utf-8"))
+            if migration.version in data_steps:
+                data_steps[migration.version](conn)
             cur.execute(
                 "INSERT INTO public.schema_migrations (version, name, checksum) "
                 "VALUES (%s, %s, %s)",

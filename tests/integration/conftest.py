@@ -17,6 +17,7 @@ import secrets
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -24,7 +25,7 @@ import psycopg
 import pytest
 from psycopg import sql
 
-from app.shared import migrate
+from app.shared import crypto, migrate
 from app.shared.db import DbSettings
 from app.shared.tenancy import tenant_scope
 
@@ -64,6 +65,25 @@ def _admin_settings() -> DbSettings:
         "MANSATI_DB_CONNECT_TIMEOUT_SECONDS": str(TEST_TIMEOUT_SECONDS),
     }
     return DbSettings.from_env("owner", env)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def local_key_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """مزود المفاتيح المحلي (T-021) بملف مؤقت لجلسة الاختبار، ثم تُعاد البيئة كما كانت."""
+    path = tmp_path_factory.mktemp("keys") / "master.keys"
+    crypto.add_local_key(path)
+    saved = {
+        name: os.environ.get(name) for name in ("MANSATI_ENVIRONMENT", "MANSATI_LOCAL_MASTER_FILE")
+    }
+    os.environ.update(MANSATI_ENVIRONMENT="test", MANSATI_LOCAL_MASTER_FILE=str(path))
+    crypto.key_provider.cache_clear()
+    yield path
+    for name, value in saved.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+    crypto.key_provider.cache_clear()
 
 
 @pytest.fixture(scope="session")

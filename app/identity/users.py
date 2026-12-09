@@ -268,8 +268,8 @@ def reset_mfa(conn: Connection, subject: Subject, user_id: UUID) -> None:
     require(subject, "user.mfa.reset", _user_resource(subject, user_id))
     _require_user_exists(conn, user_id)
     conn.execute(
-        "UPDATE identity.users SET mfa_secret = NULL, mfa_enabled = false, mfa_last_step = NULL "
-        "WHERE id = %s",
+        "UPDATE identity.users SET mfa_secret_enc = NULL, mfa_enabled = false, "
+        "mfa_last_step = NULL WHERE id = %s",
         (user_id,),
     )
     conn.execute("DELETE FROM identity.mfa_recovery_codes WHERE user_id = %s", (user_id,))
