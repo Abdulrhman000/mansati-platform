@@ -191,12 +191,23 @@ def revoke_role(user_id: UUID, body: GrantBody, subject: SubjectDep, conn: ConnD
         raise _errors(exc) from exc
 
 
-@router.post("/{user_id}/mfa/reset", response_model=ChangeResult)
-def reset_mfa(user_id: UUID, subject: SubjectDep, conn: ConnDep) -> ChangeResult:
-    """يمحو MFA المستخدم ويبطل جلساته؛ يسجّل من جديد عند دخوله التالي (``auth.mfa_reset``)."""
+@router.post("/{user_id}/mfa/reset", response_model=InvitationOut)
+def reset_mfa(user_id: UUID, subject: SubjectDep, conn: ConnDep) -> InvitationOut:
+    """يمحو MFA ويبطل الجلسات، ويعيد رمز إعادة التسجيل مرة واحدة (Q-24، ``/auth/mfa/reenroll``)."""
     try:
         with tenant_scope(conn, subject.tenant_id):
-            users.reset_mfa(conn, subject, user_id)
+            inv = users.reset_mfa(conn, subject, user_id)
     except _HANDLED as exc:
         raise _errors(exc) from exc
-    return ChangeResult(changed=True)
+    return InvitationOut(token=inv.token, path=inv.path, expires_at=inv.expires_at)
+
+
+@router.post("/{user_id}/invitation", response_model=InvitationOut)
+def reissue_invitation(user_id: UUID, subject: SubjectDep, conn: ConnDep) -> InvitationOut:
+    """إعادة إصدار الدعوة (Q-23)؛ لا يعيدها المدير لنفسه (422)."""
+    try:
+        with tenant_scope(conn, subject.tenant_id):
+            inv = users.reissue_invitation(conn, subject, user_id)
+    except _HANDLED as exc:
+        raise _errors(exc) from exc
+    return InvitationOut(token=inv.token, path=inv.path, expires_at=inv.expires_at)

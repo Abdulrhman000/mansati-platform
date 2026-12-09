@@ -11,14 +11,19 @@
 
 التدوير (بدور المالك، يرى كل المستأجرين): ``python -m app.shared.keyring rotate`` يعيد تغليف كل
 مفتاح بيانات ليس تحت النسخة الحالية للمفتاح الرئيسي. النسخ القديمة تبقى مقروءة حتى يُدوَّر ما تحتها.
+
+**التدقيق (Q-30):** ``key.data_key_created`` و ``key.rotated`` (لكل مستأجر أُعيد تغليف مفتاحه) في
+سلسلة المستأجر داخل ``tenant_scope`` له كما ``tenant.created``، وفي معاملة التغيير نفسها.
 """
 
 from __future__ import annotations
 
 import secrets
 import sys
+from collections.abc import Mapping
 from uuid import UUID
 
+from app.audit.api import Actor, append
 from app.shared.crypto import (
     KEY_BYTES,
     CryptoError,
@@ -29,10 +34,11 @@ from app.shared.crypto import (
     unseal,
 )
 from app.shared.db import DbSettings
-from app.shared.tenancy import Connection
+from app.shared.tenancy import Connection, tenant_scope
 
 FORMAT_V1 = b"\x01"
 TOTP_COLUMN = "identity.users.mfa_secret"
+KEYRING_ACTOR = Actor(type="system", id="shared.keyring")
 
 
 def _dek_context(tenant_id: UUID) -> bytes:
@@ -49,14 +55,30 @@ def data_key(conn: Connection, tenant_id: UUID, provider: KeyProvider) -> bytes:
     row = conn.execute(query, (tenant_id,)).fetchone()
     if row is None:
         wrapped = provider.wrap(secrets.token_bytes(KEY_BYTES), _dek_context(tenant_id))
-        conn.execute(
+        created = conn.execute(
             "INSERT INTO identity.tenant_data_keys (tenant_id, master_key_id, wrapped_key) "
             "VALUES (%s, %s, %s) ON CONFLICT (tenant_id) DO NOTHING",
             (tenant_id, wrapped.master_key_id, wrapped.ciphertext),
-        )
+        ).rowcount
+        if created:  # لا حدث إن سبقتنا معاملة متزامنة
+            details = {"master_key_id": wrapped.master_key_id}
+            _audit_key(conn, tenant_id, "key.data_key_created", details)
         row = conn.execute(query, (tenant_id,)).fetchone()
         assert row is not None  # noqa: S101 - أُدرج للتو أو أدرجته معاملة متزامنة
     return provider.unwrap(WrappedKey(row[0], bytes(row[1])), _dek_context(tenant_id))
+
+
+def _audit_key(conn: Connection, tenant_id: UUID, action: str, details: Mapping[str, str]) -> None:
+    with tenant_scope(conn, tenant_id):
+        append(
+            conn,
+            tenant_id=tenant_id,
+            actor=KEYRING_ACTOR,
+            action=action,
+            resource_type="data_key",
+            resource_id=str(tenant_id),
+            details=details,
+        )
 
 
 def encrypt_field(
@@ -105,6 +127,8 @@ def rotate(conn: Connection, provider: KeyProvider) -> int:
                 "rotated_at = now() WHERE tenant_id = %s",
                 (rewrapped.master_key_id, rewrapped.ciphertext, tenant_id),
             )
+            details = {"from_master_key_id": key_id, "to_master_key_id": rewrapped.master_key_id}
+            _audit_key(conn, tenant_id, "key.rotated", details)
     return len(rows)
 
 

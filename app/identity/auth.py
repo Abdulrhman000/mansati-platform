@@ -1,7 +1,8 @@
 """الدخول و MFA والقفل التصاعدي (C1، T-006b).
 
-التدفق: ``login`` (كلمة مرور) ← جلسة معلقة ← ``begin_enrollment`` عند أول دخول ← ``complete_mfa``
-(TOTP أو رمز استرداد) ← جلسة نشطة برمزين جديدين. MFA إلزامي لكل المستخدمين (Q-12).
+التدفق: ``login`` (كلمة مرور) ← جلسة معلقة ← ``complete_mfa`` (TOTP أو رمز استرداد) ← جلسة نشطة
+برمزين جديدين. MFA إلزامي لكل المستخدمين (Q-12). لا تسجيل TOTP بكلمة المرور وحدها (Q-24): بالدعوة
+أو برمز إعادة التسجيل (``reenroll_mfa``)، ومستخدم بلا MFA لا يُصدر له الدخول جلسة.
 
 الحماية من التخمين:
 - رسالة فشل واحدة (``AuthFailed``) لكل الأسباب: مستأجر أو مستخدم غير موجود، كلمة مرور أو رمز
@@ -22,7 +23,7 @@ from uuid import UUID
 from app.audit.api import Actor, append
 from app.identity import invitations, mfa, sessions
 from app.identity.passwords import hash_password, needs_rehash, verify_password
-from app.identity.sessions import ENROLL_PENDING, MFA_PENDING, IssuedSession, SessionRow
+from app.identity.sessions import MFA_PENDING, IssuedSession, SessionRow
 from app.identity.settings import IdentitySettings, identity_settings
 from app.identity.users import load_grants, revoke_sessions
 from app.policy.api import Subject
@@ -153,7 +154,7 @@ def login(
     now: datetime,
     settings: IdentitySettings | None = None,
 ) -> IssuedSession:
-    """كلمة المرور. النجاح يعيد جلسة معلقة (``enroll_pending`` أو ``mfa_pending``) لا نشطة."""
+    """كلمة المرور. النجاح يعيد جلسة معلقة (``mfa_pending``) لا نشطة."""
     settings = settings or identity_settings()
     row = conn.execute("SELECT identity.tenant_by_slug(%s)", (tenant_slug,)).fetchone()
     tenant_id = row[0] if row else None
@@ -176,14 +177,15 @@ def login(
             _record_failure(conn, tenant_id, user, "bad_password", ip, settings, now)
         elif user.status != "active":
             _record_failure(conn, tenant_id, user, "disabled", ip, settings, now)
+        elif not user.mfa_enabled:  # بعد إعادة تعيين MFA: رمز إعادة التسجيل وحده (Q-24)
+            _record_failure(conn, tenant_id, user, "mfa_reset_pending", ip, settings, now)
         else:
             if needs_rehash(user.password_hash):
                 conn.execute(
                     "UPDATE identity.users SET password_hash = %s WHERE id = %s",
                     (hash_password(password), user.id),
                 )
-            state = MFA_PENDING if user.mfa_enabled else ENROLL_PENDING
-            issued = sessions.create(conn, tenant_id, user.id, state, settings, now)
+            issued = sessions.create(conn, tenant_id, user.id, MFA_PENDING, settings, now)
     if issued is None:
         raise AuthFailed
     return issued
@@ -205,29 +207,6 @@ def _pending(
     if not sessions.is_valid(session, settings, now):
         return None
     return session
-
-
-def begin_enrollment(
-    conn: Connection,
-    token: str,
-    csrf: str | None,
-    *,
-    now: datetime,
-    settings: IdentitySettings | None = None,
-) -> Enrollment:
-    """سر TOTP جديد لجلسة ``enroll_pending``؛ لا يُفعَّل MFA إلا بعد التحقق من أول رمز."""
-    settings = settings or identity_settings()
-    tenant_id = sessions.tenant_of(conn, token)
-    if tenant_id is None:
-        raise AuthFailed
-    with tenant_scope(conn, tenant_id):
-        session = _pending(conn, token, csrf, {ENROLL_PENDING}, settings, now)
-        user = _load_user(conn, "id", session.user_id) if session else None
-        if session is None or user is None or user.mfa_enabled or user.locked(now):
-            raise AuthFailed
-        secret = mfa.new_secret()
-        _store_mfa_secret(conn, user, secret)
-    return Enrollment(secret, mfa.provisioning_uri(secret, user.email, settings))
 
 
 def _store_recovery_codes(
@@ -263,18 +242,19 @@ def complete_mfa(
     now: datetime,
     settings: IdentitySettings | None = None,
 ) -> MfaResult:
-    """رمز TOTP (أو رمز استرداد في الدخول العادي) ← جلسة نشطة برمزين جديدين."""
+    """رمز TOTP أو رمز استرداد ← جلسة نشطة برمزين جديدين."""
     settings = settings or identity_settings()
     tenant_id = sessions.tenant_of(conn, token)
     if tenant_id is None:
         raise AuthFailed
     result: MfaResult | None = None
     with tenant_scope(conn, tenant_id):
-        session = _pending(conn, token, csrf, {ENROLL_PENDING, MFA_PENDING}, settings, now)
+        session = _pending(conn, token, csrf, {MFA_PENDING}, settings, now)
         user = _load_user(conn, "id", session.user_id) if session else None
         if session is None or user is None:
             raise AuthFailed
-        secret = None if user.locked(now) or user.status != "active" else user.mfa_secret(conn)
+        blocked = user.locked(now) or user.status != "active" or not user.mfa_enabled
+        secret = None if blocked else user.mfa_secret(conn)
         if secret is None:
             _record_failure(
                 conn,
@@ -288,33 +268,16 @@ def complete_mfa(
         else:
             step = mfa.match_totp(secret, code, settings, now, user.mfa_last_step)
             method = "totp" if step is not None else None
-            if (
-                step is None
-                and session.state == MFA_PENDING
-                and _use_recovery_code(conn, user.id, code, now)
-            ):
+            if step is None and _use_recovery_code(conn, user.id, code, now):
                 method = "recovery_code"
             if method is None:
                 _record_failure(conn, tenant_id, user, "bad_mfa", ip, settings, now)
             else:
                 conn.execute(
                     "UPDATE identity.users SET failed_attempts = 0, locked_until = NULL, "
-                    "mfa_enabled = true, mfa_last_step = coalesce(%s, mfa_last_step) "
-                    "WHERE id = %s",
+                    "mfa_last_step = coalesce(%s, mfa_last_step) WHERE id = %s",
                     (step, user.id),
                 )
-                codes: list[str] = []
-                if session.state == ENROLL_PENDING:
-                    codes = _store_recovery_codes(conn, tenant_id, user.id, settings)
-                    append(
-                        conn,
-                        tenant_id=tenant_id,
-                        actor=_user(user.id, ip),
-                        action="auth.mfa_enrolled",
-                        resource_type="user",
-                        resource_id=str(user.id),
-                        details={"recovery_codes": len(codes)},
-                    )
                 issued = sessions.activate(conn, session, settings, now)
                 append(
                     conn,
@@ -325,7 +288,7 @@ def complete_mfa(
                     resource_id=str(session.id),
                     details={"mfa_method": method},
                 )
-                result = MfaResult(issued, codes)
+                result = MfaResult(issued, [])
     if result is None:
         raise AuthFailed
     return result
@@ -385,24 +348,34 @@ def authenticate(
 # --- الدعوات (Q-17، T-006c): كلمة المرور و MFA معاً، ثم دخول عادي ---
 
 
-def _invited_user(conn: Connection, token: str, now: datetime) -> tuple[UUID, _UserRow]:
-    found = invitations.find(conn, token, now)
+def _invited_user(
+    conn: Connection, token: str, now: datetime, purpose: invitations.Purpose
+) -> tuple[UUID, _UserRow]:
+    """صاحب رمز صالح بهذا الغرض. الدعوة لمن لا كلمة مرور له، وإعادة التسجيل لمن له كلمة مرور."""
+    found = invitations.find(conn, token, now, purpose)
     user = _load_user(conn, "id", found[1]) if found else None
     if found is None or user is None or user.status != "active" or user.mfa_enabled:
+        raise AuthFailed
+    if (user.password_hash is None) != (purpose == invitations.INVITATION):
         raise AuthFailed
     return found[0], user
 
 
 def begin_invitation(
-    conn: Connection, token: str, *, now: datetime, settings: IdentitySettings | None = None
+    conn: Connection,
+    token: str,
+    *,
+    now: datetime,
+    settings: IdentitySettings | None = None,
+    purpose: invitations.Purpose = invitations.INVITATION,
 ) -> Enrollment:
-    """سر TOTP جديد لصاحب الدعوة؛ لا تُستهلك الدعوة ولا يُفعَّل MFA قبل ``accept_invitation``."""
+    """سر TOTP جديد لصاحب الرمز (دعوة أو إعادة تسجيل)؛ لا يُستهلك الرمز ولا يُفعَّل MFA هنا."""
     settings = settings or identity_settings()
     tenant_id = invitations.tenant_of(conn, token)
     if tenant_id is None:
         raise AuthFailed
     with tenant_scope(conn, tenant_id):
-        _, user = _invited_user(conn, token, now)
+        _, user = _invited_user(conn, token, now, purpose)
         secret = mfa.new_secret()
         _store_mfa_secret(conn, user, secret)
     return Enrollment(secret, mfa.provisioning_uri(secret, user.email, settings))
@@ -427,7 +400,7 @@ def accept_invitation(
     if tenant_id is None:
         raise AuthFailed
     with tenant_scope(conn, tenant_id):
-        invitation_id, user = _invited_user(conn, token, now)
+        invitation_id, user = _invited_user(conn, token, now, invitations.INVITATION)
         secret = user.mfa_secret(conn)
         step = mfa.match_totp(secret, code, settings, now, None) if secret else None
         if step is None:
@@ -441,6 +414,7 @@ def accept_invitation(
         codes = _store_recovery_codes(conn, tenant_id, user.id, settings)
         for action, details in (
             ("user.password_changed", {"method": "invitation"}),
+            ("user.invitation_accepted", {"invitation_id": str(invitation_id)}),
             ("auth.mfa_enrolled", {"recovery_codes": len(codes)}),
         ):
             append(
@@ -452,6 +426,59 @@ def accept_invitation(
                 resource_id=str(user.id),
                 details=details,
             )
+    return codes
+
+
+def reenroll_mfa(
+    conn: Connection,
+    token: str,
+    password: str,
+    code: str,
+    *,
+    ip: str | None = None,
+    now: datetime,
+    settings: IdentitySettings | None = None,
+) -> list[str]:
+    """رمز إعادة التسجيل + كلمة المرور الحالية + أول رمز TOTP (Q-24). الفشل يُحتسب في القفل."""
+    settings = settings or identity_settings()
+    tenant_id = invitations.tenant_of(conn, token)
+    if tenant_id is None:
+        raise AuthFailed
+    codes: list[str] | None = None
+    with tenant_scope(conn, tenant_id):
+        invitation_id, user = _invited_user(conn, token, now, invitations.MFA_RESET)
+        assert user.password_hash is not None  # noqa: S101 - يضمنه _invited_user
+        secret = user.mfa_secret(conn)
+        step = mfa.match_totp(secret, code, settings, now, None) if secret else None
+        if user.locked(now) or not verify_password(user.password_hash, password):
+            reason = "locked" if user.locked(now) else "bad_password"
+            _record_failure(conn, tenant_id, user, reason, ip, settings, now)
+        elif step is None:
+            _record_failure(conn, tenant_id, user, "bad_mfa", ip, settings, now)
+        else:
+            conn.execute(
+                "UPDATE identity.users SET mfa_enabled = true, mfa_last_step = %s, "
+                "failed_attempts = 0, locked_until = NULL WHERE id = %s",
+                (step, user.id),
+            )
+            invitations.consume(conn, invitation_id, now)
+            codes = _store_recovery_codes(conn, tenant_id, user.id, settings)
+            accepted = {"invitation_id": str(invitation_id), "purpose": invitations.MFA_RESET}
+            for action, details in (
+                ("user.invitation_accepted", accepted),
+                ("auth.mfa_enrolled", {"recovery_codes": len(codes)}),
+            ):
+                append(
+                    conn,
+                    tenant_id=tenant_id,
+                    actor=_user(user.id, ip),
+                    action=action,
+                    resource_type="user",
+                    resource_id=str(user.id),
+                    details=details,
+                )
+    if codes is None:
+        raise AuthFailed
     return codes
 
 

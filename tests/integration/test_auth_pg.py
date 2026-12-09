@@ -57,17 +57,14 @@ def accept(database, token, password=PASSWORD) -> list[str]:
         return auth.accept_invitation(conn, token, password, code, now=now)
 
 
-def _member(database, org, *grants, enrolled=False) -> tuple[uuid.UUID, str]:
-    """مستخدم قَبِل دعوته. ``enrolled=False``: ثم أعاد المدير تعيين MFA، فيسجّل عند دخوله."""
+def _member(database, org, *grants) -> tuple[uuid.UUID, str]:
+    """مستخدم قَبِل دعوته (كلمة المرور و MFA مسجّلان)."""
     email = f"m-{uuid.uuid4().hex[:8]}@{org.slug}.test"
     with database.app_scope(org.id) as conn:
         user, invitation = users.create_user(conn, org.admin(), email=email, display_name="عضو")
         for grant in grants:
             users.assign_role(conn, org.admin(), user.id, grant)
     accept(database, invitation.token)
-    if not enrolled:
-        with database.app_scope(org.id) as conn:
-            users.reset_mfa(conn, org.admin(), user.id)
     return user.id, email
 
 
@@ -79,14 +76,18 @@ def _secret(database, org, user_id) -> str:
         return keyring.decrypt_field(conn, org.id, keyring.TOTP_COLUMN, user_id, blob)
 
 
+def fresh_code(database, org, user_id) -> str:
+    """رمز TOTP الآن بعد محو حارس إعادة الاستخدام (بدور المالك؛ للاختبار فقط)."""
+    with database.owner_conn() as conn:
+        conn.execute("UPDATE identity.users SET mfa_last_step = NULL WHERE id = %s", (user_id,))
+    return mfa.current_code(_secret(database, org, user_id), SETTINGS, datetime.now(UTC))
+
+
 def _activate(database, org, email, now, user_id) -> sessions.IssuedSession:
-    """دخول كامل بالخدمة وبزمن محدد: كلمة مرور، ثم تسجيل MFA أو رمزه."""
+    """دخول كامل بالخدمة وبزمن محدد: كلمة مرور، ثم رمز TOTP."""
+    secret = _secret(database, org, user_id)
     with database.app_conn() as conn:
         issued = auth.login(conn, tenant_slug=org.slug, email=email, password=PASSWORD, now=now)
-        if issued.state == sessions.ENROLL_PENDING:
-            secret = auth.begin_enrollment(conn, issued.token, issued.csrf, now=now).secret
-        else:
-            secret = _secret(database, org, user_id)
         code = mfa.current_code(secret, SETTINGS, now)
         return auth.complete_mfa(conn, issued.token, issued.csrf, code, now=now).session
 
@@ -111,23 +112,22 @@ def http(database):
 # --- التدفق الكامل عبر HTTP ---
 
 
-def test_full_flow_login_enroll_use_and_logout(database, orgs, http):
+def test_full_flow_login_verify_use_and_logout(database, orgs, http):
     a, _ = orgs
     user_id, email = _member(database, a, Grant(Role.SYSTEM_ADMIN))
     login = http.post("/auth/login", json={"tenant": a.slug, "email": email, "password": PASSWORD})
-    assert login.status_code == 200 and login.json()["state"] == "enroll_pending"
+    assert login.status_code == 200 and login.json()["state"] == "mfa_pending"
     cookie = login.headers.get_list("set-cookie")
     assert any("HttpOnly" in c and "Secure" in c and "SameSite=strict" in c
                for c in cookie if c.startswith(SESSION_COOKIE))  # fmt: skip
     csrf = {CSRF_HEADER: login.json()["csrf_token"]}
     assert http.get("/users").status_code == 401  # الجلسة المعلقة لا تُدخل
-    assert http.post("/auth/mfa/enroll").status_code == 401  # بلا CSRF
-    secret = http.post("/auth/mfa/enroll", headers=csrf).json()["secret"]
-    code = mfa.current_code(secret, SETTINGS, datetime.now(UTC))
+    code = fresh_code(database, a, user_id)
+    assert http.post("/auth/mfa/verify", json={"code": code}).status_code == 401  # بلا CSRF
     verified = http.post("/auth/mfa/verify", json={"code": code}, headers=csrf)
     assert verified.status_code == 200, verified.text
     body = verified.json()
-    assert body["state"] == "active" and len(body["recovery_codes"]) == 10
+    assert body["state"] == "active" and body["recovery_codes"] == []
     csrf = {CSRF_HEADER: body["csrf_token"]}
     assert body["csrf_token"] != login.json()["csrf_token"]  # رموز جديدة بعد MFA
     assert http.get("/users").status_code == 200
@@ -139,7 +139,7 @@ def test_full_flow_login_enroll_use_and_logout(database, orgs, http):
     assert http.post("/auth/logout", headers=csrf).status_code == 204
     assert http.get("/users").status_code == 401
     assert _actions(database, a)[-4:] == [
-        "auth.mfa_enrolled", "auth.login_succeeded", "user.created", "auth.logout",
+        "auth.login_succeeded", "user.created", "user.invitation_issued", "auth.logout",
     ]  # fmt: skip
 
 
@@ -183,13 +183,13 @@ def test_second_login_needs_totp_and_rejects_replay(database, orgs):
 def test_recovery_code_works_once(database, orgs):
     a, _ = orgs
     user_id, email = _member(database, a)
-    t0 = datetime(2030, 1, 2, 9, 0, tzinfo=UTC)
+    t0 = datetime.now(UTC)  # رمز إعادة التسجيل بمدة من الآن
+    with database.app_scope(a.id) as conn:
+        token = users.reset_mfa(conn, a.admin(), user_id).token
     with database.app_conn() as conn:
-        issued = auth.login(conn, tenant_slug=a.slug, email=email, password=PASSWORD, now=t0)
-        secret = auth.begin_enrollment(conn, issued.token, issued.csrf, now=t0).secret
-        codes = auth.complete_mfa(
-            conn, issued.token, issued.csrf, mfa.current_code(secret, SETTINGS, t0), now=t0
-        ).recovery_codes
+        secret = auth.begin_invitation(conn, token, now=t0, purpose="mfa_reset").secret
+        code = mfa.current_code(secret, SETTINGS, t0)
+        codes = auth.reenroll_mfa(conn, token, PASSWORD, code, now=t0)
         for expected in (True, False):
             pending = auth.login(conn, tenant_slug=a.slug, email=email, password=PASSWORD, now=t0)
             if expected:
@@ -206,12 +206,14 @@ def test_recovery_code_works_once(database, orgs):
 
 def test_pending_session_expires_after_the_challenge_ttl(database, orgs):
     a, _ = orgs
-    _, email = _member(database, a)
+    user_id, email = _member(database, a)
     t0 = datetime(2030, 1, 3, 9, 0, tzinfo=UTC)
+    later = t0 + timedelta(minutes=6)
+    code = mfa.current_code(_secret(database, a, user_id), SETTINGS, later)
     with database.app_conn() as conn:
         issued = auth.login(conn, tenant_slug=a.slug, email=email, password=PASSWORD, now=t0)
         with pytest.raises(auth.AuthFailed):
-            auth.begin_enrollment(conn, issued.token, issued.csrf, now=t0 + timedelta(minutes=6))
+            auth.complete_mfa(conn, issued.token, issued.csrf, code, now=later)
 
 
 # --- القفل التصاعدي ---
@@ -247,11 +249,11 @@ def test_progressive_lockout_after_threshold(database, orgs):
 
 def test_bad_mfa_codes_count_towards_the_lockout(database, orgs):
     a, _ = orgs
-    _, email = _member(database, a)
+    user_id, email = _member(database, a)
     t0 = datetime(2030, 1, 5, 9, 0, tzinfo=UTC)
+    secret = _secret(database, a, user_id)
     with database.app_conn() as conn:
         issued = auth.login(conn, tenant_slug=a.slug, email=email, password=PASSWORD, now=t0)
-        secret = auth.begin_enrollment(conn, issued.token, issued.csrf, now=t0).secret
         for _ in range(SETTINGS.lockout_threshold):
             with pytest.raises(auth.AuthFailed):
                 auth.complete_mfa(conn, issued.token, issued.csrf, "000000", now=t0)
@@ -296,14 +298,16 @@ def test_role_change_mfa_reset_or_disable_revokes_sessions(database, orgs, chang
         else:
             users.update_user(conn, a.admin(), user_id, status="disabled")
     assert _authenticate(database, issued.token, t0) is None
+    if change == "mfa_reset":  # ثم رمز إعادة التسجيل، ولا جلسة بكلمة المرور وحدها (Q-24)
+        assert _actions(database, a)[-3:] == [
+            "auth.mfa_reset", "auth.session_revoked", "user.invitation_issued",
+        ]  # fmt: skip
+        with database.app_conn() as conn, pytest.raises(auth.AuthFailed):
+            auth.login(conn, tenant_slug=a.slug, email=email, password=PASSWORD, now=t0)
+        return
     assert _actions(database, a)[-1] == "auth.session_revoked"
     if change == "disable":
         assert _actions(database, a)[-2] == "user.disabled"
-    if change == "mfa_reset":
-        assert _actions(database, a)[-2] == "auth.mfa_reset"
-        with database.app_conn() as conn:
-            again = auth.login(conn, tenant_slug=a.slug, email=email, password=PASSWORD, now=t0)
-        assert again.state == sessions.ENROLL_PENDING
 
 
 # --- صلاحيات /users/{id}/mfa/reset والعزل ---

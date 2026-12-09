@@ -9,7 +9,8 @@ def test_app_routes_are_only_the_reviewed_ones():
     paths = set(app.openapi()["paths"])
     assert paths == {
         "/auth/login",
-        "/auth/mfa/enroll",
+        "/auth/mfa/reenroll/begin",
+        "/auth/mfa/reenroll",
         "/auth/mfa/verify",
         "/auth/logout",
         "/auth/session",
@@ -20,6 +21,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/users/{user_id}/roles",
         "/users/{user_id}/roles/revoke",
         "/users/{user_id}/mfa/reset",
+        "/users/{user_id}/invitation",
         "/users/{user_id}/password",
     }
 

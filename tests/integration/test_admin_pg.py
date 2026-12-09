@@ -98,7 +98,8 @@ def test_invitation_sets_password_and_mfa_together(database, orgs, http):
             )
         ]
     assert stored[0] == sessions.token_hash(token) and stored[1] is not None
-    assert events[:4] == ["user.created", "auth.login_failed", "user.password_changed",
+    assert events[:6] == ["user.created", "user.invitation_issued", "auth.login_failed",
+                          "user.password_changed", "user.invitation_accepted",
                           "auth.mfa_enrolled"]  # fmt: skip
 
 
@@ -143,7 +144,7 @@ def test_bootstrap_creates_tenant_and_prints_one_invitation(database, monkeypatc
 
 def test_patch_updates_and_disable_revokes(database, orgs, http):
     a, _ = orgs
-    user_id, email = _member(database, a, enrolled=True)
+    user_id, email = _member(database, a)
     member_csrf = _login(database, http, a, email)
     member_cookies = dict(http.cookies)
     http.cookies.clear()
@@ -168,8 +169,8 @@ def test_patch_updates_and_disable_revokes(database, orgs, http):
 
 def test_password_change_is_self_only_and_revokes_sessions(database, orgs, http):
     a, b = orgs
-    user_id, email = _member(database, a, enrolled=True)
-    other_id, _ = _member(database, a, enrolled=True)
+    user_id, email = _member(database, a)
+    other_id, _ = _member(database, a)
     csrf = _login(database, http, a, email)
     body = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
     assert http.post(f"/users/{other_id}/password", json=body, headers=csrf).status_code == 403
@@ -190,7 +191,7 @@ def test_password_change_is_self_only_and_revokes_sessions(database, orgs, http)
 
 def test_admin_cannot_set_another_users_password(database, orgs, http):
     a, _ = orgs
-    user_id, _ = _member(database, a, enrolled=True)
+    user_id, _ = _member(database, a)
     http.app.dependency_overrides[routes.current_subject] = a.admin
     body = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
     assert http.post(f"/users/{user_id}/password", json=body).status_code == 403
@@ -201,7 +202,7 @@ def test_admin_cannot_set_another_users_password(database, orgs, http):
 
 def test_session_state_for_the_ui_shows_only_own_tenant(database, orgs, http):
     a, b = orgs
-    user_id, email = _member(database, a, Grant(Role.REVIEWER), enrolled=True)
+    user_id, email = _member(database, a, Grant(Role.REVIEWER))
     csrf = _login(database, http, a, email)
     info = http.get("/auth/session")
     assert info.status_code == 200, info.text
