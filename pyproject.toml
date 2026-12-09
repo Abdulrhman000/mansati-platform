@@ -21,13 +21,14 @@ dependencies = [
     "lxml==6.1.3",
     # بيانات مناطق IANA لـ zoneinfo (Q-04، T-024): الصورة النحيفة و Windows بلا قاعدة مناطق للنظام.
     "tzdata==2026.6",
+    # قراءة config/model-routing.yaml (C9، T-009) بـ safe_load وحده، تحت Q-04: كانت تبعية تطوير.
+    "PyYAML==6.0.3",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
-    "PyYAML==6.0.3",
     "httpx==0.28.1",
     "ruff==0.17.6",
     "mypy==2.4.1",

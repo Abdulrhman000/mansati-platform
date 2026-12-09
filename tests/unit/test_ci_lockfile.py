@@ -24,7 +24,13 @@ def test_committed_locks_match_pyproject(lock, extras):
 def test_runtime_lock_excludes_dev_only_tools():
     names = set(lockfile.parse_lock((ROOT / "requirements.lock").read_text(encoding="utf-8")))
     assert {"fastapi", "uvicorn", "pydantic"} <= names
-    assert not names & {"pyyaml", "pytest", "ruff", "mypy", "pip-audit", "uv"}
+    assert not names & {"pytest", "ruff", "mypy", "pip-audit", "uv"}
+
+
+def test_runtime_lock_has_pyyaml_for_model_routing():
+    """T-009: ``config/model-routing.yaml`` يُقرأ وقت التشغيل (C9)، فصارت PyYAML تبعية تشغيل."""
+    names = set(lockfile.parse_lock((ROOT / "requirements.lock").read_text(encoding="utf-8")))
+    assert "pyyaml" in names
 
 
 def test_dev_lock_contains_q04_libraries():
