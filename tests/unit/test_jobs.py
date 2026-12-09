@@ -153,7 +153,10 @@ def test_settings_come_from_documented_defaults():
     settings = JobSettings.from_defaults(load_defaults())
     assert settings.lease_seconds == 300
     assert settings.max_attempts == 5
-    for key in ("lease_seconds", "poll_interval_seconds", "max_attempts", "backoff.base_seconds"):
+    assert settings.max_lease_seconds == 1800
+    keys = ("lease_seconds", "poll_interval_seconds", "max_attempts", "backoff.base_seconds",
+            "max_lease_seconds")  # fmt: skip
+    for key in keys:
         assert load_defaults()[f"jobs.{key}"].source
 
 
@@ -166,6 +169,7 @@ def _settings(**overrides):
         backoff_max_seconds=60.0,
         max_catchup_slots=5,
         due_batch=10,
+        max_lease_seconds=60,
     )
     values.update(overrides)
     return JobSettings(**values)
@@ -191,6 +195,7 @@ def test_backoff_is_exponential_and_capped():
         {"poll_interval_seconds": 0},
         {"backoff_base_seconds": -1},
         {"backoff_max_seconds": 5.0},
+        {"max_lease_seconds": 29},
     ],
 )
 def test_invalid_settings_are_rejected(overrides):

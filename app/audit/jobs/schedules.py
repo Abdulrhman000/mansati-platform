@@ -31,7 +31,7 @@ from pydantic import BaseModel
 
 from app.audit.api import Actor, append
 from app.audit.jobs.cron import CronExpression, load_zone
-from app.audit.jobs.queue import enqueue
+from app.audit.jobs.queue import JOBS_ACTOR, enqueue
 from app.audit.jobs.registry import JobError, Registry
 from app.audit.jobs.settings import JobSettings
 from app.shared.crypto import CryptoError
@@ -39,7 +39,6 @@ from app.shared.keyring import SCHEDULE_PAYLOAD_COLUMN, decrypt_json, encrypt_js
 from app.shared.tenancy import Connection, tenant_scope
 
 Catchup = Literal["latest", "all"]
-JOBS_ACTOR = Actor(type="system", id="audit.jobs")
 # ترتيب أعمدة القراءة في update_schedule؛ payload آخرها لأنه لا يُقارن نصاً مشفراً.
 UPDATABLE = ("cron", "interval_seconds", "timezone", "catchup", "enabled", "payload")
 log = logging.getLogger(__name__)

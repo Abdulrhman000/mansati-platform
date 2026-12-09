@@ -265,3 +265,9 @@ value = 100
 unit = "schedules"
 status = "تقدير"
 source = "عدد الجداول المستحقة التي يعالجها العامل في الدورة الواحدة (C13) [تقدير]"
+
+[jobs.max_lease_seconds]
+value = 1800
+unit = "seconds"
+status = "تقدير"
+source = "سقف مجموع إيجار المهمة بالتمديد من لحظة الحجز (Q-70، T-024)؛ ثلاثة أضعاف أطول معالج في المواصفات: صياغة معيار فرعي ≤ 10 دقائق (mvp-acceptance A3، nfr.draft_subcriterion_max). ما يتجاوزه يُقسَّم مهاماً [تقدير]"

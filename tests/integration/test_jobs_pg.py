@@ -36,6 +36,7 @@ SETTINGS = JobSettings(
     backoff_max_seconds=60,
     max_catchup_slots=5,
     due_batch=100,
+    max_lease_seconds=90,
 )
 TENANT_A = uuid.uuid4()
 TENANT_B = uuid.uuid4()
