@@ -1,0 +1,33 @@
+# CI: فحص حوكمة الوثائق. خطوات الكود (pytest، الواجهة، فحص التبعيات) تُضاف في T-003 عبر فرع مالك.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  deep-specs:
+    name: deep-specs coverage (build.py --check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: تغطية المواصفات العميقة 100% وربط السجل
+        run: python docs/architecture/deep-specs/_build/build.py --check
+      - name: لا تعديل على النص الحرفي للمصادر خارج فروع المالك
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'owner/')
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -E '^docs/architecture/deep-specs/source/'; then
+            echo "BLOCKED: deep-specs/source محمي"; exit 1
+          fi
+      - name: وصف الـ PR يذكر معرّفات DS
+        if: github.event_name == 'pull_request'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$BODY" | grep -Eq 'DS-[0-9]{2}\.R[0-9]{3}' || { echo "BLOCKED: لا معرّفات DS-xx.Rnnn في وصف الـ PR"; exit 1; }

@@ -15,6 +15,7 @@ PROTECTED_PATTERNS=(
   '^\.claude/settings\.json$'
   '^\.github/'
   '^scripts/hooks/'
+  '^docs/architecture/deep-specs/source/'
 )
 
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
