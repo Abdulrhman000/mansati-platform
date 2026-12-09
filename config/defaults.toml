@@ -271,3 +271,58 @@ value = 1800
 unit = "seconds"
 status = "تقدير"
 source = "سقف مجموع إيجار المهمة بالتمديد من لحظة الحجز (Q-70، T-024)؛ ثلاثة أضعاف أطول معالج في المواصفات: صياغة معيار فرعي ≤ 10 دقائق (mvp-acceptance A3، nfr.draft_subcriterion_max). ما يتجاوزه يُقسَّم مهاماً [تقدير]"
+
+# --- بوابة النماذج (C9، T-009، DS-10.R027، DS-10.R031) ---
+# قاطع دائرة لكل محول: عتبة أخطاء داخل نافذة، ثم فتح لمدة، ثم محاولة تجريبية واحدة (نصف مفتوح).
+
+[model_gateway.breaker.failure_threshold]
+value = 5
+unit = "failures"
+status = "تقدير"
+source = "02 C9 §المرونة (عتبة أخطاء قابلة للضبط)، DS-10.R027؛ نمط Circuit Breaker (Nygard، Release It! 2nd ed. §5؛ Microsoft Azure Architecture Center: Circuit Breaker pattern) [تقدير]"
+
+[model_gateway.breaker.window_seconds]
+value = 60
+unit = "seconds"
+status = "تقدير"
+source = "02 C9 §المرونة (نافذة قابلة للضبط)، DS-10.R027: الأخطاء تُعد داخل نافذة متحركة، فخطأ قديم لا يفتح القاطع [تقدير]"
+
+[model_gateway.breaker.open_seconds]
+value = 30
+unit = "seconds"
+status = "تقدير"
+source = "DS-10.R031 (التحويل عند العطل ثم العودة): مدة الفتح قبل محاولة تجريبية واحدة (half-open)؛ Azure Architecture Center: Circuit Breaker pattern [تقدير]"
+
+[model_gateway.http.max_response_bytes]
+value = 4194304
+unit = "bytes"
+status = "تقدير"
+source = "حد حجم رد المحول (فشل مغلق إن تجاوزه، نمط T-019a)؛ 4 MiB تتسع لأكبر رد صياغة متوقع (آلاف التوكنز) بهامش واسع [تقدير]"
+
+# سقوف التوكنز (02 C9 §قواعد قبل الاستدعاء 3): مصدر افتراضي من الإعداد حتى تأتي الاستحقاقات (T-014:
+# capability-entitlement quotas.max_monthly_tokens و capabilities[].monthly_token_cap). النافذة متحركة،
+# والاستدعاء يُرفض إن تجاوز المستهلك فيها مع max_tokens المطلوب السقف.
+
+[model_gateway.caps.window_hours]
+value = 720
+unit = "hours"
+status = "تقدير"
+source = "capability-entitlement.schema.json (max_monthly_tokens و monthly_token_cap: سقوف شهرية)؛ نافذة متحركة 30 يوماً حتى تحسب T-014 الشهر التقويمي [تقدير]"
+
+[model_gateway.caps.tenant_tokens]
+value = 20000000
+unit = "tokens"
+status = "تقدير"
+source = "02 C9 §قواعد قبل الاستدعاء 3 (سقف المستأجر)؛ نحو 2000 صياغة معيار فرعي شهرياً بـ 10k توكن لكل منها (A3) [تقدير]"
+
+[model_gateway.caps.department_tokens]
+value = 5000000
+unit = "tokens"
+status = "تقدير"
+source = "02 C9 §قواعد قبل الاستدعاء 3 (سقف الإدارة)؛ ربع سقف المستأجر كي لا تستنفده إدارة واحدة [تقدير]"
+
+[model_gateway.caps.capability_tokens]
+value = 10000000
+unit = "tokens"
+status = "تقدير"
+source = "02 C9 §قواعد قبل الاستدعاء 3 (سقف القدرة)؛ نصف سقف المستأجر لكل قدرة حتى تحدده الباقة (T-014، capabilities[].monthly_token_cap) [تقدير]"
