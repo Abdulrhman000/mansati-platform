@@ -117,7 +117,9 @@
 | T-002 | مدموج في `main` (`ea1a6ed`) | `phase-0/compose-stack` |
 | T-003 | مدموج في `main`، و CI مفعّل (`74d4eb9`) | `phase-0/ci-pipeline` |
 | T-004 | مدموج في `main` (`ece01bb`) | `phase-0/contract-validation` |
-| T-005 | بانتظار المراجعة (فرع `phase-0/audit`) | يدمجه المعماري (D03) |
+| T-005 | مدموج في `main` (`fdb0843`) | `phase-0/audit` |
+| T-006a | بانتظار المراجعة (فرع `phase-0/identity-users`): المستأجرون و RLS والمستخدمون و Argon2id والأدوار و `authorize` و `/users` | يدمجه المعماري (D03) |
+| T-006b | لم يبدأ: MFA (TOTP) والجلسات والدخول والخروج، بعد دمج T-006a | `phase-0/identity-sessions` |
 
 ## 4. الافتراضات
 | # | الافتراض | يُحسم من |

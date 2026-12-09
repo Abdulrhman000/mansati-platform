@@ -1,12 +1,18 @@
-"""T-001: مصنع التطبيق بلا مسارات وبلا صفحات توثيق تحمّل من CDN."""
+"""T-001: مصنع التطبيق بمساراته المراجعة فقط، وبلا صفحات توثيق تحمّل من CDN."""
 
 from app.main import create_app
 
 
-def test_app_has_no_routes_beyond_openapi_schema():
+def test_app_routes_are_only_the_reviewed_ones():
+    """كل مسار جديد يُضاف هنا عمداً مع مهمته واختبار صلاحياته (T-006a: /users)."""
     app = create_app()
-    paths = {route.path for route in app.routes}
-    assert paths == {"/openapi.json"}
+    paths = set(app.openapi()["paths"])
+    assert paths == {
+        "/users",
+        "/users/{user_id}",
+        "/users/{user_id}/roles",
+        "/users/{user_id}/roles/revoke",
+    }
 
 
 def test_interactive_docs_are_disabled():

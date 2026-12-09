@@ -1,6 +1,6 @@
 """مصنع تطبيق FastAPI للواجهة البرمجية (``api``).
 
-لا مسارات في T-001: كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10).
+كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10). T-006a: ``/users``.
 
 لا اتصال صادر (CLAUDE.md §3.6):
 - صفحات التوثيق التفاعلية معطلة لأنها تحمّل ملفات من CDN خارجي.
@@ -10,6 +10,8 @@
 
 from fastapi import FastAPI
 from fastapi.telemetry import TelemetryConfig
+
+from app.identity.routes import router as users_router
 
 TELEMETRY_OFF: TelemetryConfig = {
     "tracing": False,
@@ -21,10 +23,12 @@ TELEMETRY_OFF: TelemetryConfig = {
 
 
 def create_app() -> FastAPI:
-    return FastAPI(
+    app = FastAPI(
         title="MANSATI",
         docs_url=None,
         redoc_url=None,
         swagger_ui_oauth2_redirect_url=None,
         telemetry=TELEMETRY_OFF,
     )
+    app.include_router(users_router)
+    return app

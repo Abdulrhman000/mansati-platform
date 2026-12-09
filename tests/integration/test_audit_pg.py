@@ -24,7 +24,7 @@ ARABIC_DETAILS = {
 
 
 def _chain(database, tenant, count):
-    with database.app_conn() as conn:
+    with database.app_scope(tenant) as conn:
         return [
             append(
                 conn,
@@ -47,7 +47,7 @@ def _tamper(database, statement, params=()):
 
 
 def _check(database, tenant):
-    with database.app_conn() as conn:
+    with database.app_scope(tenant) as conn:
         return check_chain(conn, tenant)
 
 
@@ -80,7 +80,7 @@ def test_each_tenant_has_its_own_chain(database):
 def test_python_and_sql_hash_agree_on_arabic_escapes_and_nesting(database):
     tenant = uuid.uuid4()
     offset = timezone(timedelta(hours=3))
-    with database.app_conn() as conn:
+    with database.app_scope(tenant) as conn:
         event = append(
             conn,
             tenant_id=tenant,
@@ -229,7 +229,7 @@ def _raw_insert(conn, event):
 
 def test_raw_insert_with_a_correct_hash_is_accepted(database):
     tenant = uuid.uuid4()
-    with database.app_conn() as conn:
+    with database.app_scope(tenant) as conn:
         _raw_insert(conn, _raw_event(tenant, 1, GENESIS_HASH))
     assert _check(database, tenant).intact
 
@@ -248,7 +248,7 @@ def test_raw_insert_outside_the_interface_needs_a_valid_chain_link(
 ):
     tenant = uuid.uuid4()
     event = _raw_event(tenant, seq, prev_hash, **overrides)
-    with database.app_conn() as conn, pytest.raises(psycopg.errors.CheckViolation) as exc:
+    with pytest.raises(psycopg.errors.CheckViolation) as exc, database.app_scope(tenant) as conn:
         _raw_insert(conn, event)
     assert message in str(exc.value)
 
@@ -309,7 +309,7 @@ def test_verify_records_an_audit_verified_event(database):
     tenant = uuid.uuid4()
     _chain(database, tenant, 2)
     user = Actor(type="user", id="auditor-1", ip="127.0.0.1")
-    with database.app_conn() as conn:
+    with database.app_scope(tenant) as conn:
         result = verify(conn, tenant, actor=user)
         row = conn.execute(
             "SELECT seq, action, outcome, details, actor FROM audit.events "
@@ -335,7 +335,7 @@ def test_verify_on_a_broken_chain_records_failure_with_the_broken_seq(database):
         "UPDATE audit.events SET outcome = 'denied' WHERE tenant_id = %s AND seq = 2",
         (tenant,),
     )
-    with database.app_conn() as conn:
+    with database.app_scope(tenant) as conn:
         result = verify(conn, tenant, actor=SYSTEM)
         row = conn.execute(
             "SELECT outcome, details FROM audit.events WHERE tenant_id = %s AND seq = 4",
