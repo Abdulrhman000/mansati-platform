@@ -36,3 +36,13 @@ task_types:
     fallback_chain:
       - adapter: local
         model: local-instruct
+
+  g2_evaluation:
+    # أداة G2 (T-010): probe يستدعي كل مرشح بعينه بنص public، فالسلسلة هنا لا تحدد إلا المهلة
+    # والجهد. arabic_drafting: true كي لا يصبح هذا النوع عبر generate منفذاً لصياغة بنموذج غير معتمد.
+    timeout_seconds: 120
+    reasoning_effort: medium
+    arabic_drafting: true
+    fallback_chain:
+      - adapter: local
+        model: local-instruct
