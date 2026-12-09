@@ -191,7 +191,11 @@ jobs:
             ref="$registry/mansati-$name:${GITHUB_SHA}"
             docker tag "mansati/$name:ci" "$ref"
             docker push "$ref"
-            digest_ref="$(docker inspect --format '{{index .RepoDigests 0}}' "$ref")"
+            # RepoDigests يحمل أيضاً الاسم المحلي mansati/<name> (من docker load)، وترتيبه غير ثابت؛
+            # نأخذ البصمة التي يعيدها السجل نفسه لمستودع GHCR فقط.
+            repo="$registry/mansati-$name"
+            digest_ref="$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" | grep -F "$repo@sha256:" | head -n1)"
+            [ -n "$digest_ref" ] || { echo "لا بصمة GHCR للصورة $ref"; exit 1; }
             cosign sign --yes "$digest_ref"
             cosign attest --yes --type cyclonedx --predicate "sbom/$name.cdx.json" "$digest_ref"
             cosign verify "$digest_ref" \
