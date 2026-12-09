@@ -4,12 +4,12 @@
 
 | الرقم | العنوان | الحالة | يحسم التعارضات |
 |---|---|---|---|
-| [ADR-000](ADR-000-governing-principles-and-scope.md) | المبادئ الحاكمة ونطاق المنتج الأول و Change Control | Proposed | C1، C5، C9 |
-| [ADR-001](ADR-001-licensing-and-distribution.md) | الترخيص والتوزيع | Proposed | C2، C7 |
-| [ADR-002](ADR-002-hosting-data-residency-and-models.md) | الاستضافة وإقامة البيانات وسيادة النماذج | Proposed | C3 |
-| [ADR-003](ADR-003-security-identity-and-compliance-baseline.md) | خط الأساس للأمن والهوية والامتثال | Proposed | C11 |
-| [ADR-004](ADR-004-agent-intelligence-skills-and-autonomy.md) | ذكاء الوكلاء ونموذج المهارات الموحد وسقف الاستقلالية | Proposed | C4، C8، C12 |
-| [ADR-005](ADR-005-data-integration-and-retention.md) | نموذج البيانات والتكامل وجدول الاحتفاظ | Proposed | C6 |
+| [ADR-000](ADR-000-governing-principles-and-scope.md) | تعريف المنصة والركائز الخمس والمبادئ و Change Control | **Accepted** (المراجعة 2) | C1، C5، C9 |
+| [ADR-001](ADR-001-licensing-and-distribution.md) | الترخيص والتوزيع | Proposed، معدّل بـ CR-001 | C2، C7 |
+| [ADR-002](ADR-002-hosting-data-residency-and-models.md) | الاستضافة وإقامة البيانات وسيادة النماذج | Proposed، معدّل بـ CR-001 | C3 |
+| [ADR-003](ADR-003-security-identity-and-compliance-baseline.md) | خط الأساس للأمن والهوية والامتثال | Proposed، معدّل بـ CR-001 | C11 |
+| [ADR-004](ADR-004-agent-intelligence-skills-and-autonomy.md) | ذكاء الوكلاء ونموذج المهارات الموحد وسقف الاستقلالية | Proposed، معدّل بـ CR-001 | C4، C8، C12 |
+| [ADR-005](ADR-005-data-integration-and-retention.md) | نموذج البيانات والتكامل وجدول الاحتفاظ | Proposed، معدّل بـ CR-001 | C6 |
 
 C10 (ترقيم السجلات وإسناداتها) يحسمه هذا الملف نفسه.
 
