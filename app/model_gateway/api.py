@@ -12,6 +12,7 @@
 
 from app.model_gateway.caps import CapLimit, CapSource, TokenCapReached, UsageSource
 from app.model_gateway.gateway import ModelGateway
+from app.model_gateway.guardrails import GuardrailRefused
 from app.model_gateway.interface import (
     PENDING_MESSAGE,
     Attempt,
@@ -33,6 +34,7 @@ __all__ = [
     "ChainEntry",
     "GatewayError",
     "GenerationResult",
+    "GuardrailRefused",
     "InvalidRequest",
     "LicenseGate",
     "ModelGateway",

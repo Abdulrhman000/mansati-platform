@@ -1,4 +1,5 @@
-"""T-009d: سجل ``model_invocation`` يطابق عقده، وبلا نص الموجّه (C9 §التسجيل)."""
+"""T-009d و T-025c: سجل ``model_invocation`` يطابق عقده 1.1.0 بلا تحويل، وبلا نص الموجّه (C9
+§التسجيل؛ Q-81، Q-82)."""
 
 from __future__ import annotations
 
@@ -94,8 +95,60 @@ def test_contract_document_has_no_prompt_text_and_only_contract_fields():
     doc = invocation().to_contract()
     allowed = set(load_schema("model-invocation")["properties"])
     assert set(doc) <= allowed
-    assert doc["adapter"] == "local_openai_compatible"
-    assert invocation(adapter_class=AdapterClass.HOSTED_PUBLIC).to_contract()["adapter"] == "hosted"
+    assert not {"prompt", "messages", "text", "content"} & set(doc)
+
+
+@pytest.mark.parametrize("adapter_class", list(AdapterClass))
+def test_contract_carries_the_real_adapter_class_and_1_1_fields(adapter_class):
+    department = uuid.uuid4()
+    doc = invocation(
+        adapter_class=adapter_class,
+        adapter_name="pub",
+        department_id=department,
+        capability="drafting",
+    ).to_contract()
+    assert doc["adapter"] == adapter_class.value
+    assert doc["adapter"] not in {"local_openai_compatible", "hosted"}
+    assert (doc["adapter_name"], doc["reasoning_effort"], doc["max_tokens"]) == (
+        "pub",
+        "medium",
+        100,
+    )
+    assert (doc["cost"], doc["currency"]) == (0.01, "USD")
+    assert (doc["department_id"], doc["capability"]) == (str(department), "drafting")
+    validate("model-invocation", doc)
+
+
+def test_contract_schema_is_1_1_0():
+    assert load_schema("model-invocation")["x-version"] == "1.1.0"
+    assert load_schema("audit-event")["x-version"] == "1.6.0"
+
+
+def test_record_without_cost_or_department_validates():
+    doc = invocation(cost=None, currency=None, department_id=None).to_contract()
+    assert (doc["cost"], doc["department_id"]) == (None, None)
+    validate("model-invocation", doc)
+
+
+def test_blocked_by_g2_maps_to_its_audit_action():
+    assert AUDIT_ACTION["blocked_by_g2"] == ("model.blocked_by_g2", "denied")
+    record = invocation(
+        status="blocked_by_g2",
+        error_code="blocked_by_g2",
+        input_tokens=None,
+        output_tokens=None,
+        cost=None,
+        currency=None,
+        latency_ms=None,
+        finished_at=None,
+    )
+    validate("model-invocation", record.to_contract())
+
+
+def test_contract_rejects_confidential_success_on_mock():
+    record = invocation(adapter_class=AdapterClass.MOCK, data_classification="secret")
+    with pytest.raises(ContractError):
+        validate("model-invocation", record.to_contract())
 
 
 def test_audit_actions_exist_in_audit_contract():

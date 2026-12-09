@@ -35,6 +35,7 @@ from tests.unit.test_model_gateway_routing import TENANT, document
 KEY = "sk-test-gateway-key-0123456789-not-real"  # noqa: S105 - قيمة اختبار
 T0 = datetime(2026, 6, 1, tzinfo=UTC)
 OTHER_TENANT = uuid.uuid4()
+HR, IT, OPS = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 MSGS = [{"role": "system", "content": "أنت كاتب"}, {"role": "user", "content": "اكتب فقرة"}]
 
 
@@ -65,7 +66,7 @@ class MemoryLog:
         for r in self.records:
             if r.tenant_id != tenant_id or r.started_at < since:
                 continue
-            if scope == "department" and r.department_id != scope_id:
+            if scope == "department" and str(r.department_id) != scope_id:
                 continue
             if scope == "capability" and r.capability != scope_id:
                 continue
@@ -221,7 +222,14 @@ def test_arabic_drafting_never_routes_to_uncertified_model():
     assert result.adapter == "pub"
     assert h.calls("sov") == 0
     assert result.attempts[0].outcome == "blocked_by_g2"
-    assert [r.adapter_name for r in h.log.records] == ["pub"]  # G2 بلا سجل في العقد 1.0.0
+    blocked, success = h.log.records  # Q-82: صف blocked_by_g2 واحد للمدخل الممنوع
+    assert (blocked.adapter_name, blocked.status, blocked.error_code) == (
+        "sov",
+        "blocked_by_g2",
+        "blocked_by_g2",
+    )
+    assert (blocked.input_tokens, blocked.finished_at) == (None, None)
+    assert (success.adapter_name, success.status) == ("pub", "success")
 
 
 def test_all_uncertified_blocks_arabic_drafting():
@@ -229,7 +237,8 @@ def test_all_uncertified_blocks_arabic_drafting():
     with pytest.raises(RoutingBlocked) as err:
         h.generate()
     assert [a.outcome for a in err.value.attempts] == ["blocked_by_g2"]
-    assert h.log.records == []
+    assert [(r.adapter_name, r.status) for r in h.log.records] == [("mock", "blocked_by_g2")]
+    assert [a.id for a in h.log.actors] == ["model_gateway"]
 
 
 def test_g2_applies_to_arabic_task_type_even_without_register():
@@ -269,13 +278,13 @@ def test_token_cap_rejects_before_any_call():
 
 def test_department_and_capability_caps():
     h = Harness(caps=ConfigCapSource(timedelta(hours=24), 10_000, 105, 115))
-    h.generate(department_id="hr", capability="drafting")
+    h.generate(department_id=HR, capability="drafting")
     with pytest.raises(TokenCapReached) as err:
-        h.generate(department_id="hr", capability="drafting")
+        h.generate(department_id=HR, capability="drafting")
     assert err.value.cap.scope == "department"
-    assert h.generate(department_id="it", capability="drafting").status == "generated"
+    assert h.generate(department_id=IT, capability="drafting").status == "generated"
     with pytest.raises(TokenCapReached) as err:
-        h.generate(department_id="ops", capability="drafting")
+        h.generate(department_id=OPS, capability="drafting")
     assert err.value.cap.scope == "capability"
 
 
@@ -414,14 +423,14 @@ def test_secrets_and_prompt_text_never_logged_or_recorded(caplog):
 
 def test_records_carry_fingerprint_tokens_cost_and_context():
     h = Harness()
-    result = h.generate(department_id="hr", capability="drafting")
+    result = h.generate(department_id=HR, capability="drafting")
     record = h.log.records[0]
     assert len(record.prompt_sha256) == 64
     assert record.prompt_chars == len("أنت كاتب") + len("اكتب فقرة")
     assert (record.input_tokens, record.output_tokens) == (7, 3)
     assert record.cost == Decimal("0.006000") == result.cost  # 3 × 2 / 1000
     assert record.currency == "USD" and record.reasoning_effort == "high"
-    assert (record.department_id, record.capability) == ("hr", "drafting")
+    assert (record.department_id, record.capability) == (HR, "drafting")
     assert record.latency_ms == 0 and record.finished_at == T0
     assert h.log.actors[0].id == "model_gateway"
     validate("model-invocation", record.to_contract())

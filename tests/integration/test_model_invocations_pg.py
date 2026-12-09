@@ -17,6 +17,7 @@ from app.shared.contracts import ContractError
 from tests.unit.test_model_gateway_invocations import T0, invocation
 
 ACTOR = Actor(type="system", id="model_gateway")
+HR, IT = uuid.uuid4(), uuid.uuid4()
 
 
 def ensure_tenant(database, tenant_id) -> None:
@@ -39,7 +40,7 @@ def tenants(database):
 def test_record_persists_row_and_audit_event_under_rls(database, tenants):
     a, b = tenants
     log = PgInvocationLog(database.app)
-    record = invocation(tenant_id=a, department_id="hr", capability="drafting")
+    record = invocation(tenant_id=a, department_id=HR, capability="drafting")
     log.record(record, ACTOR)
     with database.app_scope(a) as conn:
         row = conn.execute(
@@ -66,6 +67,7 @@ def test_record_persists_row_and_audit_event_under_rls(database, tenants):
         ("timeout", "model.invoked", "failure"),
         ("blocked_by_classification", "model.blocked_by_classification", "denied"),
         ("blocked_by_cap", "model.token_cap_reached", "denied"),
+        ("blocked_by_g2", "model.blocked_by_g2", "denied"),
     ],
 )
 def test_status_maps_to_audit_action(database, tenants, status, action, outcome):
@@ -126,11 +128,11 @@ def test_app_role_cannot_update_or_delete_or_cross_tenants(database, tenants):
 def test_used_sums_tokens_per_scope_and_window(database, tenants):
     a, b = tenants
     log = PgInvocationLog(database.app)
-    log.record(invocation(tenant_id=a, department_id="hr", capability="x"), ACTOR)  # 12
+    log.record(invocation(tenant_id=a, department_id=HR, capability="x"), ACTOR)  # 12
     log.record(
         invocation(
             tenant_id=a,
-            department_id="it",
+            department_id=IT,
             capability="x",
             output_tokens=None,
             max_tokens=40,
@@ -138,7 +140,7 @@ def test_used_sums_tokens_per_scope_and_window(database, tenants):
         ACTOR,
     )  # 5 + 40 (بلا usage ← max_tokens)
     log.record(
-        invocation(tenant_id=a, department_id="hr", status="error", input_tokens=None,
+        invocation(tenant_id=a, department_id=HR, status="error", input_tokens=None,
                    output_tokens=None),
         ACTOR,
     )  # 0  # fmt: skip
@@ -146,8 +148,45 @@ def test_used_sums_tokens_per_scope_and_window(database, tenants):
     log.record(invocation(tenant_id=b), ACTOR)
     since = T0 - timedelta(days=1)
     assert log.used(a, "tenant", str(a), since) == 57
-    assert log.used(a, "department", "hr", since) == 12
-    assert log.used(a, "department", "it", since) == 45
+    assert log.used(a, "department", str(HR), since) == 12
+    assert log.used(a, "department", str(IT), since) == 45
     assert log.used(a, "capability", "x", since) == 57
     assert log.used(a, "capability", "none", since) == 0
     assert log.used(b, "tenant", str(b), since) == 12
+
+
+def test_row_matches_contract_1_1_fields(database, tenants):
+    a, _ = tenants
+    record = invocation(tenant_id=a, department_id=HR, capability="drafting")
+    PgInvocationLog(database.app).record(record, ACTOR)
+    with database.app_scope(a) as conn:
+        row = conn.execute(
+            "SELECT adapter_class, adapter_name, reasoning_effort, max_tokens, currency,"
+            " department_id, capability FROM model_gateway.invocations WHERE id = %s",
+            (record.id,),
+        ).fetchone()
+    doc = record.to_contract()
+    assert row == tuple(
+        doc[k]
+        for k in (
+            "adapter",
+            "adapter_name",
+            "reasoning_effort",
+            "max_tokens",
+            "currency",
+            "department_id",
+            "capability",
+        )
+    )
+
+
+def test_database_requires_uuid_department_for_new_rows(database, tenants):
+    a, _ = tenants
+    with database.app_scope(a) as conn, pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO model_gateway.invocations (tenant_id, id, task_type, adapter_name,"
+            " adapter_class, model, data_classification, reasoning_effort, max_tokens, status,"
+            " started_at, department_id) VALUES (%s, %s, 'draft_subcriterion', 'local', 'local',"
+            " 'm', 'public', 'low', 10, 'blocked_by_g2', %s, 'hr')",
+            (a, uuid.uuid4(), T0),
+        )

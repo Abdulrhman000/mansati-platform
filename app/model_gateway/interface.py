@@ -7,7 +7,8 @@
   المسارات الحتمية لا تمر بالبوابة فتستمر.
 
 الرفض بسبب لا يصلحه الانتظار يُرفع استثناءً: ``InvalidRequest`` و ``RoutingBlocked`` و
-``TokenCapReached`` (``caps.py``) و ``LicenseDenied`` (``app.commercial.api``).
+``TokenCapReached`` (``caps.py``) و ``GuardrailRefused`` (``guardrails.py``) و ``LicenseDenied``
+(``app.commercial.api``).
 """
 
 from __future__ import annotations
@@ -60,7 +61,7 @@ class RoutingBlocked(GatewayError):
 @dataclass(frozen=True)
 class CallContext:
     tenant_id: UUID
-    department_id: str | None = None
+    department_id: UUID | None = None  # uuid كما في model-invocation 1.1.0
     capability: str | None = None
     actor: Actor = SYSTEM_ACTOR
     heartbeat: Callable[[], object] | None = field(default=None, compare=False)
