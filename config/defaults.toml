@@ -1,0 +1,45 @@
+# الإعدادات الافتراضية للمنصة (دستور الأرقام P-01).
+# كل رقم هنا قيمة افتراضية قابلة للضبط، ومعه وحدته ووسم ثقته ومصدره.
+# الوسوم: "تقدير" و "هدف" و "قرار". التعديل على مستوى المستأجر أو الباقة يأتي مع مهامه.
+
+[nfr.api_latency_p95_ms]
+value = 500
+unit = "ms"
+status = "تقدير"
+source = "docs/architecture/02-component-specs.md §متطلبات غير وظيفية عامة"
+
+[nfr.concurrent_users_per_tenant]
+value = 50
+unit = "users"
+status = "تقدير"
+source = "docs/architecture/02-component-specs.md §متطلبات غير وظيفية عامة؛ 05 AS-4"
+
+[nfr.saas_monthly_availability]
+value = 99.5
+unit = "percent"
+status = "هدف"
+source = "docs/architecture/02-component-specs.md §متطلبات غير وظيفية عامة"
+
+[nfr.technical_log_retention]
+value = 30
+unit = "days"
+status = "تقدير"
+source = "docs/architecture/02-component-specs.md §متطلبات غير وظيفية عامة"
+
+[nfr.draft_subcriterion_max]
+value = 10
+unit = "minutes"
+status = "تقدير"
+source = "docs/acceptance-criteria/mvp-acceptance.md A3"
+
+[backup.rpo]
+value = 24
+unit = "hours"
+status = "تقدير"
+source = "docs/acceptance-criteria/mvp-acceptance.md A10"
+
+[backup.rto]
+value = 8
+unit = "hours"
+status = "تقدير"
+source = "docs/acceptance-criteria/mvp-acceptance.md A10"
