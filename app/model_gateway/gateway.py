@@ -9,7 +9,8 @@
    - ``sovereign_private`` لمستأجر في ``approved_tenants`` فقط (اعتماد صريح)؛
    - الصياغة العربية (``register`` ممرَّر، أو ``arabic_drafting`` للنوع) إلى نموذج
      ``g2_certified`` فقط (P-09، DS-05.R007).
-   منع التصنيف والاعتماد يُسجَّل ``blocked_by_classification`` مع حدثه. لا مدخل صالح ←
+   منع التصنيف والاعتماد يُسجَّل ``blocked_by_classification``، ومنع G2 يُسجَّل ``blocked_by_g2``
+   (Q-82)، كلٌّ صفاً واحداً لكل مدخل ممنوع مع حدث تدقيقه. لا مدخل صالح ←
    ``RoutingBlocked`` (منع سياسة، لا عطل؛ لا ينفع فيه الانتظار).
 3. **السقوف:** المستأجر والإدارة والقدرة؛ التجاوز ← سجل ``blocked_by_cap`` و ``TokenCapReached``.
 4. **الاستدعاء بالترتيب:** محول قاطعه مفتوح يُتخطى؛ الفشل يُسجَّل ويُعد في قاطعه، ثم المدخل التالي.
@@ -202,8 +203,10 @@ class ModelGateway:
         else:
             return True
         attempts.append(Attempt(entry.adapter, entry.model, outcome))
-        if outcome != "blocked_by_g2":  # لا حالة له في العقد 1.0.0؛ اقتراح 1.1.0 في وصف PR
-            self._record(call, entry, "blocked_by_classification", error_code=outcome)
+        status: Status = (
+            "blocked_by_g2" if outcome == "blocked_by_g2" else "blocked_by_classification"
+        )
+        self._record(call, entry, status, error_code=outcome)
         return False
 
     def _run(
@@ -215,7 +218,7 @@ class ModelGateway:
                 self._caps,
                 self._log,
                 tenant_id=ctx.tenant_id,
-                department_id=ctx.department_id,
+                department_id=None if ctx.department_id is None else str(ctx.department_id),
                 capability=ctx.capability,
                 requested=call.max_tokens,
                 now=self._clock(),

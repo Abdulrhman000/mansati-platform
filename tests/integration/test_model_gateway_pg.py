@@ -9,12 +9,12 @@ from datetime import timedelta
 import pytest
 
 from app.audit.api import check_chain
-from app.model_gateway.api import CallContext, TokenCapReached
+from app.model_gateway.api import CallContext, RoutingBlocked, TokenCapReached
 from app.model_gateway.caps import ConfigCapSource
 from app.model_gateway.invocations import PgInvocationLog
 from app.model_gateway.transport import AdapterError
 from tests.integration.test_model_invocations_pg import ensure_tenant
-from tests.unit.test_model_gateway import MSGS, TENANT, Harness, Scripted
+from tests.unit.test_model_gateway import MSGS, TENANT, Harness, Scripted, routing
 
 
 @pytest.fixture
@@ -97,3 +97,30 @@ def test_degraded_mode_keeps_failed_invocations(database, harness):
         ("local", "error", "http_500"),
         ("pub", "error", "unavailable"),
     ]
+
+
+def audit_actions(database, tenant):
+    with database.app_scope(tenant) as conn:
+        return [
+            r[0]
+            for r in conn.execute(
+                "SELECT action FROM audit.events WHERE resource->>'type' = 'model_invocation'"
+                " ORDER BY seq"
+            )
+        ]
+
+
+def test_g2_block_writes_one_row_and_one_audit_event(database, harness):
+    tenant = uuid.uuid4()
+    ensure_tenant(database, tenant)
+    h = harness(config=routing(fallback_chain=[{"adapter": "mock", "model": "echo"}]))
+    with pytest.raises(RoutingBlocked):
+        h.generate(tenant_id=tenant)
+    assert rows(database, tenant) == [("mock", "blocked_by_g2", "blocked_by_g2", "internal")]
+    assert audit_actions(database, tenant) == ["model.blocked_by_g2"]
+    with database.app_scope(tenant) as conn:
+        outcome = conn.execute(
+            "SELECT outcome FROM audit.events WHERE action = 'model.blocked_by_g2'"
+        ).fetchall()
+    assert outcome == [("denied",)]
+    assert check_chain(database.app_conn(), tenant).intact
