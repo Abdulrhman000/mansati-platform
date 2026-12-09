@@ -357,3 +357,33 @@ value = 1024
 unit = "tokens"
 status = "تقدير"
 source = "T-010: سقف رد إعادة صياغة فقرة واحدة بسجل واحد؛ أضعاف طول فقرة اختبار عربية [تقدير]"
+
+[g2.score_min]
+value = 1
+unit = "points"
+status = "تقدير"
+source = "mvp-acceptance A4 (Rubric خماسي، العتبة 4/5): أدنى درجة لكل معيار؛ A4 لا يذكر الحد الأدنى [تقدير]"
+
+[g2.score_max]
+value = 5
+unit = "points"
+status = "هدف"
+source = "mvp-acceptance A4: العتبة ≥ 4/5، فالدرجة من 5 لكل معيار"
+
+[g2.pass_score]
+value = 4
+unit = "points"
+status = "هدف"
+source = "mvp-acceptance A4: ≥ 4/5 للفقرة، وتُحسب متوسط معايير A4 الخمسة للفقرة [افتراض T-010]"
+
+[g2.pass_ratio]
+value = 0.8
+unit = "ratio"
+status = "هدف"
+source = "mvp-acceptance A4: ≥ 4/5 في ≥ 80% من الفقرات، لكل محول ونموذج وسجل"
+
+[g2.min_paragraphs]
+value = 30
+unit = "paragraphs"
+status = "هدف"
+source = "04-roadmap بوابة G2: 30 فقرة × 4 سجلات؛ أقل منها لكل سجل ← غير كافٍ لا ناجح"
