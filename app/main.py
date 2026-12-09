@@ -9,8 +9,9 @@
 """
 
 from fastapi import FastAPI
+from fastapi.telemetry import TelemetryConfig
 
-TELEMETRY_OFF = {
+TELEMETRY_OFF: TelemetryConfig = {
     "tracing": False,
     "metrics": False,
     "logs": False,

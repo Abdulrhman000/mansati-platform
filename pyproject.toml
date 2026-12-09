@@ -3,7 +3,8 @@ name = "mansati"
 version = "0.0.0"
 description = "MANSATI: نظام تشغيل للقوى العاملة الرقمية المؤسسية بخمس ركائز"
 requires-python = "==3.12.*"
-# إصدارات مثبتة (T-001). القفل بالبصمات و pip-audit في T-003، ومراجعة المكتبات في T-012.
+# الإصدارات المباشرة هنا؛ القفل الكامل بالبصمات في requirements.lock و requirements-dev.lock (T-003).
+# بعد أي تعديل: python scripts/ci/lock.py (انظر ci/README.md). مراجعة المكتبات في T-012.
 dependencies = [
     "fastapi==0.165.0",
     "pydantic==2.14.4",
@@ -15,12 +16,36 @@ dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "PyYAML==6.0.3",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "pip-audit==2.10.1",
+    "uv==0.13.10",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q --strict-markers --cov=app --cov-report=term-missing --cov-fail-under=90"
+addopts = "-q --strict-markers --cov=app --cov=scripts.ci --cov-report=term-missing --cov-fail-under=90"
 
 [tool.coverage.run]
 branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["docs", "consultant-workspace"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["app", "scripts/ci"]
+
+[[tool.mypy.overrides]]
+module = ["yaml"]
+ignore_missing_imports = true

@@ -8,7 +8,7 @@
 consultant-workspace
 docs
 tests
-web
-docker
 scripts
 .env
+web/node_modules
+*.lock.bak

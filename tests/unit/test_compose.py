@@ -55,6 +55,19 @@ def test_dockerfile_base_images_are_pinned():
             assert PINNED_IMAGE.match(base), f"{dockerfile.name}: {base}"
 
 
+def test_dockerfiles_drop_root_before_runtime():
+    for dockerfile in (ROOT / "docker").glob("*.Dockerfile"):
+        users = re.findall(r"^USER\s+(\S+)", dockerfile.read_text(encoding="utf-8"), re.M)
+        assert users, dockerfile.name
+        assert users[-1] not in {"root", "0"}, dockerfile.name
+
+
+def test_postgres_runs_without_gosu_and_ships_schema_init():
+    dockerfile = (ROOT / "docker/postgres.Dockerfile").read_text(encoding="utf-8")
+    assert "rm -f /usr/local/bin/gosu" in dockerfile
+    assert "COPY docker/postgres/initdb /docker-entrypoint-initdb.d" in dockerfile
+
+
 def test_worker_reuses_the_built_api_image():
     assert SERVICES["worker"]["image"] == SERVICES["api"]["image"]
     assert "build" not in SERVICES["worker"]
