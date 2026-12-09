@@ -31,7 +31,7 @@ CRITERION = Scope(ScopeKind.CRITERION, "1.2")
 EXPECTED = {
     Role.SYSTEM_ADMIN: {
         "user.read", "user.create", "user.role.assign", "user.role.revoke", "user.mfa.reset",
-        "user.update",
+        "user.update", "user.invitation.issue",
         "settings.manage", "license.manage",
     },
     Role.CRITERION_OWNER: {

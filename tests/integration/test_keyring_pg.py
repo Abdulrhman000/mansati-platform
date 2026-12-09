@@ -10,12 +10,12 @@ import psycopg
 import pytest
 from psycopg import sql
 
-from app.identity import auth, mfa
+from app.identity import auth, mfa, users
 from app.shared import crypto, keyring, migrate
 from app.shared.crypto import CryptoError, LocalFileProvider
 from app.shared.db import DbSettings
 from tests.integration.conftest import _admin_settings
-from tests.integration.test_auth_pg import PASSWORD, SETTINGS, _member, _org
+from tests.integration.test_auth_pg import SETTINGS, _member, _org
 
 COLUMN = keyring.TOTP_COLUMN
 
@@ -65,7 +65,7 @@ def test_tampered_or_relocated_ciphertext_does_not_decrypt(database, orgs):
 
 def test_totp_secret_is_stored_encrypted_and_still_verifies(database, orgs):
     a, _ = orgs
-    user_id, _ = _member(database, a, enrolled=True)
+    user_id, _ = _member(database, a)
     with database.app_scope(a.id) as conn:
         columns = {
             r[0]
@@ -183,12 +183,21 @@ def test_migration_encrypts_existing_plaintext_secrets_and_drops_the_column(lega
         rows = [_legacy_user(conn, mfa.new_secret()) for _ in range(2)]
         plain = dict(conn.execute("SELECT id, mfa_secret FROM identity.users").fetchall())
         applied = migrate.apply(conn, migrate.discover())
-        assert applied == ["0005_field_encryption.sql", "0006_drop_plaintext_totp.sql"]
+        assert applied == [
+            "0005_field_encryption.sql", "0006_drop_plaintext_totp.sql",
+            "0007_invitation_reissue.sql",
+        ]  # fmt: skip
         for tenant_id, user_id in rows:
             blob = conn.execute(
                 "SELECT mfa_secret_enc FROM identity.users WHERE id = %s", (user_id,)
             ).fetchone()[0]
             assert keyring.decrypt_field(conn, tenant_id, COLUMN, user_id, blob) == plain[user_id]
+            created = conn.execute(  # مفتاح المستأجر أُنشئ في خطوة البيانات، بحدث واحد (Q-30)
+                "SELECT count(*) FROM audit.events WHERE tenant_id = %s "
+                "AND action = 'key.data_key_created'",
+                (tenant_id,),
+            ).fetchone()[0]
+            assert created == 1
         with pytest.raises(psycopg.errors.UndefinedColumn):
             conn.execute("SELECT mfa_secret FROM identity.users")
 
@@ -216,16 +225,16 @@ def test_drop_refuses_if_a_plaintext_secret_remains(legacy_db):
             migrate.apply(conn, migrate.discover(), data_steps={})
 
 
-def test_enrollment_through_invitation_writes_only_ciphertext(database, orgs):
+def test_reenrollment_writes_only_ciphertext(database, orgs):
     a, _ = orgs
-    user_id, email = _member(database, a, enrolled=False)
-    now = datetime.now(UTC)
+    user_id, _ = _member(database, a)
+    with database.app_scope(a.id) as conn:
+        token = users.reset_mfa(conn, a.admin(), user_id).token
     with database.app_conn() as conn:
-        issued = auth.login(conn, tenant_slug=a.slug, email=email, password=PASSWORD, now=now)
-        secret = auth.begin_enrollment(conn, issued.token, issued.csrf, now=now).secret
+        secret = auth.begin_invitation(conn, token, now=datetime.now(UTC), purpose="mfa_reset")
     with database.app_scope(a.id) as conn:
         blob = conn.execute(
             "SELECT mfa_secret_enc FROM identity.users WHERE id = %s", (user_id,)
         ).fetchone()[0]
-        assert keyring.decrypt_field(conn, a.id, COLUMN, user_id, blob) == secret
-    assert secret.encode() not in bytes(blob)
+        assert keyring.decrypt_field(conn, a.id, COLUMN, user_id, blob) == secret.secret
+    assert secret.secret.encode() not in bytes(blob)

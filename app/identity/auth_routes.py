@@ -1,5 +1,5 @@
-"""نقاط الدخول (C1، T-006b): ``/auth/login``، ثم ``/auth/mfa/enroll`` أو ``/auth/mfa/verify``،
-ثم ``/auth/logout``.
+"""نقاط الدخول (C1، T-006b): ``/auth/login``، ثم ``/auth/mfa/verify``، ثم ``/auth/logout``.
+بعد إعادة تعيين MFA: ``/auth/mfa/reenroll/begin`` ثم ``/auth/mfa/reenroll`` (T-022).
 
 كل فشل دخول أو تحقق يعيد 401 برسالة واحدة (``GENERIC_FAILURE``) لا تكشف السبب ولا وجود الحساب.
 """
@@ -12,7 +12,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
-from app.identity import auth, sessions
+from app.identity import auth, invitations, sessions
 from app.identity.passwords import PasswordPolicyError
 from app.identity.routes import GrantBody
 from app.identity.web import (
@@ -37,7 +37,7 @@ class LoginBody(BaseModel):
 
 
 class SessionOut(BaseModel):
-    state: Literal["enroll_pending", "mfa_pending", "active"]
+    state: Literal["mfa_pending", "active"]
     csrf_token: str
     recovery_codes: list[str] = []
 
@@ -77,16 +77,6 @@ def _pending_token(request: Request) -> tuple[str, str | None]:
     if not token:
         raise _failed()
     return token, request.headers.get(CSRF_HEADER)
-
-
-@router.post("/mfa/enroll", response_model=EnrollOut)
-def mfa_enroll(request: Request, conn: ConnDep) -> EnrollOut:
-    token, csrf = _pending_token(request)
-    try:
-        enrollment = auth.begin_enrollment(conn, token, csrf, now=now())
-    except auth.AuthFailed as exc:
-        raise _failed() from exc
-    return EnrollOut(secret=enrollment.secret, provisioning_uri=enrollment.provisioning_uri)
 
 
 @router.post("/mfa/verify", response_model=SessionOut)
@@ -190,4 +180,28 @@ def invitation_accept(body: InvitationAccept, request: Request, conn: ConnDep) -
         raise _failed() from exc
     except PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return RecoveryCodesOut(recovery_codes=codes)
+
+
+@router.post("/mfa/reenroll/begin", response_model=EnrollOut)
+def mfa_reenroll_begin(body: InvitationBody, conn: ConnDep) -> EnrollOut:
+    """بعد إعادة تعيين MFA (Q-24): سر TOTP جديد لصاحب رمز إعادة التسجيل (بلا جلسة)."""
+    try:
+        enrollment = auth.begin_invitation(
+            conn, body.token, now=now(), purpose=invitations.MFA_RESET
+        )
+    except auth.AuthFailed as exc:
+        raise _failed() from exc
+    return EnrollOut(secret=enrollment.secret, provisioning_uri=enrollment.provisioning_uri)
+
+
+@router.post("/mfa/reenroll", response_model=RecoveryCodesOut)
+def mfa_reenroll(body: InvitationAccept, request: Request, conn: ConnDep) -> RecoveryCodesOut:
+    """الرمز وكلمة المرور الحالية وأول رمز TOTP معاً؛ بعدها دخول عادي من ``/auth/login``."""
+    try:
+        codes = auth.reenroll_mfa(
+            conn, body.token, body.password, body.code, ip=client_ip(request), now=now()
+        )
+    except auth.AuthFailed as exc:
+        raise _failed() from exc
     return RecoveryCodesOut(recovery_codes=codes)

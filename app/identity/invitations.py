@@ -4,6 +4,8 @@
   ``POST /users``، ومن ``bootstrap`` في مخرجاتها. لا بريد صادر (لا اتصال صادر).
 - الرابط ``/invite#<token>``: الرمز في الـ fragment فلا يصل إلى سجلات الخادم أو الوكيل.
 - القبول (``auth.accept_invitation``) يعيّن كلمة المرور و MFA معاً في معاملة واحدة.
+- الغرض (T-022): ``invitation`` (Q-17، Q-23) أو ``mfa_reset`` لإعادة تسجيل TOTP (Q-24). إصدار أي رمز
+  يبطل كل رمز سابق للمستخدم لم يُستخدم؛ والإصدار والإبطال يُكتبان في سجل التدقيق.
 """
 
 from __future__ import annotations
@@ -11,13 +13,18 @@ from __future__ import annotations
 import secrets
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
+from app.audit.api import Actor, append
 from app.identity.sessions import token_hash
 from app.identity.settings import IdentitySettings
 from app.shared.tenancy import Connection
 
 ACCEPT_PATH = "/invite"
+Purpose = Literal["invitation", "mfa_reset"]
+INVITATION: Purpose = "invitation"
+MFA_RESET: Purpose = "mfa_reset"
 
 
 @dataclass(frozen=True)
@@ -30,21 +37,55 @@ class Invitation:
         return f"{ACCEPT_PATH}#{self.token}"
 
 
+def revoke_open(
+    conn: Connection, tenant_id: UUID, user_id: UUID, actor: Actor, now: datetime
+) -> int:
+    """يبطل كل رمز لم يُستخدم للمستخدم (أي غرض)، ويسجل ``user.invitation_revoked`` إن أبطل شيئاً."""
+    count = conn.execute(
+        "UPDATE identity.invitations SET revoked_at = %s "
+        "WHERE user_id = %s AND used_at IS NULL AND revoked_at IS NULL",
+        (now, user_id),
+    ).rowcount
+    if count:
+        append(
+            conn,
+            tenant_id=tenant_id,
+            actor=actor,
+            action="user.invitation_revoked",
+            resource_type="user",
+            resource_id=str(user_id),
+            details={"count": count},
+        )
+    return count
+
+
 def issue(
     conn: Connection,
     tenant_id: UUID,
     user_id: UUID,
+    actor: Actor,
     created_by: UUID | None,
     settings: IdentitySettings,
     now: datetime,
+    purpose: Purpose = INVITATION,
 ) -> Invitation:
-    token = secrets.token_urlsafe(32)
+    revoke_open(conn, tenant_id, user_id, actor, now)
+    token, invitation_id = secrets.token_urlsafe(32), uuid4()
     expires_at = now + settings.invitation_ttl
     conn.execute(
-        "INSERT INTO identity.invitations "
-        "(tenant_id, id, user_id, token_hash, created_by, created_at, expires_at) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-        (tenant_id, uuid4(), user_id, token_hash(token), created_by, now, expires_at),
+        "INSERT INTO identity.invitations (tenant_id, id, user_id, token_hash, created_by, "
+        "created_at, expires_at, purpose) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+        (tenant_id, invitation_id, user_id, token_hash(token), created_by, now, expires_at,
+         purpose),
+    )  # fmt: skip
+    append(
+        conn,
+        tenant_id=tenant_id,
+        actor=actor,
+        action="user.invitation_issued",
+        resource_type="user",
+        resource_id=str(user_id),
+        details={"invitation_id": str(invitation_id), "purpose": purpose},
     )
     return Invitation(token, expires_at)
 
@@ -55,12 +96,13 @@ def tenant_of(conn: Connection, token: str) -> UUID | None:
     return row[0] if row else None
 
 
-def find(conn: Connection, token: str, now: datetime) -> tuple[UUID, UUID] | None:
-    """(معرّف الدعوة، المستخدم) لدعوة صالحة لم تُستخدم ولم تنتهِ؛ مقفلة حتى نهاية المعاملة."""
+def find(conn: Connection, token: str, now: datetime, purpose: Purpose) -> tuple[UUID, UUID] | None:
+    """(معرّف الدعوة، المستخدم) لرمز بهذا الغرض لم يُستخدم ولم يُبطل ولم ينتهِ؛ مقفل حتى نهاية
+    المعاملة."""
     row = conn.execute(
-        "SELECT id, user_id FROM identity.invitations "
-        "WHERE token_hash = %s AND used_at IS NULL AND expires_at > %s FOR UPDATE",
-        (token_hash(token), now),
+        "SELECT id, user_id FROM identity.invitations WHERE token_hash = %s AND purpose = %s "
+        "AND used_at IS NULL AND revoked_at IS NULL AND expires_at > %s FOR UPDATE",
+        (token_hash(token), purpose, now),
     ).fetchone()
     return (row[0], row[1]) if row else None
 

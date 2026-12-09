@@ -76,8 +76,8 @@ def _actions(database, tenant_id):
 def test_tenant_bootstrap_and_user_management_are_audited(database, tenants):
     a, _ = tenants
     assert _actions(database, a.id) == [
-        "tenant.created", "user.created", "user.role_assigned",
-        "user.created", "user.role_assigned",
+        "tenant.created", "user.created", "user.role_assigned", "user.invitation_issued",
+        "user.created", "user.invitation_issued", "user.role_assigned",
     ]  # fmt: skip
     with database.app_scope(a.id) as conn:
         assert check_chain(conn, a.id).intact

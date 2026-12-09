@@ -85,9 +85,6 @@ def create_tenant(
             raise DuplicateTenant(slug) from exc
         _insert_user(conn, tenant_id, admin_id, admin_email, admin_name)
         _insert_grant(conn, tenant_id, admin_id, Grant(Role.SYSTEM_ADMIN), granted_by=admin_id)
-        invitation = invitations.issue(
-            conn, tenant_id, admin_id, None, identity_settings(), datetime.now(UTC)
-        )
         for action, rtype, rid in (
             ("tenant.created", "tenant", tenant_id),
             ("user.created", "user", admin_id),
@@ -108,6 +105,9 @@ def create_tenant(
             resource_type="user",
             resource_id=str(admin_id),
             details={"role": Role.SYSTEM_ADMIN.value, "scope_kind": "tenant"},
+        )
+        invitation = invitations.issue(
+            conn, tenant_id, admin_id, system, None, identity_settings(), datetime.now(UTC)
         )
     return NewTenant(tenant_id, admin_id, invitation)
 
@@ -182,9 +182,6 @@ def create_user(
     require(subject, "user.create", _user_resource(subject))
     user_id = uuid4()
     _insert_user(conn, subject.tenant_id, user_id, email, display_name)
-    invitation = invitations.issue(
-        conn, subject.tenant_id, user_id, subject.user_id, identity_settings(), datetime.now(UTC)
-    )
     append(
         conn,
         tenant_id=subject.tenant_id,
@@ -193,6 +190,7 @@ def create_user(
         resource_type="user",
         resource_id=str(user_id),
     )
+    invitation = _issue(conn, subject, user_id, invitations.INVITATION)
     return get_user(conn, subject, user_id), invitation
 
 
@@ -263,16 +261,39 @@ def revoke_sessions(
     )
 
 
-def reset_mfa(conn: Connection, subject: Subject, user_id: UUID) -> None:
-    """إعادة تعيين MFA بواسطة مدير: يُمحى السر ورموز الاسترداد، فيسجّل المستخدم من جديد."""
-    require(subject, "user.mfa.reset", _user_resource(subject, user_id))
-    _require_user_exists(conn, user_id)
+def _issue(
+    conn: Connection, subject: Subject, user_id: UUID, purpose: invitations.Purpose
+) -> Invitation:
+    return invitations.issue(
+        conn, subject.tenant_id, user_id, actor_for(subject), subject.user_id,
+        identity_settings(), datetime.now(UTC), purpose,
+    )  # fmt: skip
+
+
+def _clear_mfa(conn: Connection, user_id: UUID) -> None:
     conn.execute(
         "UPDATE identity.users SET mfa_secret_enc = NULL, mfa_enabled = false, "
         "mfa_last_step = NULL WHERE id = %s",
         (user_id,),
     )
     conn.execute("DELETE FROM identity.mfa_recovery_codes WHERE user_id = %s", (user_id,))
+
+
+def _password_set(conn: Connection, user_id: UUID) -> bool:
+    found = conn.execute("SELECT password_hash FROM identity.users WHERE id = %s", (user_id,))
+    row = found.fetchone()
+    if row is None:
+        raise UserNotFound(str(user_id))
+    return row[0] is not None
+
+
+def reset_mfa(conn: Connection, subject: Subject, user_id: UUID) -> Invitation:
+    """إعادة تعيين MFA (Q-24): يُمحى السر ورموز الاسترداد وتُبطل الجلسات، ويصدر رمز إعادة تسجيل
+    (``mfa_reset``). من لم يقبل دعوته لا كلمة مرور له، فتُعاد دعوته بدل ذلك (``ValueError``)."""
+    require(subject, "user.mfa.reset", _user_resource(subject, user_id))
+    if not _password_set(conn, user_id):
+        raise ValueError("المستخدم لم يقبل دعوته بعد؛ أعد إصدار الدعوة")
+    _clear_mfa(conn, user_id)
     append(
         conn,
         tenant_id=subject.tenant_id,
@@ -282,6 +303,24 @@ def reset_mfa(conn: Connection, subject: Subject, user_id: UUID) -> None:
         resource_id=str(user_id),
     )
     revoke_sessions(conn, subject, user_id, "mfa_reset")
+    return _issue(conn, subject, user_id, invitations.MFA_RESET)
+
+
+def reissue_invitation(conn: Connection, subject: Subject, user_id: UUID) -> Invitation:
+    """إعادة إصدار الدعوة (Q-23) في معاملة المستدعي: تُمحى كلمة المرور و MFA، وتُبطل الجلسات والرموز
+    السابقة، ثم دعوة جديدة. لا يعيد المدير إصدار دعوته لنفسه."""
+    require(subject, "user.invitation.issue", _user_resource(subject, user_id))
+    if user_id == subject.user_id:
+        raise ValueError("لا يعيد المستخدم إصدار دعوته بنفسه")
+    _require_user_exists(conn, user_id)
+    _clear_mfa(conn, user_id)
+    conn.execute(
+        "UPDATE identity.users SET password_hash = NULL, failed_attempts = 0, locked_until = NULL "
+        "WHERE id = %s",
+        (user_id,),
+    )
+    revoke_sessions(conn, subject, user_id, "invitation_reissued")
+    return _issue(conn, subject, user_id, invitations.INVITATION)
 
 
 def update_user(
