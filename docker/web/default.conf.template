@@ -13,7 +13,8 @@ server {
     location /api/ {
         proxy_pass http://api:${API_PORT}/;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # العنوان الذي رآه nginx وحده (Q-18)؛ لا يُمرَّر ما أرسله العميل في الترويسة.
+        proxy_set_header X-Forwarded-For $remote_addr;
     }
 
     location / {

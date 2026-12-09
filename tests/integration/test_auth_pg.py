@@ -36,10 +36,10 @@ def _org(database, label) -> Org:
     slug = f"{label}-{uuid.uuid4().hex[:8]}"
     email = f"admin@{slug}.test"
     with database.app_conn() as conn:
-        tenant_id, admin_id = users.create_tenant(
-            conn, slug=slug, name=label, admin_email=email, admin_name="مدير", password=PASSWORD
+        created = users.create_tenant(
+            conn, slug=slug, name=label, admin_email=email, admin_name="مدير"
         )
-    return Org(tenant_id, slug, admin_id, email)
+    return Org(created.tenant_id, slug, created.admin_id, email)
 
 
 @pytest.fixture(scope="module")
@@ -47,14 +47,26 @@ def orgs(database):
     return _org(database, "auth-a"), _org(database, "auth-b")
 
 
-def _member(database, org, *grants) -> tuple[uuid.UUID, str]:
+def accept(database, token, password=PASSWORD) -> list[str]:
+    """قبول دعوة بالخدمة: سر TOTP ثم كلمة المرور وأول رمز (Q-17)."""
+    now = datetime.now(UTC)
+    with database.app_conn() as conn:
+        secret = auth.begin_invitation(conn, token, now=now).secret
+        code = mfa.current_code(secret, SETTINGS, now)
+        return auth.accept_invitation(conn, token, password, code, now=now)
+
+
+def _member(database, org, *grants, enrolled=False) -> tuple[uuid.UUID, str]:
+    """مستخدم قَبِل دعوته. ``enrolled=False``: ثم أعاد المدير تعيين MFA، فيسجّل عند دخوله."""
     email = f"m-{uuid.uuid4().hex[:8]}@{org.slug}.test"
     with database.app_scope(org.id) as conn:
-        user = users.create_user(
-            conn, org.admin(), email=email, display_name="عضو", password=PASSWORD
-        )
+        user, invitation = users.create_user(conn, org.admin(), email=email, display_name="عضو")
         for grant in grants:
             users.assign_role(conn, org.admin(), user.id, grant)
+    accept(database, invitation.token)
+    if not enrolled:
+        with database.app_scope(org.id) as conn:
+            users.reset_mfa(conn, org.admin(), user.id)
     return user.id, email
 
 
@@ -279,12 +291,12 @@ def test_role_change_mfa_reset_or_disable_revokes_sessions(database, orgs, chang
             users.revoke_role(conn, a.admin(), user_id, grant)
         elif change == "mfa_reset":
             users.reset_mfa(conn, a.admin(), user_id)
-    if change == "disable":  # PATCH /users في T-006c؛ هنا تعطيل مباشر يكفي لاختبار الجلسة
-        with database.owner_conn() as conn:
-            conn.execute("UPDATE identity.users SET status = 'disabled' WHERE id = %s", (user_id,))
+        else:
+            users.update_user(conn, a.admin(), user_id, status="disabled")
     assert _authenticate(database, issued.token, t0) is None
-    if change != "disable":
-        assert _actions(database, a)[-1] == "auth.session_revoked"
+    assert _actions(database, a)[-1] == "auth.session_revoked"
+    if change == "disable":
+        assert _actions(database, a)[-2] == "user.disabled"
     if change == "mfa_reset":
         assert _actions(database, a)[-2] == "auth.mfa_reset"
         with database.app_conn() as conn:

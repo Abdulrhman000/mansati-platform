@@ -20,11 +20,11 @@ from typing import Any
 from uuid import UUID
 
 from app.audit.api import Actor, append
-from app.identity import mfa, sessions
+from app.identity import invitations, mfa, sessions
 from app.identity.passwords import hash_password, needs_rehash, verify_password
 from app.identity.sessions import ENROLL_PENDING, MFA_PENDING, IssuedSession, SessionRow
 from app.identity.settings import IdentitySettings, identity_settings
-from app.identity.users import load_grants
+from app.identity.users import load_grants, revoke_sessions
 from app.policy.api import Subject
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -75,7 +75,7 @@ _USER_COLUMNS = (
 class _UserRow:
     id: UUID
     email: str
-    password_hash: str
+    password_hash: str | None
     status: str
     mfa_enabled: bool
     mfa_secret: str | None
@@ -154,6 +154,9 @@ def login(
         elif user.locked(now):
             verify_password(_dummy_hash(), password)
             _record_failure(conn, tenant_id, user, "locked", ip, settings, now)
+        elif user.password_hash is None:  # دعوة لم تُقبل بعد
+            verify_password(_dummy_hash(), password)
+            _record_failure(conn, tenant_id, user, "invitation_pending", ip, settings, now)
         elif not verify_password(user.password_hash, password):
             _record_failure(conn, tenant_id, user, "bad_password", ip, settings, now)
         elif user.status != "active":
@@ -361,3 +364,143 @@ def authenticate(
         sessions.touch(conn, session, now)
         grants = load_grants(conn, session.user_id)
     return Authenticated(Subject(session.user_id, tenant_id, grants), session)
+
+
+# --- الدعوات (Q-17، T-006c): كلمة المرور و MFA معاً، ثم دخول عادي ---
+
+
+def _invited_user(conn: Connection, token: str, now: datetime) -> tuple[UUID, _UserRow]:
+    found = invitations.find(conn, token, now)
+    user = _load_user(conn, "id", found[1]) if found else None
+    if found is None or user is None or user.status != "active" or user.mfa_enabled:
+        raise AuthFailed
+    return found[0], user
+
+
+def begin_invitation(
+    conn: Connection, token: str, *, now: datetime, settings: IdentitySettings | None = None
+) -> Enrollment:
+    """سر TOTP جديد لصاحب الدعوة؛ لا تُستهلك الدعوة ولا يُفعَّل MFA قبل ``accept_invitation``."""
+    settings = settings or identity_settings()
+    tenant_id = invitations.tenant_of(conn, token)
+    if tenant_id is None:
+        raise AuthFailed
+    with tenant_scope(conn, tenant_id):
+        _, user = _invited_user(conn, token, now)
+        secret = mfa.new_secret()
+        conn.execute("UPDATE identity.users SET mfa_secret = %s WHERE id = %s", (secret, user.id))
+    return Enrollment(secret, mfa.provisioning_uri(secret, user.email, settings))
+
+
+def accept_invitation(
+    conn: Connection,
+    token: str,
+    password: str,
+    code: str,
+    *,
+    ip: str | None = None,
+    now: datetime,
+    settings: IdentitySettings | None = None,
+) -> list[str]:
+    """كلمة مرور جديدة + أول رمز TOTP في معاملة واحدة؛ يعيد رموز الاسترداد مرة واحدة.
+
+    ``PasswordPolicyError`` إن خالفت كلمة المرور السياسة (والدعوة تبقى صالحة).
+    """
+    settings = settings or identity_settings()
+    tenant_id = invitations.tenant_of(conn, token)
+    if tenant_id is None:
+        raise AuthFailed
+    with tenant_scope(conn, tenant_id):
+        invitation_id, user = _invited_user(conn, token, now)
+        step = (
+            mfa.match_totp(user.mfa_secret, code, settings, now, None) if user.mfa_secret else None
+        )
+        if step is None:
+            raise AuthFailed
+        conn.execute(
+            "UPDATE identity.users SET password_hash = %s, mfa_enabled = true, "
+            "mfa_last_step = %s, failed_attempts = 0, locked_until = NULL WHERE id = %s",
+            (hash_password(password), step, user.id),
+        )
+        invitations.consume(conn, invitation_id, now)
+        codes = _store_recovery_codes(conn, tenant_id, user.id, settings)
+        for action, details in (
+            ("user.password_changed", {"method": "invitation"}),
+            ("auth.mfa_enrolled", {"recovery_codes": len(codes)}),
+        ):
+            append(
+                conn,
+                tenant_id=tenant_id,
+                actor=_user(user.id, ip),
+                action=action,
+                resource_type="user",
+                resource_id=str(user.id),
+                details=details,
+            )
+    return codes
+
+
+def change_password(
+    conn: Connection,
+    subject: Subject,
+    current: str,
+    new: str,
+    *,
+    ip: str | None = None,
+    now: datetime,
+    settings: IdentitySettings | None = None,
+) -> None:
+    """المستخدم يغيّر كلمة مروره بنفسه (Q-17). الحالية الخاطئة فشلٌ يُحتسب في القفل.
+
+    النجاح يبطل كل جلساته، ومنها الحالية (``auth.session_revoked``).
+    """
+    settings = settings or identity_settings()
+    changed = False
+    with tenant_scope(conn, subject.tenant_id):
+        user = _load_user(conn, "id", subject.user_id)
+        if user is None or user.password_hash is None:
+            raise AuthFailed
+        if user.locked(now) or not verify_password(user.password_hash, current):
+            reason = "locked" if user.locked(now) else "bad_password"
+            _record_failure(conn, subject.tenant_id, user, reason, ip, settings, now)
+        else:
+            conn.execute(
+                "UPDATE identity.users SET password_hash = %s, failed_attempts = 0, "
+                "locked_until = NULL WHERE id = %s",
+                (hash_password(new), user.id),
+            )
+            append(
+                conn,
+                tenant_id=subject.tenant_id,
+                actor=_user(user.id, ip),
+                action="user.password_changed",
+                resource_type="user",
+                resource_id=str(user.id),
+                details={"method": "self"},
+            )
+            revoke_sessions(conn, subject, user.id, "password_changed", now)
+            changed = True
+    if not changed:
+        raise AuthFailed
+
+
+@dataclass(frozen=True)
+class SessionInfo:
+    email: str
+    display_name: str
+    mfa_enabled: bool
+    tenant_slug: str
+    tenant_name: str
+
+
+def session_info(conn: Connection, subject: Subject) -> SessionInfo:
+    """بيانات الجلسة للواجهة (Q-21): المستخدم ومستأجره، تحت RLS."""
+    with tenant_scope(conn, subject.tenant_id):
+        row = conn.execute(
+            "SELECT u.email, u.display_name, u.mfa_enabled, t.slug, t.name "
+            "FROM identity.users u JOIN identity.tenants t ON t.id = u.tenant_id WHERE u.id = %s",
+            (subject.user_id,),
+        ).fetchone()
+    if row is None:  # pragma: no cover - الجلسة النشطة تثبت وجود المستخدم
+        raise AuthFailed
+    return SessionInfo(*row)

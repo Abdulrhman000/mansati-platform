@@ -22,6 +22,7 @@ class IdentitySettings:
     totp_valid_window: int
     recovery_code_count: int
     recovery_code_length: int
+    invitation_ttl: timedelta
 
     @classmethod
     def from_settings(cls, settings: dict[str, Setting]) -> IdentitySettings:
@@ -40,6 +41,7 @@ class IdentitySettings:
             totp_valid_window=get("totp.valid_window"),
             recovery_code_count=get("mfa.recovery_code_count"),
             recovery_code_length=get("mfa.recovery_code_length"),
+            invitation_ttl=timedelta(hours=get("invitation.ttl")),
         )
 
     def lock_delay(self, failed_attempts: int) -> timedelta | None:

@@ -160,3 +160,11 @@ value = 12
 unit = "characters"
 status = "تقدير"
 source = "12 حرفاً من أبجدية base32 = 60 بت عشوائية لكل رمز [تقدير]"
+
+# --- الدعوات (Q-17، T-006c) ---
+
+[identity.invitation.ttl]
+value = 72
+unit = "hours"
+status = "تقدير"
+source = "Q-17 (مدة قابلة للضبط)؛ ثلاثة أيام تكفي لقبول الدعوة خارج أيام العطلة [تقدير]"

@@ -81,6 +81,24 @@ services:
       postgres:
         condition: service_healthy
 
+  # تهيئة مستأجر وأول مدير بدعوة (Q-14، T-006c). لا تنطلق مع up؛ تُشغَّل صراحة:
+  # docker compose --profile bootstrap run --rm bootstrap --tenant-slug ... (انظر app/identity/bootstrap.py)
+  # بدور التطبيق، ولا كلمة مرور للمدير في البيئة: رابط الدعوة في المخرجات.
+  bootstrap:
+    <<: *hardening
+    restart: "no"
+    profiles: [bootstrap]
+    image: mansati/python:dev
+    entrypoint: ["python", "-m", "app.identity.bootstrap"]
+    environment:
+      <<: *db-app-env
+    read_only: true
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   api:
     <<: *hardening
     build:
@@ -148,6 +166,10 @@ services:
 networks:
   backend:
     internal: true
+    # شبكة ثابتة لأن config/trusted_proxies.toml يثق بها وحدها (Q-18).
+    ipam:
+      config:
+        - subnet: ${BACKEND_SUBNET:?}
   edge: {}
 
 volumes:

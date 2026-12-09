@@ -19,11 +19,11 @@ from app.identity import routes, users
 from app.main import create_app
 from app.policy.authorize import Grant, Role, Scope, ScopeKind, Subject
 
-PASSWORD = "correct horse battery"  # noqa: S105 - كلمة مرور اختبار
 TENANT_TABLES = {
     "identity.tenants": "id",
     "identity.users": "tenant_id",
     "identity.role_assignments": "tenant_id",
+    "identity.invitations": "tenant_id",
     "audit.events": "tenant_id",
 }
 
@@ -41,18 +41,18 @@ class Tenant:
 def _make_tenant(database, label: str) -> Tenant:
     slug = f"{label}-{uuid.uuid4().hex[:8]}"
     with database.app_conn() as conn:
-        tenant_id, admin_id = users.create_tenant(
+        created = users.create_tenant(
             conn,
             slug=slug,
             name=f"جهة {label}",
             admin_email=f"admin@{slug}.test",
             admin_name="مدير النظام",
-            password=PASSWORD,
         )
+    tenant_id, admin_id = created.tenant_id, created.admin_id
     subject = Subject(admin_id, tenant_id, frozenset({Grant(Role.SYSTEM_ADMIN)}))
     with database.app_scope(tenant_id) as conn:
-        member = users.create_user(
-            conn, subject, email=f"member@{slug}.test", display_name="عضو", password=PASSWORD
+        member, _ = users.create_user(
+            conn, subject, email=f"member@{slug}.test", display_name="عضو"
         )
         users.assign_role(
             conn, subject, member.id, Grant(Role.REVIEWER, Scope(ScopeKind.CRITERION, "1.1"))
@@ -76,7 +76,8 @@ def _actions(database, tenant_id):
 def test_tenant_bootstrap_and_user_management_are_audited(database, tenants):
     a, _ = tenants
     assert _actions(database, a.id) == [
-        "user.created", "user.role_assigned", "user.created", "user.role_assigned",
+        "tenant.created", "user.created", "user.role_assigned",
+        "user.created", "user.role_assigned",
     ]  # fmt: skip
     with database.app_scope(a.id) as conn:
         assert check_chain(conn, a.id).intact
@@ -84,8 +85,12 @@ def test_tenant_bootstrap_and_user_management_are_audited(database, tenants):
         password_hash = conn.execute(
             "SELECT password_hash FROM identity.users WHERE id = %s", (a.admin_id,)
         ).fetchone()[0]
+        invited = conn.execute(
+            "SELECT count(*) FROM identity.invitations WHERE used_at IS NULL"
+        ).fetchone()[0]
     assert admin.grants == frozenset({Grant(Role.SYSTEM_ADMIN)})
-    assert password_hash.startswith("$argon2id$") and PASSWORD not in password_hash
+    assert password_hash is None  # Q-17: كلمة المرور يعيّنها المستخدم عند قبول الدعوة
+    assert invited == 2
 
 
 def test_duplicate_role_or_email_and_revocation(database, tenants):
@@ -100,7 +105,6 @@ def test_duplicate_role_or_email_and_revocation(database, tenants):
                 a.admin(),
                 email=users.get_user(conn, a.admin(), a.member_id).email.upper(),
                 display_name="x",
-                password=PASSWORD,
             )
         assert users.revoke_role(conn, a.admin(), a.member_id, grant) is True
         assert users.revoke_role(conn, a.admin(), a.member_id, grant) is False
@@ -171,10 +175,12 @@ def _writes_into(b: Tenant) -> list[tuple[str, tuple]]:
          "VALUES (%s, %s, 'evil@x.test', 'x', '$argon2id$x')", (b.id, uuid.uuid4())),
         ("INSERT INTO identity.role_assignments (tenant_id, user_id, role, scope_kind, granted_by) "
          "VALUES (%s, %s, 'system_admin', 'tenant', %s)", (b.id, b.member_id, b.admin_id)),
+        ("INSERT INTO identity.invitations (tenant_id, id, user_id, token_hash, expires_at) "
+         "VALUES (%s, %s, %s, repeat('a', 64), now())", (b.id, uuid.uuid4(), b.member_id)),
     ]  # fmt: skip
 
 
-@pytest.mark.parametrize("index", range(3))
+@pytest.mark.parametrize("index", range(4))
 def test_sql_cannot_insert_into_another_tenant(database, tenants, index):
     a, b = tenants
     statement, params = _writes_into(b)[index]
@@ -249,7 +255,7 @@ SUBJECT_KINDS = {
     "no_roles": [],
     "other_tenant_admin": [Grant(Role.SYSTEM_ADMIN)],
 }
-OPERATIONS = ["list", "create", "get", "assign", "revoke"]
+OPERATIONS = ["list", "create", "get", "update", "assign", "revoke"]
 
 
 def _call(client, operation, target):
@@ -258,11 +264,11 @@ def _call(client, operation, target):
         return client.get("/users")
     if operation == "create":
         email = f"new-{uuid.uuid4().hex[:8]}@x.test"
-        return client.post(
-            "/users", json={"email": email, "display_name": "جديد", "password": PASSWORD}
-        )
+        return client.post("/users", json={"email": email, "display_name": "جديد"})
     if operation == "get":
         return client.get(f"/users/{target}")
+    if operation == "update":
+        return client.patch(f"/users/{target}", json={"display_name": "عضو"})
     if operation == "assign":
         return client.post(f"/users/{target}/roles", json=grant)
     return client.post(f"/users/{target}/roles/revoke", json=grant)
@@ -290,7 +296,7 @@ def test_api_permission_matrix(client, tenants, kind, operation):
         assert response.status_code in {200, 201}, response.text
     elif kind == "other_tenant_admin":
         # مستأجر آخر: لا يرى مستخدمي a (404)، وما ينشئه أو يسرده يخصه وحده.
-        if operation in {"get", "assign", "revoke"}:
+        if operation in {"get", "update", "assign", "revoke"}:
             assert response.status_code == 404, response.text
         else:
             assert response.status_code in {200, 201}
@@ -313,19 +319,16 @@ def test_api_validation_and_conflicts(client, tenants):
             f"/users/{a.member_id}/roles",
             json={"role": "system_admin", "scope_kind": "criterion", "scope_id": "1"},
         )
-        short = http.post(
-            "/users", json={"email": "s@x.test", "display_name": "s", "password": "short"}
-        )
+        bad_status = http.patch(f"/users/{a.member_id}", json={"status": "gone"})
+        self_disable = http.patch(f"/users/{a.admin_id}", json={"status": "disabled"})
         member = http.get(f"/users/{a.member_id}").json()
-        dup = http.post(
-            "/users", json={"email": member["email"], "display_name": "d", "password": PASSWORD}
-        )
+        dup = http.post("/users", json={"email": member["email"], "display_name": "d"})
         unknown = http.get(f"/users/{uuid.uuid4()}")
     finally:
         app.dependency_overrides.clear()
     assert bad_scope.status_code == 422
     assert admin_on_criterion.status_code == 422
-    assert short.status_code == 422
+    assert bad_status.status_code == 422 and self_disable.status_code == 422
     assert dup.status_code == 409
     assert unknown.status_code == 404
     assert {"role": "reviewer", "scope_kind": "criterion", "scope_id": "1.1"} in member["roles"]

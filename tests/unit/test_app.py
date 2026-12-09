@@ -12,11 +12,15 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/auth/mfa/enroll",
         "/auth/mfa/verify",
         "/auth/logout",
+        "/auth/session",
+        "/auth/invitation/begin",
+        "/auth/invitation/accept",
         "/users",
         "/users/{user_id}",
         "/users/{user_id}/roles",
         "/users/{user_id}/roles/revoke",
         "/users/{user_id}/mfa/reset",
+        "/users/{user_id}/password",
     }
 
 

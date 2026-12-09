@@ -1,4 +1,5 @@
-"""نقاط API لإدارة المستخدمين (C1، T-006a): ``GET/POST /users`` و ``GET /users/{id}`` والأدوار.
+"""نقاط API لإدارة المستخدمين (C1، T-006a): ``GET/POST /users`` و ``GET/PATCH /users/{id}`` والأدوار
+(T-006a)، وكلمة المرور (T-006c).
 
 - الفاعل (``Subject``) من الجلسة النشطة عبر ``current_subject`` (app/identity/web.py)، و CSRF
   مطلوب لكل طلب يغيّر حالة. لا يُقبل أي معرّف مستأجر من العميل.
@@ -8,14 +9,16 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.identity import users
+from app.identity import auth, users
 from app.identity.passwords import PasswordPolicyError
-from app.identity.web import ConnDep, SubjectDep, current_subject
+from app.identity.web import ConnDep, SubjectDep, client_ip, current_subject, now
 from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind
 from app.shared.tenancy import tenant_scope
 
@@ -64,7 +67,28 @@ class UserOut(BaseModel):
 class UserCreate(BaseModel):
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+$")
     display_name: str = Field(min_length=1, max_length=200)
-    password: str = Field(min_length=1, max_length=1024)
+
+
+class InvitationOut(BaseModel):
+    token: str
+    path: str
+    expires_at: datetime
+
+
+class UserInvited(UserOut):
+    """المستخدم الجديد ودعوته؛ الرمز يُعاد هنا مرة واحدة ولا يُخزن بنصه (Q-17)."""
+
+    invitation: InvitationOut
+
+
+class UserPatch(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=200)
+    status: Literal["active", "disabled"] | None = None
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=1, max_length=1024)
 
 
 class ChangeResult(BaseModel):
@@ -95,20 +119,47 @@ def list_users(subject: SubjectDep, conn: ConnDep) -> list[UserOut]:
         raise _errors(exc) from exc
 
 
-@router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def create_user(body: UserCreate, subject: SubjectDep, conn: ConnDep) -> UserOut:
+@router.post("", response_model=UserInvited, status_code=status.HTTP_201_CREATED)
+def create_user(body: UserCreate, subject: SubjectDep, conn: ConnDep) -> UserInvited:
     try:
         with tenant_scope(conn, subject.tenant_id):
-            user = users.create_user(
-                conn,
-                subject,
-                email=body.email,
-                display_name=body.display_name,
-                password=body.password,
+            user, inv = users.create_user(
+                conn, subject, email=body.email, display_name=body.display_name
+            )
+    except _HANDLED as exc:
+        raise _errors(exc) from exc
+    invitation = InvitationOut(token=inv.token, path=inv.path, expires_at=inv.expires_at)
+    return UserInvited(**UserOut.of(user).model_dump(), invitation=invitation)
+
+
+@router.patch("/{user_id}", response_model=UserOut)
+def update_user(user_id: UUID, body: UserPatch, subject: SubjectDep, conn: ConnDep) -> UserOut:
+    try:
+        with tenant_scope(conn, subject.tenant_id):
+            user = users.update_user(
+                conn, subject, user_id, display_name=body.display_name, status=body.status
             )
     except _HANDLED as exc:
         raise _errors(exc) from exc
     return UserOut.of(user)
+
+
+@router.post("/{user_id}/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    user_id: UUID, body: PasswordChange, request: Request, subject: SubjectDep, conn: ConnDep
+) -> None:
+    """المستخدم لنفسه فقط (Q-17)، بكلمة مروره الحالية. يبطل كل جلساته ومنها الحالية."""
+    if user_id != subject.user_id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "غير مصرح")
+    try:
+        auth.change_password(
+            conn, subject, body.current_password, body.new_password,
+            ip=client_ip(request), now=now(),
+        )  # fmt: skip
+    except auth.AuthFailed as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, auth.GENERIC_FAILURE) from exc
+    except PasswordPolicyError as exc:
+        raise _errors(exc) from exc
 
 
 @router.get("/{user_id}", response_model=UserOut)
