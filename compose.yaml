@@ -23,7 +23,10 @@ x-healthcheck-timing: &healthcheck-timing
 services:
   postgres:
     <<: *hardening
-    image: postgres:16.16-trixie@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    build:
+      context: .
+      dockerfile: docker/postgres.Dockerfile
+    image: mansati/postgres:dev
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?}
       POSTGRES_USER: ${POSTGRES_USER:?}
@@ -33,7 +36,6 @@ services:
       POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
     networks: [backend]
     healthcheck:
       <<: *healthcheck-timing
@@ -94,14 +96,14 @@ services:
 
   web:
     <<: *hardening
-    image: nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    image: mansati/web:dev
     environment:
       WEB_PORT: ${WEB_PORT:?}
       API_PORT: ${API_PORT:?}
       NGINX_ENVSUBST_FILTER: ^(WEB_PORT|API_PORT)$$
-    volumes:
-      - ./web/public:/usr/share/nginx/html:ro
-      - ./docker/web/default.conf.template:/etc/nginx/templates/default.conf.template:ro
     cap_drop: [ALL]
     ports:
       - "127.0.0.1:${WEB_HOST_PORT:?}:${WEB_PORT:?}"

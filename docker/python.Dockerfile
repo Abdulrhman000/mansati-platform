@@ -1,5 +1,6 @@
 # صورة api و worker. الصورة الأساسية مثبتة بالإصدار والبصمة (digest).
-FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+# alpine3.25: صفر ثغرات حرجة أو عالية في فحص Trivy (A9)، بخلاف slim-trixie (54 عالية، 47 بلا إصلاح).
+FROM python:3.12.16-alpine3.25@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -8,14 +9,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
-# مصدر واحد للإصدارات المثبتة: pyproject.toml (القسم dependencies).
-COPY pyproject.toml ./
-RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" > /tmp/requirements.txt \
- && pip install -r /tmp/requirements.txt \
- && rm /tmp/requirements.txt
+# التثبيت من القفل بالبصمات فقط (Q-04): كل تبعية مباشرة ومتعدية بإصدار وبصمة، ولا حل تبعيات هنا.
+COPY requirements.lock ./
+RUN pip install --require-hashes --no-deps -r requirements.lock
 
 COPY app ./app
 COPY config ./config
 
-RUN useradd --system --no-create-home --uid 10001 mansati
+RUN adduser -S -D -H -u 10001 mansati
 USER 10001

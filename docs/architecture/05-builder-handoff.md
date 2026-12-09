@@ -112,7 +112,8 @@
 | المهمة | الحالة | PR |
 |---|---|---|
 | T-001 | مدموج في `main` (`c0f4c02`) | `phase-0/repo-skeleton` |
-| T-002 | بانتظار المراجعة (فرع `phase-0/compose-stack`) | يفتحه المالك |
+| T-002 | مدموج في `main` (`ea1a6ed`) | `phase-0/compose-stack` |
+| T-003 | بانتظار المراجعة (فرع `phase-0/ci-pipeline`)؛ الـ workflow في `ci/ci.proposed.yml` ينسخه المالك | يفتحه المالك |
 
 ## 4. الافتراضات
 | # | الافتراض | يُحسم من |
