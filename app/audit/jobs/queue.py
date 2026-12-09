@@ -10,6 +10,10 @@
   وتتراجع آثاره؛ بعد انتهاء الإيجار يحجزها عامل آخر وينفذها من جديد.
 - **رمز الحجز (fencing):** كل حجز يولّد ``claim_token``؛ الإتمام والفشل يشترطانه، فعامل فقد حجزه
   لا يكتب فوق حجز أحدث.
+
+**الحمولة مشفرة (DS-10.R031، T-024):** تُخزن في ``payload_enc`` بمفتاح بيانات المستأجر، والبيانات
+المرتبطة المستأجر و ``audit.jobs.payload`` ومعرّف المهمة (app/shared/keyring.py). مفتاح idempotency
+يبقى صريحاً لأنه قيد فريد، فلا يحمل بيانات حساسة: معرّف حدث أو موعد، لا محتوى.
 """
 
 from __future__ import annotations
@@ -21,11 +25,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from app.audit.jobs.registry import JobContext, JobError, Registry
 from app.audit.jobs.settings import JobSettings
+from app.shared.keyring import JOB_PAYLOAD_COLUMN, decrypt_json, encrypt_json
 from app.shared.tenancy import Connection, tenant_scope
 
 Clock = Callable[[], datetime]
@@ -58,20 +62,24 @@ def enqueue(
     idempotency_key: str | None = None,
     schedule_id: UUID | None = None,
 ) -> Enqueued:
-    """يُدرج مهمة للمستأجر بعد التحقق من حمولتها. داخل معاملة المستدعي إن وُجدت (Outbox)."""
+    """يُدرج مهمة للمستأجر بعد التحقق من حمولتها. داخل معاملة المستدعي إن وُجدت (Outbox).
+
+    ``idempotency_key`` يُخزن صريحاً: معرّف حدث أو موعد، لا بيانات حساسة.
+    """
     data = registry.payload_json(job_type, payload)
     max_attempts = registry.get(job_type).max_attempts or settings.max_attempts
+    job_id = uuid4()
     with tenant_scope(conn, tenant_id):
         row = conn.execute(
-            "INSERT INTO audit.jobs (tenant_id, id, job_type, payload, idempotency_key,"
+            "INSERT INTO audit.jobs (tenant_id, id, job_type, payload_enc, idempotency_key,"
             " max_attempts, run_at, schedule_id, created_at)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING id",
             (
                 tenant_id,
-                uuid4(),
+                job_id,
                 job_type,
-                Jsonb(data),
+                encrypt_json(conn, tenant_id, JOB_PAYLOAD_COLUMN, job_id, data),
                 idempotency_key,
                 max_attempts,
                 run_at or now,
@@ -143,7 +151,7 @@ class JobRunner:
                     (str(self.settings.lease_seconds * 1000),),
                 )
                 row = conn.execute(
-                    "SELECT job_type, payload, attempts FROM audit.jobs"
+                    "SELECT job_type, payload_enc, attempts FROM audit.jobs"
                     " WHERE tenant_id = %s AND id = %s AND claim_token = %s AND status = 'running'"
                     " FOR UPDATE",
                     (claim.tenant_id, claim.job_id, claim.token),
@@ -151,7 +159,8 @@ class JobRunner:
                 if row is None:
                     return RunResult(claim, "lease_lost")
                 job_type = self.registry.get(row[0])
-                payload = job_type.validate(row[1])
+                data = decrypt_json(conn, claim.tenant_id, JOB_PAYLOAD_COLUMN, claim.job_id, row[1])
+                payload = job_type.validate(data)
                 context = JobContext(
                     conn, claim.tenant_id, claim.job_id, row[0], row[2], self.clock()
                 )

@@ -22,13 +22,14 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from app.audit.jobs.cron import CronExpression
 from app.audit.jobs.queue import enqueue
 from app.audit.jobs.registry import JobError, Registry
 from app.audit.jobs.settings import JobSettings
+from app.shared.crypto import CryptoError
+from app.shared.keyring import SCHEDULE_PAYLOAD_COLUMN, decrypt_json, encrypt_json
 from app.shared.tenancy import Connection, tenant_scope
 
 Catchup = Literal["latest", "all"]
@@ -107,11 +108,12 @@ def create_schedule(
     first = next_slot(cron, interval_seconds, now, now)
     with tenant_scope(conn, tenant_id):
         conn.execute(
-            "INSERT INTO audit.job_schedules (tenant_id, id, name, job_type, payload, cron,"
+            "INSERT INTO audit.job_schedules (tenant_id, id, name, job_type, payload_enc, cron,"
             " interval_seconds, anchor_at, catchup, next_run_at, created_at, updated_at)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (tenant_id, schedule_id, name, job_type, Jsonb(data), cron, interval_seconds, now,
-             catchup, first, now, now),
+            (tenant_id, schedule_id, name, job_type,
+             encrypt_json(conn, tenant_id, SCHEDULE_PAYLOAD_COLUMN, schedule_id, data), cron,
+             interval_seconds, now, catchup, first, now, now),
         )  # fmt: skip
     return schedule_id
 
@@ -154,20 +156,21 @@ def _fire(
 ) -> int:
     with tenant_scope(conn, tenant_id):
         row = conn.execute(
-            "SELECT job_type, payload, cron, interval_seconds, anchor_at, catchup, next_run_at"
+            "SELECT job_type, payload_enc, cron, interval_seconds, anchor_at, catchup, next_run_at"
             " FROM audit.job_schedules WHERE tenant_id = %s AND id = %s AND enabled"
             " AND next_run_at <= %s FOR UPDATE SKIP LOCKED",
             (tenant_id, schedule_id, now),
         ).fetchone()
         if row is None:
             return 0  # عامل آخر يعالجه الآن، أو عالجه للتو
-        job_type, payload, cron, interval_seconds, anchor_at, catchup, first = row
+        job_type, blob, cron, interval_seconds, anchor_at, catchup, first = row
         keep = 1 if catchup == "latest" else settings.max_catchup_slots
         slots = missed_slots(cron, interval_seconds, anchor_at, first, now, keep)
         created = 0
         try:
+            payload = decrypt_json(conn, tenant_id, SCHEDULE_PAYLOAD_COLUMN, schedule_id, blob)
             registry.payload_json(job_type, payload)
-        except JobError as exc:  # نوع غير مسجل في هذا العامل أو حمولة لم تعد صالحة
+        except (JobError, CryptoError) as exc:  # نوع غير مسجل، أو حمولة لم تعد صالحة أو لا تُفك
             log.warning("جدول %s لم يُدرج موعده: %s", schedule_id, type(exc).__name__)
         else:
             for slot in slots:
