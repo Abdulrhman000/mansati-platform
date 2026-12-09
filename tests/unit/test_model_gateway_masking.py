@@ -6,14 +6,18 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from dataclasses import replace
 
 import pytest
 
+from app.audit.api import Actor
 from app.model_gateway.api import CallContext, GatewayError, GuardrailRefused
 from app.model_gateway.breaker import BreakerState
 from app.model_gateway.guardrails import GuardrailSettings
+from app.model_gateway.interface import SYSTEM_ACTOR
+from app.model_gateway.invocations import OUTPUT_GUARDRAIL_CODES, audit_action
 from app.model_gateway.transport import AdapterError
-from tests.unit.test_model_gateway import TENANT, Harness, Scripted, routing
+from tests.unit.test_model_gateway import OTHER_TENANT, TENANT, Harness, Scripted, routing
 from tests.unit.test_model_gateway_adapters import ok_body
 from tests.unit.test_model_gateway_pii import SA_IBAN, SA_ID, UAE_ID
 
@@ -182,3 +186,26 @@ def test_input_guardrail_refuses_before_license_and_calls(limits, messages, code
     assert h.license.calls == []
     assert h.calls("pub") == h.calls("local") == 0
     assert h.log.records == []
+    assert h.log.refusals == [(TENANT, SYSTEM_ACTOR, code, h.clock.now)]  # حدث واحد (Q-93)
+
+
+def test_input_refusal_is_audited_for_the_context_tenant_and_actor():
+    h = Harness()
+    h.gateway._guardrails = GuardrailSettings(1, 10, 100)
+    actor = Actor(type="user", id="u-1")
+    with pytest.raises(GuardrailRefused):
+        run(h, tenant_id=OTHER_TENANT, actor=actor)
+    refusals = [(t, a, c) for t, a, c, _ in h.log.refusals]
+    assert refusals == [(OTHER_TENANT, actor, "input_too_large")]
+
+
+def test_output_refusal_codes_map_to_the_guardrail_audit_action():
+    assert OUTPUT_GUARDRAIL_CODES == {"output_too_large", "output_pii_leak"}
+    h = Harness(routing(fallback_chain=[{"adapter": "local", "model": "m1"}]))
+    h.gateway._guardrails = GuardrailSettings(10_000, 10, 5)
+    with pytest.raises(GuardrailRefused):
+        run(h)
+    (record,) = h.log.records
+    assert audit_action(record) == ("model.guardrail_refused", "denied")
+    assert h.log.refusals == []  # رفض المخرجات حدثه حدث صفه، لا حدث ثانٍ
+    assert audit_action(replace(record, error_code="http_500")) == ("model.invoked", "failure")

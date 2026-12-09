@@ -12,6 +12,10 @@
   ``blocked_by_classification`` ← ``model.blocked_by_classification``؛ ``blocked_by_cap`` ←
   ``model.token_cap_reached``؛ ``blocked_by_g2`` ← ``model.blocked_by_g2`` (Q-82).
   التفاصيل بلا موجّه ولا رد ولا مفتاح.
+- **رفض الحواجز (audit-event 1.7.0، Q-93):** حدث ``model.guardrail_refused`` واحد بالرمز وحده، بلا
+  محتوى. رفض المخرجات استدعاء وقع فعلاً: صفه ``error`` برمز المخالفة، وحدثه الوحيد
+  ``model.guardrail_refused`` بدل ``model.invoked``. رفض المدخلات قبل أي استدعاء: لا صف، و
+  ``refused()`` يكتب الحدث وحده لمستأجر سياق الاستدعاء (``CallContext``) وفاعله.
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Literal, Protocol
+from typing import Literal, Protocol, get_args
 from uuid import UUID
 
 from app.audit.api import Actor, append
@@ -37,7 +41,8 @@ Status = Literal[
 ]
 Classification = Literal["public", "internal", "confidential", "secret"]
 
-AUDIT_ACTION: Mapping[str, tuple[str, Literal["success", "denied", "failure"]]] = {
+AuditOutcome = Literal["success", "denied", "failure"]
+AUDIT_ACTION: Mapping[str, tuple[str, AuditOutcome]] = {
     "success": ("model.invoked", "success"),
     "error": ("model.invoked", "failure"),
     "timeout": ("model.invoked", "failure"),
@@ -45,6 +50,16 @@ AUDIT_ACTION: Mapping[str, tuple[str, Literal["success", "denied", "failure"]]] 
     "blocked_by_cap": ("model.token_cap_reached", "denied"),
     "blocked_by_g2": ("model.blocked_by_g2", "denied"),
 }
+GUARDRAIL_REFUSED: tuple[str, AuditOutcome] = ("model.guardrail_refused", "denied")
+# رموز حاجز المخرجات (``guardrails.output_violation``): صف ``error`` بها حدثه رفض حاجز.
+OutputViolation = Literal["output_too_large", "output_pii_leak"]
+OUTPUT_GUARDRAIL_CODES = frozenset(get_args(OutputViolation))
+
+
+def audit_action(invocation: Invocation) -> tuple[str, AuditOutcome]:
+    if invocation.status == "error" and invocation.error_code in OUTPUT_GUARDRAIL_CODES:
+        return GUARDRAIL_REFUSED
+    return AUDIT_ACTION[invocation.status]
 
 
 def format_timestamp(moment: datetime) -> str:
@@ -135,6 +150,8 @@ class InvocationLog(Protocol):
 
     def used(self, tenant_id: UUID, scope: CapScope, scope_id: str, since: datetime) -> int: ...
 
+    def refused(self, tenant_id: UUID, actor: Actor, code: str, now: datetime) -> None: ...
+
 
 _INSERT = """
 INSERT INTO model_gateway.invocations
@@ -164,7 +181,7 @@ class PgInvocationLog:
 
     def record(self, invocation: Invocation, actor: Actor) -> None:
         validate("model-invocation", invocation.to_contract())
-        action, outcome = AUDIT_ACTION[invocation.status]
+        action, outcome = audit_action(invocation)
         i = invocation
         with self._db.connect() as conn, tenant_scope(conn, i.tenant_id):
             conn.execute(
@@ -188,6 +205,21 @@ class PgInvocationLog:
                 outcome=outcome,
                 details=i.audit_details(),
                 now=i.finished_at or i.started_at,
+            )
+
+    def refused(self, tenant_id: UUID, actor: Actor, code: str, now: datetime) -> None:
+        """رفض حاجز المدخلات: حدث تدقيق واحد بالرمز، بلا صف استدعاء ولا محتوى."""
+        action, outcome = GUARDRAIL_REFUSED
+        with self._db.connect() as conn, tenant_scope(conn, tenant_id):
+            append(
+                conn,
+                tenant_id=tenant_id,
+                actor=actor,
+                action=action,
+                resource_type="model_gateway",
+                outcome=outcome,
+                details={"code": code, "stage": "input"},
+                now=now,
             )
 
     def used(self, tenant_id: UUID, scope: CapScope, scope_id: str, since: datetime) -> int:

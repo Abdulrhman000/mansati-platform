@@ -8,9 +8,10 @@ from datetime import timedelta
 
 import pytest
 
-from app.audit.api import check_chain
+from app.audit.api import Actor, check_chain
 from app.model_gateway.api import CallContext, GuardrailRefused, RoutingBlocked, TokenCapReached
 from app.model_gateway.caps import ConfigCapSource
+from app.model_gateway.guardrails import GuardrailSettings
 from app.model_gateway.invocations import PgInvocationLog
 from app.model_gateway.transport import AdapterError
 from tests.integration.test_model_invocations_pg import ensure_tenant
@@ -150,4 +151,41 @@ def test_masking_mapping_and_pii_never_reach_the_database(database, harness):
         ("error", "output_pii_leak"),
         ("success", None),
     ]
-    assert audit_actions(database, tenant) == ["model.invoked", "model.invoked"]
+    assert audit_actions(database, tenant) == ["model.guardrail_refused", "model.invoked"]
+
+
+def guardrail_events(database, tenant):
+    with database.app_scope(tenant) as conn:
+        return conn.execute(
+            "SELECT actor, resource, outcome, details FROM audit.events"
+            " WHERE action = 'model.guardrail_refused' ORDER BY seq"
+        ).fetchall()
+
+
+def test_input_refusal_writes_one_guardrail_event_without_content(database, harness):
+    """Q-93: قبل أي استدعاء، حدث واحد بالرمز لمستأجر السياق وفاعله، بلا صف استدعاء."""
+    tenant = uuid.uuid4()
+    ensure_tenant(database, tenant)
+    h = harness()
+    h.gateway._guardrails = GuardrailSettings(5, 10, 100)
+    with pytest.raises(GuardrailRefused):
+        run(h, tenant_id=tenant, actor=Actor(type="user", id="u-7"))
+    assert rows(database, tenant) == []
+    ((actor, resource, outcome, details),) = guardrail_events(database, tenant)
+    assert actor == {"type": "user", "id": "u-7"}
+    assert (resource, outcome) == ({"type": "model_gateway", "id": None}, "denied")
+    assert details == {"code": "input_too_large", "stage": "input"}
+    assert check_chain(database.app_conn(), tenant).intact
+
+
+def test_output_refusal_writes_one_guardrail_event(database, harness):
+    tenant = uuid.uuid4()
+    ensure_tenant(database, tenant)
+    h = harness(pub=Scripted(ok_body(f"تسرب {SA_IBAN}")))
+    with pytest.raises(GuardrailRefused):
+        run(h, tenant_id=tenant)
+    ((_, resource, outcome, details),) = guardrail_events(database, tenant)
+    assert (resource["type"], outcome) == ("model_invocation", "denied")
+    assert (details["status"], details["error_code"]) == ("error", "output_pii_leak")
+    assert audit_actions(database, tenant) == ["model.guardrail_refused"]
+    assert SA_IBAN not in str(details)

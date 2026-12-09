@@ -2,7 +2,9 @@
 
 ``generate(task_type, messages, max_tokens, data_classification, register, *, ctx)``:
 
-0. **حاجز المدخلات (DS-11.R002):** عدد الرسائل ومجموع أحرفها ضمن الحدود، وإلا ``GuardrailRefused``.
+0. **حاجز المدخلات (DS-11.R002):** عدد الرسائل ومجموع أحرفها ضمن الحدود، وإلا ``GuardrailRefused``
+   بعد حدث ``model.guardrail_refused`` واحد (Q-93) لمستأجر ``ctx`` وفاعله: السياق إلزامي في كل
+   استدعاء، فالمستأجر معروف قبل أي محول.
 1. **الرخصة (C11، Q-57):** ``TASK_START`` لمستأجر السياق؛ ``expired`` و ``clock_rollback`` و
    ``invalid`` ← ``LicenseDenied`` قبل أي شيء (القراءة والتصدير لا تمر بالبوابة أصلاً).
 2. **قواعد كل مدخل في ``fallback_chain`` (قبل أي اتصال):**
@@ -196,7 +198,11 @@ class ModelGateway:
         ctx: CallContext,
     ) -> _Call:
         validate_request(messages, max_tokens, classification)
-        check_input(messages, self._guardrails)
+        try:
+            check_input(messages, self._guardrails)
+        except GuardrailRefused as exc:
+            self._log.refused(ctx.tenant_id, ctx.actor, exc.code, self._clock())
+            raise
         try:
             route = self.routing.route(task_type)
         except RoutingConfigError:
