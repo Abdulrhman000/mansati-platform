@@ -1,0 +1,10 @@
+{
+  "id": "00000000-0000-4000-8000-000000000060",
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "framework_version_id": "00000000-0000-4000-8000-000000000021",
+  "engine_version": "1.0.0",
+  "computed_at": "2026-12-09T08:00:00Z",
+  "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "output_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "criteria": []
+}

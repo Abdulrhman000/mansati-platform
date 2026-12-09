@@ -6,7 +6,8 @@
 .coverage
 **/__pycache__
 consultant-workspace
-docs
+docs/**
+!docs/architecture/03-data-contracts/*.schema.json
 tests
 scripts
 .env

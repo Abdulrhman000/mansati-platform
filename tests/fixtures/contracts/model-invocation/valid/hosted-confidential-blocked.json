@@ -1,0 +1,10 @@
+{
+  "id": "00000000-0000-4000-8000-000000000090",
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "task_type": "draft_subcriterion",
+  "adapter": "hosted",
+  "model": "local-ar-model",
+  "data_classification": "confidential",
+  "status": "blocked_by_classification",
+  "started_at": "2026-12-09T08:00:00Z"
+}

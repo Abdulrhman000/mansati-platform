@@ -148,3 +148,14 @@ def test_healthcheck_ports_come_from_variables(service):
     """لا منفذ رقمي ثابت في أوامر الفحص؛ كلها من متغيرات موثقة."""
     command = " ".join(str(part) for part in SERVICES[service]["healthcheck"]["test"])
     assert not re.search(r"127\.0\.0\.1:\d", command), command
+
+
+def test_api_image_ships_the_data_contracts():
+    """app/shared/contracts.py يحمّل العقود من ملفات المستودع داخل الصورة (T-004)."""
+    dockerfile = (ROOT / "docker/python.Dockerfile").read_text(encoding="utf-8")
+    assert (
+        "COPY docs/architecture/03-data-contracts ./docs/architecture/03-data-contracts"
+        in dockerfile
+    )
+    ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "!docs/architecture/03-data-contracts/*.schema.json" in ignore

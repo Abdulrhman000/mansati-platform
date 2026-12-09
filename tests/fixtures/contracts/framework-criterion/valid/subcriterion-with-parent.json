@@ -1,0 +1,18 @@
+{
+  "id": "00000000-0000-4000-8000-000000000020",
+  "framework_version_id": "00000000-0000-4000-8000-000000000021",
+  "code": "1.1.1",
+  "title_ar": "القيادة",
+  "kind": "subcriterion",
+  "weight": "10",
+  "evidence_requirements": [
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "description_ar": "خطة استراتيجية معتمدة",
+      "weight": "5",
+      "type": "document"
+    }
+  ],
+  "framework_type": "award",
+  "parent_id": "00000000-0000-4000-8000-000000000020"
+}

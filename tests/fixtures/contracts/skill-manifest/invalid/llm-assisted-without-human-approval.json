@@ -1,0 +1,18 @@
+{
+  "id": "excellence.compute_coverage",
+  "version": "1.0.0",
+  "pack": "excellence",
+  "kind": "llm_assisted",
+  "lens": "platform",
+  "perimeter": "core",
+  "stage": "think",
+  "engine_ref": null,
+  "inputs_schema": "coverage-request.schema.json",
+  "outputs_schema": "coverage-result.schema.json",
+  "allowed_tools": [],
+  "data_scope": "current_subcriterion_approved_evidence",
+  "requires_human_approval": false,
+  "autonomy_max": "L1",
+  "requires_capability": "excellence.coverage",
+  "owner": "owner"
+}

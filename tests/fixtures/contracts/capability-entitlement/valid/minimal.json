@@ -1,0 +1,22 @@
+{
+  "license_id": "00000000-0000-4000-8000-000000000100",
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "tier": "core",
+  "deployment_mode": "shared_cloud",
+  "enabled_packs": [
+    "excellence"
+  ],
+  "capabilities": [
+    {
+      "name": "excellence.drafting",
+      "activation": "on_demand"
+    }
+  ],
+  "quotas": {
+    "max_users": 50,
+    "max_active_agents": 5,
+    "max_monthly_tokens": 1000000
+  },
+  "skill_learning_mode": "isolated_sovereign",
+  "valid_until": "2027-12-31T23:59:59Z"
+}
