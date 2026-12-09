@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 from collections import deque
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -40,11 +40,15 @@ class ScheduleError(ValueError):
 
 
 def next_slot(
-    cron: str | None, interval_seconds: int | None, anchor_at: datetime, after: datetime
+    cron: str | None,
+    interval_seconds: int | None,
+    anchor_at: datetime,
+    after: datetime,
+    zone: tzinfo = UTC,
 ) -> datetime:
-    """أول موعد بعد ``after`` تماماً."""
+    """أول موعد بعد ``after`` تماماً. ``zone`` لـ cron وحده؛ الفاصل ثوانٍ ثابتة لا تتأثر بالمنطقة."""
     if cron is not None:
-        return CronExpression.parse(cron).next_after(after)
+        return CronExpression.parse(cron).next_after(after, zone)
     step = _interval(interval_seconds)
     count = max((after - anchor_at) // step + 1, 0)
     return anchor_at + count * step
@@ -57,13 +61,14 @@ def missed_slots(
     first: datetime,
     now: datetime,
     keep: int,
+    zone: tzinfo = UTC,
 ) -> list[datetime]:
     """أحدث ``keep`` مواعيد في المدى [first, now]، و ``first`` موعد."""
     if first > now:
         return []
     if cron is not None:
         recent: deque[datetime] = deque([first], maxlen=keep)
-        recent.extend(CronExpression.parse(cron).slots(first, now))
+        recent.extend(CronExpression.parse(cron).slots(first, now, zone))
         return list(recent)
     step = _interval(interval_seconds)
     last = anchor_at + ((now - anchor_at) // step) * step

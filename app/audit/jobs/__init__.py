@@ -3,7 +3,7 @@
 ``REGISTRY`` السجل الذي يسجل فيه كل سياق أنواع مهامه، ويستعمله العامل (``app/worker.py``).
 """
 
-from app.audit.jobs.cron import CronError, CronExpression
+from app.audit.jobs.cron import CronError, CronExpression, ZoneError, load_zone
 from app.audit.jobs.queue import Enqueued, JobRunner, RunResult, enqueue, utc_now
 from app.audit.jobs.registry import (
     InvalidPayload,
@@ -40,9 +40,11 @@ __all__ = [
     "RunResult",
     "ScheduleError",
     "UnknownJobType",
+    "ZoneError",
     "create_schedule",
     "enqueue",
     "fire_due",
+    "load_zone",
     "set_schedule_enabled",
     "utc_now",
 ]
