@@ -41,11 +41,16 @@ def _normalized(step):
     return step
 
 
+# إضافات معتمدة على مهام ci.yml الحالي: خدمة PostgreSQL لاختبارات التكامل (T-005).
+ADDED_JOB_KEYS = {"python": {"services", "env"}}
+
+
 def test_existing_jobs_are_kept_with_only_approved_changes():
     for name, job in CURRENT["jobs"].items():
         proposed = PROPOSED["jobs"][name]
-        assert {k: v for k, v in proposed.items() if k != "steps"} == {
-            k: v for k, v in job.items() if k != "steps"
+        skip = {"steps"} | ADDED_JOB_KEYS.get(name, set())
+        assert {k: v for k, v in proposed.items() if k not in skip} == {
+            k: v for k, v in job.items() if k not in skip
         }, name
         assert [_normalized(s) for s in proposed["steps"]] == [
             _normalized(s) for s in job["steps"]
@@ -125,3 +130,18 @@ def test_no_secret_other_than_builtin_github_token():
 def test_every_built_image_has_a_dockerfile():
     for name in PROPOSED["env"]["BUILT_IMAGES"].split():
         assert (ROOT / "docker" / f"{name}.Dockerfile").is_file(), name
+
+
+def test_python_job_runs_integration_tests_on_a_pinned_postgres_16():
+    job = PROPOSED["jobs"]["python"]
+    service = job["services"]["postgres"]
+    image = service["image"]
+    assert re.fullmatch(r"postgres:16\.[\w.-]+@sha256:[0-9a-f]{64}", image)
+    base = (ROOT / "docker/postgres.Dockerfile").read_text(encoding="utf-8")
+    assert f"FROM {image}" in base
+    assert all(str(port).startswith("127.0.0.1:") for port in service["ports"])
+    assert "trust" not in service["env"]["POSTGRES_INITDB_ARGS"]
+    env = job["env"]
+    assert env["MANSATI_TEST_DB_HOST"] == "127.0.0.1"
+    assert env["MANSATI_TEST_DB_ADMIN_PASSWORD"] == service["env"]["POSTGRES_PASSWORD"]
+    assert env["MANSATI_TEST_DB_ADMIN_PASSWORD"].startswith("change-me")

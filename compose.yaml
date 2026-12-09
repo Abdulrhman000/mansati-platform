@@ -20,6 +20,15 @@ x-healthcheck-timing: &healthcheck-timing
   retries: ${HEALTHCHECK_RETRIES:?}
   start_period: ${HEALTHCHECK_START_PERIOD:?}
 
+# اتصال api و worker بدور التطبيق (غير مالك؛ SELECT و INSERT فقط على audit، T-005).
+x-db-app-env: &db-app-env
+  MANSATI_DB_HOST: postgres
+  MANSATI_DB_PORT: ${POSTGRES_PORT:?}
+  MANSATI_DB_NAME: ${POSTGRES_DB:?}
+  MANSATI_DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:?}
+  MANSATI_DB_APP_USER: ${APP_DB_USER:?}
+  MANSATI_DB_APP_PASSWORD: ${APP_DB_PASSWORD:?}
+
 services:
   postgres:
     <<: *hardening
@@ -54,6 +63,24 @@ services:
       # الصورة بلا shell ولا عميل HTTP؛ الفحص بـ opa نفسه: الاستعلام غير معرّف (فشل) إن لم تكن الحالة 200.
       test: ["CMD", "/opa", "eval", "--fail", "r := http.send({\"method\": \"get\", \"url\": \"http://127.0.0.1:${OPA_PORT:?}/health\", \"timeout\": \"${HEALTHCHECK_TIMEOUT:?}\", \"raise_error\": false}); r.status_code == 200"]
 
+  # مهمة لمرة واحدة (T-005): تطبّق migrations/ بدور المالك وتنشئ مستخدم التطبيق، ثم تخرج.
+  # الخدمة الوحيدة التي تحمل بيانات دخول المالك؛ api و worker لا ينطلقان قبل نجاحها.
+  migrate:
+    <<: *hardening
+    restart: "no"
+    image: mansati/python:dev
+    command: ["python", "-m", "app.shared.migrate"]
+    environment:
+      <<: *db-app-env
+      MANSATI_DB_OWNER_USER: ${POSTGRES_USER:?}
+      MANSATI_DB_OWNER_PASSWORD: ${POSTGRES_PASSWORD:?}
+    read_only: true
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     <<: *hardening
     build:
@@ -61,12 +88,14 @@ services:
       dockerfile: docker/python.Dockerfile
     image: mansati/python:dev
     command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "${API_PORT:?}", "--no-server-header"]
+    environment:
+      <<: *db-app-env
     read_only: true
     cap_drop: [ALL]
     networks: [backend]
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       opa:
         condition: service_healthy
     healthcheck:
@@ -78,6 +107,7 @@ services:
     image: mansati/python:dev
     command: ["python", "-m", "app.worker"]
     environment:
+      <<: *db-app-env
       WORKER_HEARTBEAT_PATH: /tmp/worker-heartbeat
       WORKER_HEARTBEAT_INTERVAL_SECONDS: ${WORKER_HEARTBEAT_INTERVAL_SECONDS:?}
       WORKER_HEARTBEAT_MAX_AGE_SECONDS: ${WORKER_HEARTBEAT_MAX_AGE_SECONDS:?}
@@ -88,8 +118,8 @@ services:
     depends_on:
       api:
         condition: service_started
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       <<: *healthcheck-timing
       test: ["CMD", "python", "-m", "app.worker", "--check"]

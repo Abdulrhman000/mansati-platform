@@ -4,7 +4,7 @@
 
     python -m app.shared.db_schemas > docker/postgres/initdb/01-context-schemas.sql
 
-الهجرات المتدرجة (Alembic، DS-10.R012) تأتي مع أول جداول في T-005.
+الجداول والصلاحيات تأتي من الهجرات المرقّمة في migrations/ (app/shared/migrate.py، T-005).
 """
 
 from __future__ import annotations

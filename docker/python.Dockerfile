@@ -17,6 +17,8 @@ COPY app ./app
 COPY config ./config
 # عقود البيانات (T-004): app/shared/contracts.py يحمّلها من هذا المسار، لا من الشبكة.
 COPY docs/architecture/03-data-contracts ./docs/architecture/03-data-contracts
+# هجرات SQL المرقّمة (T-005): تطبّقها خدمة migrate عبر app/shared/migrate.py.
+COPY migrations ./migrations
 
 RUN adduser -S -D -H -u 10001 mansati
 USER 10001
