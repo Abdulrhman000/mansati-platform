@@ -1,8 +1,9 @@
-"""عملية العامل (``worker``): هيكل T-002 فقط.
+"""عملية العامل (``worker``): نبض الحياة (T-002) وطابور المهام والجدولة الدائمة (C13، T-008).
 
-طابور المهام على جدول PostgreSQL والجدولة الدائمة يُبنيان في T-008 (C13).
-هنا: نبض حياة دوري في ملف، و ``--check`` لفحص الصحة في الحاوية.
-كل المدد من متغيرات البيئة الموثقة في ``.env.example`` (P-01)، لا ثوابت في الكود.
+كل دورة: نبض حياة في ملف، ثم خطوة الطابور (``app.audit.jobs.JobWorker``): إدراج مواعيد الجداول
+المستحقة وتنفيذ مهمة واحدة. إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
+``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
+الطابور من ``config/defaults.toml`` (P-01)، لا ثوابت في الكود.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import signal
 import sys
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -53,13 +54,26 @@ class WorkerConfig:
         return cls(Path(path), interval, max_age)
 
 
-def run(config: WorkerConfig, stop: threading.Event) -> int:
-    """يكتب نبضاً كل ``interval_seconds`` حتى يُطلب الإيقاف. يعيد عدد النبضات."""
+def run(
+    config: WorkerConfig,
+    stop: threading.Event,
+    step: Callable[[], object | None] | None = None,
+    poll_seconds: float | None = None,
+) -> int:
+    """يكتب نبضاً ويستدعي ``step`` كل دورة حتى يُطلب الإيقاف. يعيد عدد الدورات.
+
+    ``step`` يعيد قيمة غير ``None`` إن أنجز عملاً، فتبدأ الدورة التالية دون انتظار.
+    """
+    wait = config.interval_seconds
+    if poll_seconds is not None:
+        wait = min(wait, poll_seconds)
     beats = 0
     while not stop.is_set():
         config.heartbeat_path.touch()
         beats += 1
-        stop.wait(config.interval_seconds)
+        if step is not None and step() is not None:
+            continue
+        stop.wait(wait)
     return beats
 
 
@@ -79,7 +93,14 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
-    run(config, stop)
+    from app.audit.jobs import REGISTRY, JobSettings, JobWorker
+    from app.shared.db import DbSettings
+
+    jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, JobSettings.from_defaults())
+    try:
+        run(config, stop, jobs.step, jobs.settings.poll_interval_seconds)
+    finally:
+        jobs.close()
     return 0
 
 
