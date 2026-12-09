@@ -111,7 +111,7 @@
 | K-19 | `reasoning_effort` في واجهة الاستدلال | M06 | V1.0 حقل في الإعداد · V1.2 استخدام فعلي | Model Gateway | — | S8 | [DS-10.R014](deep-specs/DS-10-technical-kernel.md#ds-10r014) |
 | K-20 | GraphRAG وبحث هجين BM25 + متجهات | M06، M29 | V1.2 الهجين · V2.0 GraphRAG | Memory | GraphRAG تكلفة عالية بلا حاجة مثبتة | S5 | [DS-10.R015](deep-specs/DS-10-technical-kernel.md#ds-10r015) |
 | K-21 | دمج الذاكرة وتقادمها | M06 | V2.0 | Memory | يحتاج ذاكرة إجرائية ناضجة | S5 | [DS-10.R015](deep-specs/DS-10-technical-kernel.md#ds-10r015) |
-| K-22 | حواجز ثنائية الاتجاه: حقن مباشر وغير مباشر، وإخفاء PII والأسرار | M06 | V1.0 الدفاع المعماري (لا أدوات، حدود المحتوى، إسناد رقمي) · V1.1 محرك إخفاء PII | Quality، Model Gateway | محرك الإخفاء يلزم قبل أي نموذج مستضاف لبيانات حساسة | S7 | [DS-11.R002](deep-specs/DS-11-cyber-compliance.md#ds-11r002)، [DS-11.R012](deep-specs/DS-11-cyber-compliance.md#ds-11r012) |
+| K-22 | حواجز ثنائية الاتجاه: حقن مباشر وغير مباشر، وإخفاء PII والأسرار | M06 | V1.0 الدفاع المعماري (لا أدوات، حدود المحتوى، إسناد رقمي) + محرك إخفاء PII قواعدي (T-025، Q-84) · V1.1 توسيع الأنماط وإخفاء الأسرار مع الأدوات الخارجية | Quality، Model Gateway | محرك الإخفاء يلزم قبل أي نموذج مستضاف لبيانات حساسة | S7 | [DS-11.R002](deep-specs/DS-11-cyber-compliance.md#ds-11r002)، [DS-11.R012](deep-specs/DS-11-cyber-compliance.md#ds-11r012) |
 | K-23 | عزل نواة النظام gVisor/Firecracker/Wasm | M06 | V2.0 | Tool Runtime | لا كود مخصص في V1.0 | S11 | [DS-11.R002](deep-specs/DS-11-cyber-compliance.md#ds-11r002) |
 | K-24 | هوية تشفيرية للوكيل (SPIFFE، رموز قصيرة لكل خطوة) | M06 | V2.0 | Identity | تلزم مع A2A والخدمات المتعددة | S9 (`agent_id` في كل حدث) | [DS-11.R002](deep-specs/DS-11-cyber-compliance.md#ds-11r002) |
 | K-25 | OpenTelemetry GenAI وشجرة تتبع مرئية للعميل | M06 | V1.1 OTel · V1.3 الشجرة المرئية | Observability | — | S5 | [DS-10.R016](deep-specs/DS-10-technical-kernel.md#ds-10r016) |
@@ -314,7 +314,7 @@
 | C-20 | حزمة الأمن والامتثال السيادية للمبيعات (ضوابط + مخطط تدفق + تقرير ثغرات) | M47، M48 | **V1.0** _(D01؛ كان: V1.1)_ | Compliance Annex | — | — | [DS-11.R015](deep-specs/DS-11-cyber-compliance.md#ds-11r015) |
 | C-21 | مصفوفات OWASP Agentic Top 10 و MITRE ATLAS | M33 | V1.0 ضمن نموذج التهديد (G6) · V1.2 كاملة | Security | — | — | [DS-11.R007](deep-specs/DS-11-cyber-compliance.md#ds-11r007)، [DS-11.R012](deep-specs/DS-11-cyber-compliance.md#ds-11r012) |
 | C-22 | سجل الموافقات، حق المحو، المحو التشفيري | M07 | V1.0 الاحتفاظ والحذف (ADR-005) · V1.3 المحو التشفيري | Audit + Retention | — | S7 | [DS-11.R005](deep-specs/DS-11-cyber-compliance.md#ds-11r005)، [DS-12.R004](deep-specs/DS-12-commercial-marketplace.md#ds-12r004) |
-| C-23 | إخفاء البيانات الشخصية (الهوية، الإقامة، IBAN، الجوال) قبل أي نموذج خارجي | M07 | V1.0 منع كامل بالتصنيف · V1.1 محرك الإخفاء | Model Gateway | — | S7، S8 | [DS-11.R003](deep-specs/DS-11-cyber-compliance.md#ds-11r003) |
+| C-23 | إخفاء البيانات الشخصية (الهوية، الإقامة، IBAN، الجوال) قبل أي نموذج خارجي | M07 | V1.0 منع كامل بالتصنيف + محرك إخفاء قواعدي قبل `hosted_public` (T-025، Q-84) · V1.1 توسيع الأنماط | Model Gateway | — | S7، S8 | [DS-11.R003](deep-specs/DS-11-cyber-compliance.md#ds-11r003) |
 | C-24 | تصاريح الربط متعددة الولايات (AWS Well-Architected، ATO) | M61 | **V1.0 مصفوفة المطابقة (التصريح قرار الجهة)** _(D01؛ كان: V1.3)_ | Compliance Annex | — | — | [DS-11.R018](deep-specs/DS-11-cyber-compliance.md#ds-11r018) |
 
 ### 5.11 التجاري والترخيص والتوزيع
