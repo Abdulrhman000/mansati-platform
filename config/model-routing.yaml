@@ -1,0 +1,38 @@
+# توجيه بوابة النماذج (C9، T-009؛ DS-10.R002، DS-10.R009، DS-10.R014، DS-05.R007).
+# يتحقق منه app/model_gateway/routing.py عند التحميل، والفشل مغلق: أي مفتاح غير معروف يوقف البوابة.
+#
+# - لا أسرار هنا: api_key_env (متغير بيئة MANSATI_MODEL_*) أو api_key_file (سر Compose) فقط.
+# - g2_certified = true لا يُكتب إلا بعد اعتماد النموذج في تقييم G2 (أداة T-010، مراجعة بشرية).
+#   حتى ذلك تُمنع الصياغة العربية عن كل نموذج (P-09)، والبوابة تعيد "الصياغة معلقة".
+# - confidential فما فوق لا يُوجَّه إلا إلى local أو sovereign_private، و sovereign_private لا يُستعمل
+#   إلا لمستأجر في approved_tenants (اعتماد صريح باتفاقية معالجة بيانات، CLAUDE.md §3.7).
+# - التكلفة لكل 1000 توكن بعملة currency؛ النموذج المحلي بلا تكلفة استدعاء.
+
+version: 1
+currency: USD
+
+adapters:
+  # النموذج المحلي داخل شبكة الجهة (vLLM أو Ollama أو TGI بصيغة OpenAI) بلا اتصال صادر (A7).
+  # HTTP مسموح لهذا المحول وحده لأنه عنوان داخلي معزول؛ استعمل HTTPS إن توفر.
+  local:
+    class: local
+    endpoint: http://model-local:8000/v1
+    allow_insecure_http: true
+    models:
+      local-instruct:
+        g2_certified: false
+        supports_reasoning_effort: false
+        input_cost_per_1k: 0
+        output_cost_per_1k: 0
+
+  # فئة mock (حتمية بلا شبكة) للاختبار والتطوير فقط، ومرفوضة في الإنتاج؛ لذلك ليست في هذا الملف.
+
+task_types:
+  draft_subcriterion:
+    # A3: صياغة المعيار الفرعي ≤ 10 دقائق؛ مهلة الاستدعاء الواحد أقل منها بهامش للسلسلة.
+    timeout_seconds: 120
+    reasoning_effort: medium
+    arabic_drafting: true
+    fallback_chain:
+      - adapter: local
+        model: local-instruct
