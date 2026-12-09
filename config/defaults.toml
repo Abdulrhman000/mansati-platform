@@ -43,3 +43,48 @@ value = 8
 unit = "hours"
 status = "تقدير"
 source = "docs/acceptance-criteria/mvp-acceptance.md A10"
+
+# --- الهوية: تجزئة كلمات المرور بـ Argon2id (C1، T-006a) ---
+# الإعداد الأدنى الموصى به في OWASP لـ Argon2id: m = 19 MiB، t = 2، p = 1.
+
+[identity.argon2.memory_cost]
+value = 19456
+unit = "KiB"
+status = "تقدير"
+source = "OWASP Password Storage Cheat Sheet §Argon2id (m=19 MiB, t=2, p=1)"
+
+[identity.argon2.time_cost]
+value = 2
+unit = "iterations"
+status = "تقدير"
+source = "OWASP Password Storage Cheat Sheet §Argon2id (m=19 MiB, t=2, p=1)"
+
+[identity.argon2.parallelism]
+value = 1
+unit = "lanes"
+status = "تقدير"
+source = "OWASP Password Storage Cheat Sheet §Argon2id (m=19 MiB, t=2, p=1)"
+
+[identity.argon2.salt_len]
+value = 16
+unit = "bytes"
+status = "تقدير"
+source = "RFC 9106 §3.1 (ملح 128 بت موصى به)"
+
+[identity.argon2.hash_len]
+value = 32
+unit = "bytes"
+status = "تقدير"
+source = "RFC 9106 §4 (وسم 256 بت للتجزئة)"
+
+[identity.password.min_length]
+value = 8
+unit = "characters"
+status = "تقدير"
+source = "NIST SP 800-63B §3.1.1.2 و OWASP Authentication Cheat Sheet (حد أدنى 8)"
+
+[identity.password.max_length]
+value = 128
+unit = "characters"
+status = "تقدير"
+source = "OWASP Authentication Cheat Sheet (حد أعلى لا يقل عن 64؛ 128 هامش لمنع الإجهاد)"

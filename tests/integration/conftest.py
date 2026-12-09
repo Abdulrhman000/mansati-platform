@@ -15,8 +15,10 @@ from __future__ import annotations
 import os
 import secrets
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 import psycopg
 import pytest
@@ -24,6 +26,7 @@ from psycopg import sql
 
 from app.shared import migrate
 from app.shared.db import DbSettings
+from app.shared.tenancy import tenant_scope
 
 TEST_TIMEOUT_SECONDS = int(os.environ.get("MANSATI_TEST_DB_CONNECT_TIMEOUT_SECONDS", "5"))
 
@@ -38,6 +41,12 @@ class PgDatabase:
 
     def owner_conn(self) -> psycopg.Connection[tuple[Any, ...]]:
         return self.owner.connect()
+
+    @contextmanager
+    def app_scope(self, tenant_id: UUID) -> Iterator[psycopg.Connection[tuple[Any, ...]]]:
+        """اتصال بدور التطبيق في معاملة مستأجر واحد (RLS، migrations/0002)."""
+        with self.app_conn() as conn, tenant_scope(conn, tenant_id):
+            yield conn
 
 
 def _admin_settings() -> DbSettings:

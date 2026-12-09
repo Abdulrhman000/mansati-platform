@@ -13,6 +13,7 @@ dependencies = [
     "rfc3339-validator==0.1.4",
     "psycopg==3.3.9",
     "psycopg-binary==3.3.9",
+    "argon2-cffi==25.1.0",
 ]
 
 [project.optional-dependencies]
@@ -20,6 +21,7 @@ dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "PyYAML==6.0.3",
+    "httpx==0.28.1",
     "ruff==0.17.6",
     "mypy==2.4.1",
     "pip-audit==2.10.1",
