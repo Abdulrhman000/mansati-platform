@@ -4,7 +4,7 @@ version = "0.0.0"
 description = "MANSATI: نظام تشغيل للقوى العاملة الرقمية المؤسسية بخمس ركائز"
 requires-python = "==3.12.*"
 # الإصدارات المباشرة هنا؛ القفل الكامل بالبصمات في requirements.lock و requirements-dev.lock (T-003).
-# بعد أي تعديل: python scripts/ci/lock.py (انظر ci/README.md). مراجعة المكتبات في T-012.
+# بعد أي تعديل: python scripts/ci/lockfile.py compile (انظر ci/README.md). مراجعة المكتبات في T-012.
 dependencies = [
     "fastapi==0.165.0",
     "pydantic==2.14.4",

@@ -1,5 +1,6 @@
 """T-003: الـ workflow المقترح يحتفظ بخطوات ci.yml الحالية ويضيف كل فحوص المهمة."""
 
+import re
 from pathlib import Path
 
 import yaml
@@ -21,9 +22,49 @@ def _all_runs(workflow):
     )
 
 
-def test_existing_jobs_are_kept_verbatim():
+# التغيير المقصود الوحيد على أسماء خطوات ci.yml الحالي (مراجعة T-003: حذف الادعاء المطلق).
+RENAMED_STEPS = {
+    "تغطية المواصفات العميقة 100% وربط السجل": (  # claims-check: allow
+        "فحص تغطية المواصفات العميقة وربط السجل (build.py --check)"
+    ),
+}
+PINNED_USES = re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
+
+
+def _normalized(step):
+    """الخطوة دون بصمة الإجراء، وباسمها بعد إعادة التسمية المعتمدة."""
+    step = dict(step)
+    if "uses" in step:
+        step["uses"] = step["uses"].split("@", 1)[0]
+    if "name" in step:
+        step["name"] = RENAMED_STEPS.get(step["name"], step["name"])
+    return step
+
+
+def test_existing_jobs_are_kept_with_only_approved_changes():
     for name, job in CURRENT["jobs"].items():
-        assert PROPOSED["jobs"][name] == job, name
+        proposed = PROPOSED["jobs"][name]
+        assert {k: v for k, v in proposed.items() if k != "steps"} == {
+            k: v for k, v in job.items() if k != "steps"
+        }, name
+        assert [_normalized(s) for s in proposed["steps"]] == [
+            _normalized(s) for s in job["steps"]
+        ], name
+
+
+def test_every_action_is_pinned_to_a_full_commit_sha():
+    uses = [
+        step["uses"] for job in PROPOSED["jobs"].values() for step in job["steps"] if "uses" in step
+    ]
+    assert uses
+    for ref in uses:
+        assert PINNED_USES.match(ref), ref
+
+
+def test_pinned_actions_carry_their_version_tag_as_a_comment():
+    for line in PROPOSED_TEXT.splitlines():
+        if "uses:" in line:
+            assert re.search(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$", line), line
 
 
 def test_triggers_and_default_permissions_are_kept():

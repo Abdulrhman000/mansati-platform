@@ -1,5 +1,6 @@
 # CI المقترح (T-003). المسار .github/ محمي: ينسخه المالك كما هو إلى .github/workflows/ci.yml
-# على فرع owner/*. يحتفظ بخطوات ci.yml الحالية كلها (مهمة deep-specs حرفياً) ويضيف:
+# على فرع owner/*. يحتفظ بخطوات ci.yml الحالية كلها (مهمة deep-specs بخطواتها وأوامرها نفسها،
+# مع تثبيت الإجراءات ببصمة الـ commit وإعادة تسمية خطوة واحدة) ويضيف:
 # lint، والأنواع، والاختبارات بحد التغطية، وقفل التبعيات (Q-04)، و pip-audit، وفحص الصور،
 # و SBOM، وتوقيع الصور، وفحص الادعاءات المطلقة.
 #
@@ -29,13 +30,13 @@ jobs:
     name: deep-specs coverage (build.py --check)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
-      - name: تغطية المواصفات العميقة 100% وربط السجل  # claims-check: allow (نص ci.yml الحالي حرفياً)
+      - name: فحص تغطية المواصفات العميقة وربط السجل (build.py --check)
         run: python docs/architecture/deep-specs/_build/build.py --check
       - name: لا تعديل على النص الحرفي للمصادر خارج فروع المالك
         if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'owner/')
@@ -54,8 +55,8 @@ jobs:
     name: lint, types, tests, lock, claims
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: تثبيت أدوات التطوير من القفل بالبصمات
@@ -79,8 +80,8 @@ jobs:
     name: pip-audit (A9)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: تثبيت الأدوات من القفل
@@ -94,7 +95,7 @@ jobs:
     name: build, scan (A9), SBOM
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: بناء الصور
         run: |
           for name in $BUILT_IMAGES; do
@@ -119,11 +120,11 @@ jobs:
           done
       - name: حفظ الصور لمهمة التوقيع
         run: docker save $(for name in $BUILT_IMAGES; do echo "mansati/$name:ci"; done) -o images.tar
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom
           path: sbom/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: images
@@ -142,10 +143,10 @@ jobs:
     env:
       REGISTRY: ghcr.io/${{ github.repository_owner }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: images
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: sbom
           path: sbom
