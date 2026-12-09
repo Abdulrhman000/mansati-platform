@@ -200,3 +200,23 @@ value = 10
 unit = "seconds"
 status = "تقدير"
 source = "مهلة طلب مزود الهوية؛ تجاوزها فشل مغلق (02 C1 §أنماط الفشل) [تقدير]"
+
+# --- الرخصة (C11، T-007، DS-12.R001، DS-12.R002) ---
+
+[licensing.grace_period_days]
+value = 14
+unit = "days"
+status = "تقدير"
+source = "capability-entitlement.schema.json grace_period_days (default 14، سقف 90)؛ M04.L013 (3 أيام للشهري و 14 للسنوي مثالاً). الرخصة التي تحمل grace_period_days تعلو هذا الافتراضي"
+
+[licensing.clock_rollback_tolerance]
+value = 300
+unit = "seconds"
+status = "تقدير"
+source = "سماحية تراجع الساعة عن last_seen_at قبل اعتباره إرجاعاً (DS-12.R001، M04.L020-L022)؛ تكفي لتصحيحات NTP العادية [تقدير]"
+
+[licensing.cache_ttl]
+value = 5
+unit = "seconds"
+status = "تقدير"
+source = "DS-12.R001 (M04.L019: تخزين نتيجة التحقق مؤقتاً لثوانٍ معدودة)؛ يعلو شرط C11 (التحقق كل ساعة) لأن كل قرار بعد هذه المدة يعيد التحقق [تقدير]"
