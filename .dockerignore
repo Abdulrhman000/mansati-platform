@@ -1,0 +1,14 @@
+.git
+.venv
+.pr
+.claude
+.pytest_cache
+.coverage
+**/__pycache__
+consultant-workspace
+docs
+tests
+web
+docker
+scripts
+.env
