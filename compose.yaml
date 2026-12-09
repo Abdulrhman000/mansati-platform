@@ -1,0 +1,122 @@
+# Docker Compose للتطوير والنشر المحلي الصغير (C0، T-002).
+# التشغيل: انسخ .env.example إلى .env وغيّر القيم الوهمية، ثم: docker compose up -d --build
+#
+# الشبكات:
+# - backend: داخلية (internal) بلا خروج إلى الإنترنت. api و worker و postgres و opa عليها وحدها.
+# - edge: للواجهة فقط. web ينشر منفذه على 127.0.0.1 ويمرر /api/ إلى api داخلياً.
+# لا منفذ منشور لـ postgres أو opa أو api (منع الوصول المباشر لقواعد البيانات، DS-11.R014).
+# كل رقم (منافذ، ومدد) من .env (موثق في .env.example)؛ لا قيم افتراضية مخفية هنا.
+
+name: mansati
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+x-healthcheck-timing: &healthcheck-timing
+  interval: ${HEALTHCHECK_INTERVAL:?}
+  timeout: ${HEALTHCHECK_TIMEOUT:?}
+  retries: ${HEALTHCHECK_RETRIES:?}
+  start_period: ${HEALTHCHECK_START_PERIOD:?}
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:16.16-trixie@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      PGPORT: ${POSTGRES_PORT:?}
+      # لا مصادقة "trust" حتى للاتصال المحلي داخل الحاوية.
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "${POSTGRES_PORT:?}", "-U", "${POSTGRES_USER:?}", "-d", "${POSTGRES_DB:?}"]
+
+  opa:
+    <<: *hardening
+    image: openpolicyagent/opa:1.23.0-static@sha256:5eda3af02ff7b2c5f12bbf893a5bdebfde3adb8d6338e7fcf1f37d90b819e88d
+    # --skip-version-check: لا فحص إصدار مقابل GitHub (لا اتصال صادر). السياسات تأتي في T-018.
+    command: ["run", "--server", "--addr", "0.0.0.0:${OPA_PORT:?}", "--skip-version-check"]
+    read_only: true
+    cap_drop: [ALL]
+    networks: [backend]
+    healthcheck:
+      <<: *healthcheck-timing
+      # الصورة بلا shell ولا عميل HTTP؛ الفحص بـ opa نفسه: الاستعلام غير معرّف (فشل) إن لم تكن الحالة 200.
+      test: ["CMD", "/opa", "eval", "--fail", "r := http.send({\"method\": \"get\", \"url\": \"http://127.0.0.1:${OPA_PORT:?}/health\", \"timeout\": \"${HEALTHCHECK_TIMEOUT:?}\", \"raise_error\": false}); r.status_code == 200"]
+
+  api:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    image: mansati/python:dev
+    command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "${API_PORT:?}", "--no-server-header"]
+    read_only: true
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      opa:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', ${API_PORT:?}), 2).close()"]
+
+  worker:
+    <<: *hardening
+    image: mansati/python:dev
+    command: ["python", "-m", "app.worker"]
+    environment:
+      WORKER_HEARTBEAT_PATH: /tmp/worker-heartbeat
+      WORKER_HEARTBEAT_INTERVAL_SECONDS: ${WORKER_HEARTBEAT_INTERVAL_SECONDS:?}
+      WORKER_HEARTBEAT_MAX_AGE_SECONDS: ${WORKER_HEARTBEAT_MAX_AGE_SECONDS:?}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      api:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "python", "-m", "app.worker", "--check"]
+
+  web:
+    <<: *hardening
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+    environment:
+      WEB_PORT: ${WEB_PORT:?}
+      API_PORT: ${API_PORT:?}
+      NGINX_ENVSUBST_FILTER: ^(WEB_PORT|API_PORT)$$
+    volumes:
+      - ./web/public:/usr/share/nginx/html:ro
+      - ./docker/web/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:?}:${WEB_PORT:?}"
+    networks: [edge, backend]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${WEB_PORT:?}/healthz"]
+
+networks:
+  backend:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata: {}

@@ -1,0 +1,137 @@
+"""T-002: بنية compose.yaml و .env.example، تُفحص بلا Docker."""
+
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+from app.shared.context import discover_contexts
+from app.shared.db_schemas import render_schema_sql
+
+ROOT = Path(__file__).resolve().parents[2]
+COMPOSE = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+SERVICES = COMPOSE["services"]
+ENV_EXAMPLE = (ROOT / ".env.example").read_text(encoding="utf-8")
+
+EXPECTED_SERVICES = {"api", "worker", "web", "postgres", "opa"}
+PINNED_IMAGE = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
+VAR_REF = re.compile(r"\$\{([A-Z0-9_]+)(?::?[?-][^}]*)?\}")
+SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|KEY", re.IGNORECASE)
+
+
+def _env_example() -> dict[str, tuple[str, str]]:
+    """يعيد {المتغير: (القيمة، التعليق السابق)}."""
+    result, comment = {}, ""
+    for line in ENV_EXAMPLE.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            comment = stripped
+        elif "=" in stripped:
+            name, value = stripped.split("=", 1)
+            result[name] = (value, comment)
+            comment = ""
+        elif not stripped:
+            comment = ""
+    return result
+
+
+def test_exactly_the_five_services():
+    assert set(SERVICES) == EXPECTED_SERVICES
+
+
+def test_registry_images_are_pinned_by_version_and_digest():
+    for name, service in SERVICES.items():
+        if "build" in service or name == "worker":
+            continue
+        assert PINNED_IMAGE.match(service["image"]), name
+
+
+def test_dockerfile_base_images_are_pinned():
+    for dockerfile in (ROOT / "docker").glob("*.Dockerfile"):
+        bases = re.findall(r"^FROM\s+(\S+)", dockerfile.read_text(encoding="utf-8"), re.M)
+        assert bases, dockerfile.name
+        for base in bases:
+            assert PINNED_IMAGE.match(base), f"{dockerfile.name}: {base}"
+
+
+def test_worker_reuses_the_built_api_image():
+    assert SERVICES["worker"]["image"] == SERVICES["api"]["image"]
+    assert "build" not in SERVICES["worker"]
+
+
+def test_every_service_has_a_healthcheck():
+    for name, service in SERVICES.items():
+        assert service.get("healthcheck", {}).get("test"), name
+
+
+def test_only_web_is_published_and_only_on_loopback():
+    for name, service in SERVICES.items():
+        if name == "web":
+            assert all(str(p).startswith("127.0.0.1:") for p in service["ports"])
+        else:
+            assert "ports" not in service, name
+
+
+def test_backend_network_has_no_egress():
+    assert COMPOSE["networks"]["backend"]["internal"] is True
+    for name in ("api", "worker", "postgres", "opa"):
+        assert SERVICES[name]["networks"] == ["backend"], name
+
+
+def test_services_are_hardened():
+    for name, service in SERVICES.items():
+        assert "no-new-privileges:true" in service["security_opt"], name
+        if name != "postgres":
+            assert service.get("cap_drop") == ["ALL"], name
+
+
+def test_opa_never_checks_for_updates():
+    assert "--skip-version-check" in SERVICES["opa"]["command"]
+
+
+def test_postgres_does_not_trust_local_connections():
+    args = SERVICES["postgres"]["environment"]["POSTGRES_INITDB_ARGS"]
+    assert "--auth-local=scram-sha-256" in args
+    assert "trust" not in args
+
+
+def test_no_literal_secrets_in_compose():
+    for name, service in SERVICES.items():
+        for key, value in (service.get("environment") or {}).items():
+            if SECRET_NAME.search(key):
+                assert VAR_REF.fullmatch(str(value)), f"{name}.{key}"
+
+
+def test_every_compose_variable_is_documented_in_env_example():
+    text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    used = set(VAR_REF.findall(text))
+    documented = _env_example()
+    assert used <= set(documented), sorted(used - set(documented))
+    for name, (_value, comment) in documented.items():
+        assert comment, f"{name} بلا تعليق يوثقه"
+
+
+def test_env_example_holds_only_placeholder_secrets():
+    for name, (value, _comment) in _env_example().items():
+        if SECRET_NAME.search(name):
+            assert value.startswith("change-me"), name
+
+
+def test_env_file_is_never_committed():
+    ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".env" in ignored
+    assert ".env" in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+
+
+def test_initdb_script_creates_one_schema_per_context():
+    sql = (ROOT / "docker/postgres/initdb/01-context-schemas.sql").read_text(encoding="utf-8")
+    assert sql == render_schema_sql(discover_contexts())
+    assert sql.count("CREATE SCHEMA") == len(discover_contexts())
+
+
+@pytest.mark.parametrize("service", sorted(EXPECTED_SERVICES))
+def test_healthcheck_ports_come_from_variables(service):
+    """لا منفذ رقمي ثابت في أوامر الفحص؛ كلها من متغيرات موثقة."""
+    command = " ".join(str(part) for part in SERVICES[service]["healthcheck"]["test"])
+    assert not re.search(r"127\.0\.0\.1:\d", command), command
