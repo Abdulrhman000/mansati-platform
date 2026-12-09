@@ -1,0 +1,99 @@
+"""T-009e على PostgreSQL حقيقي: البوابة كاملة بسجلها، وعزل المستأجرين، والسقوف من الاستهلاك المخزن،
+والتدرج يحفظ سجل الاستدعاءات الفاشلة (C9، DS-10.R027، DS-11.R003)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+
+import pytest
+
+from app.audit.api import check_chain
+from app.model_gateway.api import CallContext, TokenCapReached
+from app.model_gateway.caps import ConfigCapSource
+from app.model_gateway.invocations import PgInvocationLog
+from app.model_gateway.transport import AdapterError
+from tests.integration.test_model_invocations_pg import ensure_tenant
+from tests.unit.test_model_gateway import MSGS, TENANT, Harness, Scripted
+
+
+@pytest.fixture
+def harness(database):
+    def build(**kwargs) -> Harness:
+        h = Harness(**kwargs)
+        h.log = PgInvocationLog(database.app)
+        h.gateway._log = h.log
+        return h
+
+    ensure_tenant(database, TENANT)
+    return build
+
+
+def rows(database, tenant):
+    with database.app_scope(tenant) as conn:
+        return conn.execute(
+            "SELECT adapter_name, status, error_code, data_classification"
+            " FROM model_gateway.invocations ORDER BY started_at, status"
+        ).fetchall()
+
+
+def test_confidential_routing_is_persisted_and_audited(database, harness):
+    tenant = uuid.uuid4()
+    ensure_tenant(database, tenant)
+    h = harness()
+    result = h.generate("confidential", tenant_id=tenant)
+    assert result.adapter == "local"
+    assert rows(database, tenant) == [
+        ("pub", "blocked_by_classification", "blocked_by_classification", "confidential"),
+        ("local", "success", None, "confidential"),
+    ]
+    with database.app_scope(tenant) as conn:
+        actions = [
+            r[0]
+            for r in conn.execute(
+                "SELECT action FROM audit.events WHERE resource->>'type' = 'model_invocation'"
+                " ORDER BY seq"
+            )
+        ]
+    assert actions == ["model.blocked_by_classification", "model.invoked"]
+    assert check_chain(database.app_conn(), tenant).intact
+
+
+def test_tenants_see_only_their_invocations(database, harness):
+    a, b = uuid.uuid4(), uuid.uuid4()
+    ensure_tenant(database, a)
+    ensure_tenant(database, b)
+    h = harness()
+    h.generate(tenant_id=a)
+    h.generate(tenant_id=a)
+    h.generate(tenant_id=b)
+    assert len(rows(database, a)) == 2
+    assert len(rows(database, b)) == 1
+    with database.app_conn() as conn:  # بلا مستأجر في المعاملة: لا صفوف
+        assert conn.execute("SELECT count(*) FROM model_gateway.invocations").fetchone()[0] == 0
+
+
+def test_caps_use_persisted_usage_per_tenant(database, harness):
+    a, b = uuid.uuid4(), uuid.uuid4()
+    ensure_tenant(database, a)
+    ensure_tenant(database, b)
+    h = harness(caps=ConfigCapSource(timedelta(hours=24), 105, 10_000, 10_000))
+    h.generate(tenant_id=a)  # 10 توكن مستهلكة، و 100 مطلوبة بعدها > 105
+    with pytest.raises(TokenCapReached):
+        h.generate(tenant_id=a)
+    assert h.generate(tenant_id=b).status == "generated"  # سقف مستأجر آخر مستقل
+    assert ("pub", "blocked_by_cap", "tenant", "internal") in rows(database, a)
+
+
+def test_degraded_mode_keeps_failed_invocations(database, harness):
+    tenant = uuid.uuid4()
+    ensure_tenant(database, tenant)
+    h = harness(pub=Scripted(AdapterError("unavailable")), local=Scripted(AdapterError("http_500")))
+    result = h.gateway.generate(
+        "draft_subcriterion", MSGS, 50, "internal", "customer", ctx=CallContext(tenant)
+    )
+    assert result.status == "drafting_pending"
+    assert sorted(r[:3] for r in rows(database, tenant)) == [
+        ("local", "error", "http_500"),
+        ("pub", "error", "unavailable"),
+    ]

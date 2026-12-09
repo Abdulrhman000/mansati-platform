@@ -1,0 +1,44 @@
+"""الواجهة العامة لسياق model_gateway (C9، T-009): ما تستورده السياقات الأخرى (الصياغة، وأداة G2).
+
+مثال معالج صياغة (مهمة طويلة، Q-70):
+
+    result = gateway.generate(
+        "draft_subcriterion", messages, 2000, "internal", register,
+        ctx=CallContext(tenant_id, department_id=..., capability=..., heartbeat=job.extend_lease),
+    )
+    if result.status == "drafting_pending":
+        ...  # المسار الحتمي يستمر، ويُعاد إدراج الصياغة بعد result.retry_after
+"""
+
+from app.model_gateway.caps import CapLimit, CapSource, TokenCapReached, UsageSource
+from app.model_gateway.gateway import ModelGateway
+from app.model_gateway.interface import (
+    PENDING_MESSAGE,
+    Attempt,
+    CallContext,
+    GatewayError,
+    GenerationResult,
+    InvalidRequest,
+    LicenseGate,
+    RoutingBlocked,
+)
+from app.model_gateway.routing import ChainEntry, RoutingConfig, RoutingConfigError
+
+__all__ = [
+    "PENDING_MESSAGE",
+    "Attempt",
+    "CallContext",
+    "CapLimit",
+    "CapSource",
+    "ChainEntry",
+    "GatewayError",
+    "GenerationResult",
+    "InvalidRequest",
+    "LicenseGate",
+    "ModelGateway",
+    "RoutingBlocked",
+    "RoutingConfig",
+    "RoutingConfigError",
+    "TokenCapReached",
+    "UsageSource",
+]
