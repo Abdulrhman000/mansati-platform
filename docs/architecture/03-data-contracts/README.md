@@ -47,6 +47,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.2.0 | أحداث الهوية: `tenant.created`، و `user.updated`، و `user.disabled`، و `user.password_changed`، و `auth.mfa_enrolled`، و `auth.mfa_reset`، و `auth.session_revoked` (T-006) | MINOR: توسيع enum |
 | `audit-event` | 1.3.0 | الدعوات: `user.invitation_issued`، و `user.invitation_accepted`، و `user.invitation_revoked`؛ المفاتيح: `key.data_key_created`، و `key.rotated` (T-021، T-022) | MINOR: توسيع enum |
 | `audit-event` | 1.4.0 | إعداد SSO: `sso.provider_created`، و `sso.provider_updated`، و `sso.provider_disabled` (تفاصيلها أسماء الحقول المتغيرة، لا السر) (T-019) | MINOR: توسيع enum |
+| `audit-event` | 1.5.0 | المهام: `job.dead_lettered`، و `job.schedule_created`، و `job.schedule_updated` (T-008) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 
