@@ -121,7 +121,8 @@ def test_contract_carries_the_real_adapter_class_and_1_1_fields(adapter_class):
 
 def test_contract_schema_is_1_1_0():
     assert load_schema("model-invocation")["x-version"] == "1.1.0"
-    assert load_schema("audit-event")["x-version"] == "1.6.0"
+    audit = tuple(int(x) for x in load_schema("audit-event")["x-version"].split("."))
+    assert (1, 6, 0) <= audit < (2, 0, 0)  # model.blocked_by_g2 منذ 1.6.0؛ الإضافات MINOR
 
 
 def test_record_without_cost_or_department_validates():

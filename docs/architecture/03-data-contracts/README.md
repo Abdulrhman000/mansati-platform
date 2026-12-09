@@ -49,6 +49,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.4.0 | إعداد SSO: `sso.provider_created`، و `sso.provider_updated`، و `sso.provider_disabled` (تفاصيلها أسماء الحقول المتغيرة، لا السر) (T-019) | MINOR: توسيع enum |
 | `audit-event` | 1.5.0 | المهام: `job.dead_lettered`، و `job.schedule_created`، و `job.schedule_updated` (T-008) | MINOR: توسيع enum |
 | `audit-event` | 1.6.0 | `model.blocked_by_g2` (T-009) | MINOR: توسيع enum |
+| `audit-event` | 1.7.0 | `model.guardrail_refused` (T-025) | MINOR: توسيع enum |
 | `model-invocation` | 1.1.0 | فئات المحولات الأربع (`local`، و `sovereign_private`، و `hosted_public`، و `mock`)؛ الحالة `blocked_by_g2`؛ `task_type` يضيف `g2_evaluation`؛ حقول اختيارية: `adapter_name`، و `reasoning_effort`، و `max_tokens`، و `cost`، و `currency`، و `department_id`، و `capability`؛ قاعدة التصنيف تشمل `hosted_public` و `mock` (T-009) | MINOR: توسيع enum وحقول اختيارية |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
