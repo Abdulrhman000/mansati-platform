@@ -70,10 +70,11 @@ def start(
     state, nonce, verifier, binding = (secrets.token_urlsafe(32) for _ in range(4))
     with tenant_scope(conn, tenant_id):
         provider = sso_providers.find(conn, provider_id)
-        if provider is None or not provider.enabled:
+        if provider is None or not provider.enabled or provider.oidc is None:
             raise AuthFailed
+        config = provider.oidc
         try:
-            meta = oidc.discover(transport, provider.issuer, now, settings.sso_metadata_ttl)
+            meta = oidc.discover(transport, config.issuer, now, settings.sso_metadata_ttl)
         except oidc.OidcError as exc:  # مزود الهوية غير متاح ← فشل مغلق
             raise AuthFailed from exc
         state_id = uuid4()
@@ -89,8 +90,8 @@ def start(
     query = urlencode(
         {
             "response_type": "code",
-            "client_id": provider.client_id,
-            "redirect_uri": provider.redirect_uri,
+            "client_id": config.client_id,
+            "redirect_uri": config.redirect_uri,
             "scope": SCOPE,
             "state": state,
             "nonce": nonce,
@@ -175,20 +176,21 @@ def _complete(
     provider = sso_providers.find(conn, provider_id)
     if provider is None or not provider.enabled:
         raise _Denied("provider_disabled")
+    if provider.oidc is None:  # pragma: no cover - الحالة لا تُنشأ إلا لمزود OIDC
+        raise _Denied("protocol_mismatch")
+    config = provider.oidc
     verifier = keyring.decrypt_field(conn, tenant_id, VERIFIER_COLUMN, state_id, verifier_enc)
     secret = sso_providers.client_secret(conn, tenant_id, provider_id)
-    expected = oidc.Expected(
-        provider.issuer, provider.client_id, nonce_hash, settings.sso_clock_skew
-    )
+    expected = oidc.Expected(config.issuer, config.client_id, nonce_hash, settings.sso_clock_skew)
     try:
-        meta = oidc.discover(transport, provider.issuer, now, settings.sso_metadata_ttl)
+        meta = oidc.discover(transport, config.issuer, now, settings.sso_metadata_ttl)
         form = {
             "grant_type": "authorization_code",
             "code": code,
-            "redirect_uri": provider.redirect_uri,
+            "redirect_uri": config.redirect_uri,
             "code_verifier": verifier,
         }
-        tokens = transport.post_form(meta.token_endpoint, form, (provider.client_id, secret))
+        tokens = transport.post_form(meta.token_endpoint, form, (config.client_id, secret))
         claims = oidc.validate_id_token(
             transport, meta, tokens.get("id_token"), expected, now, settings.sso_metadata_ttl
         )
