@@ -23,6 +23,7 @@ class IdentitySettings:
     recovery_code_count: int
     recovery_code_length: int
     invitation_ttl: timedelta
+    mfa_reset_ttl: timedelta
 
     @classmethod
     def from_settings(cls, settings: dict[str, Setting]) -> IdentitySettings:
@@ -42,6 +43,7 @@ class IdentitySettings:
             recovery_code_count=get("mfa.recovery_code_count"),
             recovery_code_length=get("mfa.recovery_code_length"),
             invitation_ttl=timedelta(hours=get("invitation.ttl")),
+            mfa_reset_ttl=timedelta(hours=get("mfa_reset.ttl")),
         )
 
     def lock_delay(self, failed_attempts: int) -> timedelta | None:

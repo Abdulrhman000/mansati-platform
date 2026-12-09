@@ -23,6 +23,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/users/{user_id}/mfa/reset",
         "/users/{user_id}/invitation",
         "/users/{user_id}/password",
+        "/sso/providers",
+        "/sso/providers/{provider_id}",
     }
 
 

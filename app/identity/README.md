@@ -14,10 +14,13 @@
 - **الجلسة للواجهة (Q-21):** `GET /auth/session`.
 - **الإدارة:**
   - `PATCH /users/{id}` (الاسم والحالة).
-  - `POST /users/{id}/mfa/reset` (Q-24): يعيد **رمز إعادة تسجيل** لمرة واحدة. المستخدم يفتحه بـ `POST /auth/mfa/reenroll/begin` (سر TOTP)، ثم `POST /auth/mfa/reenroll` (الرمز وكلمة مروره الحالية وأول رمز TOTP معاً). لا تسجيل بكلمة المرور وحدها.
+  - `POST /users/{id}/mfa/reset` (Q-24): يعيد **رمز إعادة تسجيل** لمرة واحدة، مدته `identity.mfa_reset.ttl` (Q-35) ورابطه `/mfa-reset#<token>`، والاستجابة تحمل `purpose` (Q-37). المستخدم يفتحه بـ `POST /auth/mfa/reenroll/begin` (سر TOTP)، ثم `POST /auth/mfa/reenroll` (الرمز وكلمة مروره الحالية وأول رمز TOTP معاً). لا تسجيل بكلمة المرور وحدها.
   - `POST /users/{id}/invitation` (Q-23): يمحو كلمة المرور و MFA ورموز الاسترداد، ويبطل الجلسات والرموز السابقة، ويعيد دعوة جديدة مرة واحدة. لا يعيد المدير إصدار دعوته لنفسه.
   - `POST /users/{id}/password` للمستخدم نفسه فقط.
   - تغيير الدور أو كلمة المرور، والتعطيل، وإعادة تعيين MFA، وإعادة الإصدار: كلها تبطل كل جلسات المستخدم (`auth.session_revoked`).
+- **مزودو OIDC (T-019a):** `GET/POST /sso/providers` و `PATCH /sso/providers/{id}` (ومنه التعطيل `enabled: false`) لمدير النظام (`settings.manage`).
+  - لكل مستأجر تحت RLS: المُصدِر، و `client_id`، ورابط العودة، ونطاقات البريد المسموحة، والتفعيل.
+  - سر العميل مشفر بمفتاح بيانات المستأجر (T-021) مرتبطاً بصف المزود، ولا يظهر في أي استجابة.
 - **الرموز لمرة واحدة (T-022):** الدعوة ورمز إعادة التسجيل جدول واحد (`identity.invitations`) بعمود `purpose` (`invitation` أو `mfa_reset`)، فلا يصلح أحدهما مكان الآخر. إصدار أي رمز يبطل كل رمز سابق للمستخدم لم يُستخدم (`user.invitation_revoked`)، والإصدار والقبول يُسجَّلان (`user.invitation_issued` و `user.invitation_accepted`).
 - **عنوان العميل (Q-18):** `X-Forwarded-For` يُقبل فقط من `config/trusted_proxies.toml`، أي شبكة backend في Compose.
 

@@ -168,3 +168,9 @@ value = 72
 unit = "hours"
 status = "تقدير"
 source = "Q-17 (مدة قابلة للضبط)؛ ثلاثة أيام تكفي لقبول الدعوة خارج أيام العطلة [تقدير]"
+
+[identity.mfa_reset.ttl]
+value = 24
+unit = "hours"
+status = "قرار"
+source = "docs/architecture/05-builder-handoff.md Q-35 (مدة مستقلة أقصر لرمز إعادة تسجيل MFA، 24 ساعة افتراضياً)"
