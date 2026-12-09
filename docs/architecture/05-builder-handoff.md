@@ -125,7 +125,8 @@
 | T-006b | مدموج في `main` (`fcc91e9`) | `phase-0/identity-sessions` |
 | T-006c | مدموج في `main` (`2083f28`) | `phase-0/identity-bootstrap` |
 | T-021 | مدموج في `main` (`96b6f54`) | `phase-0/field-encryption` |
-| T-022 | بانتظار المراجعة (فرع `phase-0/identity-reissue`): `POST /users/{id}/invitation`، ورمز إعادة تسجيل MFA لمرة واحدة، وأحداث تدقيق الدعوات والمفاتيح | يدمجه المعماري (D03) |
+| T-022 | مدموج في `main` (`06b1132`) | `phase-0/identity-reissue` |
+| T-019a | بانتظار المراجعة (فرع `phase-0/sso-oidc`، التزامان: T-019a1 إدارة المزودين و Q-35/Q-37، و T-019a2 تدفق الدخول): OIDC بـ PKCE، والربط بلا إنشاء تلقائي، و MFA بـ `amr` وإلا TOTP | يدمجه المعماري (D03) |
 
 ## 4. الافتراضات
 | # | الافتراض | يُحسم من |

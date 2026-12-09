@@ -11,6 +11,12 @@
   - القبول: `POST /auth/invitation/begin` (سر TOTP)، ثم `POST /auth/invitation/accept` (كلمة المرور وأول رمز معاً).
 - **الدخول:** `POST /auth/login`، ثم `POST /auth/mfa/verify`. مستخدم بلا MFA مفعّل لا يُصدر له الدخول جلسة.
   - الناتج جلسة نشطة في cookie `__Host-mansati_session`، ورمز CSRF في `X-CSRF-Token`.
+- **الدخول بـ OIDC (T-019a، `sso.py` و `oidc.py`):** `GET /auth/sso/{provider_id}/start?tenant=…` يعيد رابط المزود ويضع cookie ربط المتصفح `__Host-mansati_sso`؛ وصفحة العودة في الواجهة ترسل `code` و `state` إلى `POST /auth/sso/{provider_id}/callback`.
+  - Authorization Code مع PKCE (S256) و `state` و `nonce`: لا يُخزن إلا sha256 لها، ومحقق PKCE مشفر، والطلب لمرة واحدة بمدة `identity.sso.state_ttl`.
+  - رمز الهوية بـ RS256 أو ES256 وحدهما (`joserfc`، Q-41)، ثم `iss` و `aud` و `azp` و `exp`/`iat` بسماحية `identity.sso.clock_skew` و `nonce`. الاكتشاف و JWKS بذاكرة مؤقتة (`identity.sso.metadata_cache_ttl`)، ومفتاح مجهول يعيد جلب JWKS مرة.
+  - **لا إنشاء تلقائي (Q-17):** أول دخول يربط (المزود، `sub`) بمستخدم نشط بالبريد نفسه إن كان `email_verified` صحيحاً ونطاقه مسموحاً؛ وبعده (المزود، `sub`) وحده.
+  - **MFA (Q-12):** `amr` بعامل ثانٍ ← جلسة نشطة؛ وإلا `mfa_pending` تكملها `/auth/mfa/verify`؛ ومن لا TOTP له لا جلسة.
+  - التدقيق: `auth.login_succeeded` و `auth.login_failed` (بالسبب) و `auth.session_revoked` (تعطيل المزود) مع `details.method = "oidc"`.
 - **الجلسة للواجهة (Q-21):** `GET /auth/session`.
 - **الإدارة:**
   - `PATCH /users/{id}` (الاسم والحالة).
@@ -38,7 +44,10 @@
    - فلا نشر إنتاجي حتى يُنفذ مزود خارجي في مهمة لاحقة.
 2. **رابط الدعوة يُسلَّم يدوياً.** لا بريد صادر (لا اتصال صادر): يُعاد للمدير في الاستجابة، ومن `bootstrap` في المخرجات.
 3. **دوال `SECURITY DEFINER` يملكها دور الهجرة (Q-19).**
-   - المقصود: `tenant_by_slug` و `session_tenant` و `invitation_tenant`.
+   - المقصود: `tenant_by_slug` و `session_tenant` و `invitation_tenant` و `sso_state_tenant`.
    - إن صار مالك الهجرات غير superuser، يُمنح BYPASSRLS لدور مخصص لهذه الدوال فقط.
 4. **رمز إعادة التسجيل يُسلَّم يدوياً** كرابط الدعوة (لا بريد صادر).
 5. **خطوة تشفير الأسرار القائمة وأمر التدوير يعملان بدور المالك** ويريان كل المستأجرين، أي بافتراض Q-19 (مالك superuser).
+6. **تغيير إعداد مزود OIDC لا يُدقَّق بعد:** العقد `audit-event` 1.3.0 بلا نوع له (طلب تغيير عقد مفتوح).
+7. **طلبات الدخول المنتهية (`identity.sso_login_states`) لا تُحذف آلياً بعد:** تُنظف مع مهام الاحتفاظ (C12/C13).
+8. **الاتصال بمزود الهوية** صادر بطبيعته (DS-11.R004): إلى مُصدِر يضبطه مدير المستأجر، HTTPS فقط وبلا تحويل.
