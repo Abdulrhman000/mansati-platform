@@ -52,6 +52,12 @@ class SessionRow:
     created_at: datetime
     last_seen_at: datetime
     expires_at: datetime
+    sso_provider_id: UUID | None = None
+    """مزود OIDC إن بدأت الجلسة به (T-019a)، وإلا كلمة المرور."""
+
+    @property
+    def method(self) -> str:
+        return "oidc" if self.sso_provider_id else "password"
 
 
 def csrf_for(token: str) -> str:
@@ -72,6 +78,7 @@ def create(
     state: str,
     settings: IdentitySettings,
     now: datetime,
+    sso_provider_id: UUID | None = None,
 ) -> IssuedSession:
     """جلسة معلقة (قبل MFA). ``expires_at`` المدة المطلقة من بداية الدخول، ولا تتغير بعد التفعيل."""
     expires_at = now + settings.absolute_lifetime
@@ -79,7 +86,8 @@ def create(
     session_id = uuid4()
     conn.execute(
         "INSERT INTO identity.sessions (tenant_id, id, user_id, token_hash, csrf_hash, state, "
-        "created_at, last_seen_at, expires_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "created_at, last_seen_at, expires_at, sso_provider_id) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (
             tenant_id,
             session_id,
@@ -90,6 +98,7 @@ def create(
             now,
             now,
             expires_at,
+            sso_provider_id,
         ),
     )
     return IssuedSession(tenant_id, session_id, user_id, state, token, csrf)
@@ -117,8 +126,8 @@ def tenant_of(conn: Connection, token: str) -> UUID | None:
 def find(conn: Connection, token: str) -> SessionRow | None:
     """الجلسة غير المبطلة لهذا الرمز، داخل tenant_scope (RLS)."""
     row = conn.execute(
-        "SELECT tenant_id, id, user_id, state, csrf_hash, created_at, last_seen_at, expires_at "
-        "FROM identity.sessions WHERE token_hash = %s AND revoked_at IS NULL",
+        "SELECT tenant_id, id, user_id, state, csrf_hash, created_at, last_seen_at, expires_at, "
+        "sso_provider_id FROM identity.sessions WHERE token_hash = %s AND revoked_at IS NULL",
         (token_hash(token),),
     ).fetchone()
     return SessionRow(*row) if row else None

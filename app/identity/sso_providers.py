@@ -3,6 +3,7 @@
 - كل دالة داخل ``tenant_scope`` يفتحه المستدعي (RLS)، والإدارة خلف ``authorize()``
   بإجراء ``settings.manage``.
 - سر العميل مشفر بمفتاح بيانات المستأجر (T-021) ببيانات مرتبطة بالمزود؛ لا يُعاد أبداً.
+- التعطيل يبطل جلسات المزود القائمة (``auth.session_revoked`` و ``method = oidc``).
 - لا حدث تدقيق لتغيير الإعداد: العقد ``audit-event`` 1.3.0 لا يحوي نوعاً له (سؤال في وصف الـ PR).
 """
 
@@ -13,6 +14,8 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.audit.api import append
+from app.identity.users import actor_for
 from app.policy.api import Resource, Subject, require
 from app.shared import keyring
 from app.shared.tenancy import Connection
@@ -131,6 +134,27 @@ def update(
             f"UPDATE identity.sso_providers SET {column} = %s, updated_at = %s WHERE id = %s",  # noqa: S608
             (value, now, provider_id),
         )
+    if values.get("enabled") is False:
+        _revoke_sessions(conn, subject, provider_id, now)
     found = find(conn, provider_id)
     assert found is not None  # noqa: S101
     return found
+
+
+def _revoke_sessions(conn: Connection, subject: Subject, provider_id: UUID, now: datetime) -> None:
+    reason = "sso_provider_disabled"
+    count = conn.execute(
+        "UPDATE identity.sessions SET revoked_at = %s, revoked_reason = %s "
+        "WHERE sso_provider_id = %s AND revoked_at IS NULL",
+        (now, reason, provider_id),
+    ).rowcount
+    if count:
+        append(
+            conn,
+            tenant_id=subject.tenant_id,
+            actor=actor_for(subject),
+            action="auth.session_revoked",
+            resource_type="sso_provider",
+            resource_id=str(provider_id),
+            details={"reason": reason, "count": count, "method": "oidc"},
+        )

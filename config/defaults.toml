@@ -174,3 +174,29 @@ value = 24
 unit = "hours"
 status = "قرار"
 source = "docs/architecture/05-builder-handoff.md Q-35 (مدة مستقلة أقصر لرمز إعادة تسجيل MFA، 24 ساعة افتراضياً)"
+
+# --- SSO بـ OIDC (T-019a، DS-11.R004) ---
+
+[identity.sso.state_ttl]
+value = 10
+unit = "minutes"
+status = "تقدير"
+source = "مهلة إكمال الدخول لدى مزود الهوية؛ state و nonce و PKCE لمرة واحدة (OAuth 2.0 Security BCP، RFC 9700 §2.1) [تقدير]"
+
+[identity.sso.clock_skew]
+value = 60
+unit = "seconds"
+status = "تقدير"
+source = "سماحية انحراف الساعة لـ exp و iat في رمز الهوية (RFC 7519 §4.1.4: بضع دقائق حداً أقصى) [تقدير]"
+
+[identity.sso.metadata_cache_ttl]
+value = 3600
+unit = "seconds"
+status = "تقدير"
+source = "مدة تخزين وثيقة الاكتشاف و JWKS مؤقتاً (OpenID Connect Discovery 1.0؛ تدوير المفاتيح يعيد الجلب عند مفتاح مجهول) [تقدير]"
+
+[identity.sso.http_timeout]
+value = 10
+unit = "seconds"
+status = "تقدير"
+source = "مهلة طلب مزود الهوية؛ تجاوزها فشل مغلق (02 C1 §أنماط الفشل) [تقدير]"

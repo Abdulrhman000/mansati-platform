@@ -24,6 +24,10 @@ class IdentitySettings:
     recovery_code_length: int
     invitation_ttl: timedelta
     mfa_reset_ttl: timedelta
+    sso_state_ttl: timedelta
+    sso_clock_skew: int
+    sso_metadata_ttl: timedelta
+    sso_http_timeout: int
 
     @classmethod
     def from_settings(cls, settings: dict[str, Setting]) -> IdentitySettings:
@@ -44,6 +48,10 @@ class IdentitySettings:
             recovery_code_length=get("mfa.recovery_code_length"),
             invitation_ttl=timedelta(hours=get("invitation.ttl")),
             mfa_reset_ttl=timedelta(hours=get("mfa_reset.ttl")),
+            sso_state_ttl=timedelta(minutes=get("sso.state_ttl")),
+            sso_clock_skew=get("sso.clock_skew"),
+            sso_metadata_ttl=timedelta(seconds=get("sso.metadata_cache_ttl")),
+            sso_http_timeout=get("sso.http_timeout"),
         )
 
     def lock_delay(self, failed_attempts: int) -> timedelta | None:
