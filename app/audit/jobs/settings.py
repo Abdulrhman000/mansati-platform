@@ -17,6 +17,7 @@ class JobSettings:
     backoff_max_seconds: float
     max_catchup_slots: int
     due_batch: int
+    max_lease_seconds: int
 
     def __post_init__(self) -> None:
         for name in ("lease_seconds", "max_attempts", "max_catchup_slots", "due_batch"):
@@ -27,6 +28,8 @@ class JobSettings:
                 raise ValueError(f"إعداد الطابور {name} يجب أن يكون موجباً")
         if self.backoff_max_seconds < self.backoff_base_seconds:
             raise ValueError("سقف التراجع أصغر من أساسه")
+        if self.max_lease_seconds < self.lease_seconds:
+            raise ValueError("سقف الإيجار الإجمالي أصغر من الإيجار")
 
     @classmethod
     def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> JobSettings:
@@ -43,6 +46,7 @@ class JobSettings:
             backoff_max_seconds=float(value("backoff.max_seconds")),
             max_catchup_slots=int(value("schedule.max_catchup_slots")),
             due_batch=int(value("schedule.due_batch")),
+            max_lease_seconds=int(value("max_lease_seconds")),
         )
 
     def backoff_seconds(self, attempt: int) -> float:

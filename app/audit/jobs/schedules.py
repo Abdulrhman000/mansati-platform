@@ -11,6 +11,11 @@
     أحدثها؛ ما قبلها يُتخطى.
   وفي الحالتين يصير الموعد التالي أول موعد بعد الآن، ولا يُدرج موعد مستقبلي مقدماً.
 - **التعطيل وإعادة التفعيل:** المواعيد أثناء التعطيل لا تُلحق؛ إعادة التفعيل تبدأ من أول موعد بعدها.
+- **المنطقة الزمنية (Q-66، T-024):** لكل جدول منطقة IANA (``timezone``)، افتراضها منطقة المستأجر
+  ثم UTC، ويُقيَّم cron بوقتها المحلي (قواعد التوقيت الصيفي في ``cron.py``). الفاصل الثابت ثوانٍ
+  مطلقة لا تتأثر بالمنطقة.
+- **التدقيق (Q-73):** ``job.schedule_created`` عند الإنشاء، و ``job.schedule_updated`` عند كل تعديل
+  أو تعطيل أو إعادة تفعيل بأسماء الحقول المتغيرة وحدها، في معاملة التغيير نفسها.
 """
 
 from __future__ import annotations
@@ -18,20 +23,24 @@ from __future__ import annotations
 import logging
 from collections import deque
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-from app.audit.jobs.cron import CronExpression
-from app.audit.jobs.queue import enqueue
+from app.audit.api import Actor, append
+from app.audit.jobs.cron import CronExpression, load_zone
+from app.audit.jobs.queue import JOBS_ACTOR, enqueue
 from app.audit.jobs.registry import JobError, Registry
 from app.audit.jobs.settings import JobSettings
+from app.shared.crypto import CryptoError
+from app.shared.keyring import SCHEDULE_PAYLOAD_COLUMN, decrypt_json, encrypt_json
 from app.shared.tenancy import Connection, tenant_scope
 
 Catchup = Literal["latest", "all"]
+# ترتيب أعمدة القراءة في update_schedule؛ payload آخرها لأنه لا يُقارن نصاً مشفراً.
+UPDATABLE = ("cron", "interval_seconds", "timezone", "catchup", "enabled", "payload")
 log = logging.getLogger(__name__)
 
 
@@ -40,11 +49,15 @@ class ScheduleError(ValueError):
 
 
 def next_slot(
-    cron: str | None, interval_seconds: int | None, anchor_at: datetime, after: datetime
+    cron: str | None,
+    interval_seconds: int | None,
+    anchor_at: datetime,
+    after: datetime,
+    zone: tzinfo = UTC,
 ) -> datetime:
-    """أول موعد بعد ``after`` تماماً."""
+    """أول موعد بعد ``after`` تماماً. ``zone`` لـ cron وحده؛ الفاصل ثوانٍ ثابتة لا تتأثر بالمنطقة."""
     if cron is not None:
-        return CronExpression.parse(cron).next_after(after)
+        return CronExpression.parse(cron).next_after(after, zone)
     step = _interval(interval_seconds)
     count = max((after - anchor_at) // step + 1, 0)
     return anchor_at + count * step
@@ -57,13 +70,14 @@ def missed_slots(
     first: datetime,
     now: datetime,
     keep: int,
+    zone: tzinfo = UTC,
 ) -> list[datetime]:
     """أحدث ``keep`` مواعيد في المدى [first, now]، و ``first`` موعد."""
     if first > now:
         return []
     if cron is not None:
         recent: deque[datetime] = deque([first], maxlen=keep)
-        recent.extend(CronExpression.parse(cron).slots(first, now))
+        recent.extend(CronExpression.parse(cron).slots(first, now, zone))
         return list(recent)
     step = _interval(interval_seconds)
     last = anchor_at + ((now - anchor_at) // step) * step
@@ -75,6 +89,43 @@ def _interval(interval_seconds: int | None) -> timedelta:
     if interval_seconds is None or interval_seconds < 1:
         raise ScheduleError("الفاصل يجب أن يكون ثانية واحدة على الأقل")
     return timedelta(seconds=interval_seconds)
+
+
+def _audit(
+    conn: Connection,
+    tenant_id: UUID,
+    actor: Actor,
+    action: str,
+    schedule_id: UUID,
+    details: Mapping[str, object],
+    now: datetime,
+) -> None:
+    append(conn, tenant_id=tenant_id, actor=actor, action=action, resource_type="job_schedule",
+           resource_id=str(schedule_id), details=details, now=now)  # fmt: skip
+
+
+def _zone_name(conn: Connection, tenant_id: UUID, timezone: str | None) -> str:
+    """المنطقة المطلوبة، وإلا منطقة المستأجر (``identity.tenants.timezone``)، وإلا UTC."""
+    if timezone is None:
+        row = conn.execute("SELECT timezone FROM identity.tenants WHERE id = %s", (tenant_id,))
+        found = row.fetchone()
+        timezone = found[0] if found is not None and found[0] else "UTC"
+    load_zone(timezone)
+    return timezone
+
+
+def _trigger(cron: str | None, interval_seconds: int | None) -> tuple[str | None, int | None]:
+    if (cron is None) == (interval_seconds is None):
+        raise ScheduleError("الجدول يحتاج cron أو فاصلاً، لا كليهما")
+    if interval_seconds is not None:
+        _interval(interval_seconds)
+    return (None if cron is None else CronExpression.parse(cron).text), interval_seconds
+
+
+def _catchup(catchup: str) -> str:
+    if catchup not in ("latest", "all"):
+        raise ScheduleError(f"سياسة لحاق غير معروفة: {catchup!r}")
+    return catchup
 
 
 def create_schedule(
@@ -89,46 +140,119 @@ def create_schedule(
     cron: str | None = None,
     interval_seconds: int | None = None,
     catchup: Catchup = "latest",
+    timezone: str | None = None,
+    actor: Actor = JOBS_ACTOR,
 ) -> UUID:
-    """ينشئ جدولاً للمستأجر؛ الحمولة يُتحقق منها الآن بنموذج نوع المهمة."""
-    if (cron is None) == (interval_seconds is None):
-        raise ScheduleError("الجدول يحتاج cron أو فاصلاً، لا كليهما")
-    if catchup not in ("latest", "all"):
-        raise ScheduleError(f"سياسة لحاق غير معروفة: {catchup!r}")
-    if cron is not None:
-        cron = CronExpression.parse(cron).text
+    """ينشئ جدولاً للمستأجر ويكتب ``job.schedule_created``؛ الحمولة يُتحقق منها الآن.
+
+    ``timezone`` اسم IANA لتقييم cron؛ إن غاب فمنطقة المستأجر، وإلا UTC.
+    """
+    cron, interval_seconds = _trigger(cron, interval_seconds)
+    _catchup(catchup)
+    if timezone is not None:
+        load_zone(timezone)
     data = registry.payload_json(job_type, payload)
     schedule_id = uuid4()
-    first = next_slot(cron, interval_seconds, now, now)
     with tenant_scope(conn, tenant_id):
+        zone = _zone_name(conn, tenant_id, timezone)
+        first = next_slot(cron, interval_seconds, now, now, load_zone(zone))
         conn.execute(
-            "INSERT INTO audit.job_schedules (tenant_id, id, name, job_type, payload, cron,"
-            " interval_seconds, anchor_at, catchup, next_run_at, created_at, updated_at)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (tenant_id, schedule_id, name, job_type, Jsonb(data), cron, interval_seconds, now,
-             catchup, first, now, now),
+            "INSERT INTO audit.job_schedules (tenant_id, id, name, job_type, payload_enc, cron,"
+            " interval_seconds, timezone, anchor_at, catchup, next_run_at, created_at, updated_at)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (tenant_id, schedule_id, name, job_type,
+             encrypt_json(conn, tenant_id, SCHEDULE_PAYLOAD_COLUMN, schedule_id, data), cron,
+             interval_seconds, zone, now, catchup, first, now, now),
         )  # fmt: skip
+        details = {"name": name, "job_type": job_type, "timezone": zone, "catchup": catchup,
+                   "trigger": "cron" if cron is not None else "interval"}  # fmt: skip
+        _audit(conn, tenant_id, actor, "job.schedule_created", schedule_id, details, now)
     return schedule_id
 
 
-def set_schedule_enabled(
-    conn: Connection, tenant_id: UUID, schedule_id: UUID, enabled: bool, *, now: datetime
-) -> bool:
-    """يعطّل الجدول أو يعيد تفعيله (من أول موعد بعد الآن). ``False`` إن لم يوجد للمستأجر."""
+def update_schedule(
+    conn: Connection,
+    tenant_id: UUID,
+    schedule_id: UUID,
+    *,
+    now: datetime,
+    registry: Registry | None = None,
+    actor: Actor = JOBS_ACTOR,
+    **changes: Any,
+) -> list[str] | None:
+    """يعدّل الجدول ويعيد أسماء الحقول التي تغيرت فعلاً (``None`` إن لم يوجد للمستأجر).
+
+    الحقول: ``cron`` و ``interval_seconds`` (أحدهما يلغي الآخر) و ``timezone`` و ``catchup``
+    و ``payload`` (يحتاج ``registry``) و ``enabled``. تغيير الموعد أو المنطقة أو التفعيل يعيد
+    حساب الموعد التالي من الآن، فلا تُلحق مواعيد فائتة. ما لم يتغير شيء: لا كتابة ولا حدث؛ وإلا
+    حدث ``job.schedule_updated`` واحد بأسماء الحقول المتغيرة وحدها، لا قيمها.
+    """
+    unknown = set(changes) - set(UPDATABLE)
+    if unknown:
+        raise ScheduleError(f"حقول جدول غير قابلة للتعديل: {', '.join(sorted(unknown))}")
+    if "timezone" in changes:
+        load_zone(changes["timezone"])
+    if "catchup" in changes:
+        _catchup(changes["catchup"])
     with tenant_scope(conn, tenant_id):
         row = conn.execute(
-            "SELECT cron, interval_seconds, anchor_at FROM audit.job_schedules"
-            " WHERE tenant_id = %s AND id = %s FOR UPDATE",
+            "SELECT job_type, payload_enc, cron, interval_seconds, timezone, catchup, enabled,"
+            " anchor_at FROM audit.job_schedules WHERE tenant_id = %s AND id = %s FOR UPDATE",
             (tenant_id, schedule_id),
         ).fetchone()
         if row is None:
-            return False
+            return None
+        job_type, blob, *values, anchor_at = row
+        old = dict(zip(UPDATABLE[:-1], values, strict=True))
+        new = old | {k: v for k, v in changes.items() if k != "payload"}
+        if "cron" in changes and "interval_seconds" not in changes and changes["cron"] is not None:
+            new["interval_seconds"] = None
+        if "interval_seconds" in changes and "cron" not in changes:
+            new["cron"] = None
+        new["cron"], new["interval_seconds"] = _trigger(new["cron"], new["interval_seconds"])
+        changed = [name for name in UPDATABLE[:-1] if new[name] != old[name]]
+        payload_enc = bytes(blob)
+        if "payload" in changes:
+            if registry is None:
+                raise ScheduleError("تعديل الحمولة يحتاج سجل أنواع المهام")
+            data = registry.payload_json(job_type, changes["payload"])
+            if data != decrypt_json(conn, tenant_id, SCHEDULE_PAYLOAD_COLUMN, schedule_id, blob):
+                changed.append("payload")
+                payload_enc = encrypt_json(conn, tenant_id, SCHEDULE_PAYLOAD_COLUMN, schedule_id,
+                                           data)  # fmt: skip
+        if not changed:
+            return []
+        if "interval_seconds" in changed:
+            anchor_at = now
+        next_run_at = next_slot(new["cron"], new["interval_seconds"], anchor_at, now,
+                                load_zone(new["timezone"]))  # fmt: skip
+        reschedule = {"cron", "interval_seconds", "timezone", "enabled"} & set(changed)
         conn.execute(
-            "UPDATE audit.job_schedules SET enabled = %s, next_run_at = %s, updated_at = %s"
+            "UPDATE audit.job_schedules SET cron = %s, interval_seconds = %s, timezone = %s,"
+            " catchup = %s, enabled = %s, anchor_at = %s, payload_enc = %s,"
+            " next_run_at = CASE WHEN %s THEN %s ELSE next_run_at END, updated_at = %s"
             " WHERE tenant_id = %s AND id = %s",
-            (enabled, next_slot(row[0], row[1], row[2], now), now, tenant_id, schedule_id),
-        )
-    return True
+            (new["cron"], new["interval_seconds"], new["timezone"], new["catchup"],
+             new["enabled"], anchor_at, payload_enc, bool(reschedule), next_run_at, now,
+             tenant_id, schedule_id),
+        )  # fmt: skip
+        details = {"fields": sorted(changed)}
+        _audit(conn, tenant_id, actor, "job.schedule_updated", schedule_id, details, now)
+    return sorted(changed)
+
+
+def set_schedule_enabled(
+    conn: Connection,
+    tenant_id: UUID,
+    schedule_id: UUID,
+    enabled: bool,
+    *,
+    now: datetime,
+    actor: Actor = JOBS_ACTOR,
+) -> bool:
+    """يعطّل الجدول أو يعيد تفعيله (من أول موعد بعد الآن). ``False`` إن لم يوجد للمستأجر."""
+    return update_schedule(conn, tenant_id, schedule_id, now=now, actor=actor,
+                           enabled=enabled) is not None  # fmt: skip
 
 
 def fire_due(conn: Connection, registry: Registry, settings: JobSettings, *, now: datetime) -> int:
@@ -149,20 +273,22 @@ def _fire(
 ) -> int:
     with tenant_scope(conn, tenant_id):
         row = conn.execute(
-            "SELECT job_type, payload, cron, interval_seconds, anchor_at, catchup, next_run_at"
-            " FROM audit.job_schedules WHERE tenant_id = %s AND id = %s AND enabled"
+            "SELECT job_type, payload_enc, cron, interval_seconds, anchor_at, catchup, next_run_at,"
+            " timezone FROM audit.job_schedules WHERE tenant_id = %s AND id = %s AND enabled"
             " AND next_run_at <= %s FOR UPDATE SKIP LOCKED",
             (tenant_id, schedule_id, now),
         ).fetchone()
         if row is None:
             return 0  # عامل آخر يعالجه الآن، أو عالجه للتو
-        job_type, payload, cron, interval_seconds, anchor_at, catchup, first = row
+        job_type, blob, cron, interval_seconds, anchor_at, catchup, first, timezone = row
+        zone = load_zone(timezone)
         keep = 1 if catchup == "latest" else settings.max_catchup_slots
-        slots = missed_slots(cron, interval_seconds, anchor_at, first, now, keep)
+        slots = missed_slots(cron, interval_seconds, anchor_at, first, now, keep, zone)
         created = 0
         try:
+            payload = decrypt_json(conn, tenant_id, SCHEDULE_PAYLOAD_COLUMN, schedule_id, blob)
             registry.payload_json(job_type, payload)
-        except JobError as exc:  # نوع غير مسجل في هذا العامل أو حمولة لم تعد صالحة
+        except (JobError, CryptoError) as exc:  # نوع غير مسجل، أو حمولة لم تعد صالحة أو لا تُفك
             log.warning("جدول %s لم يُدرج موعده: %s", schedule_id, type(exc).__name__)
         else:
             for slot in slots:
@@ -174,7 +300,7 @@ def _fire(
         conn.execute(
             "UPDATE audit.job_schedules SET next_run_at = %s, last_slot_at = %s, updated_at = %s"
             " WHERE tenant_id = %s AND id = %s",
-            (next_slot(cron, interval_seconds, anchor_at, now), slots[-1], now, tenant_id,
+            (next_slot(cron, interval_seconds, anchor_at, now, zone), slots[-1], now, tenant_id,
              schedule_id),
         )  # fmt: skip
     return created

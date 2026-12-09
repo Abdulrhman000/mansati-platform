@@ -41,9 +41,13 @@ CREATE TABLE IF NOT EXISTS public.schema_migrations (
 
 
 # خطوات بيانات بلغة Python تجري بعد هجرة SQL بالرقم نفسه، في المعاملة نفسها (T-021): ما لا يكتبه
-# SQL وحده، مثل تشفير الأسرار القائمة بمفتاح من مزود المفاتيح قبل أن تحذف 0006 العمود الصريح.
+# SQL وحده، مثل تشفير الأسرار القائمة بمفتاح من مزود المفاتيح قبل أن تحذف 0006 العمود الصريح،
+# وحمولات المهام القائمة قبل أن تحذف 0014 عمودها الصريح (T-024).
 DataStep = Callable[[psycopg.Connection[tuple[object, ...]]], object]
-DATA_STEPS: Mapping[str, DataStep] = {"0005": keyring.encrypt_plaintext_totp}
+DATA_STEPS: Mapping[str, DataStep] = {
+    "0005": keyring.encrypt_plaintext_totp,
+    "0013": keyring.encrypt_plaintext_job_payloads,
+}
 
 
 class MigrationError(RuntimeError):

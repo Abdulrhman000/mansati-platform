@@ -10,6 +10,19 @@
   وتتراجع آثاره؛ بعد انتهاء الإيجار يحجزها عامل آخر وينفذها من جديد.
 - **رمز الحجز (fencing):** كل حجز يولّد ``claim_token``؛ الإتمام والفشل يشترطانه، فعامل فقد حجزه
   لا يكتب فوق حجز أحدث.
+
+**الإيجار وتمديده (Q-70، T-024):** المهمة لا تُتم إلا والإيجار ساري؛ المعالج الذي يتجاوز إيجاره
+يُعامل كمن فقد حجزه (``lease_lost``): تتراجع آثاره، ويعيد حجزها عامل بعد انتهاء الإيجار. المعالج
+الطويل يستدعي ``ctx.extend_lease()`` دورياً (نبض) فيمد الإيجار ``jobs.lease_seconds`` من الآن، بسقف
+إجمالي ``jobs.max_lease_seconds`` من لحظة الحجز. التمديد بعد انتهاء الإيجار أو بعد السقف، أو برمز
+حجز لم يعد صالحاً، يرفع ``LeaseLost`` (fencing).
+
+**dead والتدقيق (Q-73):** كل انتقال إلى ``dead`` يكتب ``job.dead_lettered`` مرة واحدة في معاملة
+الانتقال نفسها: الفشل النهائي، واستنفاد المحاولات، وانتهاء إيجار آخر محاولة (``reap``، بدل 0012).
+
+**الحمولة مشفرة (DS-10.R031، T-024):** تُخزن في ``payload_enc`` بمفتاح بيانات المستأجر، والبيانات
+المرتبطة المستأجر و ``audit.jobs.payload`` ومعرّف المهمة (app/shared/keyring.py). مفتاح idempotency
+يبقى صريحاً لأنه قيد فريد، فلا يحمل بيانات حساسة: معرّف حدث أو موعد، لا محتوى.
 """
 
 from __future__ import annotations
@@ -18,19 +31,22 @@ import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-from app.audit.jobs.registry import JobContext, JobError, Registry
+from app.audit.api import Actor, append
+from app.audit.jobs.registry import JobContext, JobError, LeaseLost, Registry
 from app.audit.jobs.settings import JobSettings
+from app.shared.keyring import JOB_PAYLOAD_COLUMN, decrypt_json, encrypt_json
 from app.shared.tenancy import Connection, tenant_scope
 
 Clock = Callable[[], datetime]
 Outcome = Literal["succeeded", "retry", "dead", "lease_lost"]
 _ERROR_MAX = 500
+JOBS_ACTOR = Actor(type="system", id="audit.jobs")
 log = logging.getLogger(__name__)
 
 
@@ -58,20 +74,24 @@ def enqueue(
     idempotency_key: str | None = None,
     schedule_id: UUID | None = None,
 ) -> Enqueued:
-    """يُدرج مهمة للمستأجر بعد التحقق من حمولتها. داخل معاملة المستدعي إن وُجدت (Outbox)."""
+    """يُدرج مهمة للمستأجر بعد التحقق من حمولتها. داخل معاملة المستدعي إن وُجدت (Outbox).
+
+    ``idempotency_key`` يُخزن صريحاً: معرّف حدث أو موعد، لا بيانات حساسة.
+    """
     data = registry.payload_json(job_type, payload)
     max_attempts = registry.get(job_type).max_attempts or settings.max_attempts
+    job_id = uuid4()
     with tenant_scope(conn, tenant_id):
         row = conn.execute(
-            "INSERT INTO audit.jobs (tenant_id, id, job_type, payload, idempotency_key,"
+            "INSERT INTO audit.jobs (tenant_id, id, job_type, payload_enc, idempotency_key,"
             " max_attempts, run_at, schedule_id, created_at)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING id",
             (
                 tenant_id,
-                uuid4(),
+                job_id,
                 job_type,
-                Jsonb(data),
+                encrypt_json(conn, tenant_id, JOB_PAYLOAD_COLUMN, job_id, data),
                 idempotency_key,
                 max_attempts,
                 run_at or now,
@@ -94,6 +114,7 @@ class Claim:
     tenant_id: UUID
     job_id: UUID
     token: UUID
+    claimed_at: datetime
 
 
 @dataclass(frozen=True)
@@ -123,14 +144,45 @@ class JobRunner:
         self.clock = clock
 
     def claim(self, conn: Connection) -> Claim | None:
+        now = self.clock()
         row = conn.execute(
             "SELECT tenant_id, id, claim_token FROM audit.jobs_claim(%s, %s, %s)",
-            (self.worker_id, self.clock(), self.settings.lease_seconds),
+            (self.worker_id, now, self.settings.lease_seconds),
         ).fetchone()
-        return None if row is None else Claim(row[0], row[1], row[2])
+        return None if row is None else Claim(row[0], row[1], row[2], now)
+
+    def reap(self, conn: Connection) -> int:
+        """ينقل إلى ``dead`` ما انتهى إيجار آخر محاولته (عامل مات)، بحدث تدقيق لكل مهمة."""
+        now = self.clock()
+        expired = conn.execute(
+            "SELECT tenant_id, id FROM audit.jobs_expired(%s, %s)", (now, self.settings.due_batch)
+        ).fetchall()
+        reaped = 0
+        for tenant_id, job_id in expired:
+            with tenant_scope(conn, tenant_id):
+                row = conn.execute(
+                    "SELECT job_type, attempts, max_attempts FROM audit.jobs"
+                    " WHERE tenant_id = %s AND id = %s AND status = 'running'"
+                    " AND lease_until <= %s AND attempts >= max_attempts FOR UPDATE SKIP LOCKED",
+                    (tenant_id, job_id, now),
+                ).fetchone()
+                if row is None:
+                    continue  # عامل آخر نقلها للتو
+                conn.execute(
+                    "UPDATE audit.jobs SET status = 'dead', lease_until = NULL, claim_token = NULL,"
+                    " finished_at = %s, last_error = 'lease_expired'"
+                    " WHERE tenant_id = %s AND id = %s",
+                    (now, tenant_id, job_id),
+                )
+                job_type, attempts, max_attempts = row
+                self._dead_lettered(conn, tenant_id, job_id, job_type, attempts, max_attempts,
+                                    "lease_expired")  # fmt: skip
+                reaped += 1
+        return reaped
 
     def run_once(self, conn: Connection) -> RunResult | None:
         """يحجز مهمة مستحقة واحدة وينفذها. ``None`` إن لم تكن هناك مهمة."""
+        self.reap(conn)
         claim = self.claim(conn)
         return None if claim is None else self.execute(conn, claim)
 
@@ -143,7 +195,7 @@ class JobRunner:
                     (str(self.settings.lease_seconds * 1000),),
                 )
                 row = conn.execute(
-                    "SELECT job_type, payload, attempts FROM audit.jobs"
+                    "SELECT job_type, payload_enc, attempts FROM audit.jobs"
                     " WHERE tenant_id = %s AND id = %s AND claim_token = %s AND status = 'running'"
                     " FOR UPDATE",
                     (claim.tenant_id, claim.job_id, claim.token),
@@ -151,25 +203,76 @@ class JobRunner:
                 if row is None:
                     return RunResult(claim, "lease_lost")
                 job_type = self.registry.get(row[0])
-                payload = job_type.validate(row[1])
+                data = decrypt_json(conn, claim.tenant_id, JOB_PAYLOAD_COLUMN, claim.job_id, row[1])
+                payload = job_type.validate(data)
                 context = JobContext(
-                    conn, claim.tenant_id, claim.job_id, row[0], row[2], self.clock()
-                )
+                    conn, claim.tenant_id, claim.job_id, row[0], row[2], self.clock(),
+                    _extend=partial(self._extend_lease, conn, claim),
+                )  # fmt: skip
                 job_type.handler(context, payload)
-                self._finish(conn, claim, "succeeded", None)
+                if not self._finish(conn, claim, "succeeded", None, require_lease=True):
+                    raise LeaseLost("انتهى الإيجار قبل الإتمام")
             return RunResult(claim, "succeeded")
+        except LeaseLost:  # آثار المعالج تراجعت مع المعاملة؛ لا يُكتب شيء
+            return RunResult(claim, "lease_lost")
         except JobError as exc:  # نوع غير مسجل، أو حمولة لم تعد صالحة، أو فشل نهائي معلن
             return self._fail(conn, claim, exc, permanent=True)
         except Exception as exc:
             return self._fail(conn, claim, exc, permanent=False)
 
-    def _finish(self, conn: Connection, claim: Claim, status: str, error: str | None) -> None:
-        conn.execute(
-            "UPDATE audit.jobs SET status = %s, finished_at = %s, lease_until = NULL,"
-            " claim_token = NULL, last_error = %s"
-            " WHERE tenant_id = %s AND id = %s AND claim_token = %s",
-            (status, self.clock(), error, claim.tenant_id, claim.job_id, claim.token),
-        )
+    def _extend_lease(self, conn: Connection, claim: Claim) -> datetime:
+        """نبض المعالج: الإيجار ``lease_seconds`` من الآن بسقف ``max_lease_seconds`` من الحجز."""
+        now = self.clock()
+        limit = claim.claimed_at + timedelta(seconds=self.settings.max_lease_seconds)
+        row = conn.execute(
+            "UPDATE audit.jobs SET lease_until = %s"
+            " WHERE tenant_id = %s AND id = %s AND claim_token = %s AND status = 'running'"
+            " AND lease_until > %s RETURNING lease_until",
+            (min(now + timedelta(seconds=self.settings.lease_seconds), limit),
+             claim.tenant_id, claim.job_id, claim.token, now),
+        ).fetchone()  # fmt: skip
+        if row is None:
+            raise LeaseLost("الإيجار انتهى أو بلغ سقفه أو فُقد الحجز")
+        lease_until: datetime = row[0]
+        return lease_until
+
+    def _finish(
+        self,
+        conn: Connection,
+        claim: Claim,
+        status: str,
+        error: str | None,
+        *,
+        require_lease: bool = False,
+    ) -> bool:
+        now = self.clock()
+        return bool(
+            conn.execute(
+                "UPDATE audit.jobs SET status = %s, finished_at = %s, lease_until = NULL,"
+                " claim_token = NULL, last_error = %s"
+                " WHERE tenant_id = %s AND id = %s AND claim_token = %s"
+                " AND (NOT %s OR lease_until > %s)",
+                (status, now, error, claim.tenant_id, claim.job_id, claim.token, require_lease,
+                 now),
+            ).rowcount
+        )  # fmt: skip
+
+    def _dead_lettered(
+        self,
+        conn: Connection,
+        tenant_id: UUID,
+        job_id: UUID,
+        job_type: str,
+        attempts: int,
+        max_attempts: int,
+        reason: str,
+    ) -> None:
+        """``job.dead_lettered`` (Q-73): النوع والمحاولات واسم السبب، بلا حمولة ولا رسالة خطأ."""
+        details = {"job_type": job_type, "attempts": attempts, "max_attempts": max_attempts,
+                   "reason": reason}  # fmt: skip
+        append(conn, tenant_id=tenant_id, actor=JOBS_ACTOR, action="job.dead_lettered",
+               resource_type="job", resource_id=str(job_id), details=details,
+               now=self.clock())  # fmt: skip
 
     def _fail(
         self, conn: Connection, claim: Claim, exc: Exception, *, permanent: bool
@@ -189,6 +292,8 @@ class JobRunner:
             attempts, max_attempts, job_type = row
             if permanent or attempts >= max_attempts:
                 self._finish(conn, claim, "dead", error)
+                self._dead_lettered(conn, claim.tenant_id, claim.job_id, job_type, attempts,
+                                    max_attempts, type(exc).__name__)  # fmt: skip
                 log.warning("مهمة إلى dead: %s (%s، %d)", claim.job_id, job_type, attempts)
                 return RunResult(claim, "dead")
             retry_at = self.clock() + timedelta(seconds=self.settings.backoff_seconds(attempts))

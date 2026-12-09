@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -40,6 +40,11 @@ class PermanentJobError(JobError):
     """يرفعه المعالج لفشل لا تصلحه إعادة المحاولة: المهمة تنتقل إلى dead فوراً."""
 
 
+class LeaseLost(Exception):  # noqa: N818 - اسم الحالة في النتيجة (lease_lost)
+    """الحجز لم يعد صالحاً: الإيجار انتهى أو بلغ سقفه، أو حجزها عامل آخر. ليس فشلاً للمهمة؛
+    آثار المعالج تتراجع، ويعيد حجزها عامل بعد انتهاء الإيجار."""
+
+
 @dataclass(frozen=True)
 class JobContext:
     """ما يتلقاه المعالج. ``conn`` في معاملة المستأجر؛ لا ``commit`` ولا ``rollback`` يدوياً."""
@@ -50,6 +55,17 @@ class JobContext:
     job_type: str
     attempt: int
     now: datetime
+    _extend: Callable[[], datetime] | None = field(default=None, repr=False, compare=False)
+
+    def extend_lease(self) -> datetime:
+        """نبض المعالج الطويل (Q-70): يمد الإيجار ويعيد نهايته الجديدة.
+
+        يرفع ``LeaseLost`` إن انتهى الإيجار قبله أو بلغ سقفه ``jobs.max_lease_seconds``؛ على المعالج
+        ألا يكتم هذا الاستثناء، وإلا رُفض الإتمام نفسه بانتهاء الإيجار.
+        """
+        if self._extend is None:
+            raise LeaseLost("سياق بلا حجز")
+        return self._extend()
 
 
 Handler = Callable[[JobContext, Any], None]

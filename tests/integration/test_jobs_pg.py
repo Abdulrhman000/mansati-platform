@@ -36,6 +36,7 @@ SETTINGS = JobSettings(
     backoff_max_seconds=60,
     max_catchup_slots=5,
     due_batch=100,
+    max_lease_seconds=90,
 )
 TENANT_A = uuid.uuid4()
 TENANT_B = uuid.uuid4()
@@ -76,8 +77,20 @@ def registry_with(handler=record, **kwargs) -> Registry:
     return registry
 
 
+def ensure_tenants(database, *tenant_ids) -> None:
+    """مفتاح بيانات المستأجر (حمولة مشفرة، T-024) يحتاج صف المستأجر."""
+    with database.owner_conn() as conn:
+        for tenant_id in tenant_ids:
+            conn.execute(
+                "INSERT INTO identity.tenants (id, slug, name) VALUES (%s, %s, 'مهام')"
+                " ON CONFLICT (id) DO NOTHING",
+                (tenant_id, f"jobs-{tenant_id.hex[:12]}"),
+            )
+
+
 @pytest.fixture(scope="module", autouse=True)
 def effects_table(database):
+    ensure_tenants(database, TENANT_A, TENANT_B)
     with database.owner_conn() as conn:
         conn.execute(
             "CREATE TABLE audit.test_job_effects (tenant_id uuid NOT NULL, job_id uuid NOT NULL,"
@@ -356,9 +369,10 @@ def test_rls_isolates_tenants_and_blocks_unscoped_access(database):
             ]
         with pytest.raises(psycopg.errors.InsufficientPrivilege), tenant_scope(conn, TENANT_A):
             conn.execute(
-                "INSERT INTO audit.jobs (tenant_id, id, job_type, payload, max_attempts, run_at,"
-                " created_at) VALUES (%s, gen_random_uuid(), 'test.echo', '{}', 1, now(), now())",
-                (TENANT_B,),
+                "INSERT INTO audit.jobs (tenant_id, id, job_type, payload_enc, max_attempts,"
+                " run_at, created_at) VALUES (%s, gen_random_uuid(), 'test.echo', %s, 1, now(),"
+                " now())",
+                (TENANT_B, b"\x01" * 29),
             )
 
 
@@ -366,7 +380,7 @@ def test_rls_isolates_tenants_and_blocks_unscoped_access(database):
     "statement",
     [
         "DELETE FROM audit.jobs",
-        "UPDATE audit.jobs SET payload = '{}'",
+        "UPDATE audit.jobs SET payload_enc = payload_enc",
         "UPDATE audit.jobs SET tenant_id = gen_random_uuid()",
         "UPDATE audit.job_schedules SET job_type = 'x.y'",
         "DELETE FROM audit.job_schedules",
