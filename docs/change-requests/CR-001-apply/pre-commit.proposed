@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# حارس المستودع: خط الدفاع الثالث، لا الأول.
+# الحماية الأساسية: قواعد deny في .claude/settings.json + Branch protection + CODEOWNERS.
+# التفعيل (مرة واحدة، من جذر المستودع):
+#   git config core.hooksPath scripts/hooks
+#   chmod +x scripts/hooks/pre-commit
+set -euo pipefail
+
+PROTECTED_PATTERNS=(
+  '^CLAUDE\.md$'
+  '^docs/decisions/'
+  '^docs/acceptance-criteria/'
+  '^security/'
+  '^tests/evaluations/'
+  '^\.claude/settings\.json$'
+  '^\.github/'
+  '^scripts/hooks/'
+  '^docs/architecture/deep-specs/source/'
+)
+
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+
+if [[ "$CURRENT_BRANCH" == "main" || "$CURRENT_BRANCH" == "master" ]]; then
+  echo "BLOCKED: لا Commit مباشر على ($CURRENT_BRANCH). أنشئ فرعاً مثل: phase-1/evidence-ledger-upload"
+  exit 1
+fi
+
+# فروع المالك owner/* مسموح لها بتعديل المسارات المحمية، والدمج يمر عبر CODEOWNERS.
+if [[ "$CURRENT_BRANCH" == owner/* ]]; then
+  echo "OK: فرع مالك، فحص المسارات المحمية متجاوز."
+  exit 0
+fi
+
+blocked=0
+while IFS= read -r -d '' file; do
+  for pattern in "${PROTECTED_PATTERNS[@]}"; do
+    if [[ "$file" =~ $pattern ]]; then
+      echo "BLOCKED: مسار محمي ($file). التعديل يتم من المالك على فرع owner/*."
+      blocked=1
+    fi
+  done
+done < <(git diff --cached --name-only -z)
+
+if [[ $blocked -ne 0 ]]; then
+  exit 1
+fi
+
+# منع الأسرار الواضحة (فحص بسيط؛ لا يغني عن أداة فحص أسرار في CI)
+if git diff --cached -U0 | grep -E '^\+' | grep -Eiq '(BEGIN (RSA|EC|OPENSSH|PRIVATE) KEY|aws_secret_access_key|sk-[A-Za-z0-9]{20,})'; then
+  echo "BLOCKED: يبدو أن التغيير يحتوي سراً أو مفتاحاً خاصاً."
+  exit 1
+fi
+
+echo "OK: فحوص الحوكمة قبل الـ Commit نجحت."
+exit 0
