@@ -84,6 +84,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "user.invitation.issue",
             "user.update",
             "settings.manage",
+            "sso.provider.manage",
             "license.manage",
         }
     ),

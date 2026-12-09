@@ -53,11 +53,13 @@ class SessionRow:
     last_seen_at: datetime
     expires_at: datetime
     sso_provider_id: UUID | None = None
-    """مزود OIDC إن بدأت الجلسة به (T-019a)، وإلا كلمة المرور."""
+    """مزود SSO إن بدأت الجلسة به (T-019a)، وإلا كلمة المرور."""
+    sso_protocol: str | None = None
+    """بروتوكول ذلك المزود: ``oidc`` أو ``saml`` (T-019b)."""
 
     @property
     def method(self) -> str:
-        return "oidc" if self.sso_provider_id else "password"
+        return (self.sso_protocol or "oidc") if self.sso_provider_id else "password"
 
 
 def csrf_for(token: str) -> str:
@@ -127,7 +129,9 @@ def find(conn: Connection, token: str) -> SessionRow | None:
     """الجلسة غير المبطلة لهذا الرمز، داخل tenant_scope (RLS)."""
     row = conn.execute(
         "SELECT tenant_id, id, user_id, state, csrf_hash, created_at, last_seen_at, expires_at, "
-        "sso_provider_id FROM identity.sessions WHERE token_hash = %s AND revoked_at IS NULL",
+        "sso_provider_id, (SELECT protocol FROM identity.sso_providers p "
+        "WHERE p.id = s.sso_provider_id) FROM identity.sessions s "
+        "WHERE token_hash = %s AND revoked_at IS NULL",
         (token_hash(token),),
     ).fetchone()
     return SessionRow(*row) if row else None

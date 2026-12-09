@@ -26,6 +26,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/sso/providers",
         "/auth/sso/{provider_id}/start",
         "/auth/sso/{provider_id}/callback",
+        "/auth/saml/acs",
         "/sso/providers/{provider_id}",
     }
 

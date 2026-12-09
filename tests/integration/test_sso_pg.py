@@ -130,19 +130,33 @@ def test_without_amr_mfa_the_local_totp_completes_the_session(database, orgs, ht
     assert details == {"mfa_method": "totp", "method": "oidc"}
 
 
-def test_user_without_totp_needs_amr_mfa(database, orgs, http, idp):
+def test_pending_invitee_needs_amr_mfa_which_revokes_the_invitation(database, orgs, http, idp):
+    """Q-44 (T-019b): المدعو لا جلسة له بلا MFA من المزود؛ ومعه تُبطل دعوته مرة واحدة."""
     a, _ = orgs
     provider_id = _provider(database, a, idp)
     email = f"new-{uuid.uuid4().hex[:6]}@{a.slug}.test"
     with database.app_scope(a.id) as conn:  # دعوة لم تُقبل: لا TOTP
-        user, _ = users.create_user(conn, a.admin(), email=email, display_name="مدعو")
-    no_amr = _sso(http, idp, a, provider_id, email=email, amr=DROP)
-    assert no_amr.status_code == 401
-    assert _last_failure(database, a) | {"provider_id": "-"} == {
-        "reason": "mfa_required", "method": "oidc", "provider_id": "-",
-    }  # fmt: skip
-    assert _events(database, a, "auth.login_failed")[-1][0] == str(user.id)
+        user, invitation = users.create_user(conn, a.admin(), email=email, display_name="مدعو")
+    for amr in (DROP, ["pwd"]):
+        no_amr = _sso(http, idp, a, provider_id, email=email, amr=amr)
+        assert no_amr.status_code == 401 and http.get("/auth/session").status_code == 401
+        assert _last_failure(database, a) | {"provider_id": "-"} == {
+            "reason": "invitation_pending", "method": "oidc", "provider_id": "-",
+        }  # fmt: skip
+        assert _events(database, a, "auth.login_failed")[-1][0] == str(user.id)
+    assert not [e for e in _events(database, a, "user.invitation_revoked") if e[0] == str(user.id)]
     assert _sso(http, idp, a, provider_id, email=email, amr=["hwk"]).status_code == 200
+    assert http.get("/auth/session").json()["user_id"] == str(user.id)
+    revoked = [d for r, d in _events(database, a, "user.invitation_revoked") if r == str(user.id)]
+    assert revoked == [{"count": 1, "reason": "sso_login"}]
+    with database.app_conn() as conn, pytest.raises(auth.AuthFailed):
+        auth.begin_invitation(conn, invitation.token, now=datetime.now(UTC))  # الرمز مُبطل
+    # دخول لاحق بـ MFA: لا دعوة معلقة، فلا حدث إبطال ثانٍ
+    assert _sso(http, idp, a, provider_id, email=email, amr=["mfa"]).status_code == 200
+    assert (
+        len([e for e in _events(database, a, "user.invitation_revoked") if e[0] == str(user.id)])
+        == 1
+    )
 
 
 # --- رمز الهوية المرفوض ---
