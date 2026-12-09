@@ -35,6 +35,8 @@ x-db-app-env: &db-app-env
 x-keys-env: &keys-env
   MANSATI_ENVIRONMENT: ${MANSATI_ENVIRONMENT:?}
   MANSATI_LOCAL_MASTER_FILE: /run/secrets/local_master
+  # الرخصة (T-007): مفتاح تطوير عام إضافي، مرفوض في الإنتاج. فارغ = المفتاح الإنتاجي المضمّن وحده.
+  MANSATI_LICENSE_DEV_PUBLIC_KEY: ${LICENSE_DEV_PUBLIC_KEY:-}
 
 services:
   postgres:
