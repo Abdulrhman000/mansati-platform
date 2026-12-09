@@ -26,6 +26,7 @@ from app.identity.sessions import ENROLL_PENDING, MFA_PENDING, IssuedSession, Se
 from app.identity.settings import IdentitySettings, identity_settings
 from app.identity.users import load_grants, revoke_sessions
 from app.policy.api import Subject
+from app.shared import keyring
 from app.shared.tenancy import Connection, tenant_scope
 
 GENERIC_FAILURE = "تعذر تسجيل الدخول. تحقق من البيانات وحاول مجدداً."
@@ -66,25 +67,39 @@ def _user(user_id: UUID, ip: str | None) -> Actor:
 
 
 _USER_COLUMNS = (
-    "id, email, password_hash, status, mfa_enabled, mfa_secret, mfa_last_step, "
+    "tenant_id, id, email, password_hash, status, mfa_enabled, mfa_secret_enc, mfa_last_step, "
     "failed_attempts, locked_until"
 )
 
 
 @dataclass(frozen=True)
 class _UserRow:
+    tenant_id: UUID
     id: UUID
     email: str
     password_hash: str | None
     status: str
     mfa_enabled: bool
-    mfa_secret: str | None
+    mfa_secret_enc: bytes | None
     mfa_last_step: int | None
     failed_attempts: int
     locked_until: datetime | None
 
     def locked(self, now: datetime) -> bool:
         return self.locked_until is not None and now < self.locked_until
+
+    def mfa_secret(self, conn: Connection) -> str | None:
+        """سر TOTP مفكوكاً (T-021)؛ لا يُحمَّل ولا يُفك إلا عند التحقق من رمز."""
+        if self.mfa_secret_enc is None:
+            return None
+        return keyring.decrypt_field(
+            conn, self.tenant_id, keyring.TOTP_COLUMN, self.id, self.mfa_secret_enc
+        )
+
+
+def _store_mfa_secret(conn: Connection, user: _UserRow, secret: str) -> None:
+    blob = keyring.encrypt_field(conn, user.tenant_id, keyring.TOTP_COLUMN, user.id, secret)
+    conn.execute("UPDATE identity.users SET mfa_secret_enc = %s WHERE id = %s", (blob, user.id))
 
 
 def _load_user(conn: Connection, where: str, value: Any) -> _UserRow | None:
@@ -211,7 +226,7 @@ def begin_enrollment(
         if session is None or user is None or user.mfa_enabled or user.locked(now):
             raise AuthFailed
         secret = mfa.new_secret()
-        conn.execute("UPDATE identity.users SET mfa_secret = %s WHERE id = %s", (secret, user.id))
+        _store_mfa_secret(conn, user, secret)
     return Enrollment(secret, mfa.provisioning_uri(secret, user.email, settings))
 
 
@@ -259,7 +274,8 @@ def complete_mfa(
         user = _load_user(conn, "id", session.user_id) if session else None
         if session is None or user is None:
             raise AuthFailed
-        if user.locked(now) or user.status != "active" or user.mfa_secret is None:
+        secret = None if user.locked(now) or user.status != "active" else user.mfa_secret(conn)
+        if secret is None:
             _record_failure(
                 conn,
                 tenant_id,
@@ -270,7 +286,7 @@ def complete_mfa(
                 now,
             )
         else:
-            step = mfa.match_totp(user.mfa_secret, code, settings, now, user.mfa_last_step)
+            step = mfa.match_totp(secret, code, settings, now, user.mfa_last_step)
             method = "totp" if step is not None else None
             if (
                 step is None
@@ -388,7 +404,7 @@ def begin_invitation(
     with tenant_scope(conn, tenant_id):
         _, user = _invited_user(conn, token, now)
         secret = mfa.new_secret()
-        conn.execute("UPDATE identity.users SET mfa_secret = %s WHERE id = %s", (secret, user.id))
+        _store_mfa_secret(conn, user, secret)
     return Enrollment(secret, mfa.provisioning_uri(secret, user.email, settings))
 
 
@@ -412,9 +428,8 @@ def accept_invitation(
         raise AuthFailed
     with tenant_scope(conn, tenant_id):
         invitation_id, user = _invited_user(conn, token, now)
-        step = (
-            mfa.match_totp(user.mfa_secret, code, settings, now, None) if user.mfa_secret else None
-        )
+        secret = user.mfa_secret(conn)
+        step = mfa.match_totp(secret, code, settings, now, None) if secret else None
         if step is None:
             raise AuthFailed
         conn.execute(

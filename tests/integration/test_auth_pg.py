@@ -15,6 +15,7 @@ from app.identity.settings import identity_settings
 from app.identity.web import CSRF_HEADER, SESSION_COOKIE
 from app.main import create_app
 from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
+from app.shared import keyring
 
 PASSWORD = "correct horse battery"  # noqa: S105 - كلمة مرور اختبار
 WRONG = "wrong password"  # noqa: S105
@@ -72,9 +73,10 @@ def _member(database, org, *grants, enrolled=False) -> tuple[uuid.UUID, str]:
 
 def _secret(database, org, user_id) -> str:
     with database.app_scope(org.id) as conn:
-        return conn.execute(
-            "SELECT mfa_secret FROM identity.users WHERE id = %s", (user_id,)
+        blob = conn.execute(
+            "SELECT mfa_secret_enc FROM identity.users WHERE id = %s", (user_id,)
         ).fetchone()[0]
+        return keyring.decrypt_field(conn, org.id, keyring.TOTP_COLUMN, user_id, blob)
 
 
 def _activate(database, org, email, now, user_id) -> sessions.IssuedSession:

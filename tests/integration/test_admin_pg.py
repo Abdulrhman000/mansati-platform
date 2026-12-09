@@ -13,6 +13,7 @@ from app.identity import auth, bootstrap, mfa, routes, sessions, users
 from app.identity.web import CSRF_HEADER
 from app.main import create_app
 from app.policy.api import Grant, PermissionDenied, Role, Subject
+from app.shared import keyring
 from tests.integration.test_auth_pg import PASSWORD, SETTINGS, WRONG, _member, _org, accept
 
 NEW_PASSWORD = "another long passphrase"  # noqa: S105 - كلمة مرور اختبار
@@ -42,10 +43,12 @@ def _login(database, http, org, email, password=PASSWORD) -> dict[str, str]:
     )
     assert login.status_code == 200, login.text
     with database.owner_conn() as conn:  # مالك: يقرأ السر، ويمحو حارس إعادة الاستخدام للاختبار
-        secret = conn.execute(
-            "UPDATE identity.users SET mfa_last_step = NULL WHERE email = %s RETURNING mfa_secret",
-            (email,),
-        ).fetchone()[0]
+        user_id, blob = conn.execute(
+            "UPDATE identity.users SET mfa_last_step = NULL WHERE tenant_id = %s AND email = %s "
+            "RETURNING id, mfa_secret_enc",
+            (org.id, email),
+        ).fetchone()
+        secret = keyring.decrypt_field(conn, org.id, keyring.TOTP_COLUMN, user_id, blob)
     code = mfa.current_code(secret, SETTINGS, datetime.now(UTC))
     verify = http.post(
         "/auth/mfa/verify", json={"code": code}, headers={CSRF_HEADER: login.json()["csrf_token"]}

@@ -29,6 +29,13 @@ x-db-app-env: &db-app-env
   MANSATI_DB_APP_USER: ${APP_DB_USER:?}
   MANSATI_DB_APP_PASSWORD: ${APP_DB_PASSWORD:?}
 
+# مزود المفاتيح للتشفير على مستوى الحقل (T-021، config/key_provider.toml). في التطوير ملف محلي
+# يُنشأ بـ: python -m app.shared.crypto new-local-key .local/master.keys ويُمرر سراً لا متغيراً.
+# مزود الملف المحلي يرفض الإقلاع إن كانت MANSATI_ENVIRONMENT=production.
+x-keys-env: &keys-env
+  MANSATI_ENVIRONMENT: ${MANSATI_ENVIRONMENT:?}
+  MANSATI_LOCAL_MASTER_FILE: /run/secrets/local_master
+
 services:
   postgres:
     <<: *hardening
@@ -71,9 +78,10 @@ services:
     image: mansati/python:dev
     command: ["python", "-m", "app.shared.migrate"]
     environment:
-      <<: *db-app-env
+      <<: [*db-app-env, *keys-env]
       MANSATI_DB_OWNER_USER: ${POSTGRES_USER:?}
       MANSATI_DB_OWNER_PASSWORD: ${POSTGRES_PASSWORD:?}
+    secrets: [local_master]
     read_only: true
     cap_drop: [ALL]
     networks: [backend]
@@ -91,7 +99,8 @@ services:
     image: mansati/python:dev
     entrypoint: ["python", "-m", "app.identity.bootstrap"]
     environment:
-      <<: *db-app-env
+      <<: [*db-app-env, *keys-env]
+    secrets: [local_master]
     read_only: true
     cap_drop: [ALL]
     networks: [backend]
@@ -107,7 +116,8 @@ services:
     image: mansati/python:dev
     command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "${API_PORT:?}", "--no-server-header"]
     environment:
-      <<: *db-app-env
+      <<: [*db-app-env, *keys-env]
+    secrets: [local_master]
     read_only: true
     cap_drop: [ALL]
     networks: [backend]
@@ -174,3 +184,7 @@ networks:
 
 volumes:
   pgdata: {}
+
+secrets:
+  local_master:
+    file: ${LOCAL_MASTER_FILE:?}
