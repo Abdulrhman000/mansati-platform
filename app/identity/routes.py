@@ -1,53 +1,27 @@
 """نقاط API لإدارة المستخدمين (C1، T-006a): ``GET/POST /users`` و ``GET /users/{id}`` والأدوار.
 
-- الفاعل (``Subject``) من الجلسة عبر ``current_subject``. الجلسات في T-006b؛ حتى ذلك الحين
-  يرفض ``current_subject`` كل طلب بـ 401 (فشل مغلق)، ولا يُقبل أي معرّف مستأجر من العميل.
+- الفاعل (``Subject``) من الجلسة النشطة عبر ``current_subject`` (app/identity/web.py)، و CSRF
+  مطلوب لكل طلب يغيّر حالة. لا يُقبل أي معرّف مستأجر من العميل.
 - كل طلب يعمل في ``tenant_scope`` مستأجر الفاعل، فيخفي RLS بيانات غيره: مستخدم مستأجر آخر ← 404.
 - الرفض من ``authorize`` ← 403.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.identity import users
 from app.identity.passwords import PasswordPolicyError
-from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind, Subject
-from app.shared.db import DbSettings
-from app.shared.tenancy import Connection, tenant_scope
+from app.identity.web import ConnDep, SubjectDep, current_subject
+from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind
+from app.shared.tenancy import tenant_scope
+
+__all__ = ["current_subject", "router"]
 
 router = APIRouter(prefix="/users", tags=["users"])
-
-
-def current_subject() -> Subject:
-    """يُستبدل في T-006b بقراءة الجلسة. لا جلسة ← 401."""
-    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "يتطلب تسجيل الدخول")
-
-
-def _db_settings(request: Request) -> DbSettings:
-    settings: DbSettings | None = getattr(request.app.state, "db_settings", None)
-    if settings is None:
-        settings = DbSettings.from_env("app")
-        request.app.state.db_settings = settings
-    return settings
-
-
-SubjectDep = Annotated[Subject, Depends(current_subject)]
-
-
-def connection(request: Request, subject: SubjectDep) -> Iterator[Connection]:
-    """اتصال بدور التطبيق، بعد التحقق من الفاعل. المعاملة تُفتح وتُحفظ داخل النقطة نفسها
-    (``tenant_scope``)، فلا يُرسل رد نجاح قبل الحفظ."""
-    with _db_settings(request).connect() as conn:
-        yield conn
-
-
-ConnDep = Annotated[Connection, Depends(connection)]
 
 
 class GrantBody(BaseModel):
@@ -164,3 +138,14 @@ def revoke_role(user_id: UUID, body: GrantBody, subject: SubjectDep, conn: ConnD
             return ChangeResult(changed=users.revoke_role(conn, subject, user_id, grant))
     except _HANDLED as exc:
         raise _errors(exc) from exc
+
+
+@router.post("/{user_id}/mfa/reset", response_model=ChangeResult)
+def reset_mfa(user_id: UUID, subject: SubjectDep, conn: ConnDep) -> ChangeResult:
+    """يمحو MFA المستخدم ويبطل جلساته؛ يسجّل من جديد عند دخوله التالي (``auth.mfa_reset``)."""
+    try:
+        with tenant_scope(conn, subject.tenant_id):
+            users.reset_mfa(conn, subject, user_id)
+    except _HANDLED as exc:
+        raise _errors(exc) from exc
+    return ChangeResult(changed=True)

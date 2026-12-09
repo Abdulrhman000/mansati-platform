@@ -30,7 +30,7 @@ CRITERION = Scope(ScopeKind.CRITERION, "1.2")
 # المتوقع (ADR-003 §4): ما يملكه كل دور. أي اختلاف عن PERMISSIONS يكسر الاختبار عمداً.
 EXPECTED = {
     Role.SYSTEM_ADMIN: {
-        "user.read", "user.create", "user.role.assign", "user.role.revoke",
+        "user.read", "user.create", "user.role.assign", "user.role.revoke", "user.mfa.reset",
         "settings.manage", "license.manage",
     },
     Role.CRITERION_OWNER: {

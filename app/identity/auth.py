@@ -1,0 +1,363 @@
+"""الدخول و MFA والقفل التصاعدي (C1، T-006b).
+
+التدفق: ``login`` (كلمة مرور) ← جلسة معلقة ← ``begin_enrollment`` عند أول دخول ← ``complete_mfa``
+(TOTP أو رمز استرداد) ← جلسة نشطة برمزين جديدين. MFA إلزامي لكل المستخدمين (Q-12).
+
+الحماية من التخمين:
+- رسالة فشل واحدة (``AuthFailed``) لكل الأسباب: مستأجر أو مستخدم غير موجود، كلمة مرور أو رمز
+  خاطئ، حساب مقفل أو معطل. السبب الفعلي في سجل التدقيق وحده.
+- تجزئة وهمية حين لا يوجد مستخدم، فلا يكشف الزمن وجود الحساب.
+- كل فشل (كلمة مرور أو MFA) يزيد العداد، وبعد العتبة قفل مؤقت يتضاعف حتى السقف.
+- سجلات الفشل تُحفظ قبل رفع الخطأ (معاملة مستقلة)، فلا يمحوها التراجع.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from functools import cache
+from typing import Any
+from uuid import UUID
+
+from app.audit.api import Actor, append
+from app.identity import mfa, sessions
+from app.identity.passwords import hash_password, needs_rehash, verify_password
+from app.identity.sessions import ENROLL_PENDING, MFA_PENDING, IssuedSession, SessionRow
+from app.identity.settings import IdentitySettings, identity_settings
+from app.identity.users import load_grants
+from app.policy.api import Subject
+from app.shared.tenancy import Connection, tenant_scope
+
+GENERIC_FAILURE = "تعذر تسجيل الدخول. تحقق من البيانات وحاول مجدداً."
+AUTH_ACTOR_ID = "identity.auth"
+
+
+class AuthFailed(Exception):
+    """فشل دخول أو تحقق؛ رسالته واحدة دائماً."""
+
+    def __init__(self) -> None:
+        super().__init__(GENERIC_FAILURE)
+
+
+@dataclass(frozen=True)
+class Enrollment:
+    secret: str
+    provisioning_uri: str
+
+
+@dataclass(frozen=True)
+class MfaResult:
+    session: IssuedSession
+    recovery_codes: list[str]
+    """رموز الاسترداد بنصها، مرة واحدة عند التسجيل فقط؛ فارغة في الدخول العادي."""
+
+
+@cache
+def _dummy_hash() -> str:
+    return hash_password("timing-equalizer-not-a-password")
+
+
+def _system(ip: str | None) -> Actor:
+    return Actor(type="system", id=AUTH_ACTOR_ID, ip=ip)
+
+
+def _user(user_id: UUID, ip: str | None) -> Actor:
+    return Actor(type="user", id=str(user_id), ip=ip)
+
+
+_USER_COLUMNS = (
+    "id, email, password_hash, status, mfa_enabled, mfa_secret, mfa_last_step, "
+    "failed_attempts, locked_until"
+)
+
+
+@dataclass(frozen=True)
+class _UserRow:
+    id: UUID
+    email: str
+    password_hash: str
+    status: str
+    mfa_enabled: bool
+    mfa_secret: str | None
+    mfa_last_step: int | None
+    failed_attempts: int
+    locked_until: datetime | None
+
+    def locked(self, now: datetime) -> bool:
+        return self.locked_until is not None and now < self.locked_until
+
+
+def _load_user(conn: Connection, where: str, value: Any) -> _UserRow | None:
+    row = conn.execute(
+        f"SELECT {_USER_COLUMNS} FROM identity.users WHERE {where} = %s FOR UPDATE",  # noqa: S608
+        (value,),
+    ).fetchone()
+    return _UserRow(*row) if row else None
+
+
+def _record_failure(
+    conn: Connection,
+    tenant_id: UUID,
+    user: _UserRow | None,
+    reason: str,
+    ip: str | None,
+    settings: IdentitySettings,
+    now: datetime,
+) -> None:
+    details: dict[str, object] = {"reason": reason}
+    if user is not None and reason != "locked":
+        attempts = user.failed_attempts + 1
+        delay = settings.lock_delay(attempts)
+        locked_until = now + delay if delay else None
+        conn.execute(
+            "UPDATE identity.users SET failed_attempts = %s, locked_until = %s WHERE id = %s",
+            (attempts, locked_until, user.id),
+        )
+        details["failed_attempts"] = attempts
+        if delay:
+            details["locked_seconds"] = int(delay.total_seconds())
+    append(
+        conn,
+        tenant_id=tenant_id,
+        actor=_system(ip),
+        action="auth.login_failed",
+        outcome="denied",
+        resource_type="user",
+        resource_id=str(user.id) if user else None,
+        details=details,
+    )
+
+
+def login(
+    conn: Connection,
+    *,
+    tenant_slug: str,
+    email: str,
+    password: str,
+    ip: str | None = None,
+    now: datetime,
+    settings: IdentitySettings | None = None,
+) -> IssuedSession:
+    """كلمة المرور. النجاح يعيد جلسة معلقة (``enroll_pending`` أو ``mfa_pending``) لا نشطة."""
+    settings = settings or identity_settings()
+    row = conn.execute("SELECT identity.tenant_by_slug(%s)", (tenant_slug,)).fetchone()
+    tenant_id = row[0] if row else None
+    if tenant_id is None:
+        verify_password(_dummy_hash(), password)
+        raise AuthFailed
+    issued: IssuedSession | None = None
+    with tenant_scope(conn, tenant_id):
+        user = _load_user(conn, "email", email.strip().lower())
+        if user is None:
+            verify_password(_dummy_hash(), password)
+            _record_failure(conn, tenant_id, None, "unknown_user", ip, settings, now)
+        elif user.locked(now):
+            verify_password(_dummy_hash(), password)
+            _record_failure(conn, tenant_id, user, "locked", ip, settings, now)
+        elif not verify_password(user.password_hash, password):
+            _record_failure(conn, tenant_id, user, "bad_password", ip, settings, now)
+        elif user.status != "active":
+            _record_failure(conn, tenant_id, user, "disabled", ip, settings, now)
+        else:
+            if needs_rehash(user.password_hash):
+                conn.execute(
+                    "UPDATE identity.users SET password_hash = %s WHERE id = %s",
+                    (hash_password(password), user.id),
+                )
+            state = MFA_PENDING if user.mfa_enabled else ENROLL_PENDING
+            issued = sessions.create(conn, tenant_id, user.id, state, settings, now)
+    if issued is None:
+        raise AuthFailed
+    return issued
+
+
+def _pending(
+    conn: Connection,
+    token: str,
+    csrf: str | None,
+    states: set[str],
+    settings: IdentitySettings,
+    now: datetime,
+) -> SessionRow | None:
+    session = sessions.find(conn, token)
+    if session is None or session.state not in states:
+        return None
+    if not sessions.csrf_matches(session.csrf_hash, csrf):
+        return None
+    if not sessions.is_valid(session, settings, now):
+        return None
+    return session
+
+
+def begin_enrollment(
+    conn: Connection,
+    token: str,
+    csrf: str | None,
+    *,
+    now: datetime,
+    settings: IdentitySettings | None = None,
+) -> Enrollment:
+    """سر TOTP جديد لجلسة ``enroll_pending``؛ لا يُفعَّل MFA إلا بعد التحقق من أول رمز."""
+    settings = settings or identity_settings()
+    tenant_id = sessions.tenant_of(conn, token)
+    if tenant_id is None:
+        raise AuthFailed
+    with tenant_scope(conn, tenant_id):
+        session = _pending(conn, token, csrf, {ENROLL_PENDING}, settings, now)
+        user = _load_user(conn, "id", session.user_id) if session else None
+        if session is None or user is None or user.mfa_enabled or user.locked(now):
+            raise AuthFailed
+        secret = mfa.new_secret()
+        conn.execute("UPDATE identity.users SET mfa_secret = %s WHERE id = %s", (secret, user.id))
+    return Enrollment(secret, mfa.provisioning_uri(secret, user.email, settings))
+
+
+def _store_recovery_codes(
+    conn: Connection, tenant_id: UUID, user_id: UUID, settings: IdentitySettings
+) -> list[str]:
+    codes = mfa.new_recovery_codes(settings)
+    conn.execute("DELETE FROM identity.mfa_recovery_codes WHERE user_id = %s", (user_id,))
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO identity.mfa_recovery_codes (tenant_id, user_id, code_hash) "
+            "VALUES (%s, %s, %s)",
+            [(tenant_id, user_id, mfa.recovery_code_hash(code)) for code in codes],
+        )
+    return codes
+
+
+def _use_recovery_code(conn: Connection, user_id: UUID, code: str, now: datetime) -> bool:
+    cur = conn.execute(
+        "UPDATE identity.mfa_recovery_codes SET used_at = %s "
+        "WHERE user_id = %s AND code_hash = %s AND used_at IS NULL",
+        (now, user_id, mfa.recovery_code_hash(code)),
+    )
+    return cur.rowcount == 1
+
+
+def complete_mfa(
+    conn: Connection,
+    token: str,
+    csrf: str | None,
+    code: str,
+    *,
+    ip: str | None = None,
+    now: datetime,
+    settings: IdentitySettings | None = None,
+) -> MfaResult:
+    """رمز TOTP (أو رمز استرداد في الدخول العادي) ← جلسة نشطة برمزين جديدين."""
+    settings = settings or identity_settings()
+    tenant_id = sessions.tenant_of(conn, token)
+    if tenant_id is None:
+        raise AuthFailed
+    result: MfaResult | None = None
+    with tenant_scope(conn, tenant_id):
+        session = _pending(conn, token, csrf, {ENROLL_PENDING, MFA_PENDING}, settings, now)
+        user = _load_user(conn, "id", session.user_id) if session else None
+        if session is None or user is None:
+            raise AuthFailed
+        if user.locked(now) or user.status != "active" or user.mfa_secret is None:
+            _record_failure(
+                conn,
+                tenant_id,
+                user,
+                "locked" if user.locked(now) else "mfa_state",
+                ip,
+                settings,
+                now,
+            )
+        else:
+            step = mfa.match_totp(user.mfa_secret, code, settings, now, user.mfa_last_step)
+            method = "totp" if step is not None else None
+            if (
+                step is None
+                and session.state == MFA_PENDING
+                and _use_recovery_code(conn, user.id, code, now)
+            ):
+                method = "recovery_code"
+            if method is None:
+                _record_failure(conn, tenant_id, user, "bad_mfa", ip, settings, now)
+            else:
+                conn.execute(
+                    "UPDATE identity.users SET failed_attempts = 0, locked_until = NULL, "
+                    "mfa_enabled = true, mfa_last_step = coalesce(%s, mfa_last_step) "
+                    "WHERE id = %s",
+                    (step, user.id),
+                )
+                codes: list[str] = []
+                if session.state == ENROLL_PENDING:
+                    codes = _store_recovery_codes(conn, tenant_id, user.id, settings)
+                    append(
+                        conn,
+                        tenant_id=tenant_id,
+                        actor=_user(user.id, ip),
+                        action="auth.mfa_enrolled",
+                        resource_type="user",
+                        resource_id=str(user.id),
+                        details={"recovery_codes": len(codes)},
+                    )
+                issued = sessions.activate(conn, session, settings, now)
+                append(
+                    conn,
+                    tenant_id=tenant_id,
+                    actor=_user(user.id, ip),
+                    action="auth.login_succeeded",
+                    resource_type="session",
+                    resource_id=str(session.id),
+                    details={"mfa_method": method},
+                )
+                result = MfaResult(issued, codes)
+    if result is None:
+        raise AuthFailed
+    return result
+
+
+def logout(
+    conn: Connection,
+    tenant_id: UUID,
+    session_id: UUID,
+    user_id: UUID,
+    *,
+    ip: str | None = None,
+    now: datetime,
+) -> None:
+    """يبطل الجلسة الحالية. يُستدعى داخل tenant_scope المستأجر."""
+    sessions.revoke(conn, session_id, "logout", now)
+    append(
+        conn,
+        tenant_id=tenant_id,
+        actor=_user(user_id, ip),
+        action="auth.logout",
+        resource_type="session",
+        resource_id=str(session_id),
+    )
+
+
+@dataclass(frozen=True)
+class Authenticated:
+    subject: Subject
+    session: SessionRow
+
+
+def authenticate(
+    conn: Connection, token: str, *, now: datetime, settings: IdentitySettings | None = None
+) -> Authenticated | None:
+    """جلسة نشطة صالحة لمستخدم نشط ← الفاعل بمنحه الحالية من القاعدة (لا من الجلسة)."""
+    settings = settings or identity_settings()
+    tenant_id = sessions.tenant_of(conn, token)
+    if tenant_id is None:
+        return None
+    with tenant_scope(conn, tenant_id):
+        session = sessions.find(conn, token)
+        if session is None or session.state != sessions.ACTIVE:
+            return None
+        if not sessions.is_valid(session, settings, now):
+            return None
+        status = conn.execute(
+            "SELECT status FROM identity.users WHERE id = %s", (session.user_id,)
+        ).fetchone()
+        if status is None or status[0] != "active":
+            return None
+        sessions.touch(conn, session, now)
+        grants = load_grants(conn, session.user_id)
+    return Authenticated(Subject(session.user_id, tenant_id, grants), session)

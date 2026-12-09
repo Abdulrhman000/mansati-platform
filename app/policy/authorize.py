@@ -80,6 +80,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "user.create",
             "user.role.assign",
             "user.role.revoke",
+            "user.mfa.reset",
             "settings.manage",
             "license.manage",
         }

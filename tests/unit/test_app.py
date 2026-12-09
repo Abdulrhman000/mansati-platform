@@ -4,14 +4,19 @@ from app.main import create_app
 
 
 def test_app_routes_are_only_the_reviewed_ones():
-    """كل مسار جديد يُضاف هنا عمداً مع مهمته واختبار صلاحياته (T-006a: /users)."""
+    """كل مسار جديد يُضاف هنا عمداً مع مهمته واختبار صلاحياته (T-006a: /users؛ T-006b: /auth)."""
     app = create_app()
     paths = set(app.openapi()["paths"])
     assert paths == {
+        "/auth/login",
+        "/auth/mfa/enroll",
+        "/auth/mfa/verify",
+        "/auth/logout",
         "/users",
         "/users/{user_id}",
         "/users/{user_id}/roles",
         "/users/{user_id}/roles/revoke",
+        "/users/{user_id}/mfa/reset",
     }
 
 
