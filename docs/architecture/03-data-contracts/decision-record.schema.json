@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:decision-record:v1",
+  "x-version": "1.0.0",
+  "title": "DecisionRecord",
+  "description": "سجل كل نتيجة يُخرجها محرك حتمي عبر Engine Hub (S4): تغطية، أولوية، مسار حرج، محاكاة، فرز، إسناد عائد. هذا هو تطبيق بوابة القرار الحتمية أولاً: لا قرار ولا رقم يصل إلى الصياغة إلا من سجل كهذا. coverage-result حالة خاصة منه في V1.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "engine_id", "engine_version", "determinism", "input_hash", "output_hash", "inputs_ref", "output", "computed_at", "triggered_by"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "engine_id": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{2,60}$", "description": "مثل coverage.weighted (V1.0) أو schedule.cpm (V1.1) أو triage.topsis (V1.2)", "x-sensitivity": "internal" },
+    "engine_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "x-sensitivity": "internal" },
+    "determinism": { "type": "string", "enum": ["exact", "seeded"], "description": "seeded للمحاكاة العشوائية (Monte Carlo و SimPy) مع حفظ البذرة", "x-sensitivity": "internal" },
+    "seed": { "type": ["integer", "null"], "x-sensitivity": "internal" },
+    "input_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "x-sensitivity": "internal" },
+    "output_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "x-sensitivity": "internal" },
+    "inputs_ref": { "type": "string", "description": "مرجع لقطة المدخلات المحفوظة", "x-sensitivity": "internal" },
+    "output": { "type": "object", "description": "يطابق outputs_schema للمحرك", "x-sensitivity": "confidential" },
+    "rationale_keys": { "type": "array", "items": { "type": "string" }, "description": "مفاتيح العوامل الحاكمة للقرار؛ تبني منها بطاقات التبرير (G-08)", "x-sensitivity": "internal" },
+    "computed_at": { "type": "string", "format": "date-time", "x-sensitivity": "internal" },
+    "triggered_by": { "type": "string", "enum": ["user", "pipeline", "schedule", "threshold", "event"], "x-sensitivity": "internal" },
+    "supersedes": { "type": ["string", "null"], "format": "uuid", "x-sensitivity": "internal" }
+  }
+}

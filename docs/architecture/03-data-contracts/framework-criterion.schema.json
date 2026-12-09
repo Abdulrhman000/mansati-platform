@@ -1,24 +1,81 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:framework-criterion:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.2.0",
   "title": "FrameworkCriterion",
-  "description": "معيار أو معيار فرعي في نسخة منشورة من إطار الجائزة، بمتطلبات أدلته.",
+  "description": "بند في نسخة منشورة من إطار مرجعي: معيار جائزة أو بند ISO أو منهجية (الإطار كبيانات، S3)، بمتطلبات أدلته.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "framework_version_id", "code", "title_ar", "kind", "weight", "evidence_requirements"],
+  "required": [
+    "id",
+    "framework_version_id",
+    "code",
+    "title_ar",
+    "kind",
+    "weight",
+    "evidence_requirements"
+  ],
   "properties": {
-    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
-    "framework_version_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
-    "code": { "type": "string", "pattern": "^[0-9A-Za-z.]{1,20}$", "description": "مثل 3 أو 3.2", "x-sensitivity": "public" },
-    "title_ar": { "type": "string", "minLength": 1, "maxLength": 300, "x-sensitivity": "public" },
-    "kind": { "type": "string", "enum": ["criterion", "subcriterion"], "x-sensitivity": "public" },
-    "parent_id": { "type": ["string", "null"], "format": "uuid", "description": "إلزامي للمعيار الفرعي", "x-sensitivity": "internal" },
-    "weight": { "type": "string", "pattern": "^\\d{1,3}(\\.\\d{1,4})?$", "description": "نسبة عشرية كنص لتفادي أخطاء float؛ مجموع أوزان الإخوة = 100", "x-sensitivity": "public" },
-    "owner_user_id": { "type": ["string", "null"], "format": "uuid", "description": "مالك المعيار", "x-sensitivity": "personal" },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "framework_version_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z.]{1,20}$",
+      "description": "مثل 3 أو 3.2",
+      "x-sensitivity": "public"
+    },
+    "title_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "x-sensitivity": "public"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "criterion",
+        "subcriterion"
+      ],
+      "x-sensitivity": "public"
+    },
+    "parent_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "إلزامي للمعيار الفرعي",
+      "x-sensitivity": "internal"
+    },
+    "weight": {
+      "type": "string",
+      "pattern": "^\\d{1,3}(\\.\\d{1,4})?$",
+      "description": "نسبة عشرية كنص لتفادي أخطاء float؛ مجموع أوزان الإخوة = 100",
+      "x-sensitivity": "public"
+    },
+    "owner_user_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "مالك المعيار",
+      "x-sensitivity": "personal"
+    },
     "results_periods_required": {
       "type": "array",
-      "items": { "type": "string", "pattern": "^\\d{4}(-Q[1-4]|-H[12])?$" },
+      "items": {
+        "type": "string",
+        "pattern": "^\\d{4}(-Q[1-4]|-H[12])?$"
+      },
       "description": "الفترات المطلوب توفر نتائجها، مثل 2023 أو 2024-Q2",
       "x-sensitivity": "public"
     },
@@ -28,21 +85,157 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "description_ar", "weight", "type"],
+        "required": [
+          "id",
+          "description_ar",
+          "weight",
+          "type"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "description_ar": { "type": "string", "minLength": 1, "maxLength": 1000 },
-          "weight": { "type": "string", "pattern": "^\\d{1,3}(\\.\\d{1,4})?$" },
-          "type": { "type": "string", "enum": ["document", "kpi_series"] },
-          "requires_baseline": { "type": "boolean", "default": false }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "weight": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,4})?$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "document",
+              "kpi_series"
+            ]
+          },
+          "requires_baseline": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "framework_type": {
+      "type": "string",
+      "enum": [
+        "award",
+        "internal_award",
+        "star_rating",
+        "zero_bureaucracy",
+        "iso_standard",
+        "methodology",
+        "custom"
+      ],
+      "default": "award",
+      "description": "نوع الإطار (C3): كل الأنواع مدعومة في V1.0 كبيانات بلا كود (A16). star_rating يستخدم star_scale؛ iso_standard يخزن clause_ref لا نص البند المحمي.",
+      "x-sensitivity": "public"
+    },
+    "clause_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 40,
+      "description": "رقم البند في المعيار الأصلي (مثل 8.4)؛ لا يُخزن نص البند المحمي",
+      "x-sensitivity": "public"
+    },
+    "star_scale": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "description": "مسطرة تصنيف النجوم؛ إلزامية حين framework_type=star_rating. العتبات بيانات قابلة للضبط.",
+      "required": [
+        "max_stars",
+        "levels"
+      ],
+      "x-sensitivity": "public",
+      "properties": {
+        "max_stars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stars",
+              "min_score"
+            ],
+            "properties": {
+              "stars": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              "min_score": {
+                "type": "string",
+                "pattern": "^\\d{1,3}(\\.\\d{1,4})?$",
+                "description": "أدنى درجة موزونة لهذا المستوى، نص عشري"
+              },
+              "label_ar": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 120
+              }
+            }
+          }
         }
       }
     }
   },
   "allOf": [
     {
-      "if": { "properties": { "kind": { "const": "subcriterion" } } },
-      "then": { "required": ["parent_id"], "properties": { "parent_id": { "type": "string" } } }
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "subcriterion"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "parent_id"
+        ],
+        "properties": {
+          "parent_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "framework_type": {
+            "const": "star_rating"
+          }
+        },
+        "required": [
+          "framework_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "star_scale"
+        ],
+        "properties": {
+          "star_scale": {
+            "type": "object"
+          }
+        }
+      }
     }
   ]
 }

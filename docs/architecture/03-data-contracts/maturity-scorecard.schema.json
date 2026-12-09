@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:maturity-scorecard:v1",
+  "x-version": "1.0.0",
+  "title": "MaturityScorecard",
+  "description": "بطاقة أداء الوكيل ودرجة النضج (C24، D01 P-13). تُحسب حتمياً؛ الأوزان والعتبات بيانات قابلة للضبط. الدرجة وحدها لا تُرقّي: الترقية تتطلب أيضاً اعتماداً بشرياً صريحاً (A15).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "agent_id",
+    "window_start",
+    "window_end",
+    "dimensions",
+    "weights_version",
+    "maturity_score",
+    "eligible_level",
+    "decision_record_id",
+    "computed_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "agent_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "window_start": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "window_end": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accuracy",
+        "compliance",
+        "impact",
+        "efficiency",
+        "stability"
+      ],
+      "x-sensitivity": "internal",
+      "description": "الأبعاد الخمسة، كل منها 0–100",
+      "properties": {
+        "accuracy": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "الدقة: نسبة القبول من المراجعة البشرية"
+        },
+        "compliance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "الالتزام: عكس انتهاكات السياسة"
+        },
+        "impact": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "الأثر: من C31"
+        },
+        "efficiency": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "الكفاءة: التوكنز والزمن"
+        },
+        "stability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "الاستقرار: عكس الانحراف"
+        }
+      }
+    },
+    "weights_version": {
+      "type": "string",
+      "description": "إصدار إعداد الأوزان والعتبات المستخدم",
+      "x-sensitivity": "internal"
+    },
+    "maturity_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "x-sensitivity": "internal"
+    },
+    "eligible_level": {
+      "type": "string",
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "description": "أعلى مستوى تسمح به الدرجة؛ ليس قرار ترقية",
+      "x-sensitivity": "internal"
+    },
+    "decision_record_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "سجل القرار الحتمي (decision-record، S4)",
+      "x-sensitivity": "internal"
+    },
+    "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    }
+  }
+}

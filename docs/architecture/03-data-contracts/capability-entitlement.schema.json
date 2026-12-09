@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:capability-entitlement:v1",
+  "x-version": "1.0.0",
+  "title": "CapabilityEntitlement",
+  "description": "الاستحقاقات المستخرجة من الرخصة الموقعة (ADR-001) بعد التحقق منها، وهي التي يقرأها capability_check(). أي قدرة غير مذكورة هنا مرفوضة (فشل مغلق). المنفذ S1 في سجل المساءلة.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["license_id", "tenant_id", "tier", "deployment_mode", "enabled_packs", "capabilities", "quotas", "skill_learning_mode", "valid_until"],
+  "properties": {
+    "license_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "tier": {
+      "type": "string",
+      "enum": ["pilot", "core", "gov", "sovereign"],
+      "description": "pilot في V1.0؛ الباقات الثلاث تُنفَّذ في V1.3 (M-06)",
+      "x-sensitivity": "internal"
+    },
+    "deployment_mode": { "type": "string", "enum": ["on_premise", "dedicated_cloud", "shared_cloud", "air_gapped"], "x-sensitivity": "internal" },
+    "enabled_packs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$" },
+      "description": "معرّفات الحزم، مثل excellence و iso و bpr و front_office. في V1.0 قيمة واحدة: excellence",
+      "x-sensitivity": "internal"
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "activation"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{2,80}$", "description": "مثل excellence.draft أو analysis.deep_gap" },
+          "activation": { "type": "string", "enum": ["always", "on_demand", "scheduled", "threshold"], "description": "on_demand و scheduled و threshold تُستخدم من V1.3 (G-04)" },
+          "monthly_token_cap": { "type": ["integer", "null"], "minimum": 0 }
+        }
+      },
+      "x-sensitivity": "internal"
+    },
+    "quotas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_users", "max_active_agents", "max_monthly_tokens"],
+      "properties": {
+        "max_users": { "type": "integer", "minimum": 1 },
+        "max_active_agents": { "type": ["integer", "null"], "minimum": 1, "description": "null = غير محدود" },
+        "max_monthly_tokens": { "type": "integer", "minimum": 0 },
+        "max_tenants": { "type": "integer", "minimum": 1, "default": 1 }
+      },
+      "x-sensitivity": "internal"
+    },
+    "skill_learning_mode": { "type": "string", "enum": ["isolated_sovereign", "consume_only", "federated_opt_in"], "description": "V1.0 يقبل isolated_sovereign فقط؛ federated_opt_in في V2.0 (M-09)", "x-sensitivity": "internal" },
+    "valid_until": { "type": "string", "format": "date-time", "x-sensitivity": "internal" },
+    "grace_period_days": { "type": "integer", "minimum": 0, "maximum": 90, "default": 14, "x-sensitivity": "internal" }
+  }
+}

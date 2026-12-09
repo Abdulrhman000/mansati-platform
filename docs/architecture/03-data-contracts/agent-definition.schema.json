@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:agent-definition:v1",
+  "x-version": "1.0.0",
+  "title": "AgentDefinition",
+  "description": "تعريف وكيل في سجل الوكلاء (S9). في V1.0 تُنشأ التعريفات من قوالب الحزمة الرائدة فقط (لا منشئ تفاعلي). الاستقلالية حقل تحكمه السياسة لا الكود.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "code",
+    "name_ar",
+    "pack",
+    "skills",
+    "lens",
+    "perimeter",
+    "autonomy_level",
+    "execution_mode",
+    "status",
+    "version",
+    "created_at",
+    "supervisor_user_id",
+    "maturity_level"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z]{2,6}-[0-9]{3,6}$",
+      "description": "الكود المؤسسي للموظف الرقمي، مثل EXC-001",
+      "x-sensitivity": "internal"
+    },
+    "name_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "x-sensitivity": "internal"
+    },
+    "goal_ar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000,
+      "x-sensitivity": "internal"
+    },
+    "pack": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,40}$",
+      "x-sensitivity": "internal"
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "description": "معرّف skill-manifest"
+      },
+      "x-sensitivity": "internal"
+    },
+    "lens": {
+      "type": "string",
+      "enum": [
+        "platform",
+        "micro",
+        "macro",
+        "front_office"
+      ],
+      "x-sensitivity": "internal",
+      "description": "عدسة الوكيل منذ V1.0 (D01): micro متخصص محدود النطاق، و macro الاستشاري المؤسسي الشامل، و platform وكلاء النواة؛ front_office في V1.4 (DMZ)."
+    },
+    "perimeter": {
+      "type": "string",
+      "enum": [
+        "core",
+        "dmz"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "placement": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "description": "تسكين الوكيل في الهيكل التنظيمي (S6)؛ اختياري في V1.0، إلزامي من V1.1 مع RACI",
+      "properties": {
+        "organization_unit_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "digital_role": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "mandate_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "x-sensitivity": "internal"
+    },
+    "supervisor_user_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "المشرف البشري المسؤول عن الوكيل: طبقة الحوكمة الثالثة (D01، P-12). إلزامي؛ المحمّل يرفض وكيلاً بلا مشرف (R3). يتغير عبر PATCH /agents/{id}/supervisor بحدث تدقيق.",
+      "x-sensitivity": "personal"
+    },
+    "maturity_level": {
+      "type": "string",
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "default": "L0",
+      "description": "مستوى النضج المعتمد. لا يتغير إلا بحدث PromotionApproved من C24 (درجة مقيسة + اعتماد بشري صريح). autonomy_level و autonomy_max في المهارات لا يتجاوزانه.",
+      "x-sensitivity": "internal"
+    },
+    "maturity_score": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "آخر درجة نضج محسوبة حتمياً من بطاقة الأداء (maturity-scorecard). قراءة فقط؛ يكتبها C24.",
+      "x-sensitivity": "internal"
+    },
+    "framework_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "default": [],
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "description": "إصدارات الأطر التي يعمل الوكيل عليها (C3)",
+      "x-sensitivity": "internal"
+    },
+    "autonomy_level": {
+      "type": "string",
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "description": "لا يتجاوز maturity_level. L3 و L4 يتطلبان autonomy_mandate_ref (تفويض مكتوب من الجهة). سقف L2 الثابت أُلغي بـ CR-001 لصالح بوابة النضج.",
+      "x-sensitivity": "internal"
+    },
+    "autonomy_mandate_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "مرجع التفويض المكتوب من الجهة؛ إلزامي لـ L3 و L4.",
+      "x-sensitivity": "internal"
+    },
+    "execution_mode": {
+      "type": "string",
+      "enum": [
+        "live",
+        "dry_run"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "monthly_token_budget": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "created",
+        "validated",
+        "deployed",
+        "suspended",
+        "retired"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "autonomy_level": {
+            "enum": [
+              "L3",
+              "L4"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "autonomy_mandate_ref"
+        ],
+        "properties": {
+          "autonomy_mandate_ref": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "autonomy_level": {
+            "enum": [
+              "L3",
+              "L4"
+            ]
+          }
+        },
+        "required": [
+          "autonomy_level"
+        ]
+      },
+      "then": {
+        "required": [
+          "autonomy_mandate_ref"
+        ],
+        "properties": {
+          "autonomy_mandate_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}
