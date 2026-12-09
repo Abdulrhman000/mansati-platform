@@ -1,6 +1,7 @@
 """الجلسات (C1، T-006b): رمز معتم عشوائي، لا JWT، ولا يُخزن إلا sha256 له.
 
-- كل جلسة تحمل رمز CSRF مستقلاً (مجزأً كذلك) يُرسل في ترويسة ``X-CSRF-Token`` مع كل طلب يغيّر حالة.
+- كل جلسة تحمل رمز CSRF مشتقاً من رمزها (ومجزأً كذلك)
+  يُرسل في ترويسة ``X-CSRF-Token`` مع كل طلب يغيّر حالة.
 - عند اكتمال MFA يُستبدل الرمزان (منع تثبيت الجلسة).
 - الجلسة النشطة تنتهي بالخمول أو بالمدة المطلقة، وتُبطل عند تغيير الدور أو إعادة تعيين MFA.
 """
@@ -53,8 +54,15 @@ class SessionRow:
     expires_at: datetime
 
 
+def csrf_for(token: str) -> str:
+    """رمز CSRF مشتق من رمز الجلسة (لا يكشفه: sha256 باتجاه واحد)، فيعيده ``GET /auth/session``
+    دون تخزينه بنصه."""
+    return hashlib.sha256(b"mansati-csrf:" + token.encode("utf-8")).hexdigest()
+
+
 def _tokens() -> tuple[str, str]:
-    return secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    token = secrets.token_urlsafe(32)
+    return token, csrf_for(token)
 
 
 def create(

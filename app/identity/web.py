@@ -9,8 +9,12 @@
 
 from __future__ import annotations
 
+import ipaddress
+import tomllib
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import cache
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Response, status
@@ -49,8 +53,47 @@ def connection(request: Request) -> Iterator[Connection]:
 ConnDep = Annotated[Connection, Depends(connection)]
 
 
+TRUSTED_PROXIES_PATH = Path(__file__).resolve().parents[2] / "config" / "trusted_proxies.toml"
+IpNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+
+@cache
+def trusted_proxies(path: Path = TRUSTED_PROXIES_PATH) -> tuple[IpNetwork, ...]:
+    with path.open("rb") as handle:
+        values = tomllib.load(handle)["value"]
+    return tuple(ipaddress.ip_network(cidr) for cidr in values)
+
+
+def _trusted(address: str, proxies: tuple[IpNetwork, ...]) -> bool:
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return any(ip in network for network in proxies)
+
+
+def resolve_client_ip(
+    peer: str | None, forwarded_for: str | None, proxies: tuple[IpNetwork, ...]
+) -> str | None:
+    """عنوان العميل (Q-18). ``X-Forwarded-For`` يُقرأ فقط إن جاء الطلب من وكيل موثوق، ومن اليمين:
+    أول عنوان غير موثوق هو العميل؛ ما قبله أضافه العميل نفسه فلا يُصدَّق.
+    أي قيمة غير صالحة ← عنوان الوكيل."""
+    if peer is None or not forwarded_for or not _trusted(peer, proxies):
+        return peer
+    hops = [hop.strip() for hop in forwarded_for.split(",")]
+    for hop in reversed(hops):
+        try:
+            ipaddress.ip_address(hop)
+        except ValueError:
+            return peer
+        if not _trusted(hop, proxies):
+            return hop
+    return hops[0]
+
+
 def client_ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    peer = request.client.host if request.client else None
+    return resolve_client_ip(peer, request.headers.get("x-forwarded-for"), trusted_proxies())
 
 
 def session_token(request: Request) -> str:

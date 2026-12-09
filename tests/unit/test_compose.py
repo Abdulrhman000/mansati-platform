@@ -16,7 +16,7 @@ ENV_EXAMPLE = (ROOT / ".env.example").read_text(encoding="utf-8")
 
 EXPECTED_SERVICES = {"api", "worker", "web", "postgres", "opa"}
 # مهام لمرة واحدة (تخرج بعد التنفيذ): بلا فحص صحة وبلا إعادة تشغيل.
-ONE_SHOT_SERVICES = {"migrate"}
+ONE_SHOT_SERVICES = {"migrate", "bootstrap"}
 PINNED_IMAGE = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 VAR_REF = re.compile(r"\$\{([A-Z0-9_]+)(?::?[?-][^}]*)?\}")
 SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|KEY", re.IGNORECASE)
@@ -38,13 +38,13 @@ def _env_example() -> dict[str, tuple[str, str]]:
     return result
 
 
-def test_exactly_the_five_services_plus_the_one_shot_migrate():
+def test_exactly_the_five_services_plus_the_one_shot_tasks():
     assert set(SERVICES) == EXPECTED_SERVICES | ONE_SHOT_SERVICES
 
 
 def test_registry_images_are_pinned_by_version_and_digest():
     for name, service in SERVICES.items():
-        if "build" in service or name in {"worker", "migrate"}:
+        if "build" in service or name in {"worker"} | ONE_SHOT_SERVICES:
             continue
         assert PINNED_IMAGE.match(service["image"]), name
 
@@ -71,7 +71,7 @@ def test_postgres_runs_without_gosu_and_ships_schema_init():
 
 
 def test_worker_and_migrate_reuse_the_built_api_image():
-    for name in ("worker", "migrate"):
+    for name in ("worker", *ONE_SHOT_SERVICES):
         assert SERVICES[name]["image"] == SERVICES["api"]["image"], name
         assert "build" not in SERVICES[name], name
 
@@ -98,7 +98,7 @@ def test_only_migrate_holds_owner_credentials():
         env = service.get("environment") or {}
         owner_keys = {k for k in env if k.startswith("MANSATI_DB_OWNER_")}
         assert bool(owner_keys) == (name == "migrate"), name
-    for name in ("api", "worker", "migrate"):
+    for name in ("api", "worker", *ONE_SHOT_SERVICES):
         env = SERVICES[name]["environment"]
         assert env["MANSATI_DB_APP_USER"] == "${APP_DB_USER:?}", name
         assert env["MANSATI_DB_HOST"] == "postgres", name
@@ -122,7 +122,7 @@ def test_only_web_is_published_and_only_on_loopback():
 
 def test_backend_network_has_no_egress():
     assert COMPOSE["networks"]["backend"]["internal"] is True
-    for name in ("api", "worker", "postgres", "opa", "migrate"):
+    for name in ("api", "worker", "postgres", "opa", *ONE_SHOT_SERVICES):
         assert SERVICES[name]["networks"] == ["backend"], name
 
 
@@ -193,3 +193,25 @@ def test_api_image_ships_the_data_contracts():
     )
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert "!docs/architecture/03-data-contracts/*.schema.json" in ignore
+
+
+def test_bootstrap_runs_only_on_demand_after_migrate_without_admin_password():
+    """Q-14: لمرة واحدة، صراحة (profile)، بدور التطبيق، ولا كلمة مرور للمدير في البيئة."""
+    bootstrap = SERVICES["bootstrap"]
+    assert bootstrap["profiles"] == ["bootstrap"]
+    assert bootstrap["restart"] == "no"
+    assert bootstrap["entrypoint"] == ["python", "-m", "app.identity.bootstrap"]
+    assert bootstrap["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+    assert set(bootstrap["environment"]) == set(SERVICES["api"]["environment"])
+
+
+def test_backend_subnet_matches_the_trusted_proxies():
+    """Q-18: الوكيل الموثوق الوحيد شبكة backend الثابتة."""
+    import tomllib
+
+    subnet = COMPOSE["networks"]["backend"]["ipam"]["config"][0]["subnet"]
+    assert subnet == "${BACKEND_SUBNET:?}"
+    trusted = tomllib.loads((ROOT / "config/trusted_proxies.toml").read_text(encoding="utf-8"))
+    assert trusted["value"] == [_env_example()["BACKEND_SUBNET"][0]]
+    nginx = (ROOT / "docker/web/default.conf.template").read_text(encoding="utf-8")
+    assert "proxy_set_header X-Forwarded-For $remote_addr;" in nginx

@@ -7,11 +7,14 @@
 from __future__ import annotations
 
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
-from app.identity import auth
+from app.identity import auth, sessions
+from app.identity.passwords import PasswordPolicyError
+from app.identity.routes import GrantBody
 from app.identity.web import (
     CSRF_HEADER,
     SESSION_COOKIE,
@@ -114,3 +117,77 @@ def logout(request: Request, response: Response, current: AuthDep, conn: ConnDep
     response.status_code = status.HTTP_204_NO_CONTENT
     clear_session_cookies(response)
     return response
+
+
+class SessionInfoOut(BaseModel):
+    user_id: UUID
+    email: str
+    display_name: str
+    tenant_id: UUID
+    tenant_slug: str
+    tenant_name: str
+    roles: list[GrantBody]
+    mfa_enabled: bool
+    csrf_token: str
+
+
+@router.get("/session", response_model=SessionInfoOut)
+def session(request: Request, current: AuthDep, conn: ConnDep) -> SessionInfoOut:
+    """حالة الجلسة للواجهة (Q-21). رمز CSRF مشتق من رمز الجلسة، فيُعاد دون تخزينه."""
+    subject = current.subject
+    info = auth.session_info(conn, subject)
+    roles = sorted(
+        (
+            GrantBody(role=g.role, scope_kind=g.scope.kind, scope_id=g.scope.id)
+            for g in subject.grants
+        ),
+        key=lambda g: (g.role.value, g.scope_kind.value, g.scope_id),
+    )
+    return SessionInfoOut(
+        user_id=subject.user_id,
+        email=info.email,
+        display_name=info.display_name,
+        tenant_id=subject.tenant_id,
+        tenant_slug=info.tenant_slug,
+        tenant_name=info.tenant_name,
+        roles=roles,
+        mfa_enabled=info.mfa_enabled,
+        csrf_token=sessions.csrf_for(request.cookies[SESSION_COOKIE]),
+    )
+
+
+class InvitationBody(BaseModel):
+    token: str = Field(min_length=16, max_length=128)
+
+
+class InvitationAccept(InvitationBody):
+    password: str = Field(min_length=1, max_length=1024)
+    code: str = Field(min_length=1, max_length=64)
+
+
+class RecoveryCodesOut(BaseModel):
+    recovery_codes: list[str]
+
+
+@router.post("/invitation/begin", response_model=EnrollOut)
+def invitation_begin(body: InvitationBody, conn: ConnDep) -> EnrollOut:
+    """الخطوة الأولى لقبول الدعوة: سر TOTP لتطبيق المصادقة. الرمز في الجسم يثبت الحق (بلا جلسة)."""
+    try:
+        enrollment = auth.begin_invitation(conn, body.token, now=now())
+    except auth.AuthFailed as exc:
+        raise _failed() from exc
+    return EnrollOut(secret=enrollment.secret, provisioning_uri=enrollment.provisioning_uri)
+
+
+@router.post("/invitation/accept", response_model=RecoveryCodesOut)
+def invitation_accept(body: InvitationAccept, request: Request, conn: ConnDep) -> RecoveryCodesOut:
+    """كلمة المرور وأول رمز TOTP معاً (Q-17)؛ بعدها دخول عادي من ``/auth/login``."""
+    try:
+        codes = auth.accept_invitation(
+            conn, body.token, body.password, body.code, ip=client_ip(request), now=now()
+        )
+    except auth.AuthFailed as exc:
+        raise _failed() from exc
+    except PasswordPolicyError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return RecoveryCodesOut(recovery_codes=codes)

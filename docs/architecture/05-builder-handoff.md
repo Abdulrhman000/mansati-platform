@@ -120,8 +120,8 @@
 | T-004 | مدموج في `main` (`ece01bb`) | `phase-0/contract-validation` |
 | T-005 | مدموج في `main` (`fdb0843`) | `phase-0/audit` |
 | T-006a | مدموج في `main` (`e81457d`) | `phase-0/identity-users` |
-| T-006b | بانتظار المراجعة (فرع `phase-0/identity-sessions`): MFA (TOTP ورموز الاسترداد)، والجلسات، و CSRF، والقفل التصاعدي، و `/auth`، وإعادة تعيين MFA | يدمجه المعماري (D03) |
-| T-006c | لم يبدأ: `bootstrap` (Q-14)، و `PATCH /users`، و `POST /users/{id}/password`، بعد دمج T-006b | `phase-0/identity-admin` |
+| T-006b | مدموج في `main` (`fcc91e9`) | `phase-0/identity-sessions` |
+| T-006c | بانتظار المراجعة (فرع `phase-0/identity-bootstrap`): `bootstrap`، والدعوات (Q-17)، و `PATCH /users`، وتغيير كلمة المرور، و `GET /auth/session`، و `trusted_proxies` | يدمجه المعماري (D03) |
 
 ## 4. الافتراضات
 | # | الافتراض | يُحسم من |

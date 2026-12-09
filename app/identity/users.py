@@ -14,8 +14,10 @@ from uuid import UUID, uuid4
 import psycopg
 
 from app.audit.api import Actor, append
-from app.identity.passwords import hash_password
+from app.identity import invitations
+from app.identity.invitations import Invitation
 from app.identity.sessions import revoke_user_sessions
+from app.identity.settings import identity_settings
 from app.policy.api import (
     TENANT_SCOPE,
     Grant,
@@ -55,27 +57,49 @@ def _user_resource(subject: Subject, user_id: UUID | None = None) -> Resource:
     return Resource("user", subject.tenant_id, str(user_id) if user_id else None)
 
 
+class DuplicateTenant(ValueError):
+    """الرمز المختصر للمستأجر مستخدم."""
+
+
+@dataclass(frozen=True)
+class NewTenant:
+    tenant_id: UUID
+    admin_id: UUID
+    invitation: Invitation
+
+
 def create_tenant(
-    conn: Connection, *, slug: str, name: str, admin_email: str, admin_name: str, password: str
-) -> tuple[UUID, UUID]:
-    """تهيئة مستأجر بمدير نظام أول (عملية نظام، لا نقطة API؛ يستدعيها التزويد C37 لاحقاً)."""
+    conn: Connection, *, slug: str, name: str, admin_email: str, admin_name: str
+) -> NewTenant:
+    """مستأجر ومدير نظام أول بدعوة (Q-14، Q-17)؛ عملية نظام يستدعيها ``bootstrap`` لا نقطة API."""
     tenant_id, admin_id = uuid4(), uuid4()
-    system = Actor(type="system", id="identity.create_tenant")
+    system = Actor(type="system", id="identity.bootstrap")
     with tenant_scope(conn, tenant_id):
-        conn.execute(
-            "INSERT INTO identity.tenants (id, slug, name) VALUES (%s, %s, %s)",
-            (tenant_id, slug, name),
-        )
-        _insert_user(conn, tenant_id, admin_id, admin_email, admin_name, password)
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO identity.tenants (id, slug, name) VALUES (%s, %s, %s)",
+                    (tenant_id, slug, name),
+                )
+        except psycopg.errors.UniqueViolation as exc:
+            raise DuplicateTenant(slug) from exc
+        _insert_user(conn, tenant_id, admin_id, admin_email, admin_name)
         _insert_grant(conn, tenant_id, admin_id, Grant(Role.SYSTEM_ADMIN), granted_by=admin_id)
-        append(
-            conn,
-            tenant_id=tenant_id,
-            actor=system,
-            action="user.created",
-            resource_type="user",
-            resource_id=str(admin_id),
+        invitation = invitations.issue(
+            conn, tenant_id, admin_id, None, identity_settings(), datetime.now(UTC)
         )
+        for action, rtype, rid in (
+            ("tenant.created", "tenant", tenant_id),
+            ("user.created", "user", admin_id),
+        ):
+            append(
+                conn,
+                tenant_id=tenant_id,
+                actor=system,
+                action=action,
+                resource_type=rtype,
+                resource_id=str(rid),
+            )
         append(
             conn,
             tenant_id=tenant_id,
@@ -85,18 +109,17 @@ def create_tenant(
             resource_id=str(admin_id),
             details={"role": Role.SYSTEM_ADMIN.value, "scope_kind": "tenant"},
         )
-    return tenant_id, admin_id
+    return NewTenant(tenant_id, admin_id, invitation)
 
 
-def _insert_user(
-    conn: Connection, tenant_id: UUID, user_id: UUID, email: str, name: str, password: str
-) -> None:
+def _insert_user(conn: Connection, tenant_id: UUID, user_id: UUID, email: str, name: str) -> None:
+    """بلا كلمة مرور: يعيّنها المستخدم نفسه عند قبول الدعوة (Q-17)."""
     try:
         with conn.transaction():
             conn.execute(
-                "INSERT INTO identity.users (tenant_id, id, email, display_name, password_hash) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                (tenant_id, user_id, email.strip().lower(), name, hash_password(password)),
+                "INSERT INTO identity.users (tenant_id, id, email, display_name) "
+                "VALUES (%s, %s, %s, %s)",
+                (tenant_id, user_id, email.strip().lower(), name),
             )
     except psycopg.errors.UniqueViolation as exc:
         raise DuplicateEmail("البريد مستخدم في هذا المستأجر") from exc
@@ -153,11 +176,15 @@ def get_user(conn: Connection, subject: Subject, user_id: UUID) -> User:
 
 
 def create_user(
-    conn: Connection, subject: Subject, *, email: str, display_name: str, password: str
-) -> User:
+    conn: Connection, subject: Subject, *, email: str, display_name: str
+) -> tuple[User, Invitation]:
+    """مستخدم جديد بدعوة (Q-17): رمزها يُعاد للمدير مرة واحدة."""
     require(subject, "user.create", _user_resource(subject))
     user_id = uuid4()
-    _insert_user(conn, subject.tenant_id, user_id, email, display_name, password)
+    _insert_user(conn, subject.tenant_id, user_id, email, display_name)
+    invitation = invitations.issue(
+        conn, subject.tenant_id, user_id, subject.user_id, identity_settings(), datetime.now(UTC)
+    )
     append(
         conn,
         tenant_id=subject.tenant_id,
@@ -166,7 +193,7 @@ def create_user(
         resource_type="user",
         resource_id=str(user_id),
     )
-    return get_user(conn, subject, user_id)
+    return get_user(conn, subject, user_id), invitation
 
 
 def _require_user_exists(conn: Connection, user_id: UUID) -> None:
@@ -195,7 +222,7 @@ def assign_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant)
             "scope_id": grant.scope.id,
         },
     )
-    _revoke_on_change(conn, subject, user_id, "role_assigned")
+    revoke_sessions(conn, subject, user_id, "role_assigned")
     return True
 
 
@@ -223,14 +250,16 @@ def revoke_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant)
             "scope_id": grant.scope.id,
         },
     )
-    _revoke_on_change(conn, subject, user_id, "role_revoked")
+    revoke_sessions(conn, subject, user_id, "role_revoked")
     return True
 
 
-def _revoke_on_change(conn: Connection, subject: Subject, user_id: UUID, reason: str) -> None:
-    """تغيير الصلاحيات يبطل كل جلسات المستخدم (ADR-003 §4)؛ يعيد الدخول بمنحه الجديدة."""
+def revoke_sessions(
+    conn: Connection, subject: Subject, user_id: UUID, reason: str, now: datetime | None = None
+) -> None:
+    """تغيير الصلاحيات أو كلمة المرور أو الحالة يبطل كل جلسات المستخدم (ADR-003 §4)."""
     revoke_user_sessions(
-        conn, subject.tenant_id, user_id, reason, actor_for(subject), datetime.now(UTC)
+        conn, subject.tenant_id, user_id, reason, actor_for(subject), now or datetime.now(UTC)
     )
 
 
@@ -252,4 +281,44 @@ def reset_mfa(conn: Connection, subject: Subject, user_id: UUID) -> None:
         resource_type="user",
         resource_id=str(user_id),
     )
-    _revoke_on_change(conn, subject, user_id, "mfa_reset")
+    revoke_sessions(conn, subject, user_id, "mfa_reset")
+
+
+def update_user(
+    conn: Connection,
+    subject: Subject,
+    user_id: UUID,
+    *,
+    display_name: str | None = None,
+    status: str | None = None,
+) -> User:
+    """تعديل الاسم أو الحالة. التعطيل يبطل الجلسات (``user.disabled``)؛ لا يعطّل المدير نفسه."""
+    require(subject, "user.update", _user_resource(subject, user_id))
+    current = get_user(conn, subject, user_id)
+    if status == "disabled" and user_id == subject.user_id:
+        raise ValueError("لا يعطّل المستخدم حسابه بنفسه")
+    changes = {
+        key: value
+        for key, value in (("display_name", display_name), ("status", status))
+        if value is not None and value != getattr(current, key)
+    }
+    if not changes:
+        return current
+    conn.execute(
+        "UPDATE identity.users SET display_name = coalesce(%s, display_name), "
+        "status = coalesce(%s, status) WHERE id = %s",
+        (changes.get("display_name"), changes.get("status"), user_id),
+    )
+    disabled = changes.get("status") == "disabled"
+    append(
+        conn,
+        tenant_id=subject.tenant_id,
+        actor=actor_for(subject),
+        action="user.disabled" if disabled else "user.updated",
+        resource_type="user",
+        resource_id=str(user_id),
+        details={"fields": sorted(changes)},
+    )
+    if disabled:
+        revoke_sessions(conn, subject, user_id, "disabled")
+    return get_user(conn, subject, user_id)

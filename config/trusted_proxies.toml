@@ -1,0 +1,7 @@
+# الوكلاء الموثوقون (Q-18، T-006c): لا يُقبل X-Forwarded-For إلا إن جاء الطلب من عنوان ضمن هذه القائمة.
+# في Compose الوكيل الوحيد هو nginx (خدمة web) على شبكة backend، وشبكتها مثبتة بـ BACKEND_SUBNET
+# في .env.example؛ يفحص tests/unit/test_trusted_proxies.py أنهما متطابقتان.
+value = ["172.30.0.0/24"]
+unit = "CIDR"
+status = "قرار"
+source = "Q-18؛ شبكة backend في compose.yaml (BACKEND_SUBNET)"
