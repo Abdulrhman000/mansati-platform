@@ -16,7 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.identity import auth, users
+from app.identity import auth, invitations, users
 from app.identity.passwords import PasswordPolicyError
 from app.identity.web import ConnDep, SubjectDep, client_ip, current_subject, now
 from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind
@@ -73,6 +73,13 @@ class InvitationOut(BaseModel):
     token: str
     path: str
     expires_at: datetime
+    purpose: invitations.Purpose
+    """``invitation`` (``/invite#``) أو ``mfa_reset`` (``/mfa-reset#``)؛ به تميّز الواجهة الغرض
+    (Q-37)."""
+
+    @classmethod
+    def of(cls, inv: invitations.Invitation) -> InvitationOut:
+        return cls(token=inv.token, path=inv.path, expires_at=inv.expires_at, purpose=inv.purpose)
 
 
 class UserInvited(UserOut):
@@ -128,8 +135,7 @@ def create_user(body: UserCreate, subject: SubjectDep, conn: ConnDep) -> UserInv
             )
     except _HANDLED as exc:
         raise _errors(exc) from exc
-    invitation = InvitationOut(token=inv.token, path=inv.path, expires_at=inv.expires_at)
-    return UserInvited(**UserOut.of(user).model_dump(), invitation=invitation)
+    return UserInvited(**UserOut.of(user).model_dump(), invitation=InvitationOut.of(inv))
 
 
 @router.patch("/{user_id}", response_model=UserOut)
@@ -199,7 +205,7 @@ def reset_mfa(user_id: UUID, subject: SubjectDep, conn: ConnDep) -> InvitationOu
             inv = users.reset_mfa(conn, subject, user_id)
     except _HANDLED as exc:
         raise _errors(exc) from exc
-    return InvitationOut(token=inv.token, path=inv.path, expires_at=inv.expires_at)
+    return InvitationOut.of(inv)
 
 
 @router.post("/{user_id}/invitation", response_model=InvitationOut)
@@ -210,4 +216,4 @@ def reissue_invitation(user_id: UUID, subject: SubjectDep, conn: ConnDep) -> Inv
             inv = users.reissue_invitation(conn, subject, user_id)
     except _HANDLED as exc:
         raise _errors(exc) from exc
-    return InvitationOut(token=inv.token, path=inv.path, expires_at=inv.expires_at)
+    return InvitationOut.of(inv)

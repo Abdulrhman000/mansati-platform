@@ -286,7 +286,7 @@ def complete_mfa(
                     action="auth.login_succeeded",
                     resource_type="session",
                     resource_id=str(session.id),
-                    details={"mfa_method": method},
+                    details={"mfa_method": method, "method": session.method},
                 )
                 result = MfaResult(issued, [])
     if result is None:

@@ -1,6 +1,7 @@
 """مصنع تطبيق FastAPI للواجهة البرمجية (``api``).
 
-كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10). T-006a: ``/users``؛ T-006b: ``/auth``.
+كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10). T-006a: ``/users``؛ T-006b: ``/auth``؛
+T-019a: ``/sso/providers``.
 
 لا اتصال صادر (CLAUDE.md §3.6):
 - صفحات التوثيق التفاعلية معطلة لأنها تحمّل ملفات من CDN خارجي.
@@ -13,6 +14,7 @@ from fastapi.telemetry import TelemetryConfig
 
 from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
+from app.identity.sso_routes import router as sso_router
 
 TELEMETRY_OFF: TelemetryConfig = {
     "tracing": False,
@@ -33,4 +35,5 @@ def create_app() -> FastAPI:
     )
     app.include_router(auth_router)
     app.include_router(users_router)
+    app.include_router(sso_router)
     return app

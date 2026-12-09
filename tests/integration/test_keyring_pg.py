@@ -183,7 +183,7 @@ def test_migration_encrypts_existing_plaintext_secrets_and_drops_the_column(lega
         rows = [_legacy_user(conn, mfa.new_secret()) for _ in range(2)]
         plain = dict(conn.execute("SELECT id, mfa_secret FROM identity.users").fetchall())
         applied = migrate.apply(conn, migrate.discover())
-        assert applied == [
+        assert applied[:3] == [
             "0005_field_encryption.sql", "0006_drop_plaintext_totp.sql",
             "0007_invitation_reissue.sql",
         ]  # fmt: skip

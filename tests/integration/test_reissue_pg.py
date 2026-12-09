@@ -99,6 +99,7 @@ def test_reissue_revokes_password_mfa_sessions_and_issues_a_new_link(database, o
     assert reissued.status_code == 200, reissued.text
     token = reissued.json()["token"]
     assert reissued.json()["path"] == f"/invite#{token}"
+    assert reissued.json()["purpose"] == "invitation"
     http.app.dependency_overrides.clear()
     assert _authenticate(database, session.token, t0) is None
     assert _login(http, a, email).status_code == 401
@@ -144,10 +145,16 @@ def test_reissue_invalidates_the_previous_invitation(database, orgs, http):
 
 def _reset(http, org, user_id) -> str:
     _as(http, org.admin())
+    before = datetime.now(UTC)
     response = http.post(f"/users/{user_id}/mfa/reset")
     http.app.dependency_overrides.clear()
     assert response.status_code == 200, response.text
-    return response.json()["token"]
+    body = response.json()
+    # Q-37: الغرض في الاستجابة ومسار مستقل؛ Q-35: مدة identity.mfa_reset.ttl لا مدة الدعوة
+    assert body["purpose"] == "mfa_reset" and body["path"] == f"/mfa-reset#{body['token']}"
+    expires = datetime.fromisoformat(body["expires_at"])
+    assert before + SETTINGS.mfa_reset_ttl <= expires <= datetime.now(UTC) + SETTINGS.mfa_reset_ttl
+    return str(body["token"])
 
 
 def test_after_mfa_reset_the_password_alone_cannot_enrol(database, orgs, http):

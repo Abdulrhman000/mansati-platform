@@ -1,5 +1,7 @@
 """نقاط الدخول (C1، T-006b): ``/auth/login``، ثم ``/auth/mfa/verify``، ثم ``/auth/logout``.
 بعد إعادة تعيين MFA: ``/auth/mfa/reenroll/begin`` ثم ``/auth/mfa/reenroll`` (T-022).
+OIDC (T-019a): ``GET /auth/sso/{id}/start`` ثم ``POST /auth/sso/{id}/callback`` (من صفحة العودة في
+الواجهة بـ ``code`` و ``state``)، ثم ``/auth/mfa/verify`` إن لم يثبت المزود عاملاً ثانياً.
 
 كل فشل دخول أو تحقق يعيد 401 برسالة واحدة (``GENERIC_FAILURE``) لا تكشف السبب ولا وجود الحساب.
 """
@@ -9,10 +11,10 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
-from app.identity import auth, invitations, sessions
+from app.identity import auth, invitations, oidc, sessions, sso
 from app.identity.passwords import PasswordPolicyError
 from app.identity.routes import GrantBody
 from app.identity.web import (
@@ -205,3 +207,61 @@ def mfa_reenroll(body: InvitationAccept, request: Request, conn: ConnDep) -> Rec
     except auth.AuthFailed as exc:
         raise _failed() from exc
     return RecoveryCodesOut(recovery_codes=codes)
+
+
+SSO_COOKIE = "__Host-mansati_sso"
+
+
+def _transport(request: Request) -> oidc.Transport:
+    """النقل المحقون في ``app.state.sso_transport`` (الاختبارات)، وإلا HTTPS بالمكتبة القياسية."""
+    injected: oidc.Transport | None = getattr(request.app.state, "sso_transport", None)
+    return injected or sso.default_transport()
+
+
+class SsoStartOut(BaseModel):
+    authorization_url: str
+
+
+@router.get("/sso/{provider_id}/start", response_model=SsoStartOut)
+def sso_start(
+    provider_id: UUID,
+    request: Request,
+    response: Response,
+    conn: ConnDep,
+    tenant: str = Query(min_length=1, max_length=63),
+) -> SsoStartOut:
+    """رابط مزود الهوية، و cookie ربط المتصفح (``HttpOnly`` و ``SameSite=Strict``)."""
+    try:
+        started = sso.start(
+            conn, tenant_slug=tenant, provider_id=provider_id, transport=_transport(request),
+            now=now(),
+        )  # fmt: skip
+    except auth.AuthFailed as exc:
+        raise _failed() from exc
+    response.set_cookie(
+        SSO_COOKIE, started.binding, httponly=True, secure=True, samesite="strict", path="/"
+    )
+    return SsoStartOut(authorization_url=started.authorization_url)
+
+
+class SsoCallbackBody(BaseModel):
+    state: str = Field(min_length=16, max_length=128)
+    code: str = Field(min_length=1, max_length=4096)
+
+
+@router.post("/sso/{provider_id}/callback", response_model=SessionOut)
+def sso_callback(
+    provider_id: UUID, body: SsoCallbackBody, request: Request, response: Response, conn: ConnDep
+) -> SessionOut:
+    """جلسة نشطة إن أثبت ``amr`` عاملاً ثانياً، وإلا ``mfa_pending`` تكملها ``/auth/mfa/verify``."""
+    try:
+        issued = sso.callback(
+            conn, provider_id=provider_id, state=body.state, code=body.code,
+            binding=request.cookies.get(SSO_COOKIE), transport=_transport(request),
+            ip=client_ip(request), now=now(),
+        )  # fmt: skip
+    except auth.AuthFailed as exc:
+        raise _failed() from exc
+    response.delete_cookie(SSO_COOKIE, path="/", secure=True, samesite="strict")
+    set_session_cookies(response, issued)
+    return SessionOut(state=issued.state, csrf_token=issued.csrf)  # type: ignore[arg-type]

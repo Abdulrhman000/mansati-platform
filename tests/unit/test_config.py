@@ -24,6 +24,8 @@ def test_known_defaults_match_their_source_documents():
     assert settings["nfr.api_latency_p95_ms"].value == 500
     assert settings["backup.rpo"].value == 24
     assert settings["backup.rto"].value == 8
+    assert settings["identity.mfa_reset.ttl"].value == 24  # Q-35
+    assert settings["identity.mfa_reset.ttl"].value < settings["identity.invitation.ttl"].value
 
 
 def test_nested_keys_are_dotted():

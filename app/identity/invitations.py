@@ -2,7 +2,8 @@
 
 - الرمز عشوائي (``secrets``)، لا يُخزن إلا sha256 له، ويُعاد بنصه مرة واحدة: للمدير في استجابة
   ``POST /users``، ومن ``bootstrap`` في مخرجاتها. لا بريد صادر (لا اتصال صادر).
-- الرابط ``/invite#<token>``: الرمز في الـ fragment فلا يصل إلى سجلات الخادم أو الوكيل.
+- الرابط ``/invite#<token>`` (و ``/mfa-reset#<token>`` لإعادة التسجيل، Q-37): الرمز في الـ fragment
+  فلا يصل إلى سجلات الخادم أو الوكيل.
 - القبول (``auth.accept_invitation``) يعيّن كلمة المرور و MFA معاً في معاملة واحدة.
 - الغرض (T-022): ``invitation`` (Q-17، Q-23) أو ``mfa_reset`` لإعادة تسجيل TOTP (Q-24). إصدار أي رمز
   يبطل كل رمز سابق للمستخدم لم يُستخدم؛ والإصدار والإبطال يُكتبان في سجل التدقيق.
@@ -21,20 +22,21 @@ from app.identity.sessions import token_hash
 from app.identity.settings import IdentitySettings
 from app.shared.tenancy import Connection
 
-ACCEPT_PATH = "/invite"
 Purpose = Literal["invitation", "mfa_reset"]
 INVITATION: Purpose = "invitation"
 MFA_RESET: Purpose = "mfa_reset"
+PATHS: dict[Purpose, str] = {INVITATION: "/invite", MFA_RESET: "/mfa-reset"}
 
 
 @dataclass(frozen=True)
 class Invitation:
     token: str
     expires_at: datetime
+    purpose: Purpose = INVITATION
 
     @property
     def path(self) -> str:
-        return f"{ACCEPT_PATH}#{self.token}"
+        return f"{PATHS[self.purpose]}#{self.token}"
 
 
 def revoke_open(
@@ -71,7 +73,8 @@ def issue(
 ) -> Invitation:
     revoke_open(conn, tenant_id, user_id, actor, now)
     token, invitation_id = secrets.token_urlsafe(32), uuid4()
-    expires_at = now + settings.invitation_ttl
+    ttl = settings.mfa_reset_ttl if purpose == MFA_RESET else settings.invitation_ttl  # Q-35
+    expires_at = now + ttl
     conn.execute(
         "INSERT INTO identity.invitations (tenant_id, id, user_id, token_hash, created_by, "
         "created_at, expires_at, purpose) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
@@ -87,7 +90,7 @@ def issue(
         resource_id=str(user_id),
         details={"invitation_id": str(invitation_id), "purpose": purpose},
     )
-    return Invitation(token, expires_at)
+    return Invitation(token, expires_at, purpose)
 
 
 def tenant_of(conn: Connection, token: str) -> UUID | None:

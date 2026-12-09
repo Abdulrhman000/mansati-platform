@@ -69,7 +69,7 @@ def test_invitation_sets_password_and_mfa_together(database, orgs, http):
     assert created.status_code == 201, created.text
     invitation = created.json()["invitation"]
     token = invitation["token"]
-    assert invitation["path"] == f"/invite#{token}"
+    assert invitation["path"] == f"/invite#{token}" and invitation["purpose"] == "invitation"
     login = {"tenant": a.slug, "email": email, "password": PASSWORD}
     assert http.post("/auth/login", json=login).status_code == 401  # قبل القبول: لا كلمة مرور
     secret = http.post("/auth/invitation/begin", json={"token": token}).json()["secret"]
