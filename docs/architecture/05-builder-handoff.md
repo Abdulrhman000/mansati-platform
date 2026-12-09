@@ -114,7 +114,8 @@
 | T-001 | مدموج في `main` (`c0f4c02`) | `phase-0/repo-skeleton` |
 | T-002 | مدموج في `main` (`ea1a6ed`) | `phase-0/compose-stack` |
 | T-003 | مدموج في `main`، و CI مفعّل (`74d4eb9`) | `phase-0/ci-pipeline` |
-| T-004 | بانتظار المراجعة (فرع `phase-0/contract-validation`) | يفتحه المالك |
+| T-004 | مدموج في `main` (`ece01bb`) | `phase-0/contract-validation` |
+| T-005 | بانتظار المراجعة (فرع `phase-0/audit`) | يدمجه المعماري (D03) |
 
 ## 4. الافتراضات
 | # | الافتراض | يُحسم من |

@@ -15,6 +15,8 @@ SERVICES = COMPOSE["services"]
 ENV_EXAMPLE = (ROOT / ".env.example").read_text(encoding="utf-8")
 
 EXPECTED_SERVICES = {"api", "worker", "web", "postgres", "opa"}
+# مهام لمرة واحدة (تخرج بعد التنفيذ): بلا فحص صحة وبلا إعادة تشغيل.
+ONE_SHOT_SERVICES = {"migrate"}
 PINNED_IMAGE = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 VAR_REF = re.compile(r"\$\{([A-Z0-9_]+)(?::?[?-][^}]*)?\}")
 SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|KEY", re.IGNORECASE)
@@ -36,13 +38,13 @@ def _env_example() -> dict[str, tuple[str, str]]:
     return result
 
 
-def test_exactly_the_five_services():
-    assert set(SERVICES) == EXPECTED_SERVICES
+def test_exactly_the_five_services_plus_the_one_shot_migrate():
+    assert set(SERVICES) == EXPECTED_SERVICES | ONE_SHOT_SERVICES
 
 
 def test_registry_images_are_pinned_by_version_and_digest():
     for name, service in SERVICES.items():
-        if "build" in service or name == "worker":
+        if "build" in service or name in {"worker", "migrate"}:
             continue
         assert PINNED_IMAGE.match(service["image"]), name
 
@@ -68,14 +70,46 @@ def test_postgres_runs_without_gosu_and_ships_schema_init():
     assert "COPY docker/postgres/initdb /docker-entrypoint-initdb.d" in dockerfile
 
 
-def test_worker_reuses_the_built_api_image():
-    assert SERVICES["worker"]["image"] == SERVICES["api"]["image"]
-    assert "build" not in SERVICES["worker"]
+def test_worker_and_migrate_reuse_the_built_api_image():
+    for name in ("worker", "migrate"):
+        assert SERVICES[name]["image"] == SERVICES["api"]["image"], name
+        assert "build" not in SERVICES[name], name
 
 
 def test_every_service_has_a_healthcheck():
+    for name in EXPECTED_SERVICES:
+        assert SERVICES[name].get("healthcheck", {}).get("test"), name
+
+
+def test_migrate_runs_once_before_api_and_worker():
+    migrate = SERVICES["migrate"]
+    assert migrate["restart"] == "no"
+    assert migrate["command"] == ["python", "-m", "app.shared.migrate"]
+    assert migrate["depends_on"]["postgres"]["condition"] == "service_healthy"
+    for name in ("api", "worker"):
+        assert SERVICES[name]["depends_on"]["migrate"]["condition"] == (
+            "service_completed_successfully"
+        ), name
+
+
+def test_only_migrate_holds_owner_credentials():
+    """api و worker يتصلان بدور التطبيق غير المالك؛ بيانات المالك في migrate وحدها (T-005)."""
     for name, service in SERVICES.items():
-        assert service.get("healthcheck", {}).get("test"), name
+        env = service.get("environment") or {}
+        owner_keys = {k for k in env if k.startswith("MANSATI_DB_OWNER_")}
+        assert bool(owner_keys) == (name == "migrate"), name
+    for name in ("api", "worker", "migrate"):
+        env = SERVICES[name]["environment"]
+        assert env["MANSATI_DB_APP_USER"] == "${APP_DB_USER:?}", name
+        assert env["MANSATI_DB_HOST"] == "postgres", name
+    assert SERVICES["migrate"]["environment"]["MANSATI_DB_OWNER_USER"] == "${POSTGRES_USER:?}"
+
+
+def test_python_image_ships_the_migrations():
+    dockerfile = (ROOT / "docker/python.Dockerfile").read_text(encoding="utf-8")
+    assert "COPY migrations ./migrations" in dockerfile
+    ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "migrations" not in ignore
 
 
 def test_only_web_is_published_and_only_on_loopback():
@@ -88,7 +122,7 @@ def test_only_web_is_published_and_only_on_loopback():
 
 def test_backend_network_has_no_egress():
     assert COMPOSE["networks"]["backend"]["internal"] is True
-    for name in ("api", "worker", "postgres", "opa"):
+    for name in ("api", "worker", "postgres", "opa", "migrate"):
         assert SERVICES[name]["networks"] == ["backend"], name
 
 

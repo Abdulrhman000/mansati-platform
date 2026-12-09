@@ -11,6 +11,8 @@ dependencies = [
     "uvicorn==0.54.0",
     "jsonschema==4.26.0",
     "rfc3339-validator==0.1.4",
+    "psycopg==3.3.9",
+    "psycopg-binary==3.3.9",
 ]
 
 [project.optional-dependencies]

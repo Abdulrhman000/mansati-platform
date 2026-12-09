@@ -11,7 +11,7 @@
 | المهمة | الخطوات | يفشل عند |
 |---|---|---|
 | `deep-specs` | كما في `ci.yml` الحالي، بالتغييرين أعلاه | انقطاع التغطية، تعديل `source/`، وصف PR بلا DS |
-| `python` | القفل (`verify` و `drift`)، و ruff، و mypy، و pytest بحد التغطية، والادعاءات المطلقة | أي مخالفة |
+| `python` | القفل (`verify` و `drift`)، و ruff، و mypy، و pytest بحد التغطية (ومعه اختبارات `tests/integration` على خدمة PostgreSQL 16 مؤقتة، T-005)، والادعاءات المطلقة | أي مخالفة، أو تعذر الاتصال بخدمة PostgreSQL |
 | `dependency-audit` | `pip-audit` على القفلين | أي ثغرة معروفة |
 | `images` | بناء `docker/*.Dockerfile`، و Trivy على الصور المبنية والمسحوبة، و SBOM بصيغة CycloneDX | أي ثغرة عالية أو حرجة، ومنها غير المُصلحة (A9) |
 | `sign` | على `main` فقط: دفع الصور الممسوحة نفسها إلى GHCR، وتوقيع cosign keyless، وإرفاق SBOM، والتحقق | فشل التوقيع أو التحقق |
@@ -25,6 +25,8 @@
 ## الأسرار
 لا أسرار مخزنة. `sign` يستخدم `GITHUB_TOKEN` المدمج (`packages: write`) وهوية OIDC
 (`id-token: write`) للتوقيع بلا مفاتيح. لا سر في GitHub Secrets مطلوب لهذه المرحلة.
+كلمة مرور خدمة PostgreSQL في مهمة `python` (`change-me-ci-ephemeral`) قيمة وهمية مكتوبة في الملف عمداً:
+الحاوية مؤقتة، منشورة على 127.0.0.1 في المشغّل وحده، وتُحذف بانتهاء المهمة، ولا تحمل بيانات.
 
 ## محلياً
 ```
@@ -33,5 +35,11 @@ python scripts/ci/lockfile.py verify
 ruff check . && ruff format --check . && mypy && pytest
 python scripts/ci/check_claims.py
 pip-audit -r requirements.lock --require-hashes --disable-pip
+```
+اختبارات التكامل على PostgreSQL (تُتخطى بسبب صريح إن لم يُضبط `MANSATI_TEST_DB_HOST`؛ المتغيرات في `.env.example`):
+```
+docker build -f docker/postgres.Dockerfile -t mansati/postgres:dev .
+docker run -d --rm --name mansati-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=mansati -e POSTGRES_PASSWORD=change-me-local-test -e POSTGRES_DB=mansati mansati/postgres:dev
+MANSATI_TEST_DB_HOST=127.0.0.1 MANSATI_TEST_DB_PORT=55432 MANSATI_TEST_DB_ADMIN_USER=mansati MANSATI_TEST_DB_ADMIN_PASSWORD=change-me-local-test MANSATI_TEST_DB_ADMIN_DB=mansati pytest
 ```
 بعد تعديل التبعيات في `pyproject.toml`: `python scripts/ci/lockfile.py compile` (يتطلب uv من قفل التطوير).

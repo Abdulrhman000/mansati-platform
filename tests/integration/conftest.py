@@ -1,0 +1,86 @@
+"""اختبارات تكامل على PostgreSQL حقيقي (T-005).
+
+تُفعَّل بمتغيرات البيئة (موثقة في .env.example، قسم الاختبارات):
+``MANSATI_TEST_DB_HOST`` و ``MANSATI_TEST_DB_PORT`` و ``MANSATI_TEST_DB_ADMIN_USER``
+و ``MANSATI_TEST_DB_ADMIN_PASSWORD`` و ``MANSATI_TEST_DB_ADMIN_DB``.
+
+- إن لم يُضبط ``MANSATI_TEST_DB_HOST``: تُتخطى كل اختبارات التكامل بسبب صريح.
+- إن ضُبط وتعذر الاتصال: تفشل (لا تخطٍّ صامت في بيئة يُفترض أن فيها قاعدة).
+
+لكل جلسة اختبار قاعدة مؤقتة ودور دخول مؤقت يُحذفان في النهاية؛ لا تمس قاعدة التطوير.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import Any
+
+import psycopg
+import pytest
+from psycopg import sql
+
+from app.shared import migrate
+from app.shared.db import DbSettings
+
+TEST_TIMEOUT_SECONDS = int(os.environ.get("MANSATI_TEST_DB_CONNECT_TIMEOUT_SECONDS", "5"))
+
+
+@dataclass(frozen=True)
+class PgDatabase:
+    app: DbSettings
+    owner: DbSettings
+
+    def app_conn(self) -> psycopg.Connection[tuple[Any, ...]]:
+        return self.app.connect()
+
+    def owner_conn(self) -> psycopg.Connection[tuple[Any, ...]]:
+        return self.owner.connect()
+
+
+def _admin_settings() -> DbSettings:
+    host = os.environ.get("MANSATI_TEST_DB_HOST", "")
+    if not host:
+        pytest.skip(
+            "اختبارات PostgreSQL متخطاة: MANSATI_TEST_DB_HOST غير مضبوط (انظر .env.example)",
+        )
+    env = {
+        "MANSATI_DB_HOST": host,
+        "MANSATI_DB_PORT": os.environ.get("MANSATI_TEST_DB_PORT", ""),
+        "MANSATI_DB_NAME": os.environ.get("MANSATI_TEST_DB_ADMIN_DB", ""),
+        "MANSATI_DB_OWNER_USER": os.environ.get("MANSATI_TEST_DB_ADMIN_USER", ""),
+        "MANSATI_DB_OWNER_PASSWORD": os.environ.get("MANSATI_TEST_DB_ADMIN_PASSWORD", ""),
+        "MANSATI_DB_CONNECT_TIMEOUT_SECONDS": str(TEST_TIMEOUT_SECONDS),
+    }
+    return DbSettings.from_env("owner", env)
+
+
+@pytest.fixture(scope="session")
+def database() -> Iterator[PgDatabase]:
+    admin = _admin_settings()
+    suffix = secrets.token_hex(6)
+    dbname, app_user = f"mansati_t_{suffix}", f"mansati_t_app_{suffix}"
+    app_password = secrets.token_urlsafe(24)
+    try:
+        admin_conn = admin.connect()
+    except psycopg.OperationalError as exc:
+        pytest.fail(f"MANSATI_TEST_DB_HOST مضبوط لكن الاتصال بـ PostgreSQL فشل: {exc}")
+    with admin_conn:
+        admin_conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(dbname)))
+    owner = DbSettings(
+        admin.host, admin.port, dbname, admin.user, admin.password, admin.connect_timeout
+    )
+    app = DbSettings(admin.host, admin.port, dbname, app_user, app_password, admin.connect_timeout)
+    try:
+        with owner.connect() as conn:
+            migrate.apply(conn, migrate.discover())
+            migrate.ensure_login_role(conn, app_user, app_password, owner.user)
+        yield PgDatabase(app=app, owner=owner)
+    finally:
+        with admin.connect() as conn:
+            conn.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(dbname))
+            )
+            conn.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(app_user)))

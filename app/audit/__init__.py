@@ -1,6 +1,6 @@
 """السياق 4: Audit & Event Spine (docs/architecture/01-bounded-contexts.md §1).
 
-هيكل فقط في T-001؛ المكونات تُبنى في مهامها من 05-builder-handoff.md.
+C10 (سجل التدقيق الإلحاقي بسلسلة تجزئة) في T-005: ``append`` و ``verify`` في ``app.audit.log``.
 """
 
 from app.shared.context import ContextInfo
