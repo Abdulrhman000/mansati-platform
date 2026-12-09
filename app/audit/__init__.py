@@ -1,6 +1,7 @@
 """السياق 4: Audit & Event Spine (docs/architecture/01-bounded-contexts.md §1).
 
 C10 (سجل التدقيق الإلحاقي بسلسلة تجزئة) في T-005: ``append`` و ``verify`` في ``app.audit.log``.
+C13 (طابور المهام والجدولة الدائمة) في T-008: ``app.audit.jobs``.
 """
 
 from app.shared.context import ContextInfo
