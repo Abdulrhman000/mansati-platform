@@ -28,6 +28,26 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [draft-section.schema.json](draft-section.schema.json) | مسودة قسم بإسناداتها | Drafting & Quality |
 | [audit-event.schema.json](audit-event.schema.json) | حدث تدقيق | Audit & Governance |
 | [model-invocation.schema.json](model-invocation.schema.json) | استدعاء نموذج | Model Gateway |
+| [capability-entitlement.schema.json](capability-entitlement.schema.json) | الاستحقاقات من الرخصة (S1) | Policy & Capability |
+| [skill-manifest.schema.json](skill-manifest.schema.json) | وصف المهارة الموسّع (S2) | Agent Registry & Skill Runtime |
+| [agent-definition.schema.json](agent-definition.schema.json) | تعريف الوكيل (S9) | Agent Registry & Skill Runtime |
+| [decision-record.schema.json](decision-record.schema.json) | نتيجة محرك حتمي (S4) | Engine Hub |
+| [maturity-scorecard.schema.json](maturity-scorecard.schema.json) | بطاقة أداء الوكيل ودرجة النضج (C24) | Maturity & Promotion |
+
+## تحديث الركائز الخمس (2026-12-09، CR-001 و D02)
+| العقد | الإصدار | التغيير | التوافق |
+|---|---|---|---|
+| `agent-definition` | 1.0.0 (جديد) | `supervisor_user_id` إلزامي (المشرف البشري)، و `maturity_level` إلزامي، و `maturity_score`، و `framework_refs`؛ `lens` micro/macro منذ V1.0؛ L3+ يتطلب `autonomy_mandate_ref` | عقد جديد لم يُنشر؛ لا مستهلك |
+| `skill-manifest` | 1.0.0 (جديد) | `autonomy_max` محكوم بـ `maturity_level` بدل سقف L2 | عقد جديد لم يُنشر |
+| `maturity-scorecard` | 1.0.0 (جديد) | الأبعاد الخمسة، والدرجة، والمستوى المؤهل، وسجل القرار | جديد |
+| `framework-criterion` | 1.2.0 | `framework_type` يضيف `star_rating` و `zero_bureaucracy` و `custom`؛ `star_scale` إلزامية لتصنيف النجوم | MINOR: توسيع enum وحقل اختياري |
+| `evidence-item` | 1.1.0 | `media_type` يقبل EML و MSG و PNG و JPEG و WEBP؛ `parent_evidence_id`؛ `extracted_metadata` | MINOR: توسيع enum وحقول اختيارية |
+| `audit-event` | 1.1.0 | أحداث المشرف والنضج والترقية واستخراج البيانات الوصفية | MINOR: توسيع enum |
+
+لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
+
+## عقود الإصدارات اللاحقة
+العقود أعلاه تحمل حقولاً اختيارية للإصدارات اللاحقة. مثال ذلك: `mandates` في الوحدة التنظيمية، و `framework_type` في البند، و `perimeter` في المهارة. إضافة هذه الحقول تغيير MINOR لا يكسر V1.0. الكيانات الجديدة في V1.1 فما بعد (RACI، الموصل، حدث القناة، سجل العائد، جلسة المتعامل) تُكتب مخططاتها في أول PR من إصدارها، وتشير إلى المنفذ الذي تدخل منه حسب [سجل المساءلة](../00-scope-accountability-ledger.md) §3.
 
 ## OpenAPI
 المرحلة 0 تولّد `openapi.yaml` من FastAPI وتحفظه في المستودع؛ اختبار CI يفشل إن تغير دون تحديث الملف. مخططات الطلب والاستجابة تشير (`$ref`) إلى هذه الملفات.

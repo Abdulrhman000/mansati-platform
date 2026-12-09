@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:skill-manifest:v1",
+  "x-version": "1.0.0",
+  "title": "SkillManifest",
+  "description": "ملف وصف المهارة (ADR-004) بصيغته الموسعة، وهو المنفذ S2. المحمّل يبني من inputs_schema و outputs_schema رسماً موجهاً، ويرفض: مهارة يتيمة (مدخلها لا ينتجه أحد ولا يأتي من المستخدم)، أو مهارتين بالمخرج نفسه والمرحلة نفسها، أو أداة غير مُدرجة، أو قدرة غير مستحقة في الرخصة.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "pack",
+    "kind",
+    "lens",
+    "perimeter",
+    "stage",
+    "inputs_schema",
+    "outputs_schema",
+    "allowed_tools",
+    "data_scope",
+    "requires_human_approval",
+    "autonomy_max",
+    "requires_capability",
+    "owner"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+      "description": "pack.skill مثل excellence.draft_subcriterion"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "pack": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,40}$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "deterministic",
+        "llm_assisted"
+      ],
+      "description": "تسمية صادقة لطبيعة المهارة"
+    },
+    "lens": {
+      "type": "string",
+      "enum": [
+        "platform",
+        "micro",
+        "macro",
+        "front_office"
+      ],
+      "description": "micro و macro منذ V1.0 (D01، P-05)؛ front_office من V1.4"
+    },
+    "perimeter": {
+      "type": "string",
+      "enum": [
+        "core",
+        "dmz"
+      ],
+      "description": "dmz يُحمَّل فقط في وحدة نشر المحيط الأمامي (V1.4)"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "think",
+        "review",
+        "execute",
+        "improve"
+      ],
+      "description": "مرحلة الدورة الرباعية (S14)"
+    },
+    "register": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "leadership",
+        "employee",
+        "citizen",
+        null
+      ],
+      "description": "سجل الخطاب للمهارات اللغوية (L-04)"
+    },
+    "engine_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z][a-z0-9_.]{2,60}$",
+      "description": "إلزامي إن كان kind=deterministic: معرّف المحرك في Engine Hub (S4)"
+    },
+    "inputs_schema": {
+      "type": "string",
+      "description": "مسار أو URN لعقد المدخلات"
+    },
+    "outputs_schema": {
+      "type": "string",
+      "description": "مسار أو URN لعقد المخرجات"
+    },
+    "allowed_tools": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      },
+      "description": "فارغة لكل مهارة llm_assisted في V1.0"
+    },
+    "data_scope": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "max_tokens_per_run": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "requires_human_approval": {
+      "type": "boolean"
+    },
+    "autonomy_max": {
+      "type": "string",
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "description": "السقف الفعلي = الأدنى بين هذا، و maturity_level للوكيل، وسياسة المستأجر (OPA). المحمّل يرفض قيمة فوق maturity_level المعتمد."
+    },
+    "activation": {
+      "type": "string",
+      "enum": [
+        "pipeline",
+        "on_demand",
+        "scheduled",
+        "threshold"
+      ],
+      "default": "pipeline"
+    },
+    "requires_capability": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.]{2,80}$",
+      "description": "اسم القدرة في الرخصة (S1)"
+    },
+    "signature": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "توقيع Ed25519 للحزم الرسمية (V1.1، M-10)"
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "deterministic"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "engine_ref"
+        ],
+        "properties": {
+          "engine_ref": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "llm_assisted"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "requires_human_approval": {
+            "const": true
+          }
+        }
+      }
+    }
+  ]
+}
