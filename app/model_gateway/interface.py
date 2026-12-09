@@ -7,7 +7,8 @@
   المسارات الحتمية لا تمر بالبوابة فتستمر.
 
 الرفض بسبب لا يصلحه الانتظار يُرفع استثناءً: ``InvalidRequest`` و ``RoutingBlocked`` و
-``TokenCapReached`` (``caps.py``) و ``LicenseDenied`` (``app.commercial.api``).
+``TokenCapReached`` (``caps.py``) و ``GuardrailRefused`` (``guardrails.py``) و ``LicenseDenied``
+(``app.commercial.api``).
 """
 
 from __future__ import annotations

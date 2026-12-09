@@ -2,6 +2,7 @@
 
 ``generate(task_type, messages, max_tokens, data_classification, register, *, ctx)``:
 
+0. **حاجز المدخلات (DS-11.R002):** عدد الرسائل ومجموع أحرفها ضمن الحدود، وإلا ``GuardrailRefused``.
 1. **الرخصة (C11، Q-57):** ``TASK_START`` لمستأجر السياق؛ ``expired`` و ``clock_rollback`` و
    ``invalid`` ← ``LicenseDenied`` قبل أي شيء (القراءة والتصدير لا تمر بالبوابة أصلاً).
 2. **قواعد كل مدخل في ``fallback_chain`` (قبل أي اتصال):**
@@ -14,6 +15,11 @@
    ``RoutingBlocked`` (منع سياسة، لا عطل؛ لا ينفع فيه الانتظار).
 3. **السقوف:** المستأجر والإدارة والقدرة؛ التجاوز ← سجل ``blocked_by_cap`` و ``TokenCapReached``.
 4. **الاستدعاء بالترتيب:** محول قاطعه مفتوح يُتخطى؛ الفشل يُسجَّل ويُعد في قاطعه، ثم المدخل التالي.
+   محول ``hosted_public`` يتلقى نسخة مخفاة البيانات الشخصية (``pii.py``، DS-11.R003)، والربط في
+   الذاكرة لهذا الاستدعاء فقط؛ ``local`` و ``sovereign_private`` و ``mock`` تتلقى النص كما هو.
+   **النص المولَّد يبقى بعناصره النائبة** (``[ID_1]``...): لا C9 ولا DS-11.R003 يطلب الاستعادة.
+   حاجز المخرجات (الطول، وأي بيانات شخصية مكشوفة في رد ``hosted_public``) يسجل الاستدعاء ``error``
+   برمز المخالفة ثم يرفع ``GuardrailRefused`` بلا انتقال إلى مدخل آخر.
 5. **التدرج (A8، G-10، DS-10.R027):** فشل كل المدخلات ← ``drafting_pending`` برسالة إنسانية لا خطأ
    تقني، و ``retry_after`` أقرب موعد تجربة لقاطع. المسارات الحتمية لا تمر بالبوابة فتستمر.
 
@@ -37,6 +43,12 @@ from app.commercial.api import Operation
 from app.model_gateway.adapters import Adapter, Message, build_adapters
 from app.model_gateway.breaker import BreakerBoard, BreakerSettings
 from app.model_gateway.caps import CapSource, ConfigCapSource, TokenCapReached, check_caps
+from app.model_gateway.guardrails import (
+    GuardrailRefused,
+    GuardrailSettings,
+    check_input,
+    output_violation,
+)
 from app.model_gateway.interface import (
     CONFIDENTIAL,
     PENDING_MESSAGE,
@@ -58,6 +70,7 @@ from app.model_gateway.invocations import (
     Status,
     prompt_fingerprint,
 )
+from app.model_gateway.pii import mask_messages
 from app.model_gateway.routing import (
     ROUTING_PATH,
     AdapterClass,
@@ -94,6 +107,7 @@ class ModelGateway:
         breakers: BreakerBoard,
         clock: Callable[[], datetime],
         monotonic: Callable[[], float] = time.monotonic,
+        guardrails: GuardrailSettings | None = None,
     ) -> None:
         missing = sorted(set(routing.adapters) - set(adapters))
         if missing:
@@ -101,6 +115,7 @@ class ModelGateway:
         self.routing, self._adapters, self._log = routing, adapters, log
         self._license, self._caps, self._breakers = license_gate, caps, breakers
         self._clock, self._monotonic = clock, monotonic
+        self._guardrails = guardrails or GuardrailSettings.from_defaults()
 
     @classmethod
     def from_env(
@@ -126,6 +141,7 @@ class ModelGateway:
             ConfigCapSource.from_defaults(defaults),
             BreakerBoard(BreakerSettings.from_defaults(defaults), now),
             now,
+            guardrails=GuardrailSettings.from_defaults(defaults),
         )
 
     def generate(
@@ -180,6 +196,7 @@ class ModelGateway:
         ctx: CallContext,
     ) -> _Call:
         validate_request(messages, max_tokens, classification)
+        check_input(messages, self._guardrails)
         try:
             route = self.routing.route(task_type)
         except RoutingConfigError:
@@ -226,12 +243,22 @@ class ModelGateway:
         except TokenCapReached as exc:
             self._record(call, eligible[0], "blocked_by_cap", error_code=exc.cap.scope)
             raise
+        masked: list[dict[str, str]] | None = None
         for entry in eligible:
             breaker = self._breakers.get(entry.adapter)
             if not breaker.allow():
                 attempts.append(Attempt(entry.adapter, entry.model, "circuit_open"))
                 continue
-            result = self._invoke(call, entry, attempts)
+            messages: Sequence[Message] = call.messages
+            if self._hosted(entry):
+                if masked is None:  # ربط واحد للاستدعاء، في الذاكرة فقط
+                    masked, _ = mask_messages(call.messages)
+                messages = masked
+            try:
+                result = self._invoke(call, entry, messages, attempts)
+            except GuardrailRefused:
+                breaker.record_success()  # المحول رد سليماً؛ الرفض سياسة لا عطل
+                raise
             if result is not None:
                 breaker.record_success()
                 return result
@@ -246,8 +273,15 @@ class ModelGateway:
             retry_after=min(pending) if pending else None,
         )
 
+    def _hosted(self, entry: ChainEntry) -> bool:
+        return self.routing.adapters[entry.adapter].adapter_class is AdapterClass.HOSTED_PUBLIC
+
     def _invoke(
-        self, call: _Call, entry: ChainEntry, attempts: list[Attempt]
+        self,
+        call: _Call,
+        entry: ChainEntry,
+        messages: Sequence[Message],
+        attempts: list[Attempt],
     ) -> GenerationResult | None:
         model = self.routing.model(entry)
         if call.ctx.heartbeat is not None:
@@ -256,7 +290,7 @@ class ModelGateway:
         try:
             completion = self._adapters[entry.adapter].complete(
                 model,
-                call.messages,
+                messages,
                 call.max_tokens,
                 call.route.reasoning_effort,
                 call.route.timeout_seconds,
@@ -267,15 +301,20 @@ class ModelGateway:
             self._record(call, entry, status, error_code=exc.code, started=started, tick=tick)
             return None
         cost = _cost(completion.input_tokens, completion.output_tokens, model)
+        violation = output_violation(completion.text, self._guardrails, hosted=self._hosted(entry))
         invocation = self._record(
             call,
             entry,
-            "success",
+            "success" if violation is None else "error",
+            error_code=violation,
             started=started,
             tick=tick,
             tokens=(completion.input_tokens, completion.output_tokens),
             cost=cost,
         )
+        if violation is not None:
+            attempts.append(Attempt(entry.adapter, entry.model, "error", violation))
+            raise GuardrailRefused(violation, attempts)
         attempts.append(Attempt(entry.adapter, entry.model, "success"))
         return GenerationResult(
             status="generated",
