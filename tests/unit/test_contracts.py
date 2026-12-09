@@ -47,16 +47,8 @@ INVALID_EXPECTED = {
     "skill-manifest/llm-assisted-without-human-approval": ("const", "requires_human_approval"),
 }
 
-# عيوب عقود معروفة مسجلة في وصف PR T-004 (لا تُصحَّح إلا في PR عقود مستقل).
-# المطابقة تامة: أي عيب جديد أو تصحيح غير مسجل يُفشل الاختبار ليُحدَّث هذا الجدول.
-KNOWN_TOP_LEVEL_WITHOUT_SENSITIVITY = {
-    ("skill-manifest", p)
-    for p in (
-        "id version pack kind lens perimeter stage register engine_ref inputs_schema "
-        "outputs_schema allowed_tools data_scope max_tokens_per_run requires_human_approval "
-        "autonomy_max activation requires_capability signature owner"
-    ).split()
-}
+# أسماء الحقول المتداخلة التي تحمل بيانات شخصية؛ يجب أن تُوسم personal صراحة (README العقود).
+PERSONAL_FIELD_NAMES = {"from", "to", "cc", "bcc", "ip", "email", "phone", "national_id"}
 
 
 def _fixtures(group):
@@ -115,14 +107,37 @@ def test_readme_index_lists_exactly_the_schema_files():
     assert set(listed) == on_disk
 
 
-def test_top_level_sensitivity_gaps_match_the_known_defect_list():
+def test_every_top_level_property_has_sensitivity():
     missing = {
         (name, prop)
         for name in NAMES
         for prop, spec in load_schema(name)["properties"].items()
         if "x-sensitivity" not in spec
     }
-    assert missing == KNOWN_TOP_LEVEL_WITHOUT_SENSITIVITY
+    assert missing == set()
+
+
+def _nested_properties(node, path=""):
+    """كل الخصائص المتداخلة تحت المستوى الأعلى، بمساراتها."""
+    if isinstance(node, dict):
+        for key, sub in node.get("properties", {}).items():
+            yield f"{path}.{key}", key, sub
+            yield from _nested_properties(sub, f"{path}.{key}")
+        for keyword in ("items", "oneOf", "anyOf", "allOf"):
+            child = node.get(keyword)
+            for item in child if isinstance(child, list) else [child] if child else []:
+                yield from _nested_properties(item, path)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_nested_personal_fields_are_labelled_personal(name):
+    wrong = [
+        path
+        for top, spec in load_schema(name)["properties"].items()
+        for path, key, sub in _nested_properties(spec, top)
+        if key in PERSONAL_FIELD_NAMES and sub.get("x-sensitivity") != "personal"
+    ]
+    assert wrong == []
 
 
 # --- الأمثلة ---

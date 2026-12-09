@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:framework-criterion:v1",
-  "x-version": "1.2.0",
+  "x-version": "1.2.1",
   "title": "FrameworkCriterion",
   "description": "بند في نسخة منشورة من إطار مرجعي: معيار جائزة أو بند ISO أو منهجية (الإطار كبيانات، S3)، بمتطلبات أدلته.",
   "type": "object",
@@ -159,7 +159,8 @@
         "max_stars": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 7
+          "maximum": 7,
+          "description": "سقف صلب 7 في العقد؛ عدد النجوم الفعلي بيانات الإطار نفسه."
         },
         "levels": {
           "type": "array",

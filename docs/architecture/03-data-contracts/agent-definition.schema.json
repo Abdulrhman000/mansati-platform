@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:agent-definition:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.0.1",
   "title": "AgentDefinition",
   "description": "تعريف وكيل في سجل الوكلاء (S9). في V1.0 تُنشأ التعريفات من قوالب الحزمة الرائدة فقط (لا منشئ تفاعلي). الاستقلالية حقل تحكمه السياسة لا الكود.",
   "type": "object",
@@ -162,7 +162,7 @@
         "L3",
         "L4"
       ],
-      "description": "لا يتجاوز maturity_level. L3 و L4 يتطلبان autonomy_mandate_ref (تفويض مكتوب من الجهة). سقف L2 الثابت أُلغي بـ CR-001 لصالح بوابة النضج.",
+      "description": "لا يتجاوز maturity_level. L3 و L4 يتطلبان autonomy_mandate_ref (تفويض مكتوب من الجهة). سقف L2 الثابت أُلغي بـ CR-001 لصالح بوابة النضج. القيد \"لا يتجاوز maturity_level\" لا يُعبَّر عنه في JSON Schema، فيُفرض في الكود: المحمّل (T-017) وبوابة النضج (T-208)، باختبار سلبي.",
       "x-sensitivity": "internal"
     },
     "autonomy_mandate_ref": {
@@ -212,28 +212,6 @@
     }
   },
   "allOf": [
-    {
-      "if": {
-        "properties": {
-          "autonomy_level": {
-            "enum": [
-              "L3",
-              "L4"
-            ]
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "autonomy_mandate_ref"
-        ],
-        "properties": {
-          "autonomy_mandate_ref": {
-            "type": "string"
-          }
-        }
-      }
-    },
     {
       "if": {
         "properties": {

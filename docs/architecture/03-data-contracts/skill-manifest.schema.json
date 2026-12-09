@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:skill-manifest:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.0.1",
   "title": "SkillManifest",
   "description": "ملف وصف المهارة (ADR-004) بصيغته الموسعة، وهو المنفذ S2. المحمّل يبني من inputs_schema و outputs_schema رسماً موجهاً، ويرفض: مهارة يتيمة (مدخلها لا ينتجه أحد ولا يأتي من المستخدم)، أو مهارتين بالمخرج نفسه والمرحلة نفسها، أو أداة غير مُدرجة، أو قدرة غير مستحقة في الرخصة.",
   "type": "object",
@@ -27,15 +27,18 @@
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
-      "description": "pack.skill مثل excellence.draft_subcriterion"
+      "description": "pack.skill مثل excellence.draft_subcriterion",
+      "x-sensitivity": "internal"
     },
     "version": {
       "type": "string",
-      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "x-sensitivity": "internal"
     },
     "pack": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_]{1,40}$"
+      "pattern": "^[a-z][a-z0-9_]{1,40}$",
+      "x-sensitivity": "internal"
     },
     "kind": {
       "type": "string",
@@ -43,7 +46,8 @@
         "deterministic",
         "llm_assisted"
       ],
-      "description": "تسمية صادقة لطبيعة المهارة"
+      "description": "تسمية صادقة لطبيعة المهارة",
+      "x-sensitivity": "internal"
     },
     "lens": {
       "type": "string",
@@ -53,7 +57,8 @@
         "macro",
         "front_office"
       ],
-      "description": "micro و macro منذ V1.0 (D01، P-05)؛ front_office من V1.4"
+      "description": "micro و macro منذ V1.0 (D01، P-05)؛ front_office من V1.4",
+      "x-sensitivity": "internal"
     },
     "perimeter": {
       "type": "string",
@@ -61,7 +66,8 @@
         "core",
         "dmz"
       ],
-      "description": "dmz يُحمَّل فقط في وحدة نشر المحيط الأمامي (V1.4)"
+      "description": "dmz يُحمَّل فقط في وحدة نشر المحيط الأمامي (V1.4)",
+      "x-sensitivity": "internal"
     },
     "stage": {
       "type": "string",
@@ -71,7 +77,8 @@
         "execute",
         "improve"
       ],
-      "description": "مرحلة الدورة الرباعية (S14)"
+      "description": "مرحلة الدورة الرباعية (S14)",
+      "x-sensitivity": "internal"
     },
     "register": {
       "type": [
@@ -84,7 +91,8 @@
         "citizen",
         null
       ],
-      "description": "سجل الخطاب للمهارات اللغوية (L-04)"
+      "description": "سجل الخطاب للمهارات اللغوية (L-04)",
+      "x-sensitivity": "internal"
     },
     "engine_ref": {
       "type": [
@@ -92,15 +100,18 @@
         "null"
       ],
       "pattern": "^[a-z][a-z0-9_.]{2,60}$",
-      "description": "إلزامي إن كان kind=deterministic: معرّف المحرك في Engine Hub (S4)"
+      "description": "إلزامي إن كان kind=deterministic: معرّف المحرك في Engine Hub (S4)",
+      "x-sensitivity": "internal"
     },
     "inputs_schema": {
       "type": "string",
-      "description": "مسار أو URN لعقد المدخلات"
+      "description": "مسار أو URN لعقد المدخلات",
+      "x-sensitivity": "internal"
     },
     "outputs_schema": {
       "type": "string",
-      "description": "مسار أو URN لعقد المخرجات"
+      "description": "مسار أو URN لعقد المخرجات",
+      "x-sensitivity": "internal"
     },
     "allowed_tools": {
       "type": "array",
@@ -108,21 +119,25 @@
       "items": {
         "type": "string"
       },
-      "description": "فارغة لكل مهارة llm_assisted في V1.0"
+      "description": "فارغة لكل مهارة llm_assisted في V1.0",
+      "x-sensitivity": "internal"
     },
     "data_scope": {
       "type": "string",
-      "maxLength": 120
+      "maxLength": 120,
+      "x-sensitivity": "internal"
     },
     "max_tokens_per_run": {
       "type": [
         "integer",
         "null"
       ],
-      "minimum": 0
+      "minimum": 0,
+      "x-sensitivity": "internal"
     },
     "requires_human_approval": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-sensitivity": "internal"
     },
     "autonomy_max": {
       "type": "string",
@@ -133,7 +148,8 @@
         "L3",
         "L4"
       ],
-      "description": "السقف الفعلي = الأدنى بين هذا، و maturity_level للوكيل، وسياسة المستأجر (OPA). المحمّل يرفض قيمة فوق maturity_level المعتمد."
+      "description": "السقف الفعلي = الأدنى بين هذا، و maturity_level للوكيل، وسياسة المستأجر (OPA). المحمّل يرفض قيمة فوق maturity_level المعتمد.",
+      "x-sensitivity": "internal"
     },
     "activation": {
       "type": "string",
@@ -143,23 +159,27 @@
         "scheduled",
         "threshold"
       ],
-      "default": "pipeline"
+      "default": "pipeline",
+      "x-sensitivity": "internal"
     },
     "requires_capability": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_.]{2,80}$",
-      "description": "اسم القدرة في الرخصة (S1)"
+      "description": "اسم القدرة في الرخصة (S1)",
+      "x-sensitivity": "internal"
     },
     "signature": {
       "type": [
         "string",
         "null"
       ],
-      "description": "توقيع Ed25519 للحزم الرسمية (V1.1، M-10)"
+      "description": "توقيع Ed25519 للحزم الرسمية (V1.1، M-10)",
+      "x-sensitivity": "internal"
     },
     "owner": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "x-sensitivity": "internal"
     }
   },
   "allOf": [
