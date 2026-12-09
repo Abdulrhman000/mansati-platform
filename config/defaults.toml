@@ -326,3 +326,24 @@ value = 10000000
 unit = "tokens"
 status = "تقدير"
 source = "02 C9 §قواعد قبل الاستدعاء 3 (سقف القدرة)؛ نصف سقف المستأجر لكل قدرة حتى تحدده الباقة (T-014، capabilities[].monthly_token_cap) [تقدير]"
+
+# حواجز البوابة (T-025، DS-11.R002 "حدود المحتوى" في V1.0، السجل K-22): حدود حتمية للمدخلات والمخرجات؛
+# التجاوز رفض سياسة (GuardrailRefused) لا "الصياغة معلقة".
+
+[model_gateway.guardrails.max_input_chars]
+value = 200000
+unit = "characters"
+status = "تقدير"
+source = "DS-11.R002 (حدود المحتوى، K-22): سياق الصياغة أدلة معيار فرعي واحد فقط (CLAUDE.md §3.5)؛ نحو 50 ألف توكن عربي، أوسع من أي سياق صياغة متوقع وأضيق من نوافذ النماذج المحلية الشائعة [تقدير]"
+
+[model_gateway.guardrails.max_messages]
+value = 64
+unit = "messages"
+status = "تقدير"
+source = "DS-11.R002 (حدود المحتوى، K-22): الصياغة رسالة نظام ورسالة مستخدم وبضع أمثلة؛ الحد يمنع حشو المحادثة [تقدير]"
+
+[model_gateway.guardrails.max_output_chars]
+value = 60000
+unit = "characters"
+status = "تقدير"
+source = "DS-11.R002 (حاجز المخرجات): أضعاف أطول صياغة معيار فرعي متوقعة (آلاف التوكنز)، وأضيق من حد حجم الرد model_gateway.http.max_response_bytes [تقدير]"
