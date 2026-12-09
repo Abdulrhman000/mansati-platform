@@ -9,6 +9,8 @@ dependencies = [
     "fastapi==0.165.0",
     "pydantic==2.14.4",
     "uvicorn==0.54.0",
+    "jsonschema==4.26.0",
+    "rfc3339-validator==0.1.4",
 ]
 
 [project.optional-dependencies]
@@ -47,5 +49,5 @@ strict = true
 files = ["app", "scripts/ci"]
 
 [[tool.mypy.overrides]]
-module = ["yaml"]
+module = ["yaml", "jsonschema", "jsonschema.*"]
 ignore_missing_imports = true

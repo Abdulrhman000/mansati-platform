@@ -1,0 +1,224 @@
+"""T-004: التحقق من عقود البيانات بـ JSON Schema 2020-12 (DS-10)."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+from referencing.exceptions import NoSuchResource
+
+from app.shared import contracts
+from app.shared.contracts import (
+    ContractError,
+    UnknownContractError,
+    list_contracts,
+    load_schema,
+    validate,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "tests" / "fixtures" / "contracts"
+NAMES = list_contracts()
+ID_PATTERN = re.compile(r"^urn:mansati:contracts:(?P<name>[a-z][a-z0-9-]*):v(?P<major>\d+)$")
+SEMVER = re.compile(r"^(?P<major>0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+
+# سبب الرفض المتوقع لكل مثال غير صالح: (الكلمة المفتاحية، نص يظهر في المسار أو الرسالة).
+INVALID_EXPECTED = {
+    "agent-definition/missing-supervisor": ("required", "supervisor_user_id"),
+    "agent-definition/l3-without-mandate": ("required", "autonomy_mandate_ref"),
+    "agent-definition/l4-null-mandate": ("type", "autonomy_mandate_ref"),
+    "agent-definition/l3-empty-mandate": ("minLength", "autonomy_mandate_ref"),
+    "agent-definition/bad-uuid": ("format", "uuid"),
+    "agent-definition/bad-date-time": ("format", "date-time"),
+    "agent-definition/unknown-field": ("additionalProperties", "allowed_tools"),
+    "framework-criterion/star-rating-without-scale": ("required", "star_scale"),
+    "framework-criterion/star-rating-null-scale": ("type", "star_scale"),
+    "framework-criterion/subcriterion-without-parent": ("required", "parent_id"),
+    "evidence-item/media-type-not-allowed": ("enum", "media_type"),
+    "evidence-item/file-kind-without-file": ("required", "file"),
+    "evidence-item/approved-without-decider": ("required", "decided_by"),
+    "evidence-item/bad-date": ("format", "date"),
+    "maturity-scorecard/missing-dimension": ("required", "stability"),
+    "maturity-scorecard/dimension-out-of-range": ("maximum", "stability"),
+    "model-invocation/hosted-confidential-success": ("const", "blocked_by_classification"),
+    "draft-section/approved-without-review": ("required", "review"),
+    "draft-section/kind-not-llm-assisted": ("const", "kind"),
+    "skill-manifest/llm-assisted-without-human-approval": ("const", "requires_human_approval"),
+}
+
+# عيوب عقود معروفة مسجلة في وصف PR T-004 (لا تُصحَّح إلا في PR عقود مستقل).
+# المطابقة تامة: أي عيب جديد أو تصحيح غير مسجل يُفشل الاختبار ليُحدَّث هذا الجدول.
+KNOWN_TOP_LEVEL_WITHOUT_SENSITIVITY = {
+    ("skill-manifest", p)
+    for p in (
+        "id version pack kind lens perimeter stage register engine_ref inputs_schema "
+        "outputs_schema allowed_tools data_scope max_tokens_per_run requires_human_approval "
+        "autonomy_max activation requires_capability signature owner"
+    ).split()
+}
+
+
+def _fixtures(group):
+    return sorted(FIXTURES.glob(f"*/{group}/*.json"))
+
+
+def _load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _key(path):
+    return f"{path.parent.parent.name}/{path.stem}"
+
+
+# --- المخططات نفسها ---
+
+
+def test_thirteen_contracts_are_discovered():
+    assert len(NAMES) == 13
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_schema_is_valid_against_2020_12_metaschema(name):
+    schema = load_schema(name)
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    Draft202012Validator.check_schema(schema)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_id_and_version_metadata(name):
+    schema = load_schema(name)
+    id_match = ID_PATTERN.match(schema["$id"])
+    assert id_match, schema["$id"]
+    assert id_match["name"] == name
+    version = SEMVER.match(schema["x-version"])
+    assert version, schema["x-version"]
+    assert version["major"] == id_match["major"]
+
+
+def test_ids_are_unique():
+    ids = [load_schema(n)["$id"] for n in NAMES]
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_entities_forbid_undocumented_fields(name):
+    assert load_schema(name)["additionalProperties"] is False
+
+
+def test_readme_index_lists_exactly_the_schema_files():
+    readme = (contracts.CONTRACTS_DIR / "README.md").read_text(encoding="utf-8")
+    index = readme.split("## الفهرس", 1)[1].split("\n## ", 1)[0]
+    listed = re.findall(r"\[([a-z0-9-]+\.schema\.json)\]\(\1\)", index)
+    on_disk = {p.name for p in contracts.CONTRACTS_DIR.glob("*.schema.json")}
+    assert len(listed) == len(set(listed))
+    assert set(listed) == on_disk
+
+
+def test_top_level_sensitivity_gaps_match_the_known_defect_list():
+    missing = {
+        (name, prop)
+        for name in NAMES
+        for prop, spec in load_schema(name)["properties"].items()
+        if "x-sensitivity" not in spec
+    }
+    assert missing == KNOWN_TOP_LEVEL_WITHOUT_SENSITIVITY
+
+
+# --- الأمثلة ---
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_every_contract_has_a_valid_example(name):
+    assert list((FIXTURES / name / "valid").glob("*.json")), name
+
+
+def test_fixture_folders_match_contract_names():
+    assert {p.name for p in FIXTURES.iterdir() if p.is_dir()} == set(NAMES)
+
+
+@pytest.mark.parametrize("path", _fixtures("valid"), ids=_key)
+def test_valid_examples_pass(path):
+    validate(path.parent.parent.name, _load(path))
+
+
+def test_every_invalid_example_has_an_expected_reason():
+    assert {_key(p) for p in _fixtures("invalid")} == set(INVALID_EXPECTED)
+
+
+@pytest.mark.parametrize("path", _fixtures("invalid"), ids=_key)
+def test_invalid_examples_fail_for_the_expected_reason(path):
+    keyword, mention = INVALID_EXPECTED[_key(path)]
+    with pytest.raises(ContractError) as excinfo:
+        validate(path.parent.parent.name, _load(path))
+    assert any(
+        v.keyword == keyword and (mention in v.path or mention in v.message)
+        for v in excinfo.value.violations
+    ), excinfo.value.violations
+
+
+@pytest.mark.parametrize(
+    "media_type",
+    ["message/rfc822", "application/vnd.ms-outlook", "image/png", "image/jpeg", "image/webp"],
+)
+def test_new_evidence_media_types_are_accepted(media_type):
+    accepted = {
+        _load(p)["file"]["media_type"]
+        for p in (FIXTURES / "evidence-item" / "valid").glob("*.json")
+    }
+    assert media_type in accepted
+
+
+# --- الصيغ والسلوك ---
+
+
+@pytest.mark.parametrize(
+    ("field", "bad"),
+    [("id", "1234"), ("created_at", "2026-12-09"), ("created_at", "not-a-time")],
+)
+def test_formats_are_enforced_not_annotations(field, bad):
+    instance = _load(FIXTURES / "agent-definition" / "valid" / "minimal.json")
+    instance[field] = bad
+    with pytest.raises(ContractError) as excinfo:
+        validate("agent-definition", instance)
+    assert [v.keyword for v in excinfo.value.violations] == ["format"]
+
+
+def test_required_formats_have_checkers():
+    assert contracts.REQUIRED_FORMATS <= set(contracts._FORMAT_CHECKER.checkers)
+
+
+def test_error_message_is_arabic_and_names_contract_and_field():
+    instance = _load(FIXTURES / "agent-definition" / "invalid" / "missing-supervisor.json")
+    with pytest.raises(ContractError) as excinfo:
+        validate("agent-definition", instance)
+    message = str(excinfo.value)
+    assert message.startswith("الكيان لا يطابق العقد agent-definition")
+    assert "الحقل /" in message
+    assert "supervisor_user_id" in message
+    assert excinfo.value.contract == "agent-definition"
+
+
+@pytest.mark.parametrize("name", ["no-such-contract", "../secrets", "Agent-Definition", ""])
+def test_unknown_or_unsafe_contract_name_is_rejected(name):
+    with pytest.raises(UnknownContractError):
+        validate(name, {})
+
+
+def test_schema_is_cached():
+    assert load_schema("evidence-item") is load_schema("evidence-item")
+    assert contracts._validator("evidence-item") is contracts._validator("evidence-item")
+
+
+def test_remote_refs_are_never_fetched():
+    with pytest.raises(NoSuchResource):
+        contracts._no_remote("https://example.org/schema.json")
+    resolver = contracts._registry().resolver()
+    with pytest.raises(Exception, match="example.org"):
+        resolver.lookup("https://example.org/schema.json")
+
+
+def test_local_registry_resolves_every_contract_id():
+    resolver = contracts._registry().resolver()
+    for name in NAMES:
+        assert resolver.lookup(load_schema(name)["$id"]).contents == load_schema(name)

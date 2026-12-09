@@ -1,0 +1,19 @@
+{
+  "id": "00000000-0000-4000-8000-000000000011",
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "agent_id": "00000000-0000-4000-8000-000000000010",
+  "window_start": "2026-11-01T00:00:00Z",
+  "window_end": "2026-11-30T23:59:59Z",
+  "dimensions": {
+    "accuracy": 92,
+    "compliance": 100,
+    "impact": 70,
+    "efficiency": 80,
+    "stability": 101
+  },
+  "weights_version": "w-2026.1",
+  "maturity_score": 86.4,
+  "eligible_level": "L2",
+  "decision_record_id": "00000000-0000-4000-8000-000000000012",
+  "computed_at": "2026-12-09T08:00:00Z"
+}

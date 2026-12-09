@@ -15,6 +15,8 @@ RUN pip install --require-hashes --no-deps -r requirements.lock
 
 COPY app ./app
 COPY config ./config
+# عقود البيانات (T-004): app/shared/contracts.py يحمّلها من هذا المسار، لا من الشبكة.
+COPY docs/architecture/03-data-contracts ./docs/architecture/03-data-contracts
 
 RUN adduser -S -D -H -u 10001 mansati
 USER 10001

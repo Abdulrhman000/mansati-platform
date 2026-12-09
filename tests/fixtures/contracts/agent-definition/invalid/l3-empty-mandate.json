@@ -1,0 +1,20 @@
+{
+  "id": "00000000-0000-4000-8000-000000000010",
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "code": "EXC-001",
+  "name_ar": "مستشار التميز",
+  "pack": "excellence",
+  "skills": [
+    "excellence.compute_coverage"
+  ],
+  "lens": "macro",
+  "perimeter": "core",
+  "autonomy_level": "L3",
+  "execution_mode": "dry_run",
+  "status": "created",
+  "version": 1,
+  "created_at": "2026-12-09T08:00:00Z",
+  "supervisor_user_id": "00000000-0000-4000-8000-000000000002",
+  "maturity_level": "L3",
+  "autonomy_mandate_ref": ""
+}
