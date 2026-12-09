@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -14,6 +15,7 @@ import psycopg
 
 from app.audit.api import Actor, append
 from app.identity.passwords import hash_password
+from app.identity.sessions import revoke_user_sessions
 from app.policy.api import (
     TENANT_SCOPE,
     Grant,
@@ -193,6 +195,7 @@ def assign_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant)
             "scope_id": grant.scope.id,
         },
     )
+    _revoke_on_change(conn, subject, user_id, "role_assigned")
     return True
 
 
@@ -220,4 +223,33 @@ def revoke_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant)
             "scope_id": grant.scope.id,
         },
     )
+    _revoke_on_change(conn, subject, user_id, "role_revoked")
     return True
+
+
+def _revoke_on_change(conn: Connection, subject: Subject, user_id: UUID, reason: str) -> None:
+    """تغيير الصلاحيات يبطل كل جلسات المستخدم (ADR-003 §4)؛ يعيد الدخول بمنحه الجديدة."""
+    revoke_user_sessions(
+        conn, subject.tenant_id, user_id, reason, actor_for(subject), datetime.now(UTC)
+    )
+
+
+def reset_mfa(conn: Connection, subject: Subject, user_id: UUID) -> None:
+    """إعادة تعيين MFA بواسطة مدير: يُمحى السر ورموز الاسترداد، فيسجّل المستخدم من جديد."""
+    require(subject, "user.mfa.reset", _user_resource(subject, user_id))
+    _require_user_exists(conn, user_id)
+    conn.execute(
+        "UPDATE identity.users SET mfa_secret = NULL, mfa_enabled = false, mfa_last_step = NULL "
+        "WHERE id = %s",
+        (user_id,),
+    )
+    conn.execute("DELETE FROM identity.mfa_recovery_codes WHERE user_id = %s", (user_id,))
+    append(
+        conn,
+        tenant_id=subject.tenant_id,
+        actor=actor_for(subject),
+        action="auth.mfa_reset",
+        resource_type="user",
+        resource_id=str(user_id),
+    )
+    _revoke_on_change(conn, subject, user_id, "mfa_reset")

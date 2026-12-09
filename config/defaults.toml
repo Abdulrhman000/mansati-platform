@@ -88,3 +88,75 @@ value = 128
 unit = "characters"
 status = "تقدير"
 source = "OWASP Authentication Cheat Sheet (حد أعلى لا يقل عن 64؛ 128 هامش لمنع الإجهاد)"
+
+# --- الهوية: الجلسات (C1، T-006b) ---
+
+[identity.session.idle_timeout]
+value = 30
+unit = "minutes"
+status = "تقدير"
+source = "docs/architecture/02-component-specs.md C1 §الأمن (جلسة خاملة 30 دقيقة)"
+
+[identity.session.absolute_lifetime]
+value = 480
+unit = "minutes"
+status = "تقدير"
+source = "docs/architecture/02-component-specs.md C1 §الأمن (مطلقة 8 ساعات)"
+
+[identity.session.mfa_challenge_ttl]
+value = 5
+unit = "minutes"
+status = "تقدير"
+source = "مهلة إكمال تحدي MFA أو تسجيله بعد كلمة مرور صحيحة؛ OWASP Session Management Cheat Sheet (مدد قصيرة لما قبل المصادقة)"
+
+# --- الهوية: الحماية من التخمين (قفل تصاعدي) ---
+
+[identity.lockout.threshold]
+value = 5
+unit = "failed_attempts"
+status = "تقدير"
+source = "docs/architecture/02-component-specs.md C1 §الأمن (قفل بعد 5 محاولات)"
+
+[identity.lockout.base_delay]
+value = 60
+unit = "seconds"
+status = "تقدير"
+source = "OWASP Authentication Cheat Sheet §Account Lockout (قفل مؤقت يتضاعف مع تكرار الفشل)"
+
+[identity.lockout.max_delay]
+value = 3600
+unit = "seconds"
+status = "تقدير"
+source = "OWASP Authentication Cheat Sheet §Account Lockout (سقف للقفل المؤقت لا قفل دائم)"
+
+# --- الهوية: MFA بـ TOTP (RFC 6238) ورموز الاسترداد ---
+
+[identity.totp.digits]
+value = 6
+unit = "digits"
+status = "تقدير"
+source = "RFC 4226 §5.3 (6 أرقام حداً أدنى) و RFC 6238"
+
+[identity.totp.period]
+value = 30
+unit = "seconds"
+status = "تقدير"
+source = "RFC 6238 §5.2 (خطوة زمنية 30 ثانية موصى بها)"
+
+[identity.totp.valid_window]
+value = 1
+unit = "steps"
+status = "تقدير"
+source = "RFC 6238 §5.2 (قبول خطوة واحدة لانحراف الساعة)"
+
+[identity.mfa.recovery_code_count]
+value = 10
+unit = "codes"
+status = "تقدير"
+source = "OWASP Multifactor Authentication Cheat Sheet §Recovery (مجموعة رموز استرداد لمرة واحدة)"
+
+[identity.mfa.recovery_code_length]
+value = 12
+unit = "characters"
+status = "تقدير"
+source = "12 حرفاً من أبجدية base32 = 60 بت عشوائية لكل رمز [تقدير]"
