@@ -48,12 +48,15 @@ def system(state: LicenseState | None = LicenseState.ACTIVE) -> Subject:
 
 
 class FakeStore:
-    """يحل محل ``record.insert`` و ``record.load`` في الهب، بلا قاعدة."""
+    """يحل محل ``record.insert`` و ``record.load`` وكاتب التدقيق في الهب، بلا قاعدة."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.rows: dict[uuid.UUID, DecisionRecord] = {}
+        self.audits: list[dict] = []
         monkeypatch.setattr(hub_module, "insert", self.insert)
         monkeypatch.setattr(hub_module, "load", self.load)
+        monkeypatch.setattr(hub_module, "append", lambda conn, **kw: self.audits.append(kw))
+        monkeypatch.setattr(hub_module, "scoped", _null_scope)
 
     def insert(self, conn, record: DecisionRecord) -> None:
         validate("decision-record", record.to_contract())
