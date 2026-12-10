@@ -99,6 +99,7 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     from app.audit.events import BUS, dispatch_in
+    from app.audit.events.retry import BlockedRetry
     from app.audit.jobs import REGISTRY, JobSettings, JobWorker
     from app.commercial.api import LicenseService
     from app.policy import decision_log
@@ -111,6 +112,7 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     log_settings = decision_log.WriterSettings.from_defaults()
     pre_steps = [
         dispatch_in(BUS, REGISTRY, settings),
+        BlockedRetry(BUS, REGISTRY, settings).step,  # التيار المتوقف بلا حدث جديد (T-027b)
         HealthCheck.from_defaults().step,  # OPA: حدث واحد لكل نافذة تعذّر (T-018i)
         decision_log.flush_step(log_settings),  # قرارات العامل نفسه (T-018h)
         decision_log.purge_step(log_settings),
