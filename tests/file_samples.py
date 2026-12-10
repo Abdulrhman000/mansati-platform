@@ -9,6 +9,7 @@ import io
 import struct
 import zipfile
 import zlib
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.policy import SMTP
 
@@ -278,3 +279,89 @@ def pdf_xref_stream_bomb(inflated: int = 5_000_000) -> bytes:
     at = len(body)
     body += b"9 0 obj\n" + head.encode() + b"\nstream\n" + bomb + b"\nendstream\nendobj\n"
     return body + f"startxref\n{at}\n%%EOF\n".encode()
+
+
+# --- Outlook MSG: تيارات CFB تُكتب بكاتب المستورد نفسه (cfb.write)، ويقرؤها olefile مستقلاً ---
+
+MSG_SENT = datetime(2025, 3, 4, 7, 0, tzinfo=UTC)
+_FILETIME_EPOCH = datetime(1601, 1, 1, tzinfo=UTC)
+
+
+def _u(value: str) -> bytes:
+    return value.encode("utf-16-le") + b"\x00\x00"
+
+
+def _props(header: int, fixed: dict[int, tuple[int, bytes]]) -> bytes:
+    body = b"".join(struct.pack("<HHI", kind, pid, 6) + value.ljust(8, b"\x00")
+                    for pid, (kind, value) in sorted(fixed.items()))  # fmt: skip
+    return bytes(header) + body
+
+
+def _long(value: int) -> tuple[int, bytes]:
+    return 0x0003, struct.pack("<i", value)
+
+
+def msg_streams(
+    subject: str | None = "تقرير الربع الأول",
+    attachments: list[tuple[str, bytes]] | None = None,
+    embedded: list[dict[tuple[str, ...], bytes]] | None = None,
+    recipients: list[tuple[int, str]] | None = None,
+    sent: datetime | None = MSG_SENT,
+    header: int = 32,
+    extra: dict[tuple[str, ...], bytes] | None = None,
+) -> dict[tuple[str, ...], bytes]:
+    """تيارات رسالة MSG: المرسل بعنوان SMTP عبر نوع العنوان، والمستلمون ``(النوع، العنوان)``،
+    والمرفقات بالقيمة، والرسائل المضمّنة (تيارات من ``msg_streams(header=24)``)."""
+    fixed: dict[int, tuple[int, bytes]] = {}
+    if sent is not None:
+        ticks = (sent - _FILETIME_EPOCH) // timedelta(microseconds=1) * 10
+        fixed[0x0039] = (0x0040, struct.pack("<Q", ticks))
+    streams: dict[tuple[str, ...], bytes] = {
+        ("__substg1.0_001A001F",): _u("IPM.Note"),
+        ("__substg1.0_0065001F",): _u("planning@example.gov"),
+        ("__substg1.0_0064001F",): _u("SMTP"),
+        ("__substg1.0_1035001F",): _u("<m1@example.gov>"),
+        ("__substg1.0_1000001F",): _u("نص الرسالة لا يُقرأ."),
+    }
+    if subject is not None:
+        streams[("__substg1.0_0037001F",)] = _u(subject)
+    if header == 32:
+        streams[("__nameid_version1.0", "__substg1.0_00020102")] = b""
+    people = [(1, "a@example.gov"), (1, "b@example.gov"), (2, "c@example.gov")]
+    for index, (kind, address) in enumerate(people if recipients is None else recipients):
+        storage = f"__recip_version1.0_#{index:08X}"
+        streams[(storage, "__substg1.0_39FE001F")] = _u(address)
+        streams[(storage, "__properties_version1.0")] = _props(8, {0x0C15: _long(kind)})
+    items: list[tuple[str, bytes] | dict[tuple[str, ...], bytes]] = [
+        *(attachments or []), *(embedded or [])]  # fmt: skip
+    for index, item in enumerate(items):
+        storage = f"__attach_version1.0_#{index:08X}"
+        if isinstance(item, dict):
+            streams[(storage, "__properties_version1.0")] = _props(8, {0x3705: _long(5)})
+            for path, data in item.items():
+                streams[(storage, "__substg1.0_3701000D", *path)] = data
+        else:
+            streams[(storage, "__properties_version1.0")] = _props(8, {0x3705: _long(1)})
+            streams[(storage, "__substg1.0_3707001F")] = _u(item[0])
+            streams[(storage, "__substg1.0_37010102")] = item[1]
+    streams[("__properties_version1.0",)] = _props(header, fixed)
+    return streams | (extra or {})
+
+
+def msg(**kwargs: object) -> bytes:
+    from app.integration import cfb
+
+    return cfb.write(msg_streams(**kwargs))  # type: ignore[arg-type]
+
+
+def nested_msg(levels: int) -> bytes:
+    """رسالة داخل رسالة ``levels`` مرة، وأعمقها تحمل صورة PNG."""
+    current = msg_streams(attachments=[("chart.png", png())], subject="level-0", header=24)
+    for level in range(1, levels + 1):
+        current = msg_streams(embedded=[current], subject=f"level-{level}", header=24)
+    from app.integration import cfb
+
+    root = current | {("__nameid_version1.0", "__substg1.0_00020102"): b""}
+    props = root[("__properties_version1.0",)]
+    root[("__properties_version1.0",)] = props[:24] + bytes(8) + props[24:]
+    return cfb.write(root)

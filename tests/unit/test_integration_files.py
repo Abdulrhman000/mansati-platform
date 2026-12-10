@@ -27,6 +27,7 @@ SAMPLES = [
     ("deck.pptx", s.pptx(), sniff.PPTX),
     ("units.csv", s.csv_file(), sniff.CSV),
     ("mail.eml", s.eml([("r.pdf", s.pdf(), "application/pdf")]), sniff.EML),
+    ("mail.msg", s.msg(attachments=[("r.pdf", s.pdf())]), sniff.MSG),
     ("chart.png", s.png(exif=EXIF), sniff.PNG),
     ("photo.jpg", s.jpeg(exif=EXIF), sniff.JPEG),
     ("photo.JPEG", s.jpeg(), sniff.JPEG),
@@ -192,7 +193,7 @@ def test_spoofed_extension_is_rejected(data, name):
     ("data", "code"),
     [
         (b"MZ\x90\x00\x03" + b"\x00" * 64, "unsupported_type"),
-        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64, "unsupported_yet"),
+        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64, "malformed"),
         (s.package({"a.txt": "x"}), "unsupported_type"),
         (s.package({"[Content_Types].xml": "<x/>", "a.txt": "x"}), "unsupported_type"),
         (b"just some words without delimiters\n", "unsupported_type"),
