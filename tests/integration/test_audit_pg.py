@@ -321,7 +321,14 @@ def test_verify_records_an_audit_verified_event(database):
         3,
         "audit.verified",
         "success",
-        {"intact": True, "checked": 2, "first_broken_seq": None},
+        {
+            "intact": True,
+            "checked": 2,
+            "first_broken_seq": None,
+            "reason": None,
+            "from_seq": 1,
+            "to_seq": None,
+        },
         {"type": "user", "id": "auditor-1", "ip": "127.0.0.1"},
     )
     assert _check(database, tenant).checked == 3
@@ -342,7 +349,17 @@ def test_verify_on_a_broken_chain_records_failure_with_the_broken_seq(database):
             (tenant,),
         ).fetchone()
     assert result.first_broken_seq == 2
-    assert row == ("failure", {"intact": False, "checked": 1, "first_broken_seq": 2})
+    assert row == (
+        "failure",
+        {
+            "intact": False,
+            "checked": 1,
+            "first_broken_seq": 2,
+            "reason": "hash",
+            "from_seq": 1,
+            "to_seq": None,
+        },
+    )
 
 
 # --- الهجرات ---
@@ -377,3 +394,21 @@ def test_sql_reproduces_the_known_answer_vector(database):
         ).fetchone()
     assert canonical == VECTOR_CANONICAL
     assert digest == VECTOR_HASH
+
+
+# --- نطاق التحقق (T-020) ---
+
+
+def test_range_verification_anchors_on_the_stored_previous_hash(database):
+    tenant = uuid.uuid4()
+    _chain(database, tenant, 5)
+    with database.app_scope(tenant) as conn:
+        assert check_chain(conn, tenant, from_seq=3, to_seq=5).checked == 3
+        with pytest.raises(ValueError):
+            check_chain(conn, tenant, from_seq=4, to_seq=3)
+        tail = check_chain(conn, tenant, from_seq=4, to_seq=8)
+        assert (tail.first_broken_seq, tail.reason, tail.checked) == (6, "gap", 2)
+    _tamper(database, "DELETE FROM audit.events WHERE tenant_id = %s AND seq = 2", (tenant,))
+    with database.app_scope(tenant) as conn:
+        anchorless = check_chain(conn, tenant, from_seq=3)
+    assert (anchorless.first_broken_seq, anchorless.reason) == (2, "gap")

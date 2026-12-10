@@ -73,11 +73,11 @@ def test_every_decision_is_recorded_with_ids_codes_and_input_hash(decision_log):
 
 
 def test_no_content_reaches_the_log(decision_log):
-    authorize(REVIEWER, "evidence.approve", Resource("evidence", TENANT, "e1", "1.2"),
+    authorize(REVIEWER, "evidence.approve", Resource("evidence", TENANT, "e1", "4.7"),
               {"submitted_by": SUBMITTER})  # fmt: skip
     (entry,) = decision_log.drain(10)
     text = json.dumps(entry.document())
-    for secret in (str(SUBMITTER), "reviewer", "expired", "1.2", "criterion"):
+    for secret in (str(SUBMITTER), "reviewer", "expired", "4.7", "criterion"):
         assert secret not in text.replace("license_expired", "")
     assert set(entry.document()) == set(SCHEMA["properties"])
 

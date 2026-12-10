@@ -40,6 +40,7 @@ EXPECTED = {
         "capability.read", "capability.manage",
         "agent.read", "agent.register", "agent.manage", "agent.supervisor.assign",
         "event.stream.read", "event.stream.manage",
+        "audit.read", "audit.personal.read", "audit.verify", "audit.export",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -47,7 +48,7 @@ EXPECTED = {
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
-        "draft.read", "draft.review",
+        "draft.read", "draft.review", "audit.read",
     },
 }  # fmt: skip
 

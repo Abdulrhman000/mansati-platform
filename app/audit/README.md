@@ -67,3 +67,32 @@ hash = sha256( prev_hash_ascii || canonical_json(الحدث دون hash) )   →
   = `license_<الحالة>`. الجدول يتقدم إلى موعده التالي دون إدراج، ولا تعويض للمواعيد الفائتة.
 - `JobRunner` و `JobWorker` و `fire_due` تأخذ `licensing` (`LicenseService`) إلزامياً؛ العامل يبنيه من
   البيئة (`compose.yaml`: متغيرات الرخصة والمفاتيح).
+
+## الواجهات (T-020؛ DS-11.R013، Q-07، Q-08)
+
+كلها خلف `authorize()` بمورد `audit_log` للمستأجر نفسه، وحالة الرخصة: في `expired` و `clock_rollback` تبقى
+(تدقيق وتصدير، Q-59)، وفي `invalid` تُرفض (Q-139).
+
+| الواجهة | الإجراء | الأدوار | ما تفعله |
+|---|---|---|---|
+| `GET /audit` | `audit.read` | `system_admin`، `reviewer` (نطاق المستأجر) | صفحات بالمؤشر `cursor` (آخر `seq`)، و `order` (`desc` افتراضياً)، ومرشحات `action` و `actor_id` و `actor_type` و `resource_type` و `resource_id` و `[since, until)` |
+| (ضمني) | `audit.personal.read` | `system_admin` | دونه تُحجب الحقول `personal`/`confidential` من العقد (`actor.id` و `actor.ip` و `actor.agent_id`) بـ `***` |
+| `POST /audit/verify` | `audit.verify` | `system_admin` | `{from_seq, to_seq}` اختياريان؛ يعيد `first_broken_seq` و `reason` (`gap` أو `prev_hash` أو `hash`) ويسجّل `audit.verified` |
+| `GET /audit/export` | `audit.export` | `system_admin` | JSON Lines حتمي + سطر بيان موقع؛ يُدقَّق (`audit.exported` حين يضمه العقد، وحتى ذلك `export.generated` بمورد `audit_log`) |
+
+**الحدود (`config/defaults.toml`، `audit.api.*`):** حجم الصفحة الافتراضي وسقفه؛ والتحقق داخل الطلب حتى
+`verify_sync_max_events` و `verify_sync_max_seconds`، وما يتجاوزهما مهمة `audit.verify_chain` (فئة `read`)
+ترد 202 بـ `job_id` وتسجل نتيجتها `audit.verified` باسم الطالب؛ والتصدير حتى `export_max_events` لكل ملف،
+والأكبر يُطلب أجزاءً يربطها `prev_hash` في البيان.
+
+**التصدير الموقع:** البيان JWS بـ Ed25519 بنوع `mansati-audit-export+jwt` (لا يُقبل مكان رخصة أو كتالوج)،
+يحمل النطاق والعدد وأول `hash` وآخره و `prev_hash` قبل النطاق ورأس السلسلة `head` وقت التصدير وبصمة
+SHA-256 للأسطر ووقت التصدير. المفتاح الخاص ملف PEM في `MANSATI_AUDIT_EXPORT_KEY_FILE`؛ غيابه ← 503
+`export_key_missing`. التحقق دون اتصال:
+
+```
+python -m app.audit.export audit-1-500.jsonl export-public-key.pem
+```
+
+يثبت التوقيع والنوع، ويعيد حساب كل تجزئة ورابط، ويطابق العدد والحدود والبصمة ورأس السلسلة. مقارنة `head`
+في تصديرات متتابعة تكشف حذف الذيل بعد التصدير (Q-07)؛ ولا تغني عن مرساة WORM (T-311).
