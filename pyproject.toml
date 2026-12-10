@@ -23,6 +23,9 @@ dependencies = [
     "tzdata==2026.6",
     # قراءة config/model-routing.yaml (C9، T-009) بـ safe_load وحده، تحت Q-04: كانت تبعية تطوير.
     "PyYAML==6.0.3",
+    # محللا PDF و MSG في مستورد الملفات (C19، T-016-cont): CR-002 المعتمد (Q-170)، لا تحت Q-04.
+    "pypdf==7.1.1",
+    "olefile==0.47",
 ]
 
 [project.optional-dependencies]
