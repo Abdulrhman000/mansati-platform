@@ -29,8 +29,9 @@ import json
 import logging
 import re
 import threading
+import time
 from collections import deque
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -38,6 +39,7 @@ from uuid import UUID
 
 from app.shared.config import load_defaults
 from app.shared.contracts import list_contracts
+from app.shared.tenancy import Connection, tenant_scope
 
 CONTRACT = "policy-decision"
 MAX_ID = 100
@@ -201,3 +203,118 @@ def current() -> Sink:
     if _sink is None:
         _sink = DecisionLog.from_defaults() if wired() else NullLog()
     return _sink
+
+
+def flush(log: DecisionLog, conn: Connection, limit: int) -> int:
+    """يكتب حتى ``limit`` صفاً، معاملة لكل مستأجر تحت RLS. فشل الكتابة يعيد ما لم يُكتب ثم يرفع."""
+    entries = log.drain(limit)
+    by_tenant: dict[UUID, list[Entry]] = {}
+    for entry in entries:
+        by_tenant.setdefault(entry.tenant_id, []).append(entry)
+    written = 0
+    try:
+        for tenant_id, rows in by_tenant.items():
+            with tenant_scope(conn, tenant_id), conn.cursor() as cur:
+                cur.executemany(_INSERT, [r.row() for r in rows])
+            written += len(rows)
+    except Exception:
+        log.requeue([e for rows in by_tenant.values() for e in rows][written:])
+        raise
+    return written
+
+
+def purge(conn: Connection, retention_days: int) -> int:
+    """يحذف ما تجاوز مدة الاحتفاظ (عبر دالة المالك؛ دور التطبيق لا يحذف)."""
+    row = conn.execute("SELECT policy.decision_log_purge(%s)", (retention_days,)).fetchone()
+    return int(row[0]) if row else 0
+
+
+@dataclass(frozen=True)
+class WriterSettings:
+    flush_interval_seconds: float
+    batch_size: int
+    retention_days: int
+    purge_interval_seconds: float
+
+    @classmethod
+    def from_defaults(cls) -> WriterSettings:
+        s = load_defaults()
+        return cls(float(s["policy.decision_log.flush_interval_ms"].value) / 1000,
+                   int(s["policy.decision_log.batch_size"].value),
+                   int(s["policy.decision_log.retention_days"].value),
+                   float(s["policy.decision_log.purge_interval_seconds"].value))  # fmt: skip
+
+
+def purge_step(
+    settings: WriterSettings,
+    enabled: Callable[[], bool] = wired,
+    monotonic: Callable[[], float] = time.monotonic,
+) -> Callable[[Connection, datetime], int]:
+    """خطوة العامل: الاحتفاظ مرة كل ``purge_interval_seconds`` على الأكثر، بعد دمج العقد."""
+    due: list[float] = []
+
+    def step(conn: Connection, now: datetime) -> int:
+        tick = monotonic()
+        if (due and tick < due[0]) or not enabled():
+            return 0
+        due[:] = [tick + settings.purge_interval_seconds]
+        removed = purge(conn, settings.retention_days)
+        if removed:
+            _log.info("الاحتفاظ: حُذف %d صفاً من سجل قرارات السياسة", removed)
+        return removed
+
+    return step
+
+
+def flush_step(
+    settings: WriterSettings, sink: Callable[[], Sink] = current
+) -> Callable[[Connection, datetime], int]:
+    """خطوة العامل (``JobWorker.pre_steps``): تفرّغ مخزن العامل نفسه."""
+
+    def step(conn: Connection, now: datetime) -> int:
+        log = sink()
+        if not isinstance(log, DecisionLog):
+            return 0
+        try:
+            return flush(log, conn, settings.batch_size)
+        except Exception:
+            _log.exception("تعذّرت كتابة سجل قرارات السياسة؛ أُعيدت الصفوف إلى المخزن")
+            return 0
+
+    return step
+
+
+class Writer(threading.Thread):
+    """كاتب ``api``: خيط يفرّغ المخزن كل فاصل باتصاله الخاص (``authorize()`` بلا اتصال)."""
+
+    def __init__(
+        self,
+        log: DecisionLog,
+        connect: Callable[[], Any],
+        settings: WriterSettings,
+    ) -> None:
+        super().__init__(name="policy-decision-log", daemon=True)
+        self.log, self._connect, self.settings = log, connect, settings
+        self.stop_event = threading.Event()
+
+    def flush_all(self) -> int:
+        written = 0
+        with self._connect() as conn:
+            while len(self.log):
+                written += flush(self.log, conn, self.settings.batch_size)
+        return written
+
+    def run(self) -> None:
+        while not self.stop_event.wait(self.settings.flush_interval_seconds):
+            self._safe_flush()
+        self._safe_flush()
+
+    def _safe_flush(self) -> None:
+        try:
+            self.flush_all()
+        except Exception:
+            _log.exception("تعذّرت كتابة سجل قرارات السياسة؛ أُعيدت الصفوف إلى المخزن")
+
+    def stop(self) -> None:
+        self.stop_event.set()
+        self.join()

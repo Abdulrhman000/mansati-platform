@@ -523,3 +523,27 @@ value = 1.0
 unit = "ratio"
 status = "تقدير"
 source = "C21: كل رفض وعينة قابلة للضبط من القبول؛ 05 T-018-cont 'لا قرار بلا سجل' ← الافتراضي كل قبول [تقدير]"
+
+[policy.decision_log.flush_interval_ms]
+value = 1000
+unit = "ms"
+status = "تقدير"
+source = "كاتب api: تفريغ المخزن كل ثانية بدفعات [تقدير]"
+
+[policy.decision_log.batch_size]
+value = 1000
+unit = "decisions"
+status = "تقدير"
+source = "صفوف لكل دفعة كتابة [تقدير]"
+
+[policy.decision_log.retention_days]
+value = 365
+unit = "days"
+status = "تقدير"
+source = "ADR-005 لا يذكر سجل القرارات؛ كسجل استدعاء النماذج (سنة) حتى يقرر جدول الاحتفاظ [تقدير]"
+
+[policy.decision_log.purge_interval_seconds]
+value = 86400
+unit = "seconds"
+status = "تقدير"
+source = "C12 جدول الاحتفاظ يومياً [تقدير]"
