@@ -1,6 +1,10 @@
 """نقطة القرار ``authorize(subject, action, resource, context)`` (S10، C21؛ T-006a).
 
-V1.0 الأولى: RBAC + النطاق في Python. T-018 ينقل القرار إلى OPA خلف هذا التوقيع نفسه دون تغييره.
+**القرار في OPA/Rego (T-018a؛ C21، DS-11.R010)** خلف التوقيع نفسه: هذا الملف يحمل الجداول (مصدرها
+الوحيد؛ ``app/policy/bundle.py`` يولّد منها ``data.json`` للحزمة)، ويبني مدخل OPA، ويترجم رمز
+القرار إلى ``Decision`` بالأسباب العربية. المنطق في ``app/policy/rego/mansati/*.rego``.
+**فشل مغلق:** OPA غير متاح، أو مهلة، أو خطأ، أو نتيجة غير معرّفة، أو حزمة أو إصدار غير صالح ←
+رفض بسبب داخلي مميز (``FAILURE_REASONS``) وسجل خطأ (``app/policy/opa.py``).
 
 القواعد (ADR-003 §4):
 - الرفض افتراضي: إجراء غير معروف، أو لا منحة تغطيه ← رفض.
@@ -20,12 +24,15 @@ V1.0 الأولى: RBAC + النطاق في Python. T-018 ينقل القرار 
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Any
 from uuid import UUID
 
-from app.commercial.api import ENFORCEMENT, LicenseState, Operation
+from app.commercial.api import LicenseState, Operation
+from app.policy.opa import FAILURE_CODES, OpaEngine, OpaSettings, PolicyEngine, PolicyFailure
 
 SYSTEM_USER_ID = UUID(int=0)
 
@@ -172,16 +179,37 @@ LICENSE_MESSAGES: Mapping[str, str] = {
 }
 
 
+DENIAL_REASONS: Mapping[str, str] = {
+    "cross_tenant": "المورد لمستأجر آخر",
+    "separation_of_duties": "فصل المهام: من رفع الدليل لا يبتّ فيه",
+    "no_grant": "لا منحة تغطي الإجراء في هذا النطاق",
+}
+# أسباب الرفض حين يتعذر القرار نفسه (فشل مغلق). الرمز بين القوسين للسجلات والدعم،
+# و 403 يبقى "غير مصرح".
+FAILURE_REASONS: Mapping[str, str] = {
+    code: f"تعذّر قرار السياسة فرُفض الإجراء ({code})" for code in sorted(FAILURE_CODES)
+}
+_log = logging.getLogger("mansati.policy")
+_engine: PolicyEngine | None = None
+
+
 class PermissionDenied(PermissionError):
     def __init__(self, decision: Decision) -> None:
         super().__init__(decision.reason)
         self.decision = decision
 
 
-def _covers(scope: Scope, resource: Resource) -> bool:
-    if scope.kind is ScopeKind.TENANT:
-        return True
-    return resource.criterion_id is not None and scope.id == resource.criterion_id
+def configure_engine(engine: PolicyEngine | None) -> None:
+    """يضبط محرك القرار (الاختبارات تحقن بديلاً)؛ ``None`` يعيد OPA من البيئة عند أول قرار."""
+    global _engine
+    _engine = engine
+
+
+def _current_engine() -> PolicyEngine:
+    global _engine
+    if _engine is None:
+        _engine = OpaEngine(OpaSettings.from_env())
+    return _engine
 
 
 def authorize(
@@ -190,33 +218,56 @@ def authorize(
     resource: Resource,
     context: Mapping[str, object] | None = None,
 ) -> Decision:
-    if action not in ACTIONS:
+    """القرار من OPA (T-018a). أي تعذّر ← رفض بسبب داخلي مميز (``FAILURE_REASONS``)."""
+    document = _input(subject, action, resource, context or {})
+    try:
+        return _decision(_current_engine().decide(document), action)
+    except PolicyFailure as exc:
+        code = exc.code
+    except Exception:  # فشل مغلق: خلل غير متوقع في المحرك لا يصير قبولاً
+        _log.exception("policy engine raised")
+        code = "policy_error"
+    _log.error("policy decision failed closed: %s (action=%s)", code, action)
+    return Decision(False, FAILURE_REASONS[code])
+
+
+def _input(
+    subject: Subject, action: str, resource: Resource, context: Mapping[str, object]
+) -> dict[str, Any]:
+    """مدخل OPA. المنح بترتيب تكرار المجموعة نفسه، فالسبب يسمي المنحة نفسها التي كان يسميها
+    القرار في Python. ``submitted_by`` يُرسل فقط إن كان UUID (غيره لا يساوي فاعلاً أبداً)."""
+    submitted_by = context.get("submitted_by")
+    return {
+        "action": action,
+        "subject": {
+            "user_id": str(subject.user_id),
+            "tenant_id": str(subject.tenant_id),
+            "system": bool(subject.system),
+            "license_state": None if subject.license_state is None else subject.license_state.value,
+            "grants": [{"role": g.role.value,
+                        "scope": {"kind": g.scope.kind.value, "id": g.scope.id}}
+                       for g in subject.grants],
+        },
+        "resource": {"type": resource.type, "tenant_id": str(resource.tenant_id),
+                     "id": resource.id, "criterion_id": resource.criterion_id},
+        "context": {"submitted_by": str(submitted_by) if isinstance(submitted_by, UUID) else None},
+    }  # fmt: skip
+
+
+def _decision(result: Mapping[str, Any], action: str) -> Decision:
+    """يترجم رمز OPA إلى ``Decision``. نتيجة لا تطابق الشكل المتوقع ← ``policy_error``."""
+    code, allowed = result.get("code"), result.get("allowed")
+    if code == "granted" and allowed is True and isinstance(result.get("granted"), str):
+        return Decision(True, result["granted"])
+    if allowed is not False:
+        raise PolicyFailure("policy_error")
+    if code == "unknown_action":
         return Decision(False, f"إجراء غير معروف: {action}")
-    if resource.tenant_id != subject.tenant_id:
-        return Decision(False, "المورد لمستأجر آخر")
-    context = context or {}
-    if action in SEPARATION_OF_DUTIES and context.get("submitted_by") == subject.user_id:
-        return Decision(False, "فصل المهام: من رفع الدليل لا يبتّ فيه")
-    if subject.system:
-        granted = "system" if action in SYSTEM_ACTIONS else None
-    else:
-        granted = next(
-            (f"{g.role}:{g.scope.kind}" for g in subject.grants
-             if action in PERMISSIONS[g.role] and _covers(g.scope, resource)),
-            None,
-        )  # fmt: skip
-    if granted is None:
-        return Decision(False, "لا منحة تغطي الإجراء في هذا النطاق")
-    return _licensed(subject.license_state, action) or Decision(True, granted)
-
-
-def _licensed(state: LicenseState | None, action: str) -> Decision | None:
-    """رفض بحالة الرخصة، أو ``None`` إن سمحت بفئة عملية الإجراء."""
-    if state is None:
-        return Decision(False, LICENSE_MESSAGES["unknown"], "unknown")
-    if ACTION_OPERATIONS[action] in ENFORCEMENT[state]:
-        return None
-    return Decision(False, LICENSE_MESSAGES.get(state.value, state.value), state.value)
+    if code == "license" and isinstance(state := result.get("license_state"), str):
+        return Decision(False, LICENSE_MESSAGES.get(state, state), state)
+    if isinstance(code, str) and code in DENIAL_REASONS:
+        return Decision(False, DENIAL_REASONS[code])
+    raise PolicyFailure("policy_error")
 
 
 def denial_detail(decision: Decision) -> str | dict[str, str]:

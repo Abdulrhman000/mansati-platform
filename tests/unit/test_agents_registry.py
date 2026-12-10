@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -379,6 +380,10 @@ def test_invalid_or_unknown_licence_denies_even_reading(registry, state):
         registry.list_agents(FakeConn(), admin(state))  # type: ignore[arg-type]
 
 
+@pytest.mark.skipif(
+    os.environ.get("MANSATI_TEST_POLICY_ENGINE") == "opa",
+    reason="يعدّل جداول authorize.py في الذاكرة؛ OPA يقرأ الحزمة المحمّلة (T-018a)",
+)
 def test_system_subject_registers_with_a_system_actor(registry, store, monkeypatch):
     from app.policy import authorize
 

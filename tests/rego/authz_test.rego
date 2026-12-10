@@ -1,0 +1,112 @@
+# اختبارات Rego لحزمة السياسات (T-018a؛ C21 "اختبارات Rego للحزم"؛ DS-11.R010).
+# التشغيل: opa test app/policy/rego tests/rego  (بصورة OPA المعتمدة؛ انظر وصف PR T-018)
+package mansati.authz_test
+
+import data.mansati.authz
+
+admin := {"role": "system_admin", "scope": {"kind": "tenant", "id": ""}}
+
+reviewer_c12 := {"role": "reviewer", "scope": {"kind": "criterion", "id": "1.2"}}
+
+owner := {"role": "criterion_owner", "scope": {"kind": "tenant", "id": ""}}
+
+req(action, grants, state, criterion) := {
+	"action": action,
+	"subject": {"user_id": "u1", "tenant_id": "t1", "system": false, "license_state": state, "grants": grants},
+	"resource": {"type": "thing", "tenant_id": "t1", "id": "r1", "criterion_id": criterion},
+	"context": {"submitted_by": null},
+}
+
+sys_req(action, state) := object.union(req(action, [], state, null), {"subject": {"user_id": "00000000-0000-0000-0000-000000000000", "tenant_id": "t1", "system": true, "license_state": state, "grants": []}})
+
+decide(i) := r if {
+	r := authz.result with input as i
+}
+
+test_admin_reads_users if {
+	decide(req("user.read", [admin], "active", null)) == {"allowed": true, "code": "granted", "granted": "system_admin:tenant", "revision": "1.0.0"}
+}
+
+test_unknown_action_is_denied_first if {
+	decide(req("user.delete_everything", [admin], "active", null)).code == "unknown_action"
+}
+
+test_missing_action_is_unknown if {
+	i := json.remove(req("user.read", [admin], "active", null), ["action"])
+	decide(i).code == "unknown_action"
+}
+
+test_cross_tenant_is_denied_before_grants if {
+	i := json.patch(req("user.read", [admin], "active", null), [{"op": "replace", "path": "/resource/tenant_id", "value": "t2"}])
+	decide(i).code == "cross_tenant"
+}
+
+test_no_grants_no_access if {
+	decide(req("user.read", [], "active", null)) == {"allowed": false, "code": "no_grant", "revision": "1.0.0"}
+}
+
+test_admin_cannot_approve_evidence if {
+	decide(req("evidence.approve", [admin], "active", "1.2")).code == "no_grant"
+}
+
+test_criterion_scope_covers_its_criterion_only if {
+	decide(req("evidence.approve", [reviewer_c12], "active", "1.2")).granted == "reviewer:criterion"
+	decide(req("evidence.approve", [reviewer_c12], "active", "9.9")).code == "no_grant"
+	decide(req("evidence.approve", [reviewer_c12], "active", null)).code == "no_grant"
+}
+
+test_first_covering_grant_in_input_order_names_the_reason if {
+	decide(req("criterion.read", [reviewer_c12, owner], "active", "1.2")).granted == "reviewer:criterion"
+	decide(req("criterion.read", [owner, reviewer_c12], "active", "1.2")).granted == "criterion_owner:tenant"
+	decide(req("criterion.read", [reviewer_c12, owner], "active", "9.9")).granted == "criterion_owner:tenant"
+}
+
+test_separation_of_duties if {
+	i := json.patch(req("evidence.reject", [reviewer_c12], "active", "1.2"), [{"op": "replace", "path": "/context/submitted_by", "value": "u1"}])
+	decide(i).code == "separation_of_duties"
+	j := json.patch(i, [{"op": "replace", "path": "/context/submitted_by", "value": "u2"}])
+	decide(j).allowed == true
+}
+
+test_unknown_licence_denies_even_reads if {
+	decide(req("user.read", [admin], null, null)) == {"allowed": false, "code": "license", "license_state": "unknown", "revision": "1.0.0"}
+}
+
+test_expired_keeps_reads_and_renewal_only if {
+	decide(req("user.read", [admin], "expired", null)).allowed == true
+	decide(req("license.manage", [admin], "expired", null)).allowed == true
+	decide(req("user.create", [admin], "expired", null)).license_state == "expired"
+}
+
+test_invalid_keeps_renewal_only if {
+	decide(req("license.manage", [admin], "invalid", null)).allowed == true
+	decide(req("user.read", [admin], "invalid", null)).license_state == "invalid"
+}
+
+test_an_unlisted_licence_state_denies if {
+	decide(req("user.read", [admin], "bogus", null)).license_state == "bogus"
+}
+
+test_licence_is_not_revealed_without_permission if {
+	decide(req("user.create", [], "expired", null)).code == "no_grant"
+}
+
+test_system_subject_holds_system_actions_only if {
+	decide(sys_req("model.generate", "active")).granted == "system"
+	decide(sys_req("user.read", "active")).code == "no_grant"
+	decide(sys_req("model.generate", "expired")).license_state == "expired"
+	decide(sys_req("job.run.export", "expired")).allowed == true
+}
+
+test_user_roles_never_hold_system_actions if {
+	decide(req("model.generate", [admin, owner, reviewer_c12], "active", "1.2")).code == "no_grant"
+}
+
+test_grants_of_system_subject_are_ignored if {
+	i := json.patch(sys_req("user.read", "active"), [{"op": "replace", "path": "/subject/grants", "value": [admin]}])
+	decide(i).code == "no_grant"
+}
+
+test_without_tables_the_result_is_undefined if {
+	not authz.result with input as req("user.read", [admin], "active", null) with data.mansati.tables as {}
+}
