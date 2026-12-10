@@ -123,7 +123,7 @@ def test_patch_outside_the_tier_offers_the_upgrade(http, orgs, catalog, licensin
 
 @pytest.mark.parametrize(
     "body",
-    [{"enabled": None}, {"activation": None}, {"color": 1}, {"activation": "lean"},
+    [{"enabled": None}, {"activation": None}, {"color": 1}, {"activation": "sometimes"},
      {"monthly_token_cap": -1}],
 )  # fmt: skip
 def test_malformed_patch_is_unprocessable(http, orgs, body):

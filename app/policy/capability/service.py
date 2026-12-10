@@ -27,7 +27,7 @@ from uuid import UUID
 
 from app.audit.api import Actor, append
 from app.commercial.api import LicenseStatus, Operation
-from app.policy.capability.catalog import TierCatalog, load_catalog
+from app.policy.capability.catalog import TierCatalog, canonical_activation, load_catalog
 from app.policy.capability.entitlement import (
     Decision,
     Entitlements,
@@ -83,7 +83,7 @@ def read_settings(conn: Connection, tenant_id: UUID) -> dict[str, Setting]:
     return {
         row[0]: Setting(
             row[1],
-            row[2],
+            canonical_activation(row[2]),
             row[3],
             None if row[4] is None else ThresholdRule(row[4], row[5], Decimal(row[6])),
         )  # fmt: skip
@@ -188,7 +188,7 @@ class CapabilityService:
             raise CapabilityRefused(decision.reason, upgrade_tier=decision.upgrade_tier)
         current = ent.capabilities[name]
         enabled = changes.get("enabled", current.enabled)
-        activation = changes.get("activation", current.activation)
+        activation = canonical_activation(changes.get("activation", current.activation))
         stored = read_settings(conn, tenant_id).get(name)  # السقف المخزن لا الفعلي بعد القص
         cap = changes.get("monthly_token_cap", stored.monthly_token_cap if stored else None)
         rule = changes.get("threshold", current.threshold)

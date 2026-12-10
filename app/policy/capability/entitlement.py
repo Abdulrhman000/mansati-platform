@@ -9,10 +9,11 @@
 ← ``outside_tier`` مع أقرب باقة أعلى تضمها (زر "ترقية الباقة")، ثم حزمتها غير مفعّلة،
 ثم المعطّلة من اللوحة، ثم نمط التفعيل. الموصلات ``connector.<id>`` من قائمة موصلات الباقة.
 
-**أنماط التفعيل** (عقد الاستحقاق؛ ``always`` هو النمط الرشيق ``lean`` في C15 [افتراض]) وما يطلقها:
-``always`` أي مطلق؛ ``on_demand`` طلب صريح؛ ``scheduled`` الجدولة أو طلب صريح؛ ``threshold`` العتبة
-أو طلب صريح. **العتبة (G-04):** قاعدة حتمية ``metric`` و ``above``/``below`` و ``value``؛ تُفعَّل
-القدرة حين تعبر القراءة المرصودة القيمة تماماً. المحركات تمرر القراءات؛ لا نموذج ولا توكنز.
+**أنماط التفعيل** (عقد الاستحقاق 1.1.0، Q-129؛ ``always`` اسم مهجور يُقرأ ``lean``) وما يطلقها:
+``lean`` (الافتراضي) أي مطلق؛ ``on_demand`` طلب صريح؛ ``scheduled`` الجدولة أو طلب صريح؛
+``threshold`` العتبة أو طلب صريح. **العتبة (G-04):** قاعدة حتمية ``metric`` و
+``above``/``below`` و ``value``؛ تُفعَّل القدرة حين تعبر القراءة المرصودة القيمة تماماً. المحركات
+تمرر القراءات؛ لا نموذج ولا توكنز.
 
 **``quota_check``**: ``used + amount`` ≤ الحد، وإلا ``quota_exceeded`` مع أقرب باقة أعلى يسع حدها.
 """
@@ -26,14 +27,14 @@ from typing import Any, Literal, get_args
 from uuid import UUID
 
 from app.commercial.api import ENFORCEMENT, LicenseStatus, Operation
-from app.policy.capability.catalog import Activation, Tier, TierCatalog
+from app.policy.capability.catalog import Activation, Tier, TierCatalog, canonical_activation
 
 Trigger = Literal["on_demand", "schedule", "threshold"]
 Direction = Literal["above", "below"]
 QuotaKind = Literal["users", "active_agents", "monthly_tokens", "tenants", "packs"]
 QUOTA_KINDS: tuple[QuotaKind, ...] = get_args(QuotaKind)
 TRIGGERS: Mapping[str, frozenset[str]] = {
-    "always": frozenset({"on_demand", "schedule", "threshold"}),
+    "lean": frozenset({"on_demand", "schedule", "threshold"}),
     "on_demand": frozenset({"on_demand"}),
     "scheduled": frozenset({"schedule", "on_demand"}),
     "threshold": frozenset({"threshold", "on_demand"}),
@@ -146,7 +147,7 @@ def resolve(
         ceiling = smallest(
             item.get("monthly_token_cap"), tier.token_budget.capability_monthly_tokens, monthly
         )
-        chosen = settings.get(item["name"], Setting(True, item["activation"]))
+        chosen = settings.get(item["name"], Setting(True, canonical_activation(item["activation"])))
         capabilities[item["name"]] = Capability(
             name=item["name"],
             enabled=chosen.enabled,

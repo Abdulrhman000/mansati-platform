@@ -19,12 +19,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.audit.api import Actor
 from app.identity.api import ConnDep, SubjectDep, client_ip
 from app.policy.authorize import Resource, Subject, authorize, denial_detail
+from app.policy.capability.catalog import ActivationIn as Activation
 from app.policy.capability.entitlement import Capability, Entitlements, ThresholdRule
 from app.policy.capability.service import CapabilityRefused, CapabilityService
 from app.shared.tenancy import tenant_scope
 
 router = APIRouter(prefix="/admin/capabilities", tags=["capabilities"])
-Activation = Literal["always", "on_demand", "scheduled", "threshold"]
 NamePath = Annotated[str, Path(pattern=r"^[a-z][a-z0-9_.]{2,80}$")]
 MESSAGES = {
     "not_entitled": "القدرة غير مستحقة في الرخصة",

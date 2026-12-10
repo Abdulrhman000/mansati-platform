@@ -138,7 +138,7 @@ def test_rls_rejects_writing_another_tenants_row(database, orgs):
     with pytest.raises(psycopg.errors.InsufficientPrivilege), database.app_scope(b.id) as conn:
         conn.execute(
             "INSERT INTO policy.capability_settings (tenant_id, name, enabled, activation,"
-            " updated_by, updated_at) VALUES (%s, 'excellence.draft', true, 'always', %s, now())",
+            " updated_by, updated_at) VALUES (%s, 'excellence.draft', true, 'lean', %s, now())",
             (a.id, uuid.uuid4()),
         )
 

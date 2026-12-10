@@ -19,7 +19,7 @@ ENTITLEMENT: dict[str, Any] = {
     "tier": "pilot",
     "deployment_mode": "on_premise",
     "enabled_packs": ["excellence"],
-    "capabilities": [{"name": "excellence.draft", "activation": "always"}],
+    "capabilities": [{"name": "excellence.draft", "activation": "lean"}],
     "quotas": {"max_users": 50, "max_active_agents": 15, "max_monthly_tokens": 1000},
     "skill_learning_mode": "isolated_sovereign",
 }
