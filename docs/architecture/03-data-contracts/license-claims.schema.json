@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:license-claims:v1",
+  "x-version": "1.0.0",
+  "title": "LicenseClaims",
+  "description": "حمولة الرخصة الموقعة Ed25519 (ADR-001، C11): غلاف التثبيت ومعه الاستحقاق متداخلاً (Q-56).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "installation_id",
+    "environment",
+    "issued_at",
+    "valid_from",
+    "entitlement"
+  ],
+  "properties": {
+    "installation_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "environment": {
+      "type": "string",
+      "enum": [
+        "production",
+        "development"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "entitlement": {
+      "$ref": "urn:mansati:contracts:capability-entitlement:v1",
+      "x-sensitivity": "internal"
+    }
+  }
+}

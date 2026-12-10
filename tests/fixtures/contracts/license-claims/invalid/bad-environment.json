@@ -1,0 +1,28 @@
+{
+  "installation_id": "3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a99",
+  "environment": "staging",
+  "issued_at": "2026-12-01T00:00:00Z",
+  "valid_from": "2026-12-01T00:00:00Z",
+  "entitlement": {
+    "license_id": "00000000-0000-4000-8000-000000000100",
+    "tenant_id": "00000000-0000-4000-8000-000000000001",
+    "tier": "core",
+    "deployment_mode": "shared_cloud",
+    "enabled_packs": [
+      "excellence"
+    ],
+    "capabilities": [
+      {
+        "name": "excellence.drafting",
+        "activation": "on_demand"
+      }
+    ],
+    "quotas": {
+      "max_users": 50,
+      "max_active_agents": 5,
+      "max_monthly_tokens": 1000000
+    },
+    "skill_learning_mode": "isolated_sovereign",
+    "valid_until": "2027-12-31T23:59:59Z"
+  }
+}
