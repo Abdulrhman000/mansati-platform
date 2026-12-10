@@ -11,7 +11,7 @@ DS-09.R001، DS-12.R005).
 4. **الأدوات:** أداة غير مدرجة في قائمة الأدوات المسموحة (فارغة في V1.0: لا أدوات خارجية قبل V1.1).
 5. **النضج:** ``autonomy_level`` للوكيل فوق ``maturity_level`` المعتمد ← رفض.
    ``autonomy_max`` لمهارة سقف لا رفض (Q-161): الاستقلالية الفعلية للمهارة = الأدنى من
-   ``autonomy_max`` ونضج الوكيل (``Team.autonomy``).
+   ``autonomy_max`` ونضج الوكيل و ``autonomy_level`` له (Q-211؛ ``Team.autonomy``).
 6. **R1 رسم مترابط لا تكديس:** حجم الفريق فوق ``agents.loader.max_skills_per_agent``؛ مدخل أو مخرج
    فارغ؛ مدخل وسيط لا تنتجه مهارة (يتيم)؛ مخرج وسيط لا تستهلكه مهارة ولا هو مخرج نهائي؛ حلقة؛
    أو أكثر من مكوّن مترابط واحد.
@@ -61,7 +61,8 @@ class Team:
 
     skills: tuple[SkillManifest, ...]
     autonomy: Mapping[str, str] = field(default_factory=dict)
-    """الاستقلالية الفعلية لكل مهارة (Q-161): ``min(autonomy_max، نضج الوكيل)``."""
+    """الاستقلالية الفعلية لكل مهارة (Q-161، Q-211):
+    ``min(autonomy_max، نضج الوكيل، autonomy_level للوكيل)``."""
 
     def effective_autonomy(self, skill_id: str) -> str:
         return self.autonomy[skill_id]
@@ -118,12 +119,14 @@ def _need(skills: Sequence[SkillManifest], tools: frozenset[str]) -> None:
 
 
 def _maturity(agent: Mapping[str, Any], skills: Sequence[SkillManifest]) -> dict[str, str]:
-    """يرفض استقلالية الوكيل فوق نضجه، ويعيد الاستقلالية الفعلية لكل مهارة (سقف لا رفض، Q-161)."""
-    ceiling = level(agent["maturity_level"])
-    if level(agent["autonomy_level"]) > ceiling:
+    """يرفض استقلالية الوكيل فوق نضجه، ويعيد الاستقلالية الفعلية لكل مهارة: الأدنى من سقف المهارة
+    ونضج الوكيل واستقلاليته المعلنة (سقف لا رفض؛ Q-161، Q-211). الوكيل لا يعمل فوق ما أُعلن له وإن
+    سمح نضجه."""
+    maturity, autonomy = level(agent["maturity_level"]), level(agent["autonomy_level"])
+    if autonomy > maturity:
         raise LoadRejected("maturity", "autonomy_above_maturity",
                            "استقلالية الوكيل فوق مستوى نضجه المعتمد")  # fmt: skip
-    return {s.id: LEVELS[min(level(s.autonomy_max), ceiling)] for s in skills}
+    return {s.id: LEVELS[min(level(s.autonomy_max), maturity, autonomy)] for s in skills}
 
 
 def _graph(skills: Sequence[SkillManifest], settings: LoaderSettings) -> list[tuple[int, int]]:
