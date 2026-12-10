@@ -67,6 +67,27 @@ def _admin_settings() -> DbSettings:
     return DbSettings.from_env("owner", env)
 
 
+JOBS_MODULE_PREFIX = "test_jobs_"
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Iterator[None]:
+    """Q-207: عند فشل أي اختبار في وحدات ``test_jobs_*`` (التنفيذ أو التجهيز) يُلحق
+    بالتقرير ``audit.jobs`` و ``pg_locks`` مع ``pg_stat_activity`` وخيوط Python
+    الحية (``jobs_diagnostics``)."""
+    outcome = yield
+    report = outcome.get_result()
+    database = getattr(item, "funcargs", {}).get("database")
+    if not report.failed or database is None or report.when == "teardown":
+        return
+    if not Path(str(item.fspath)).name.startswith(JOBS_MODULE_PREFIX):
+        return
+    from tests.jobs_diagnostics import capture
+
+    for title, text in capture(database.owner_conn):
+        report.sections.append((title, text))
+
+
 @pytest.fixture(scope="session", autouse=True)
 def local_key_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """مزود المفاتيح المحلي (T-021) بملف مؤقت لجلسة الاختبار، ثم تُعاد البيئة كما كانت."""
