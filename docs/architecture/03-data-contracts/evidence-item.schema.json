@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:evidence-item:v1",
-  "x-version": "1.1.1",
+  "x-version": "1.2.0",
   "title": "EvidenceItem",
   "description": "دليل مربوط بمعيار فرعي. لا يدخل الحساب ولا الصياغة إلا في حالة approved.",
   "type": "object",
@@ -87,6 +87,7 @@
             "application/pdf",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "text/csv",
             "message/rfc822",
             "application/vnd.ms-outlook",
@@ -217,6 +218,130 @@
               ],
               "format": "date-time",
               "description": "من EXIF إن وُجد"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "format"
+          ],
+          "properties": {
+            "kind": {
+              "const": "document"
+            },
+            "format": {
+              "enum": [
+                "pdf",
+                "docx",
+                "xlsx",
+                "pptx"
+              ]
+            },
+            "pdf_version": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d\\.\\d$"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300,
+              "x-sensitivity": "confidential"
+            },
+            "creator": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300,
+              "x-sensitivity": "personal"
+            },
+            "last_modified_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300,
+              "x-sensitivity": "personal"
+            },
+            "created": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            },
+            "modified": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            },
+            "pages": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "words": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "slides": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "sheet_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sheets": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "format",
+            "rows",
+            "columns"
+          ],
+          "properties": {
+            "kind": {
+              "const": "table"
+            },
+            "format": {
+              "const": "csv"
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 0
             }
           }
         }

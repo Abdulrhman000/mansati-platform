@@ -56,6 +56,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.8.0 | `event.delivery_dead_lettered` و `event.cursor_reset` (T-013) | MINOR: توسيع enum |
 | `audit-event` | 1.9.0 | `capability.updated`، و `capability.threshold_activated`، و `tenant.settings_updated` (T-014) | MINOR: توسيع enum |
 | `audit-event` | 1.10.0 | `engine.decision_recorded` (T-015): التفاصيل المحرك والإصدار والبصمتان والمُطلِق، بلا مدخلات ولا مخرجات | MINOR: توسيع enum |
+| `audit-event` | 1.11.0 | `connector.file_imported` و `connector.file_rejected` (T-016): بصمة ونوع وحجم وعمق، بلا اسم ملف ولا محتوى | MINOR: توسيع enum |
+| `evidence-item` | 1.2.0 | PPTX في `media_type`؛ شكلا `document` و `table` في `extracted_metadata` (T-016) | MINOR: توسيع enum و oneOf |
 | `capability-entitlement` | 1.1.0 | `tier_catalog_version` اختياري؛ `activation` يضيف `lean` (C15) ويهجر `always`؛ تصحيح وصف `tier` بعد D01 (T-014) | MINOR: حقل اختياري وتوسيع enum |
 | `license-claims` | 1.0.0 (جديد) | غلاف التثبيت (`installation_id`، و `environment`، و `issued_at`، و `valid_from`) والاستحقاق متداخلاً بـ `$ref` (Q-56) | عقد جديد |
 | `skill-manifest` | 1.1.0 | `register` يضيف قيم C26: `top_leadership`، و `department_head`، و `executive_staff`، و `customer`؛ القيم الثلاث القديمة مهجورة (T-010) | MINOR: توسيع enum |
