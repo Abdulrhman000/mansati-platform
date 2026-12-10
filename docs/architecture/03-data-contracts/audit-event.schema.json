@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:audit-event:v1",
-  "x-version": "1.9.0",
+  "x-version": "1.10.0",
   "title": "AuditEvent",
   "description": "حدث في سجل تدقيق إلحاقي بسلسلة تجزئة: hash = sha256(prev_hash || canonical_json(الحدث دون hash)).",
   "type": "object",
@@ -145,7 +145,8 @@
         "event.cursor_reset",
         "capability.updated",
         "capability.threshold_activated",
-        "tenant.settings_updated"
+        "tenant.settings_updated",
+        "engine.decision_recorded"
       ],
       "x-sensitivity": "internal"
     },
