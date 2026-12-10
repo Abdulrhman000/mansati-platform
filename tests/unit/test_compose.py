@@ -270,3 +270,23 @@ def test_compose_config_validates_with_the_local_model_profile():
     """``docker compose --profile local-model config`` بمتغيرات .env.example، بلا سحب صور."""
     assert "model-local" in _compose_services("local-model")
     assert "model-local" not in _compose_services()  # لا ينطلق افتراضياً
+
+
+def test_web_image_builds_the_bundle_from_the_lockfile_and_serves_it_with_csp():
+    """T-011: مرحلة node مثبتة تبني الحزمة بـ npm ci من القفل، و nginx يخدمها بـ CSP و try_files."""
+    dockerfile = (ROOT / "docker/web.Dockerfile").read_text(encoding="utf-8")
+    stages = re.findall(r"^FROM\s+(\S+)", dockerfile, re.M)
+    assert stages[0].startswith("node:") and stages[-1].startswith("nginxinc/nginx-unprivileged:")
+    assert "RUN npm ci" in dockerfile and "npm install" not in dockerfile
+    assert "COPY --from=build /web/dist /usr/share/nginx/html" in dockerfile
+    assert (ROOT / "web/package-lock.json").is_file()
+    assert "ignore-scripts=true" in (ROOT / "web/.npmrc").read_text(encoding="utf-8").splitlines()
+    nginx = (ROOT / "docker/web/default.conf.template").read_text(encoding="utf-8")
+    assert "try_files $uri /index.html;" in nginx
+    assert "proxy_pass http://api:${API_PORT}/;" in nginx
+    csp = re.search(r'add_header Content-Security-Policy "([^"]+)" always;', nginx)
+    assert csp is not None
+    assert "script-src 'self';" in csp.group(1) and "unsafe" not in csp.group(1)
+    assert "frame-ancestors 'none'" in csp.group(1)
+    ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert {"web/node_modules", "web/dist"} <= set(ignore)

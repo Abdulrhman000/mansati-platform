@@ -1,0 +1,49 @@
+/** التوجيه: صفحات عامة (الدخول، والدعوة، وإعادة التسجيل، والعودة من SSO)، وما عداها خلف الجلسة. */
+import { useEffect } from "react";
+import type { JSX } from "react";
+import { AREAS } from "./areas";
+import { ErrorAlert, Status } from "./components/ui";
+import { navigate, usePathname } from "./nav";
+import { Enrolment } from "./screens/Enrolment";
+import { Login } from "./screens/Login";
+import { Password } from "./screens/Password";
+import { Home, NotFound, Placeholder, Shell } from "./screens/Shell";
+import { SsoCallback } from "./screens/SsoCallback";
+import { Users } from "./screens/Users";
+import { isSystemAdmin, useSession } from "./session";
+import { errorMessage } from "./strings";
+
+const PUBLIC: Record<string, () => JSX.Element> = {
+  "/invite": () => <Enrolment kind="invitation" />,
+  "/mfa-reset": () => <Enrolment kind="mfa_reset" />,
+  "/sso/callback": () => <SsoCallback />,
+};
+
+export function App() {
+  const pathname = usePathname();
+  const { state } = useSession();
+  const publicPage = PUBLIC[pathname];
+  const anonymous = state.status === "anonymous";
+  const needsLogin = !publicPage && pathname !== "/login" && anonymous && !state.error;
+
+  useEffect(() => {
+    if (needsLogin) navigate("/login", { replace: true });
+    if (pathname === "/login" && state.status === "authenticated") navigate("/", { replace: true });
+  }, [needsLogin, pathname, state.status]);
+
+  if (publicPage) return publicPage();
+  if (state.status === "loading") return <Status>جارٍ التحميل…</Status>;
+  if (state.status === "anonymous") {
+    if (pathname === "/login") return <Login />;
+    return state.error ? <ErrorAlert message={errorMessage(state.error)} /> : null;
+  }
+  const { info } = state;
+  const area = AREAS.find((a) => a.path === pathname);
+  let page: JSX.Element;
+  if (pathname === "/" || pathname === "/login") page = <Home info={info} />;
+  else if (area) page = <Placeholder title={area.title} component={area.component} />;
+  else if (pathname === "/users" && isSystemAdmin(info)) page = <Users selfId={info.user_id} />;
+  else if (pathname === "/account/password") page = <Password userId={info.user_id} />;
+  else page = <NotFound />;
+  return <Shell info={info}>{page}</Shell>;
+}

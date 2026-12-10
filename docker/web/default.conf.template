@@ -1,8 +1,18 @@
-# nginx للواجهة: يخدم web/public ويمرر /api/ إلى خدمة api على الشبكة الداخلية.
+# nginx للواجهة: يخدم حزمة web المبنية ويمرر /api/ إلى خدمة api على الشبكة الداخلية.
 # المنافذ من متغيرات البيئة (WEB_PORT و API_PORT) الموثقة في .env.example.
 server {
     listen ${WEB_PORT};
     server_tokens off;
+
+    # CSP (T-011): كل شيء من الأصل نفسه؛ لا سكربت أو نمط مضمّن، ولا CDN، ولا إطار.
+    # الـ API على الأصل نفسه (connect-src 'self')، والانتقال إلى مزود الهوية تنقّل علوي لا تقيده CSP.
+    # لا add_header داخل أي location أدناه، وإلا لم تُورَّث هذه الترويسات.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
 
     location = /healthz {
         access_log off;
@@ -19,6 +29,7 @@ server {
 
     location / {
         root /usr/share/nginx/html;
+        # مسارات الواجهة (/invite و /mfa-reset و /sso/callback وغيرها) تعود إلى index.html.
         try_files $uri /index.html;
     }
 }
