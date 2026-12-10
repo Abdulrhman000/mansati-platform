@@ -20,7 +20,7 @@ from app.commercial.licensing.service import LicenseService
 from app.commercial.licensing.signing import MAX_TOKEN_BYTES, LicenseInvalid
 from app.commercial.licensing.state import LicenseStatus
 from app.identity.api import SubjectDep, client_ip
-from app.policy.api import Resource, Subject, authorize
+from app.policy.api import Resource, Subject, authorize, denial_detail
 
 router = APIRouter(prefix="/admin/license", tags=["license"])
 
@@ -66,21 +66,22 @@ def _service(request: Request) -> LicenseService:
 
 
 def _authorize(subject: Subject) -> None:
-    if not authorize(subject, "license.manage", Resource("license", subject.tenant_id)).allowed:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "غير مصرح")
+    decision = authorize(subject, "license.manage", Resource("license", subject.tenant_id))
+    if not decision.allowed:  # الإجراء فئة LICENSE_RENEW: يمر في كل حالة رخصة
+        raise HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(decision))
 
 
 @router.get("", response_model=LicenseOut, response_model_exclude_none=True)
 def get_license(request: Request, subject: SubjectDep) -> LicenseOut:
-    _authorize(subject)
     service = _service(request)
+    _authorize(subject)
     return LicenseOut.of(service.status(), service.installation_id())
 
 
 @router.put("", response_model=LicenseOut, response_model_exclude_none=True)
 def put_license(body: LicenseIn, request: Request, subject: SubjectDep) -> LicenseOut:
-    _authorize(subject)
     service = _service(request)
+    _authorize(subject)
     actor = Actor(type="user", id=str(subject.user_id), ip=client_ip(request))
     try:
         installed = service.install(body.token, actor, subject.tenant_id)

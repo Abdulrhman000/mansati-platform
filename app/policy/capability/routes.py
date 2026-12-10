@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.audit.api import Actor
 from app.identity.api import ConnDep, SubjectDep, client_ip
-from app.policy.authorize import Resource, Subject, authorize
+from app.policy.authorize import Resource, Subject, authorize, denial_detail
 from app.policy.capability.entitlement import Capability, Entitlements, ThresholdRule
 from app.policy.capability.service import CapabilityRefused, CapabilityService
 from app.shared.tenancy import tenant_scope
@@ -109,8 +109,9 @@ def _service(request: Request) -> CapabilityService:
 
 
 def _authorize(subject: Subject, action: str) -> None:
-    if not authorize(subject, action, Resource("capability", subject.tenant_id)).allowed:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "غير مصرح")
+    decision = authorize(subject, action, Resource("capability", subject.tenant_id))
+    if not decision.allowed:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(decision))
 
 
 @router.get("", response_model=CapabilitiesOut)

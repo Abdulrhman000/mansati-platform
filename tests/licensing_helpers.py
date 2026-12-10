@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from app.commercial.licensing.signing import TrustedKeys, encode_public_key, sign
+from app.commercial.licensing.state import LicenseState
 
 T0 = datetime(2027, 1, 1, tzinfo=UTC)
 ENTITLEMENT: dict[str, Any] = {
@@ -71,3 +72,13 @@ def write_production_key(key: Ed25519PrivateKey, path: Path) -> Path:
 
 def token(key: Ed25519PrivateKey, body: dict[str, Any]) -> str:
     return sign(key, body)
+
+
+class StaticLicence:
+    """حالة رخصة ثابتة لكل مستأجر (``LicenseService.state_for``) لاختبارات المسارات (Q-59)."""
+
+    def __init__(self, state: LicenseState = LicenseState.ACTIVE) -> None:
+        self.state = state
+
+    def state_for(self, tenant_id: UUID) -> LicenseState:
+        return self.state

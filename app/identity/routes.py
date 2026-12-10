@@ -4,7 +4,9 @@
 - الفاعل (``Subject``) من الجلسة النشطة عبر ``current_subject`` (app/identity/web.py)، و CSRF
   مطلوب لكل طلب يغيّر حالة. لا يُقبل أي معرّف مستأجر من العميل.
 - كل طلب يعمل في ``tenant_scope`` مستأجر الفاعل، فيخفي RLS بيانات غيره: مستخدم مستأجر آخر ← 404.
-- الرفض من ``authorize`` ← 403.
+- الرفض من ``authorize`` ← 403، ومنه حالة الرخصة (``license_<الحالة>``، Q-59): في ``expired`` و
+  ``clock_rollback`` القراءة وحدها. تغيير المستخدم كلمة مروره لنفسه خارج ``authorize`` كالدخول
+  والجلسات، فلا تحجبه الرخصة (أمن الحساب).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from pydantic import BaseModel, Field
 from app.identity import auth, invitations, users
 from app.identity.passwords import PasswordPolicyError
 from app.identity.web import ConnDep, SubjectDep, client_ip, current_subject, now
-from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind
+from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind, denial_detail
 from app.shared.tenancy import tenant_scope
 
 __all__ = ["current_subject", "router"]
@@ -104,7 +106,7 @@ class ChangeResult(BaseModel):
 
 def _errors(exc: Exception) -> HTTPException:
     if isinstance(exc, PermissionDenied):
-        return HTTPException(status.HTTP_403_FORBIDDEN, "غير مصرح")
+        return HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(exc.decision))
     if isinstance(exc, users.UserNotFound):
         return HTTPException(status.HTTP_404_NOT_FOUND, "المستخدم غير موجود")
     if isinstance(exc, users.DuplicateEmail):

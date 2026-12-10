@@ -20,6 +20,7 @@ from app.identity.web import CSRF_HEADER, SESSION_COOKIE
 from app.main import create_app
 from tests.fake_saml_idp import PASSWORD_CONTEXT, FakeSamlIdP, encode, find, key_and_cert
 from tests.integration.test_auth_pg import _activate, _member, _org, fresh_code
+from tests.licensing_helpers import StaticLicence
 
 ACS = "https://mansati.test/api/auth/saml/acs"
 SP = "https://mansati.test/saml"
@@ -39,6 +40,7 @@ def idp():
 def http(database):
     app = create_app()
     app.state.db_settings = database.app
+    app.state.licensing = StaticLicence()
     return TestClient(app, base_url="https://testserver")
 
 

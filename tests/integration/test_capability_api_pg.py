@@ -15,6 +15,7 @@ from app.policy.api import CapabilityService, CatalogInvalid, Grant, Role, Subje
 from app.policy.capability.catalog import SIGNATURE_FILE_ENV, load_catalog
 from tests.capability_helpers import FakeLicensing, licence_status, tier_entitlement
 from tests.integration.test_auth_pg import _org
+from tests.licensing_helpers import StaticLicence
 
 URL = "/admin/capabilities"
 
@@ -156,16 +157,20 @@ def test_permission_matrix(http, orgs, role, method):
     assert response.status_code == (200 if role is Role.SYSTEM_ADMIN else 403), response.text
 
 
-def test_other_tenant_admin_sees_nothing_and_changes_nothing(http, orgs):
+def test_other_tenant_admin_sees_nothing_and_changes_nothing(database, http, orgs):
     a, b = orgs
     _as(http, a.admin())
     assert http.patch(f"{URL}/analysis.scenarios", json={"enabled": False}).status_code == 200
-    _as(http, b.admin())
-    body = http.get(URL).json()
-    assert body["problem"] == "tenant_not_licensed" and body["capabilities"] == []
-    response = http.patch(f"{URL}/analysis.scenarios", json={"enabled": True})
-    assert response.status_code == 403
-    assert response.json()["detail"]["code"] == "tenant_not_licensed"
+    _as(http, b.admin())  # مستأجر غير مستأجر الرخصة: لا رخصة له (invalid) فلا قراءة ولا تعديل
+    for response in (
+        http.get(URL),
+        http.patch(f"{URL}/analysis.scenarios", json={"enabled": True}),
+    ):
+        assert response.status_code == 403
+        assert response.json()["detail"]["code"] == "license_invalid"
+    with database.app_scope(b.id) as conn:  # والخدمة نفسها ترفض بلا مسار (فشل مغلق مستقل)
+        ent = http.app.state.capabilities.entitlements(conn, b.id)
+    assert ent.problem == "tenant_not_licensed" and ent.capabilities == {}
     _as(http, a.admin())
     caps = {c["name"]: c for c in http.get(URL).json()["capabilities"]}
     assert caps["analysis.scenarios"]["enabled"] is False
@@ -174,6 +179,7 @@ def test_other_tenant_admin_sees_nothing_and_changes_nothing(http, orgs):
 def test_capabilities_without_service_are_unavailable(database, orgs):
     app = create_app()
     app.state.db_settings = database.app
+    app.state.licensing = StaticLicence()
     http = TestClient(app, base_url="https://testserver")
     _as(http, orgs[0].admin())
     assert http.get(URL).status_code == 503

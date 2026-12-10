@@ -213,6 +213,14 @@ class LicenseService:
             return LicenseDecision(False, status.state, status.message)
         return LicenseDecision(True, status.state, status.message)
 
+    def state_for(self, tenant_id: UUID) -> LicenseState:
+        """حالة الرخصة لمستأجر (سمة ``Subject.license_state`` لـ ``authorize()``، Q-59). مستأجر
+        غير مستأجر الرخصة ← ``invalid`` (لا رخصة له)."""
+        status = self.status()
+        if status.claims is not None and status.claims.tenant_id != tenant_id:
+            return LicenseState.INVALID
+        return status.state
+
     def require(self, operation: Operation, tenant_id: UUID) -> None:
         decision = self.check(operation, tenant_id)
         if not decision.allowed:

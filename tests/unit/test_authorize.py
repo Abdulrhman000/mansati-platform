@@ -7,9 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from app.commercial.api import ENFORCEMENT, LicenseState, Operation
 from app.policy.authorize import (
+    ACTION_OPERATIONS,
     ACTIONS,
     PERMISSIONS,
+    SYSTEM_ACTIONS,
     TENANT_SCOPE,
     Grant,
     PermissionDenied,
@@ -19,6 +22,7 @@ from app.policy.authorize import (
     ScopeKind,
     Subject,
     authorize,
+    denial_detail,
     require,
 )
 
@@ -31,9 +35,9 @@ CRITERION = Scope(ScopeKind.CRITERION, "1.2")
 EXPECTED = {
     Role.SYSTEM_ADMIN: {
         "user.read", "user.create", "user.role.assign", "user.role.revoke", "user.mfa.reset",
-        "user.update", "user.invitation.issue",
-        "settings.manage", "license.manage", "sso.provider.manage", "capability.read",
-        "capability.manage",
+        "user.update", "user.invitation.issue", "settings.read",
+        "settings.manage", "license.manage", "sso.provider.read", "sso.provider.manage",
+        "capability.read", "capability.manage",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -46,8 +50,8 @@ EXPECTED = {
 }  # fmt: skip
 
 
-def _subject(*grants):
-    return Subject(USER, TENANT, frozenset(grants))
+def _subject(*grants, state=LicenseState.ACTIVE):
+    return Subject(USER, TENANT, frozenset(grants), state)
 
 
 def test_permission_table_matches_adr_003():
@@ -60,7 +64,7 @@ def test_permission_table_matches_adr_003():
     list(
         itertools.product(
             Role,
-            sorted(ACTIONS),
+            sorted(ACTIONS - SYSTEM_ACTIONS),
             [TENANT_SCOPE, CRITERION],
             [None, "1.2", "9.9"],
             [TENANT, OTHER_TENANT],
@@ -111,3 +115,72 @@ def test_database_role_list_matches_the_enum():
     sql = (ROOT / "migrations/0002_identity_tenancy.sql").read_text(encoding="utf-8")
     listed = re.search(r"CHECK \(role IN \(([^)]*)\)\)", sql).group(1)
     assert set(re.findall(r"'(\w+)'", listed)) == {role.value for role in Role}
+
+
+# --- حالة الرخصة عبر authorize() (C11، Q-59، Q-71، Q-80؛ T-014-cont) ---
+
+RESTRICTED = {
+    LicenseState.EXPIRED: {"read", "audit", "export", "license_renew", "retention"},
+    LicenseState.CLOCK_ROLLBACK: {"read", "audit", "export", "license_renew", "retention"},
+    LicenseState.INVALID: {"license_renew"},
+}
+ALL_GRANTS = [Grant(role) for role in Role]
+
+
+def test_every_action_has_one_operation_class():
+    assert set(ACTION_OPERATIONS) == ACTIONS
+    reads = {a for a, op in ACTION_OPERATIONS.items() if op is Operation.READ}
+    assert all(a.endswith(".read") or a == "job.run.read" for a in reads)
+    assert ACTION_OPERATIONS["license.manage"] is Operation.LICENSE_RENEW
+    assert ACTION_OPERATIONS["model.generate"] is Operation.TASK_START
+
+
+@pytest.mark.parametrize("state", list(LicenseState))
+@pytest.mark.parametrize("action", sorted(ACTIONS - SYSTEM_ACTIONS))
+def test_licence_matrix_every_user_action_by_every_state(state, action):
+    subject = _subject(*ALL_GRANTS, state=state)
+    decision = authorize(subject, action, Resource("thing", TENANT, "r", "1.2"))
+    allowed = ACTION_OPERATIONS[action].value in RESTRICTED.get(state, {o.value for o in Operation})
+    assert decision.allowed is allowed, (state, action, decision.reason)
+    if not allowed:
+        assert decision.license_state == state.value
+        assert denial_detail(decision) == {"code": f"license_{state.value}",
+                                           "message": decision.reason}  # fmt: skip
+
+
+def test_expired_keeps_only_read_audit_export_renew_and_retention():
+    for state, allowed in RESTRICTED.items():
+        assert {op.value for op in ENFORCEMENT[state]} == allowed
+
+
+def test_unknown_licence_state_denies_everything_even_reads():
+    admin = _subject(Grant(Role.SYSTEM_ADMIN), state=None)
+    for action in ("user.read", "license.manage", "user.create"):
+        decision = authorize(admin, action, Resource("user", TENANT))
+        assert not decision.allowed and decision.license_state == "unknown"
+        assert denial_detail(decision)["code"] == "license_unknown"
+
+
+def test_licence_is_checked_after_permission_so_strangers_learn_nothing():
+    decision = authorize(_subject(state=LicenseState.EXPIRED), "user.create",
+                         Resource("user", TENANT))  # fmt: skip
+    assert not decision.allowed and decision.license_state is None
+    assert denial_detail(decision) == "غير مصرح"
+
+
+@pytest.mark.parametrize("state", list(LicenseState))
+@pytest.mark.parametrize("action", sorted(SYSTEM_ACTIONS))
+def test_system_subject_holds_system_actions_only_and_obeys_the_licence(state, action):
+    system = Subject.for_system(TENANT, state)
+    decision = authorize(system, action, Resource("job", TENANT))
+    expected = ACTION_OPERATIONS[action].value in RESTRICTED.get(
+        state, {o.value for o in Operation}
+    )
+    assert decision.allowed is expected
+    assert not authorize(system, "user.read", Resource("user", TENANT)).allowed
+    assert not authorize(system, action, Resource("job", OTHER_TENANT)).allowed
+
+
+@pytest.mark.parametrize("action", sorted(SYSTEM_ACTIONS))
+def test_no_user_role_holds_a_system_action(action):
+    assert not authorize(_subject(*ALL_GRANTS), action, Resource("job", TENANT)).allowed

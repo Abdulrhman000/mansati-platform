@@ -90,3 +90,9 @@ class FakeLicensing:
 
     def status(self) -> LicenseStatus:
         return self.current
+
+    def state_for(self, tenant_id: UUID) -> LicenseState:
+        claims = self.current.claims
+        if claims is not None and claims.tenant_id != tenant_id:
+            return LicenseState.INVALID
+        return self.current.state

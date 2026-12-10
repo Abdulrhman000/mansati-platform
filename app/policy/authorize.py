@@ -9,6 +9,13 @@ V1.0 الأولى: RBAC + النطاق في Python. T-018 ينقل القرار 
 - الصلاحية = الدور × النطاق: منحة بنطاق المستأجر تغطي كل موارده،
   ومنحة بنطاق معيار تغطي موارد ذلك المعيار فقط.
 - فصل المهام: من رفع الدليل لا يعتمده ولا يرفضه (``context["submitted_by"]``).
+- **حالة الرخصة (C11، Q-59، Q-80، Q-71؛ T-014-cont):** لكل إجراء فئة عملية (``ACTION_OPERATIONS``)،
+  ويُقبل فقط إن سمحت بها حالة رخصة مستأجر الفاعل (``ENFORCEMENT``): في ``expired`` و
+  ``clock_rollback`` القراءة والتدقيق والتصدير وتجديد الرخصة (ومهام الاحتفاظ) وحدها، وفي ``invalid``
+  تجديد الرخصة وحده. حالة غير معروفة (``Subject.license_state = None``) ← رفض (فشل مغلق).
+  الحالة يملؤها ``identity.web.licensed_subject`` لكل طلب، والبوابة والعامل لفاعلهما النظامي.
+- **فاعل النظام** (``Subject.for_system``): مكوّن لا مستخدم (البوابة، والعامل)، بلا منح؛ يملك
+  ``SYSTEM_ACTIONS`` وحدها، ولا يملكها مستخدم.
 """
 
 from __future__ import annotations
@@ -17,6 +24,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from uuid import UUID
+
+from app.commercial.api import ENFORCEMENT, LicenseState, Operation
+
+SYSTEM_USER_ID = UUID(int=0)
 
 
 class Role(StrEnum):
@@ -55,6 +66,13 @@ class Subject:
     user_id: UUID
     tenant_id: UUID
     grants: frozenset[Grant] = field(default_factory=frozenset)
+    license_state: LicenseState | None = None
+    """حالة رخصة المستأجر وقت الطلب (سمة بيئة، C11)؛ ``None`` = غير معروفة ← رفض كل إجراء."""
+    system: bool = False
+
+    @classmethod
+    def for_system(cls, tenant_id: UUID, license_state: LicenseState | None) -> Subject:
+        return cls(SYSTEM_USER_ID, tenant_id, frozenset(), license_state, system=True)
 
 
 @dataclass(frozen=True)
@@ -70,6 +88,8 @@ class Resource:
 class Decision:
     allowed: bool
     reason: str
+    license_state: str | None = None
+    """حالة الرخصة إن كان الرفض بسببها (``unknown`` إن لم تُعرف)؛ ``None`` لغير ذلك."""
 
 
 # مصفوفة الدور × الإجراء (ADR-003 §4). الإجراءات غير المذكورة هنا غير معروفة فتُرفض.
@@ -83,7 +103,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "user.mfa.reset",
             "user.invitation.issue",
             "user.update",
+            "settings.read",
             "settings.manage",
+            "sso.provider.read",
             "sso.provider.manage",
             "license.manage",
             "capability.read",
@@ -105,8 +127,39 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         }
     ),
 }
-ACTIONS = frozenset().union(*PERMISSIONS.values())
+# إجراءات فاعل النظام وحده (Q-80، Q-71): الصياغة عبر البوابة، وتنفيذ المهام بفئتها.
+SYSTEM_ACTIONS = frozenset(
+    {"model.generate", "job.run.read", "job.run.export", "job.run.retention", "job.run.other"}
+)
+ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS
 SEPARATION_OF_DUTIES = frozenset({"evidence.approve", "evidence.reject"})
+
+_R, _W = Operation.READ, Operation.WRITE
+# فئة العملية لكل إجراء (C11): ما لا يغيّر حالة READ، والتغيير WRITE، والتجديد LICENSE_RENEW.
+ACTION_OPERATIONS: Mapping[str, Operation] = {
+    "user.read": _R, "user.create": _W, "user.role.assign": _W, "user.role.revoke": _W,
+    "user.mfa.reset": _W, "user.invitation.issue": _W, "user.update": _W,
+    "settings.read": _R, "settings.manage": _W,
+    "sso.provider.read": _R, "sso.provider.manage": _W,
+    "license.manage": Operation.LICENSE_RENEW,
+    "capability.read": _R, "capability.manage": _W,
+    "criterion.read": _R, "evidence.read": _R, "draft.read": _R,
+    "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
+    "draft.approve": _W, "draft.review": _W, "draft.request": Operation.TASK_START,
+    "model.generate": Operation.TASK_START,
+    "job.run.read": _R, "job.run.export": Operation.EXPORT,
+    "job.run.retention": Operation.RETENTION, "job.run.other": _W,
+}  # fmt: skip
+if set(ACTION_OPERATIONS) != ACTIONS:  # pragma: no cover - يكسر الاستيراد لا التشغيل
+    raise RuntimeError("لكل إجراء فئة عملية واحدة في ACTION_OPERATIONS")
+
+LICENSE_MESSAGES: Mapping[str, str] = {
+    "expired": "انتهت الرخصة ومهلة السماح؛ المتاح القراءة والتدقيق والتصدير وتجديد الرخصة",
+    "clock_rollback": "ساعة الخادم أقدم من آخر وقت مسجل؛ المتاح القراءة والتدقيق والتصدير حتى "
+    "تصحيحها",
+    "invalid": "لا رخصة صالحة لهذا المستأجر؛ المتاح تثبيت رخصة صالحة فقط",
+    "unknown": "حالة الرخصة غير معروفة؛ رُفض الإجراء",
+}
 
 
 class PermissionDenied(PermissionError):
@@ -134,10 +187,33 @@ def authorize(
     context = context or {}
     if action in SEPARATION_OF_DUTIES and context.get("submitted_by") == subject.user_id:
         return Decision(False, "فصل المهام: من رفع الدليل لا يبتّ فيه")
-    for grant in subject.grants:
-        if action in PERMISSIONS[grant.role] and _covers(grant.scope, resource):
-            return Decision(True, f"{grant.role}:{grant.scope.kind}")
-    return Decision(False, "لا منحة تغطي الإجراء في هذا النطاق")
+    if subject.system:
+        granted = "system" if action in SYSTEM_ACTIONS else None
+    else:
+        granted = next(
+            (f"{g.role}:{g.scope.kind}" for g in subject.grants
+             if action in PERMISSIONS[g.role] and _covers(g.scope, resource)),
+            None,
+        )  # fmt: skip
+    if granted is None:
+        return Decision(False, "لا منحة تغطي الإجراء في هذا النطاق")
+    return _licensed(subject.license_state, action) or Decision(True, granted)
+
+
+def _licensed(state: LicenseState | None, action: str) -> Decision | None:
+    """رفض بحالة الرخصة، أو ``None`` إن سمحت بفئة عملية الإجراء."""
+    if state is None:
+        return Decision(False, LICENSE_MESSAGES["unknown"], "unknown")
+    if ACTION_OPERATIONS[action] in ENFORCEMENT[state]:
+        return None
+    return Decision(False, LICENSE_MESSAGES.get(state.value, state.value), state.value)
+
+
+def denial_detail(decision: Decision) -> str | dict[str, str]:
+    """تفاصيل 403: رفض الرخصة برمز ثابت ``license_<الحالة>`` ورسالة، وغيره "غير مصرح" وحده."""
+    if decision.license_state is None:
+        return "غير مصرح"
+    return {"code": f"license_{decision.license_state}", "message": decision.reason}
 
 
 def require(

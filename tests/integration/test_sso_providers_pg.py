@@ -8,6 +8,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from app.commercial.api import LicenseState
 from app.identity import routes, sso_providers
 from app.main import create_app
 from app.policy.api import (
@@ -23,6 +24,7 @@ from app.policy.api import (
 from app.shared.crypto import CryptoError
 from tests.fake_saml_idp import key_and_cert
 from tests.integration.test_auth_pg import _org
+from tests.licensing_helpers import StaticLicence
 
 SECRET = "s3cret-client-value"  # noqa: S105 - سر اختبار
 BODY = {
@@ -44,6 +46,7 @@ def orgs(database):
 def http(database):
     app = create_app()
     app.state.db_settings = database.app
+    app.state.licensing = StaticLicence()
     return TestClient(app, base_url="https://testserver")
 
 
@@ -296,9 +299,10 @@ def test_provider_admin_uses_its_own_action(role):
     """Q-42: إجراء مستقل لـ system_admin وحده، لا settings.manage."""
     assert sso_providers.ACTION == "sso.provider.manage"
     tenant = uuid.uuid4()
-    subject = Subject(uuid.uuid4(), tenant, frozenset({Grant(role)}))
-    decision = authorize(subject, sso_providers.ACTION, Resource("sso_provider", tenant))
-    assert decision.allowed is (role is Role.SYSTEM_ADMIN)
+    subject = Subject(uuid.uuid4(), tenant, frozenset({Grant(role)}), LicenseState.ACTIVE)
+    for action in (sso_providers.ACTION, sso_providers.READ_ACTION):
+        decision = authorize(subject, action, Resource("sso_provider", tenant))
+        assert decision.allowed is (role is Role.SYSTEM_ADMIN)
 
 
 def test_certificate_list_cannot_be_empty():

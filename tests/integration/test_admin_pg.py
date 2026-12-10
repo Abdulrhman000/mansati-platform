@@ -15,6 +15,7 @@ from app.main import create_app
 from app.policy.api import Grant, PermissionDenied, Role, Subject
 from app.shared import keyring
 from tests.integration.test_auth_pg import PASSWORD, SETTINGS, WRONG, _member, _org, accept
+from tests.licensing_helpers import StaticLicence
 
 NEW_PASSWORD = "another long passphrase"  # noqa: S105 - كلمة مرور اختبار
 
@@ -28,6 +29,7 @@ def orgs(database):
 def http(database):
     app = create_app()
     app.state.db_settings = database.app
+    app.state.licensing = StaticLicence()
     return TestClient(app, base_url="https://testserver")
 
 

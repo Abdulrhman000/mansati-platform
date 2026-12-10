@@ -24,6 +24,7 @@ from tests.integration.test_auth_pg import (
     _org,
     accept,
 )
+from tests.licensing_helpers import StaticLicence
 
 
 @pytest.fixture(scope="module")
@@ -35,6 +36,7 @@ def orgs(database):
 def http(database):
     app = create_app()
     app.state.db_settings = database.app
+    app.state.licensing = StaticLicence()
     return TestClient(app, base_url="https://testserver")
 
 
