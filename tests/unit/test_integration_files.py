@@ -14,7 +14,7 @@ from app.integration import images, sniff
 from app.integration.api import FileRejected, ImportLimits, inspect, read_tables
 from app.integration.port import MESSAGES, ConnectorError
 from app.shared.config import load_defaults
-from app.shared.contracts import ContractError, validate
+from app.shared.contracts import validate
 from tests import file_samples as s
 
 LIMITS = ImportLimits.from_defaults()
