@@ -5,7 +5,9 @@ DS-02.R005، DS-02.R006، DS-03.R025؛ T-013b).
 والإيجار وتمديده، و fencing، والتراجع، و dead مع ``job.dead_lettered``، وتشفير الحمولة.
 
 **الموزع** (خطوة في العامل): لكل مشترك ومستأجر له أحداث من أنواعه بعد مؤشره، يُدرج مهمة توصيل
-بمفتاح idempotency ``events:<المشترك>:<الموضع>:<آخر seq>``؛ عدة موزعين متزامنين يُدرجون مهمة واحدة.
+بمفتاح idempotency ``events:<المشترك>:<الموضع>:<آخر seq>:<آخر تحديث للمؤشر>``؛ عدة موزعين متزامنين
+يُدرجون مهمة واحدة. وقت تحديث المؤشر (متزايد تماماً، ``_ADVANCE``) في المفتاح (T-027c) لأن نقل
+المشغّل للمؤشر قد يعيده إلى موضع مرّ به من قبل، فلا يصطدم مفتاحه بمهمة قديمة فيتوقف التيار بلا مهمة.
 
 **التوصيل** (معالج المهمة، في معاملتها): يقفل صف مؤشر (المستأجر، المشترك) ``FOR UPDATE``، فلا
 يتقدم توصيلان للتيار نفسه معاً؛ يقرأ حتى ``events.deliver_batch`` حدثاً بعد الموضع بترتيب ``seq``؛
@@ -51,7 +53,7 @@ from app.audit.events.outbox import EVENT_PAYLOAD_COLUMN
 from app.audit.events.settings import EventSettings
 from app.audit.jobs import JobContext, JobSettings, PermanentJobError, Registry, enqueue
 from app.shared.keyring import decrypt_json
-from app.shared.tenancy import Connection
+from app.shared.tenancy import Connection, tenant_scope
 
 DELIVER_JOB = "events.deliver"
 DEAD_LETTERED = "event.delivery_dead_lettered"
@@ -64,6 +66,7 @@ _CURSOR = (
     "INSERT INTO audit.event_cursors (tenant_id, subscriber, position, updated_at)"
     " VALUES (%s, %s, 0, %s) ON CONFLICT (tenant_id, subscriber) DO NOTHING"
 )
+_EPOCH = "SELECT updated_at FROM audit.event_cursors WHERE tenant_id = %s AND subscriber = %s"
 _LOCK_CURSOR = (
     "SELECT position FROM audit.event_cursors WHERE tenant_id = %s AND subscriber = %s FOR UPDATE"
 )
@@ -76,8 +79,11 @@ _INBOX = (
     "INSERT INTO audit.event_inbox (tenant_id, subscriber, event_id, seq, handled_at)"
     " VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING"
 )
+# ``updated_at`` يتزايد تماماً مع كل تحديث للمؤشر ولو تكررت الساعة أو تراجعت: هو جيل المؤشر في مفتاح
+# الموزع، فلا يتكرر مفتاح لموضع عاد إليه المؤشر (T-027c).
 _ADVANCE = (
-    "UPDATE audit.event_cursors SET position = %s, updated_at = %s"
+    "UPDATE audit.event_cursors SET position = %s,"
+    " updated_at = greatest(%s, updated_at + interval '1 microsecond')"
     " WHERE tenant_id = %s AND subscriber = %s"
 )
 
@@ -116,7 +122,10 @@ class EventBus:
                     (subscriber.name, list(subscriber.event_types), self.settings.dispatch_batch),
                 ).fetchall()
             for tenant_id, position, head in pending:
-                key = f"events:{subscriber.name}:{position}:{head}"
+                with tenant_scope(conn, tenant_id):
+                    row = conn.execute(_EPOCH, (tenant_id, subscriber.name)).fetchone()
+                epoch = "0" if row is None else row[0].strftime("%Y%m%dT%H%M%S%f")
+                key = f"events:{subscriber.name}:{position}:{head}:{epoch}"
                 created += enqueue(
                     conn, jobs, job_settings, tenant_id, DELIVER_JOB,
                     DeliverPayload(subscriber=subscriber.name), now=now, idempotency_key=key,
@@ -174,6 +183,9 @@ class EventBus:
         )  # fmt: skip
 
 
+ADVANCE_CURSOR = _ADVANCE
+
+
 def _document(tenant_id: UUID, row: tuple[Any, ...], data: Any) -> dict[str, Any]:
     """وثيقة ``domain-event`` من صف المخزن والحمولة بعد فكها (للتحقق وحده، لا تُسجَّل)."""
     return envelope_document(
@@ -213,6 +225,7 @@ def dispatch_in(
 
 
 __all__ = [
+    "ADVANCE_CURSOR",
     "DEAD_LETTERED",
     "DELIVER_JOB",
     "DeliverPayload",

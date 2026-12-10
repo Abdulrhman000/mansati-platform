@@ -239,7 +239,7 @@ def test_retry_rounds_back_off_exponentially_and_each_failed_round_is_audited(da
     clock.advance(seconds=400)
     until_dead(job_worker, clock)  # السقف 400 ث
     assert [k for k, _ in deliver_jobs(database, TENANT_A)] == [
-        "events:test.recorder:0:3", "events:test.recorder:0:3:retry:1",
+        "events:test.recorder:0:3:0", "events:test.recorder:0:3:retry:1",
         "events:test.recorder:0:3:retry:2", "events:test.recorder:0:3:retry:3",
     ]  # fmt: skip
     assert len(audit_rows(database, TENANT_A, "job.dead_lettered")) == 4
@@ -283,7 +283,7 @@ def test_retry_touches_only_the_blocked_tenant_stream(database):
     clock.advance(seconds=100)
     drain(job_worker)
     assert [row[3] for row in effects(database, TENANT_B)] == [1]
-    assert [k for k, _ in deliver_jobs(database, TENANT_B)] == ["events:test.recorder:0:1"]
+    assert [k for k, _ in deliver_jobs(database, TENANT_B)] == ["events:test.recorder:0:1:0"]
     assert len(deliver_jobs(database, TENANT_A)) == 2
     with database.app_conn() as conn, tenant_scope(conn, TENANT_B):
         assert inspect(conn, TENANT_B, "test.recorder", 1, 1) is None
@@ -304,5 +304,5 @@ def test_a_stream_with_a_live_job_or_a_new_event_is_not_retried(database):
     emit(database, events, TENANT_A, 3)  # حدث جديد: الموزع يعيد التيار لا الإعادة
     drain(job_worker)
     assert [k for k, _ in deliver_jobs(database, TENANT_A)] == [
-        "events:test.recorder:0:1", "events:test.recorder:0:2",
+        "events:test.recorder:0:1:0", "events:test.recorder:0:2:0",
     ]  # fmt: skip

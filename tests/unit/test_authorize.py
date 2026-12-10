@@ -39,6 +39,7 @@ EXPECTED = {
         "settings.manage", "license.manage", "sso.provider.read", "sso.provider.manage",
         "capability.read", "capability.manage",
         "agent.read", "agent.register", "agent.manage", "agent.supervisor.assign",
+        "event.stream.read", "event.stream.manage",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
