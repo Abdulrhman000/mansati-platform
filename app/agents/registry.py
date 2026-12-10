@@ -1,0 +1,263 @@
+"""سجل الوكلاء: التسجيل، ودورة الحياة، والمشرف، وتحميل الفريق (C16، S9، T-017c؛ DS-03.R015..R017،
+DS-09.R001، DS-12.R005، DS-12.R014).
+
+كل عملية خلف ``authorize()`` بحالة الرخصة، وفي ``tenant_scope`` الفاعل على اتصاله:
+
+- **``register``** (``agent.register``): قالب من الحزمة (لا منشئ تفاعلي في V1.0) يكمله السجل
+  (المعرّف والمستأجر والحالة والإصدار والوقت) ويتحقق منه بعقد ``agent-definition``، ثم: النضج
+  ``L0`` (لا يتغير إلا بحدث ``PromotionApproved`` من C24)، والمشرف مستخدم **نشط من المستأجر نفسه**،
+  ثم المحمّل (``check_team``). النجاح ← الحالة ``validated``.
+- **``transition(..., "deploy")``** (``agent.manage``): من ``validated`` أو ``suspended``؛
+  يعيد فحص المشرف والمحمّل
+  (الاستحقاق قد تغيّر)، ثم حصة ``active_agents`` من الاستحقاق الفعلي (15 / 50 / غير محدود): الوكيل
+  فوق الحد ← ``quota_exceeded`` مع أقرب باقة تسعه. قفل استشاري لكل مستأجر يمنع سباق التفعيل.
+- **``suspend``** من ``deployed``، و **``retire``** من أي حالة غير ``retired`` (نهائية، لا حذف).
+- **``assign_supervisor``** (``agent.supervisor.assign``): مشرف نشط من المستأجر، والإصدار +1.
+- **``load_skills``** (``agent.read``): فريق وكيل منشور (``Team``) للمنسق: ``resolve_stage`` و
+  ``activate`` (R3).
+
+**التدقيق:** ``agent.supervisor_assigned`` موجود في ``audit-event`` فيُكتب عند التسجيل وكل تغيير
+للمشرف. ``agent.registered`` و ``agent.deployed`` و ``agent.suspended`` و ``agent.retired`` و
+``agent.load_rejected`` غير موجودة بعد: تُكتب فقط حين يضمها العقد (``audit_wired``؛ المقترح في وصف
+الـ PR)، كما في T-015 و T-016.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from typing import Any, Protocol
+from uuid import UUID, uuid4
+
+import psycopg
+
+from app.agents import record
+from app.agents.loader import LoaderSettings, Team, check_team
+from app.agents.manifest import LoadRejected, SkillCatalog
+from app.agents.record import AgentDefinition
+from app.audit.api import Actor, append
+from app.audit.log import Outcome
+from app.policy.api import CapabilityDecision, Resource, Subject, require
+from app.shared.contracts import ContractError, load_schema, validate
+from app.shared.tenancy import Connection, tenant_scope
+
+FILLED = frozenset({"id", "tenant_id", "status", "version", "created_at", "maturity_score"})
+FROM = {"deploy": ("validated", "suspended"), "suspend": ("deployed",),
+        "retire": ("created", "validated", "deployed", "suspended")}  # fmt: skip
+TO = {"deploy": "deployed", "suspend": "suspended", "retire": "retired"}
+_LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('agents.deploy:' || %s, 0))"
+
+
+class CapabilityPort(Protocol):
+    def capability_check(self, tenant_id: UUID, name: str) -> CapabilityDecision: ...
+    def quota_check(
+        self, tenant_id: UUID, kind: str, amount: int, *, used: int
+    ) -> CapabilityDecision: ...
+
+
+class AgentRejected(Exception):  # noqa: N818 - رفض بقرار لا خطأ
+    """``kind``: ``invalid`` (422) أو ``forbidden`` (403، استحقاق أو حصة) أو ``conflict`` (409)."""
+
+    def __init__(self, code: str, message: str, kind: str = "invalid", **extra: Any) -> None:
+        super().__init__(message)
+        self.code, self.message, self.kind = code, message, kind
+        self.rule: str | None = extra.get("rule")
+        self.skill: str | None = extra.get("skill")
+        self.upgrade_tier: str | None = extra.get("upgrade_tier")
+        self.limit: int | None = extra.get("limit")
+
+    @classmethod
+    def of(cls, exc: LoadRejected) -> AgentRejected:
+        kind = "forbidden" if exc.rule == "entitlement" else "invalid"
+        return cls(exc.code, exc.message, kind, rule=exc.rule, skill=exc.skill,
+                   upgrade_tier=exc.upgrade_tier)  # fmt: skip
+
+
+def audit_wired(action: str) -> bool:
+    """هل يضم عقد ``audit-event`` الإجراء؟ لا كتابة لإجراء خارج العقد."""
+    return action in load_schema("audit-event")["properties"]["action"]["enum"]
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class AgentRegistry:
+    def __init__(
+        self,
+        catalog: SkillCatalog,
+        capabilities: CapabilityPort,
+        settings: LoaderSettings,
+        *,
+        clock: Callable[[], datetime] = utcnow,
+        tools: frozenset[str] = frozenset(),
+    ) -> None:
+        self.catalog, self._caps, self._settings = catalog, capabilities, settings
+        self._clock, self._tools = clock, tools
+
+    # --- القراءة ---
+
+    def list_agents(
+        self, conn: Connection, subject: Subject, status: str | None = None
+    ) -> list[AgentDefinition]:
+        require(subject, "agent.read", Resource("agent", subject.tenant_id))
+        with tenant_scope(conn, subject.tenant_id):
+            return record.list_agents(conn, status)
+
+    def get(self, conn: Connection, subject: Subject, agent_id: UUID) -> AgentDefinition:
+        require(subject, "agent.read", Resource("agent", subject.tenant_id, str(agent_id)))
+        with tenant_scope(conn, subject.tenant_id):
+            return record.load(conn, agent_id)
+
+    def load_skills(self, conn: Connection, subject: Subject, agent_id: UUID) -> Team:
+        agent = self.get(conn, subject, agent_id)
+        if agent.status != "deployed":
+            raise AgentRejected("not_deployed", "الوكيل غير منشور", "conflict")
+        return self._team(agent)
+
+    # --- التغيير ---
+
+    def register(
+        self, conn: Connection, subject: Subject, template: Mapping[str, Any], ip: str | None = None
+    ) -> AgentDefinition:
+        tenant_id = subject.tenant_id
+        require(subject, "agent.register", Resource("agent", tenant_id))
+        if FILLED & set(template):
+            raise AgentRejected("field_not_allowed", "حقول يملؤها السجل لا القالب")
+        now = self._clock()
+        doc = {"maturity_level": "L0", **template, "id": str(uuid4()),
+               "tenant_id": str(tenant_id), "status": "validated", "version": 1,
+               "created_at": record.format_timestamp(now)}  # fmt: skip
+        try:
+            validate("agent-definition", doc)
+        except ContractError as exc:
+            raise AgentRejected("contract", str(exc)) from exc
+        if doc["maturity_level"] != "L0":
+            raise AgentRejected("maturity_not_earned", "النضج يُكتسب ببوابة الترقية لا بالقالب",
+                                rule="maturity")  # fmt: skip
+        agent = AgentDefinition.from_contract(doc, now)
+        try:
+            with self._denials(conn, subject, ip, agent.id), tenant_scope(conn, tenant_id):
+                self._check(conn, agent)
+                record.insert(conn, agent)
+                assigned = {"supervisor_user_id": str(agent.supervisor_user_id)}
+                self._audit(conn, subject, ip, "agent.supervisor_assigned", agent.id, assigned)
+                registered = {"code": agent.code, "pack": agent.pack, "skills": list(agent.skills)}
+                self._audit(conn, subject, ip, "agent.registered", agent.id, registered)
+        except psycopg.errors.UniqueViolation as exc:
+            message = "الكود المؤسسي مستخدم في المستأجر"
+            raise AgentRejected("code_taken", message, "conflict") from exc
+        return agent
+
+    def deploy(self, conn: Connection, subject: Subject, agent_id: UUID) -> AgentDefinition:
+        return self.transition(conn, subject, agent_id, "deploy")
+
+    def suspend(self, conn: Connection, subject: Subject, agent_id: UUID) -> AgentDefinition:
+        return self.transition(conn, subject, agent_id, "suspend")
+
+    def retire(self, conn: Connection, subject: Subject, agent_id: UUID) -> AgentDefinition:
+        return self.transition(conn, subject, agent_id, "retire")
+
+    def assign_supervisor(
+        self, conn: Connection, subject: Subject, agent_id: UUID, user_id: UUID,
+        ip: str | None = None,
+    ) -> AgentDefinition:  # fmt: skip
+        require(subject, "agent.supervisor.assign",
+                Resource("agent", subject.tenant_id, str(agent_id)))  # fmt: skip
+        with tenant_scope(conn, subject.tenant_id):
+            agent = record.load(conn, agent_id, for_update=True)
+            if agent.status == "retired":
+                raise AgentRejected("retired", "الوكيل متقاعد", "conflict")
+            if agent.supervisor_user_id == user_id:
+                return agent
+            self._supervisor(conn, user_id)
+            changed = agent.changed(self._clock(), supervisor_user_id=user_id,
+                                    version=agent.version + 1)  # fmt: skip
+            record.update(conn, changed)
+            details = {"supervisor_user_id": str(user_id),
+                       "previous_supervisor_user_id": str(agent.supervisor_user_id)}  # fmt: skip
+            self._audit(conn, subject, ip, "agent.supervisor_assigned", agent.id, details)
+        return changed
+
+    # --- الداخل ---
+
+    def transition(
+        self, conn: Connection, subject: Subject, agent_id: UUID, step: str, ip: str | None = None
+    ) -> AgentDefinition:
+        """``step``: ``deploy`` أو ``suspend`` أو ``retire`` (``POST /agents/{id}/<step>``)."""
+        require(subject, "agent.manage", Resource("agent", subject.tenant_id, str(agent_id)))
+        with self._denials(conn, subject, ip, agent_id), tenant_scope(conn, subject.tenant_id):
+            if step == "deploy":
+                conn.execute(_LOCK, (str(subject.tenant_id),))
+            agent = record.load(conn, agent_id, for_update=True)
+            if agent.status not in FROM[step]:
+                message = f"لا انتقال من {agent.status} إلى {TO[step]}"
+                raise AgentRejected("invalid_transition", message, "conflict")
+            if step == "deploy":
+                self._check(conn, agent)
+                self._quota(conn, subject.tenant_id)
+            changed = agent.changed(self._clock(), status=TO[step])
+            record.update(conn, changed)
+            self._audit(conn, subject, ip, f"agent.{TO[step]}", agent.id,
+                        {"from": agent.status, "to": changed.status})  # fmt: skip
+        return changed
+
+    def _team(self, agent: AgentDefinition) -> Team:
+        entitled = lambda name: self._caps.capability_check(agent.tenant_id, name)  # noqa: E731
+        return check_team(agent.to_contract(), self.catalog, settings=self._settings,
+                          entitled=entitled, tools=self._tools)  # fmt: skip
+
+    def _check(self, conn: Connection, a: AgentDefinition) -> None:
+        self._supervisor(conn, a.supervisor_user_id)
+        try:
+            self._team(a)
+        except LoadRejected as exc:
+            raise AgentRejected.of(exc) from exc
+
+    @contextmanager
+    def _denials(
+        self, conn: Connection, subject: Subject, ip: str | None, agent_id: UUID
+    ) -> Iterator[None]:
+        """رفض المحمّل يُدقَّق (``agent.load_rejected``، ``denied``) في معاملة مستقلة بعد تراجع
+        معاملة العملية، ثم يُرفع (كـ Q-155)."""
+        try:
+            yield
+        except AgentRejected as exc:
+            if exc.rule is not None and audit_wired("agent.load_rejected"):
+                details = {"rule": exc.rule, "code": exc.code, "skill": exc.skill}
+                with tenant_scope(conn, subject.tenant_id):
+                    action = "agent.load_rejected"
+                    self._audit(conn, subject, ip, action, agent_id, details, "denied")
+            raise
+
+    @staticmethod
+    def _supervisor(conn: Connection, user_id: UUID) -> None:
+        """المشرف مستخدم نشط من المستأجر نفسه: RLS يخفي مستخدمي غيره فيبدون غير موجودين."""
+        row = conn.execute("SELECT status FROM identity.users WHERE id = %s", (user_id,)).fetchone()
+        if row is None:
+            raise AgentRejected("supervisor_unknown", "المشرف ليس مستخدماً في هذا المستأجر",
+                                rule="supervisor")  # fmt: skip
+        if row[0] != "active":
+            raise AgentRejected("supervisor_inactive", "المشرف غير نشط", rule="supervisor")
+
+    def _quota(self, conn: Connection, tenant_id: UUID) -> None:
+        used = record.count_deployed(conn)
+        decision = self._caps.quota_check(tenant_id, "active_agents", 1, used=used)
+        if not decision.allowed:
+            message = "تجاوز سقف الوكلاء النشطين في الباقة؛ رقِّ الباقة"
+            raise AgentRejected(decision.reason, message, "forbidden", rule="quota",
+                                upgrade_tier=decision.upgrade_tier,
+                                limit=decision.limit)  # fmt: skip
+
+    def _audit(
+        self, conn: Connection, subject: Subject, ip: str | None, action: str,
+        agent_id: UUID, details: Mapping[str, object], outcome: Outcome = "success",
+    ) -> None:  # fmt: skip
+        if not audit_wired(action):
+            return
+        actor = (Actor(type="system", id="agents.registry") if subject.system
+                 else Actor(type="user", id=str(subject.user_id), ip=ip))  # fmt: skip
+        append(conn, tenant_id=subject.tenant_id, actor=actor, action=action,
+               resource_type="agent", resource_id=str(agent_id), details=details,
+               outcome=outcome, now=self._clock())  # fmt: skip
