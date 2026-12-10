@@ -48,6 +48,10 @@
     "agent.read": "read",
     "agent.register": "write",
     "agent.supervisor.assign": "write",
+    "audit.export": "export",
+    "audit.personal.read": "audit",
+    "audit.read": "audit",
+    "audit.verify": "audit",
     "capability.manage": "write",
     "capability.read": "read",
     "connector.import": "write",
@@ -96,6 +100,7 @@
       "evidence.submit"
     ],
     "reviewer": [
+      "audit.read",
       "criterion.read",
       "draft.read",
       "draft.review",
@@ -108,6 +113,10 @@
       "agent.read",
       "agent.register",
       "agent.supervisor.assign",
+      "audit.export",
+      "audit.personal.read",
+      "audit.read",
+      "audit.verify",
       "capability.manage",
       "capability.read",
       "license.manage",
@@ -124,7 +133,7 @@
       "user.update"
     ]
   },
-  "revision": "1.1.0",
+  "revision": "1.2.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"

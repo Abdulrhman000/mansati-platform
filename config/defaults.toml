@@ -553,3 +553,37 @@ value = 30
 unit = "seconds"
 status = "تقدير"
 source = "C21 'OPA غير متاح ← رفض وحدث تنبيه': فحص دوري محدود المعدل في العامل، حدث واحد لكل نافذة تعذّر [تقدير]"
+
+# --- واجهات سجل التدقيق (C10، T-020، DS-11.R013) ---
+# GET /audit و POST /audit/verify و GET /audit/export: صفحات بالمؤشر، وتحقق متزامن محدود يصير مهمة بعده،
+# وتصدير محدود بالأحداث لكل طلب.
+
+[audit.api.page_default]
+value = 50
+unit = "events"
+status = "تقدير"
+source = "حجم صفحة GET /audit حين لا يحدده الطلب (C10، T-020) [تقدير]"
+
+[audit.api.page_max]
+value = 500
+unit = "events"
+status = "تقدير"
+source = "سقف حجم صفحة GET /audit؛ الأكبر يُرفض 422 لا يُقصّ (C10، T-020) [تقدير]"
+
+[audit.api.verify_sync_max_events]
+value = 10000
+unit = "events"
+status = "تقدير"
+source = "أقصى عدد أحداث يتحقق منها POST /audit/verify داخل الطلب؛ النطاق الأكبر مهمة تحقق في الطابور (C10، C13، T-020) [تقدير]"
+
+[audit.api.verify_sync_max_seconds]
+value = 5
+unit = "seconds"
+status = "تقدير"
+source = "مهلة التحقق داخل الطلب؛ تجاوزها يحوّل التحقق إلى مهمة، ودون nfr.api_latency_p95_ms لا يُقاس عليه (C10، T-020) [تقدير]"
+
+[audit.api.export_max_events]
+value = 100000
+unit = "events"
+status = "تقدير"
+source = "أقصى عدد أحداث في ملف GET /audit/export الواحد؛ النطاق الأكبر يُطلب أجزاءً متتابعة يربطها prev_hash (C10، DS-11.R013، T-020) [تقدير]"

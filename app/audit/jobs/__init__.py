@@ -1,6 +1,7 @@
 """C13: طابور المهام والجدولة الدائمة على PostgreSQL (T-008؛ الجداول في migrations/0012).
 
-``REGISTRY`` السجل الذي يسجل فيه كل سياق أنواع مهامه، ويستعمله العامل (``app/worker.py``).
+``REGISTRY`` السجل الذي يسجل فيه كل سياق أنواع مهامه، ويستعمله العامل (``app/worker.py``)؛ ومعه منذ
+T-020 مهمة ``audit.verify_chain`` (``app/audit/jobs/verify.py``).
 """
 
 from app.audit.jobs.cron import CronError, CronExpression, ZoneError, load_zone
@@ -25,9 +26,11 @@ from app.audit.jobs.schedules import (
     update_schedule,
 )
 from app.audit.jobs.settings import JobSettings
+from app.audit.jobs.verify import install as install_verify
 from app.audit.jobs.worker import JobWorker
 
 REGISTRY = Registry()
+install_verify(REGISTRY)  # مهام سياق audit نفسه (T-020: التحقق الطويل)
 
 __all__ = [
     "JOB_CLASSES",
