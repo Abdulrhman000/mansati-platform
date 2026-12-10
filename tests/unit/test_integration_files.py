@@ -21,12 +21,13 @@ LIMITS = ImportLimits.from_defaults()
 EXIF = s.tiff_exif()
 
 SAMPLES = [
-    ("report.pdf", s.pdf(), sniff.PDF),
+    ("report.pdf", s.pdf(info=s.PDF_INFO), sniff.PDF),
     ("report.docx", s.docx(), sniff.DOCX),
     ("units.xlsx", s.xlsx(), sniff.XLSX),
     ("deck.pptx", s.pptx(), sniff.PPTX),
     ("units.csv", s.csv_file(), sniff.CSV),
     ("mail.eml", s.eml([("r.pdf", s.pdf(), "application/pdf")]), sniff.EML),
+    ("mail.msg", s.msg(attachments=[("r.pdf", s.pdf())]), sniff.MSG),
     ("chart.png", s.png(exif=EXIF), sniff.PNG),
     ("photo.jpg", s.jpeg(exif=EXIF), sniff.JPEG),
     ("photo.JPEG", s.jpeg(), sniff.JPEG),
@@ -79,7 +80,7 @@ def test_every_format_metadata_fits_the_evidence_contract(name, data, media):
 def test_image_metadata_dimensions_and_capture_date():
     assert inspect(s.png(exif=EXIF), "a.png", LIMITS).metadata == {
         "kind": "image", "width": 3, "height": 2,
-        "captured_at": "2025-03-04T05:06:07+00:00"}  # fmt: skip
+        "captured_at": None}  # fmt: skip  # EXIF بلا منطقة ← null (Q-152)
     jpg = inspect(s.jpeg(exif=s.tiff_exif(offset="+04:00")), "a.jpg", LIMITS).metadata
     assert (jpg["width"], jpg["height"], jpg["captured_at"]) == (4, 5, "2025-03-04T05:06:07+04:00")
     assert inspect(s.webp_lossless(), "a.webp", LIMITS).metadata["width"] == 9
@@ -91,7 +92,10 @@ def test_image_metadata_dimensions_and_capture_date():
     ("tiff", "expected"),
     [
         (s.tiff_exif(offset="-05:30"), "2025-03-04T05:06:07-05:30"),
-        (s.tiff_exif(offset="+99:00"), "2025-03-04T05:06:07+00:00"),
+        (s.tiff_exif(offset="+99:00"), None),
+        (s.tiff_exif(offset="04:00"), None),
+        (s.tiff_exif(), None),
+        (s.tiff_exif(offset="+00:00"), "2025-03-04T05:06:07+00:00"),
         (s.tiff_exif(stamp="not a date"), None),
         (b"XXXX" + EXIF[4:], None),
         (EXIF[:8] + struct.pack("<H", 0), None),
@@ -192,7 +196,7 @@ def test_spoofed_extension_is_rejected(data, name):
     ("data", "code"),
     [
         (b"MZ\x90\x00\x03" + b"\x00" * 64, "unsupported_type"),
-        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64, "unsupported_yet"),
+        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64, "malformed"),
         (s.package({"a.txt": "x"}), "unsupported_type"),
         (s.package({"[Content_Types].xml": "<x/>", "a.txt": "x"}), "unsupported_type"),
         (b"just some words without delimiters\n", "unsupported_type"),
@@ -332,12 +336,26 @@ def test_csv_delimiter_and_encoding():
     assert table.rows[1] == ("U1", "الإدارة العامة")
     assert sniff.delimiter("a;b,c;d") == ";"
     assert sniff.delimiter("a,b;c") == ","
-    cp1256 = "الرمز,الاسم\r\n".encode("cp1256")
-    assert rejected(cp1256, "u.csv") == "encoding"
+    rows = [["الرمز", "الاسم"], ["U1", "الإدارة العامة"]]
+    cp1256 = "\r\n".join(",".join(r) for r in rows).encode("cp1256")
+    (table,) = read_tables(cp1256, "u.csv", LIMITS)
+    assert table.rows == tuple(tuple(r) for r in rows)
+    assert inspect(cp1256, "u.csv", LIMITS).metadata == {
+        "kind": "table", "format": "csv", "rows": 2, "columns": 2}  # fmt: skip
     huge = b'a,"' + b"x" * 200_000 + b'"\n'
     with pytest.raises(FileRejected) as caught:
         read_tables(huge, "u.csv", LIMITS)
     assert caught.value.code == "table_limits"
+
+
+def test_csv_utf8_first_then_windows_1256_deterministically():
+    from app.integration.tables import decode_csv
+
+    text = "الرمز,الاسم\r\n"
+    assert decode_csv(text.encode()) == decode_csv("\ufeff".encode() + text.encode()) == text
+    assert decode_csv(text.encode("cp1256")) == text
+    assert decode_csv("é".encode()) == "é"  # UTF-8 صالح يُقرأ UTF-8 أولاً، لا 1256
+    assert decode_csv(b"\xe9") == "é"  # و 0xE9 وحده ليس UTF-8 صالحاً، ففي 1256 هو é
 
 
 def test_read_tables_only_for_tables():

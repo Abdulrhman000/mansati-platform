@@ -8,7 +8,8 @@ DS-10.R026، DS-11.R006، DS-11.R007، DS-12.R005).
 2. **الفحص** (``inspect``، صافٍ بلا قاعدة): الحجم، ثم النوع من المحتوى، ثم مطابقة الامتداد، ثم المحلل
    بحدوده. الناتج: البصمة والنوع والحجم وبيانات وصفية حتمية (البايتات نفسها ← البيانات نفسها).
 3. **الحفظ** في معاملة المستدعي تحت نطاق مستأجره: البايتات مشفرة في المخزن، وصف السجل.
-4. **مرفقات الإيميل** تُستورد بالخطوات نفسها ملفاتٍ فرعية (``parent_id``) حتى ``max_nesting_depth``؛
+4. **مرفقات الإيميل** (EML و MSG) تُستورد بالخطوات نفسها ملفاتٍ فرعية (``parent_id``) حتى
+   ``max_nesting_depth``؛
    ما بعده يُعد ولا يُستخرج، والمرفق المرفوض يُسجل سببه ولا يُسقط الإيميل الأصل.
 
 **التدقيق (مقترح ``audit-event``):** ``connector.file_imported`` و ``connector.file_rejected``
@@ -28,7 +29,7 @@ from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from app.audit.api import Actor, append
-from app.integration import images, mail, tables
+from app.integration import images, mail, outlook, pdf, tables
 from app.integration.port import (
     ConnectorError,
     ConnectorRefused,
@@ -102,6 +103,8 @@ def inspect(data: bytes, original_name: str, limits: ImportLimits) -> Inspected:
         metadata = tables.ooxml(media, detected.archive, limits)
     elif media == EML:
         metadata, attachments = mail.parse(data, limits)
+    elif detected.cfb is not None:
+        metadata, attachments = outlook.parse(detected.cfb, limits)
     else:
         metadata = _PARSERS[media](data, limits)
     digest = hashlib.sha256(data).hexdigest()
@@ -109,7 +112,7 @@ def inspect(data: bytes, original_name: str, limits: ImportLimits) -> Inspected:
 
 
 _PARSERS: Mapping[str, Callable[[bytes, ImportLimits], dict[str, Any]]] = {
-    PDF: lambda data, _: tables.pdf(data),
+    PDF: pdf.metadata,
     CSV: tables.csv_metadata,
     PNG: lambda data, _: images.png(data),
     JPEG: lambda data, _: images.jpeg(data),

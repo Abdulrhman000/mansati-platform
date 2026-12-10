@@ -9,6 +9,7 @@ import io
 import struct
 import zipfile
 import zlib
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.policy import SMTP
 
@@ -83,8 +84,60 @@ def webp_lossy(width: int = 11, height: int = 12) -> bytes:
     return _riff(_webp_chunk(b"VP8 ", frame))
 
 
-def pdf(version: str = "1.7") -> bytes:
-    return f"%PDF-{version}\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n".encode()
+PDF_INFO = {
+    "Title": "تقرير الأداء",
+    "Author": "Planner",
+    "Creator": "Writer",
+    "CreationDate": "D:20250102030405+03'00'",
+    "ModDate": "D:20250203040506",
+}
+
+
+def _pdf_text(value: str) -> str:
+    if value.isascii():
+        return "(" + value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") + ")"
+    return "<FEFF" + value.encode("utf-16-be").hex().upper() + ">"
+
+
+def pdf(
+    version: str = "1.7",
+    pages: int = 2,
+    info: dict[str, str] | None = None,
+    encrypt: bool = False,
+    catalog_extra: str = "",
+    count: int | None = None,
+    extra_objects: tuple[str, ...] = (),
+) -> bytes:
+    """PDF صغير صالح بجدول xref صحيح: كتالوج، وشجرة صفحات مسطحة، و ``/Info`` اختياري.
+
+    ``count`` يكذب في ``/Count`` المعلن، و ``encrypt`` يضيف قاموس ``/Encrypt`` (لا يُشفَّر شيء فعلاً:
+    المستورد يرفض قبل أي فك)، و ``extra_objects`` كائنات تبدأ من بعد الصفحات و ``/Info``.
+    """
+    kids = " ".join(f"{3 + i} 0 R" for i in range(pages))
+    objects = [
+        f"<< /Type /Catalog /Pages 2 0 R {catalog_extra}>>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {pages if count is None else count} >>",
+        *["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"] * pages,
+    ]
+    trailer = "/Root 1 0 R /Size {size}"
+    if info is not None:
+        objects.append("<< " + " ".join(f"/{k} {_pdf_text(v)}" for k, v in info.items()) + " >>")
+        trailer += f" /Info {len(objects)} 0 R"
+    objects.extend(extra_objects)
+    if encrypt:
+        objects.append("<< /Filter /Standard /V 1 /R 2 /O <00> /U <00> /P -4 >>")
+        trailer += f" /Encrypt {len(objects)} 0 R /ID [<01> <01>]"
+    out = f"%PDF-{version}\n%\xe2\xe3\xcf\xd3\n".encode("latin-1")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n".encode("latin-1")
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{at:010d} 00000 n \n".encode() for at in offsets)
+    size = len(objects) + 1
+    out += f"trailer\n<< {trailer.format(size=size)} >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
 
 
 def package(parts: dict[str, bytes | str], compression: int = zipfile.ZIP_DEFLATED) -> bytes:
@@ -213,3 +266,102 @@ def nested_eml(levels: int) -> bytes:
     for level in range(1, levels + 1):
         current = eml(inner=current, subject=f"level-{level}")
     return current
+
+
+def pdf_xref_stream_bomb(inflated: int = 5_000_000) -> bytes:
+    """PDF جدول مراجعه تيار Flate يُفك إلى ``inflated`` بايت من أصفار (قنبلة ضغط صغيرة)."""
+    bomb = zlib.compress(b"\x00" * inflated, 9)
+    head = (
+        f"<< /Type /XRef /Size 5 /W [1 4 2] /Root 1 0 R /Filter /FlateDecode /Length {len(bomb)} >>"
+    )
+    base = pdf()
+    body = base[: base.index(b"xref\n")]
+    at = len(body)
+    body += b"9 0 obj\n" + head.encode() + b"\nstream\n" + bomb + b"\nendstream\nendobj\n"
+    return body + f"startxref\n{at}\n%%EOF\n".encode()
+
+
+# --- Outlook MSG: تيارات CFB تُكتب بكاتب المستورد نفسه (cfb.write)، ويقرؤها olefile مستقلاً ---
+
+MSG_SENT = datetime(2025, 3, 4, 7, 0, tzinfo=UTC)
+_FILETIME_EPOCH = datetime(1601, 1, 1, tzinfo=UTC)
+
+
+def _u(value: str) -> bytes:
+    return value.encode("utf-16-le") + b"\x00\x00"
+
+
+def _props(header: int, fixed: dict[int, tuple[int, bytes]]) -> bytes:
+    body = b"".join(struct.pack("<HHI", kind, pid, 6) + value.ljust(8, b"\x00")
+                    for pid, (kind, value) in sorted(fixed.items()))  # fmt: skip
+    return bytes(header) + body
+
+
+def _long(value: int) -> tuple[int, bytes]:
+    return 0x0003, struct.pack("<i", value)
+
+
+def msg_streams(
+    subject: str | None = "تقرير الربع الأول",
+    attachments: list[tuple[str, bytes]] | None = None,
+    embedded: list[dict[tuple[str, ...], bytes]] | None = None,
+    recipients: list[tuple[int, str]] | None = None,
+    sent: datetime | None = MSG_SENT,
+    header: int = 32,
+    extra: dict[tuple[str, ...], bytes] | None = None,
+) -> dict[tuple[str, ...], bytes]:
+    """تيارات رسالة MSG: المرسل بعنوان SMTP عبر نوع العنوان، والمستلمون ``(النوع، العنوان)``،
+    والمرفقات بالقيمة، والرسائل المضمّنة (تيارات من ``msg_streams(header=24)``)."""
+    fixed: dict[int, tuple[int, bytes]] = {}
+    if sent is not None:
+        ticks = (sent - _FILETIME_EPOCH) // timedelta(microseconds=1) * 10
+        fixed[0x0039] = (0x0040, struct.pack("<Q", ticks))
+    streams: dict[tuple[str, ...], bytes] = {
+        ("__substg1.0_001A001F",): _u("IPM.Note"),
+        ("__substg1.0_0065001F",): _u("planning@example.gov"),
+        ("__substg1.0_0064001F",): _u("SMTP"),
+        ("__substg1.0_1035001F",): _u("<m1@example.gov>"),
+        ("__substg1.0_1000001F",): _u("نص الرسالة لا يُقرأ."),
+    }
+    if subject is not None:
+        streams[("__substg1.0_0037001F",)] = _u(subject)
+    if header == 32:
+        streams[("__nameid_version1.0", "__substg1.0_00020102")] = b""
+    people = [(1, "a@example.gov"), (1, "b@example.gov"), (2, "c@example.gov")]
+    for index, (kind, address) in enumerate(people if recipients is None else recipients):
+        storage = f"__recip_version1.0_#{index:08X}"
+        streams[(storage, "__substg1.0_39FE001F")] = _u(address)
+        streams[(storage, "__properties_version1.0")] = _props(8, {0x0C15: _long(kind)})
+    items: list[tuple[str, bytes] | dict[tuple[str, ...], bytes]] = [
+        *(attachments or []), *(embedded or [])]  # fmt: skip
+    for index, item in enumerate(items):
+        storage = f"__attach_version1.0_#{index:08X}"
+        if isinstance(item, dict):
+            streams[(storage, "__properties_version1.0")] = _props(8, {0x3705: _long(5)})
+            for path, data in item.items():
+                streams[(storage, "__substg1.0_3701000D", *path)] = data
+        else:
+            streams[(storage, "__properties_version1.0")] = _props(8, {0x3705: _long(1)})
+            streams[(storage, "__substg1.0_3707001F")] = _u(item[0])
+            streams[(storage, "__substg1.0_37010102")] = item[1]
+    streams[("__properties_version1.0",)] = _props(header, fixed)
+    return streams | (extra or {})
+
+
+def msg(**kwargs: object) -> bytes:
+    from app.integration import cfb
+
+    return cfb.write(msg_streams(**kwargs))  # type: ignore[arg-type]
+
+
+def nested_msg(levels: int) -> bytes:
+    """رسالة داخل رسالة ``levels`` مرة، وأعمقها تحمل صورة PNG."""
+    current = msg_streams(attachments=[("chart.png", png())], subject="level-0", header=24)
+    for level in range(1, levels + 1):
+        current = msg_streams(embedded=[current], subject=f"level-{level}", header=24)
+    from app.integration import cfb
+
+    root = current | {("__nameid_version1.0", "__substg1.0_00020102"): b""}
+    props = root[("__properties_version1.0",)]
+    root[("__properties_version1.0",)] = props[:24] + bytes(8) + props[24:]
+    return cfb.write(root)

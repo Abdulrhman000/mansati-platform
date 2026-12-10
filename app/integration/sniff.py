@@ -5,7 +5,8 @@
 النوع المكتشف يُقابَل بامتداد الاسم الأصلي: امتداد لا يخص النوع ← ``extension_mismatch``. فالاسم لا
 يقرر النوع أبداً، لكن انتحاله يُرفض.
 
-**OLE** (``D0CF11E0``، ومنه MSG): يُرفض بـ ``unsupported_yet`` حتى يُعتمد محلل له (T-016-cont).
+**OLE** (``D0CF11E0``): حاوية CFB تُفتح بحدودها (``cfb.py``)، وهي MSG إن حمل جذرها خصائص الرسالة
+وصنفها (T-016-cont، CR-002)؛ وغير ذلك (DOC و XLS القديمة مثلاً) ``unsupported_type``.
 """
 
 from __future__ import annotations
@@ -13,6 +14,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.integration import outlook
+from app.integration.cfb import MAGIC as _OLE
+from app.integration.cfb import Cfb
 from app.integration.port import FileRejected, ImportLimits
 from app.integration.safety import Archive
 
@@ -22,6 +26,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 CSV = "text/csv"
 EML = "message/rfc822"
+MSG = "application/vnd.ms-outlook"
 PNG = "image/png"
 JPEG = "image/jpeg"
 WEBP = "image/webp"
@@ -33,13 +38,13 @@ EXTENSIONS: dict[str, tuple[str, ...]] = {
     PPTX: (".pptx",),
     CSV: (".csv",),
     EML: (".eml",),
+    MSG: (".msg",),
     PNG: (".png",),
     JPEG: (".jpg", ".jpeg"),
     WEBP: (".webp",),
 }
 _OOXML_MAIN = (("word/document.xml", DOCX), ("xl/workbook.xml", XLSX),
                ("ppt/presentation.xml", PPTX))  # fmt: skip
-_OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _HEADER = re.compile(rb"^[!-9;-~]+:")  # اسم ترويسة RFC 5322: محارف مرئية بلا النقطتين
 _EML_ANCHORS = (b"date", b"message-id", b"subject", b"to")
 _DELIMITERS = (",", ";", "\t")
@@ -51,6 +56,8 @@ class Detected:
     media_type: str
     archive: Archive | None = None
     """حزمة OOXML مفتوحة ومتحقق من حدودها، كي لا تُفتح مرتين."""
+    cfb: Cfb | None = None
+    """حاوية MSG مفتوحة ومتحقق من حدودها."""
 
 
 def detect(data: bytes, limits: ImportLimits) -> Detected:
@@ -67,7 +74,8 @@ def detect(data: bytes, limits: ImportLimits) -> Detected:
     if data.startswith(b"PK\x03\x04"):
         return _ooxml(data, limits)
     if data.startswith(_OLE):
-        raise FileRejected("unsupported_yet")
+        cfb = Cfb(data, limits)
+        return Detected(MSG, cfb=cfb) if outlook.is_message(cfb) else _unsupported()
     if b"\x00" in data[:_HEADER_SCAN]:
         raise FileRejected("unsupported_type")
     if _looks_like_email(data):

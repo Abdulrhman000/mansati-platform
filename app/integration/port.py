@@ -24,7 +24,6 @@ MESSAGES = {
     "empty": "الملف فارغ",
     "too_large": "الملف أكبر من الحد المسموح",
     "unsupported_type": "نوع الملف من محتواه غير مدعوم",
-    "unsupported_yet": "هذه الصيغة لم تُدعم بعد في المستورد",
     "extension_mismatch": "امتداد اسم الملف لا يطابق نوعه الفعلي من المحتوى",
     "macro_content": "الملف يحوي وحدات ماكرو؛ احفظه بصيغة بلا ماكرو",
     "encrypted": "الملف مشفر أو محمي بكلمة مرور",
@@ -34,7 +33,8 @@ MESSAGES = {
     "xml_limits": "عمق عناصر XML يتجاوز الحد المسموح",
     "malformed": "بنية الملف تالفة أو غير مكتملة",
     "table_limits": "الجدول يتجاوز حدود الأوراق أو الصفوف أو الأعمدة أو طول الخلية",
-    "encoding": "النص ليس بترميز UTF-8؛ احفظ الملف بترميز UTF-8",
+    "page_limits": "عدد صفحات PDF يتجاوز الحد المسموح",
+    "pdf_limits": "بنية PDF تتجاوز حدود المعالجة الآمنة",
 }
 
 
@@ -87,6 +87,7 @@ class ImportLimits:
     max_columns: int
     max_cell_chars: int
     max_xml_depth: int
+    max_pdf_pages: int
 
     def __post_init__(self) -> None:
         for item in fields(self):
