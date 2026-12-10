@@ -24,6 +24,7 @@ from app.audit.events.envelope import (
     envelope_document,
 )
 from app.audit.events.outbox import EVENT_PAYLOAD_COLUMN, Published, publish
+from app.audit.events.retry import BlockedRetry, BlockedStream
 from app.audit.events.settings import EventSettings
 
 EVENTS = EventRegistry()
@@ -36,6 +37,8 @@ __all__ = [
     "EVENTS",
     "EVENT_PAYLOAD_COLUMN",
     "Aggregate",
+    "BlockedRetry",
+    "BlockedStream",
     "DeliverPayload",
     "Event",
     "EventBus",
