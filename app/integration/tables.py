@@ -5,8 +5,7 @@
 المخزنة نصاً كما هي (``<v>``)، والتاريخ رقمه التسلسلي
 كما خزنه Excel؛ تفسيره لسياق الاستيراد (T-101، T-104).
 
-**PDF:** إصدار الصيغة من الترويسة وحده؛ عدد الصفحات وخصائص المستند يحتاجان محللاً معتمداً
-(T-016-cont، طلب تغيير للمكتبة).
+**PDF** في ``pdf.py`` بـ pypdf (T-016-cont، CR-002).
 """
 
 from __future__ import annotations
@@ -37,7 +36,6 @@ _CORE = {
 _APP = "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}"
 _COUNTS = {DOCX: ("Pages", "Words"), PPTX: ("Slides",), XLSX: ()}
 _FORMATS = {DOCX: "docx", XLSX: "xlsx", PPTX: "pptx"}
-_PDF_VERSION = re.compile(rb"^%PDF-(\d\.\d)")
 _CELL_REF = re.compile(r"^([A-Z]{1,3})\d+$")
 _MAX_TEXT = 300
 
@@ -46,13 +44,6 @@ _MAX_TEXT = 300
 class Table:
     name: str
     rows: tuple[tuple[str, ...], ...]
-
-
-def pdf(data: bytes) -> dict[str, Any]:
-    match = _PDF_VERSION.match(data)
-    if match is None:
-        raise FileRejected("malformed")
-    return {"kind": "document", "format": "pdf", "pdf_version": match[1].decode()}
 
 
 def _text(node: Element | None) -> str | None:
@@ -158,11 +149,18 @@ def xlsx_tables(archive: Archive, limits: ImportLimits) -> list[Table]:
     return tables
 
 
-def csv_table(data: bytes, limits: ImportLimits) -> Table:
+def decode_csv(data: bytes) -> str:
+    """UTF-8 (بعلامة BOM أو بدونها) أولاً، وإن فشل فـ Windows-1256 احتياطاً حتمياً (Q-154): ملفات Excel
+    العربية الحكومية. Windows-1256 يعرّف البايتات الـ 256 كلها، فلا رفض بالترميز بعد الآن؛ والترميز
+    المكتشف لا يُسجل لأن شكل ``table`` في ``evidence-item`` لا يحمله (مقترح عقد)."""
     try:
-        text = data.decode("utf-8-sig")
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise FileRejected("encoding") from None
+        return data.decode("cp1256")
+
+
+def csv_table(data: bytes, limits: ImportLimits) -> Table:
+    text = decode_csv(data)
     lines = text.splitlines()
     separator = delimiter(lines[0] if lines else "")
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator)

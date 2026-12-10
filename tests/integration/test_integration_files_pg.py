@@ -186,3 +186,44 @@ def test_audit_events_only_once_the_contract_has_the_actions(database, files, te
         files.import_file(conn, system(a), s.png(), "spoofed.pdf")
     assert count(database, a, IMPORTED_ACTION) == (1 if audit_wired(IMPORTED_ACTION) else 0)
     assert count(database, a, REJECTED_ACTION) == (2 if audit_wired(REJECTED_ACTION) else 0)
+
+
+def test_pdf_metadata_persists_encrypted_and_reloads(database, files, tenants):
+    a, _ = tenants
+    record = run(database, files, a, s.pdf(info=s.PDF_INFO), "r.pdf").file
+    with database.app_conn() as conn:
+        loaded = files.get(conn, system(a), record.id)
+    assert (loaded.metadata["pages"], loaded.metadata["title"]) == (2, "تقرير الأداء")
+    with database.owner_conn() as conn:
+        (meta_enc,) = conn.execute(
+            "SELECT metadata_enc FROM integration.imported_files WHERE id = %s", (record.id,)
+        ).fetchone()
+    assert "تقرير الأداء".encode() not in bytes(meta_enc)
+
+
+def test_msg_attachments_and_embedded_messages_are_linked_children(database, files, tenants):
+    a, _ = tenants
+    inner = s.msg_streams(attachments=[("chart.png", s.png())], subject="inner", header=24)
+    data = s.msg(attachments=[("r.pdf", s.pdf(info=s.PDF_INFO))], embedded=[inner])
+    result = run(database, files, a, data, "m.msg")
+    pdf_child, msg_child = result.attachments
+    (png,) = msg_child.attachments
+    ids = [result.file.id, pdf_child.file.id, msg_child.file.id, png.file.id]
+    with database.app_scope(a) as conn:
+        rows = conn.execute(
+            "SELECT id, parent_id, depth, media_type FROM integration.imported_files"
+            " WHERE id = ANY(%s) ORDER BY depth, media_type",
+            (ids,),
+        ).fetchall()
+    assert rows == [
+        (result.file.id, None, 0, "application/vnd.ms-outlook"),
+        (pdf_child.file.id, result.file.id, 1, "application/pdf"),
+        (msg_child.file.id, result.file.id, 1, "application/vnd.ms-outlook"),
+        (png.file.id, msg_child.file.id, 2, "image/png"),
+    ]
+    with database.app_conn() as conn:
+        child_bytes = files.read(conn, system(a), msg_child.file.id)
+        assert files.get(conn, system(a), msg_child.file.id).metadata["subject"] == "inner"
+    again = run(database, files, a, data, "m.msg").attachments[1].file
+    assert again.sha256 == msg_child.file.sha256  # الرسالة المضمّنة تُكتب بالبايتات نفسها
+    assert child_bytes.startswith(b"\xd0\xcf\x11\xe0")
