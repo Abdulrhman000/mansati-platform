@@ -111,7 +111,7 @@
 | `postgres:16.16-alpine3.25@sha256:8b1bbf3ac5d470303d7527c747efb286ceda32b3eded14a0af0f5be860c1f8c6` | `16.16` | PostgreSQL `[غير متحقق]`: الصورة بلا تسمية ترخيص | قاعدة البيانات (C0؛ C10، C13، C1) | CLAUDE.md §2 (PostgreSQL 16)؛ استثناء العمر في `ci/README.md` | Trivy على `mansati/postgres:dev`: 0 بكل المستويات. `gosu` محذوف في الملف | نعم |
 | `node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4` | `24.24.0` | MIT `[غير متحقق]`: الصورة بلا تسمية ترخيص | مرحلة البناء في `docker/web.Dockerfile` فقط؛ **لا تُشحن** | T-011، Q-106 | لا تصل الصورة النهائية | تحتاج السجل أثناء `npm ci` فقط |
 | `nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e` | `1.31.7` | تسمية الصورة `Apache-2.0` (لمستودع ملفات Docker)؛ nginx نفسه BSD-2-Clause `[غير متحقق]` | خادم `web` (C14) ووكيل `/api/` | T-011، Q-18 | Trivy على `mansati/web:dev` (بعد `apk upgrade`): 0 بكل المستويات | نعم |
-| `openpolicyagent/opa:1.23.0-static@sha256:5eda3af02ff7b2c5f12bbf893a5bdebfde3adb8d6338e7fcf1f37d90b819e88d` | `1.23.0` (`opa version`: Go 1.27.4) | Apache-2.0 `[غير متحقق]`: التسميات لصورة Chainguard `static` | نقطة القرار (C21)؛ السياسات في T-018 | السجل §5.3 A-08، Q-01 | Trivy: 0 عالية أو حرجة؛ 8 بمستوى `UNKNOWN` (بلا تصنيف خطورة في قاعدة Trivy) | نعم: `--skip-version-check` في `compose.yaml` يمنع فحص الإصدار مقابل GitHub؛ لا سجلات قرارات ولا حزم سياسات بعيدة مُعدّة |
+| `openpolicyagent/opa:1.23.0-static@sha256:5eda3af02ff7b2c5f12bbf893a5bdebfde3adb8d6338e7fcf1f37d90b819e88d` | `1.23.0` (`opa version`: Go 1.27.4) | Apache-2.0 `[غير متحقق]`: التسميات لصورة Chainguard `static` | نقطة القرار (C21)؛ السياسات منذ T-018a: حزمة `app/policy/rego` يرفعها `api` و `worker` بعد التحقق من بصمتها | السجل §5.3 A-08، Q-01 | Trivy: 0 عالية أو حرجة؛ 8 بمستوى `UNKNOWN` (بلا تصنيف خطورة في قاعدة Trivy) | نعم: `--skip-version-check` في `compose.yaml` يمنع فحص الإصدار مقابل GitHub؛ لا سجلات قرارات ولا حزم سياسات بعيدة مُعدّة |
 | `vllm/vllm-openai:v0.34.0@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1` | `0.34.0` (CUDA 13.0.2، أساس Ubuntu) | vLLM Apache-2.0 (تعليق `compose.yaml`)؛ **أساس NVIDIA CUDA بترخيص NVIDIA الخاص** `[غير متحقق]` | نموذج محلي اختياري، ملف تعريف `local-model` (C9، A7، G2) | Q-86، Q-103 | **`[غير متحقق]`:** لم تُسحب الصورة؛ و CI لا يفحصها لأن `docker compose config --images` يُسقط الخدمات ذات ملف التعريف (جُرّب محلياً) | انظر §6 |
 
 ## 6. ما قد يتصل بالخارج، وكيف أُغلق (CLAUDE.md §3.6، DS-10.R009)
@@ -133,7 +133,7 @@
 
 | المكتبة | الإصدار المخطط | الترخيص [R] | المكوّن والمهمة | بند السجل | ملاحظات للمراجعة عند الإدخال |
 |---|---|---|---|---|---|
-| OPA (صورة الخادم) | مستعمل في `compose.yaml` (§5) | Apache-2.0 | C21، السياسات في T-018 | A-08 | لا مكتبة Python؛ الاستدعاء HTTP داخلي |
+| OPA (صورة الخادم) | مستعمل في `compose.yaml` (§5) | Apache-2.0 | C21، السياسات منذ T-018a | A-08 | لا مكتبة Python؛ الاستدعاء HTTP داخلي بالمكتبة القياسية (`app/policy/opa.py`) |
 | `ortools` | `9.15.6755` | Apache-2.0 | C17 (CP-SAT: المسار الحرج والجدولة) | A-02 | يجلب `numpy` و `pandas` و `protobuf` و `absl-py`؛ ثنائيات أصلية |
 | `statsmodels` | `0.15.0` | BSD-3-Clause | C17 (التنبؤ) | A-03 | يجلب `scipy` و `pandas` و `patsy` و `formulaic`؛ لا تُستعمل دوال جلب البيانات من الشبكة (مثل `get_rdataset`) |
 | `ruptures` | `1.1.10` | BSD-2-Clause | C17 (نقاط التغير) | A-03 | يجلب `numpy` و `scipy` |
