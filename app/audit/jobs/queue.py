@@ -210,8 +210,9 @@ class JobRunner:
                     return RunResult(claim, "lease_lost")
                 job_type = self.registry.get(row[0])
                 decision = job_decision(self.licensing, claim.tenant_id, job_type)
-                if not decision.allowed:
-                    self._defer(conn, claim, decision.license_state or "denied")
+                if not decision.allowed:  # الرخصة، أو تعذّر القرار نفسه (T-018d): تأجيل لا تخطٍّ
+                    reason = decision.license_state
+                    self._defer(conn, claim, f"license_{reason}" if reason else "policy_denied")
                     return RunResult(claim, "deferred")
                 data = decrypt_json(conn, claim.tenant_id, JOB_PAYLOAD_COLUMN, claim.job_id, row[1])
                 payload = job_type.validate(data)
@@ -230,16 +231,17 @@ class JobRunner:
         except Exception as exc:
             return self._fail(conn, claim, exc, permanent=False)
 
-    def _defer(self, conn: Connection, claim: Claim, state: str) -> None:
-        """تعود المهمة إلى الطابور بلا احتساب محاولة ولا فشل (الرخصة لا المعالج)."""
+    def _defer(self, conn: Connection, claim: Claim, error: str) -> None:
+        """تعود المهمة إلى الطابور بلا احتساب محاولة ولا فشل (القرار لا المعالج). ``error``:
+        ``license_<الحالة>``، أو ``policy_denied`` إن تعذّر القرار نفسه (OPA متوقف مثلاً)."""
         retry_at = self.clock() + timedelta(seconds=self.settings.license_deferral_seconds)
         conn.execute(
             "UPDATE audit.jobs SET status = 'queued', attempts = attempts - 1, run_at = %s,"
             " lease_until = NULL, claim_token = NULL, locked_by = NULL, last_error = %s"
             " WHERE tenant_id = %s AND id = %s AND claim_token = %s",
-            (retry_at, f"license_{state}", claim.tenant_id, claim.job_id, claim.token),
+            (retry_at, error, claim.tenant_id, claim.job_id, claim.token),
         )
-        log.info("مهمة مؤجلة بحالة الرخصة: %s (%s)", claim.job_id, state)
+        log.info("مهمة مؤجلة بقرار السياسة: %s (%s)", claim.job_id, error)
 
     def _extend_lease(self, conn: Connection, claim: Claim) -> datetime:
         """نبض المعالج: الإيجار ``lease_seconds`` من الآن بسقف ``max_lease_seconds`` من الحجز."""
