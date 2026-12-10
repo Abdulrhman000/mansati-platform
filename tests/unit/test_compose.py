@@ -296,3 +296,14 @@ def test_web_image_builds_the_bundle_from_the_lockfile_and_serves_it_with_csp():
     assert "frame-ancestors 'none'" in csp.group(1)
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert {"web/node_modules", "web/dist"} <= set(ignore)
+
+
+def test_runtime_image_drops_the_installers_after_install():
+    """Q-114 (T-026a): لا pip ولا setuptools ولا wheel في صورة api و worker، ولا عجلات ensurepip."""
+    dockerfile = (ROOT / "docker/python.Dockerfile").read_text(encoding="utf-8")
+    run = dockerfile[dockerfile.index("RUN pip install") : dockerfile.index("COPY app")]
+    assert "pip uninstall -y pip setuptools wheel" in run
+    assert "ensurepip/_bundled" in run
+    assert run.index("pip install") < run.index("pip uninstall")
+    after = dockerfile[dockerfile.index("COPY app") :]
+    assert "pip" not in after  # لا تثبيت بعد الإزالة
