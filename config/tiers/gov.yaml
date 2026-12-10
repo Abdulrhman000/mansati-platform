@@ -1,0 +1,29 @@
+# باقة Gov Department (C15، M51، DS-12.R014). بيانات تُعدَّل بلا كود ثم يُعاد توقيع الكتالوج
+# (app/policy/capability/README.md). null = غير محدود. الأرقام [تقدير] قابلة للتعديل (P-01).
+tier: gov
+rank: 2
+name_ar: باقة الهيئات
+max_active_agents: 50
+max_users: null
+packs:
+  allowed: [excellence, iso, bpr]
+  max_enabled: 3
+connectors: [files, api_basic, erp, bpmn]
+deployment: [shared_cloud, dedicated_cloud]
+features:
+  - name: excellence.draft
+    activations: [always, on_demand]
+  - name: iso.draft
+    activations: [always, on_demand]
+  - name: bpr.draft
+    activations: [always, on_demand]
+  - name: analysis.deep_gap
+    activations: [on_demand, scheduled, threshold]
+  - name: analysis.benchmarking
+    activations: [on_demand, scheduled, threshold]
+  - name: analysis.scenarios
+    activations: [on_demand, scheduled, threshold]
+token_budget:
+  monthly_tokens: 20000000
+  department_monthly_tokens: 5000000
+  capability_monthly_tokens: 10000000
