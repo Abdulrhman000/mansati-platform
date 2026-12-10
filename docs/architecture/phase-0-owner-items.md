@@ -13,4 +13,4 @@
 | O-07 | فحص Trivy لصور ملفات التعريف (`--profile local-model`) في مهمة `images` | Q-115 | ملف محمي `.github/` |
 | O-08 | قبول التزامات LGPL/GPL ورخصة NVIDIA CUDA قبل توزيع الصور | Q-117 | قرار قانوني للمالك |
 | O-09 | مراجعة قيم الباقات الأربع وأسماء القدرات و `token_budget` في `config/tiers/*.yaml`، وحد الفريق `agents.loader.max_skills_per_agent = 7` (Q-167) | Q-130 | قرار المالك قبل G1 |
-| O-10 | CR لإضافة `pypdf` (BSD-3-Clause) و `olefile` (BSD-2-Clause) لمحللي PDF و MSG (DS-07.R011)؛ البديل قارئ CFB بالمكتبة القياسية | Q-151 | يحجب T-016-cont وقبول T-016 الكامل |
+| O-10 | CR لإضافة `pypdf` (BSD-3-Clause) و `olefile` (BSD-2-Clause) لمحللي PDF و MSG (DS-07.R011)؛ البديل قارئ CFB بالمكتبة القياسية | Q-151 | **أُغلق:** اعتمده المالك 2026-12-10 ([CR-002](../change-requests/CR-002-pdf-msg-parsers.md)) |
