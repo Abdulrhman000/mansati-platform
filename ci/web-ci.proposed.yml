@@ -1,0 +1,34 @@
+# مهمة web المقترحة (T-011). `.github/` محمي، و ci.proposed.yml لا يُعدَّل هنا (يحرسه
+# tests/unit/test_ci_workflow.py)، فالمهمة في ملف مستقل: ينسخ المالك كتلة `web:` تحت `jobs:` في
+# .github/workflows/ci.yml (وفي ci/ci.proposed.yml) على فرع owner/*.
+#
+# - الإجراءات مثبتة ببصمة commit كاملة، كبقية ci.proposed.yml (DS-11، سلسلة التوريد).
+# - npm ci من package-lock.json وحده (بصمات integrity)، بلا سكربتات تثبيت (web/.npmrc).
+# - اتصال خارجي في CI فقط: سجل npm (التثبيت) وقاعدة ثغراته (npm audit).
+# - صورة web نفسها تُبنى وتُفحص وتُوقَّع في مهمتي images و sign القائمتين (BUILT_IMAGES يضم web).
+jobs:
+  web:
+    name: web (npm ci، lint، الأنواع، الاختبارات، npm audit، البناء)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24.24.0"
+      - name: التثبيت من القفل (npm ci)
+        run: npm ci --no-audit --no-fund
+      - name: lint (eslint، ومعه jsx-a11y)
+        run: npm run lint
+      - name: الأنواع (tsc --noEmit)
+        run: npm run typecheck
+      - name: الاختبارات والتغطية (vitest)
+        run: npm run coverage
+      - name: تدقيق تبعيات التشغيل (npm audit --omit=dev)
+        run: npm audit --omit=dev
+      - name: تدقيق كل التبعيات (عالية أو حرجة، A9)
+        run: npm audit --audit-level=high
+      - name: البناء (vite build)
+        run: npm run build
