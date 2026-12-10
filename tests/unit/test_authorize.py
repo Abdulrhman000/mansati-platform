@@ -133,6 +133,8 @@ def test_every_action_has_one_operation_class():
     assert all(a.endswith(".read") or a == "job.run.read" for a in reads)
     assert ACTION_OPERATIONS["license.manage"] is Operation.LICENSE_RENEW
     assert ACTION_OPERATIONS["model.generate"] is Operation.TASK_START
+    assert ACTION_OPERATIONS["engine.run"] is Operation.TASK_START
+    assert {"engine.run", "decision_record.read"} <= SYSTEM_ACTIONS
 
 
 @pytest.mark.parametrize("state", list(LicenseState))

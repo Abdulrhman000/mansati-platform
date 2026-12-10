@@ -127,10 +127,12 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         }
     ),
 }
-# إجراءات فاعل النظام وحده (Q-80، Q-71): الصياغة عبر البوابة، وتنفيذ المهام بفئتها.
+# إجراءات فاعل النظام وحده (Q-80، Q-71): الصياغة عبر البوابة، وتنفيذ المهام بفئتها، وتشغيل المحركات
+# الحتمية وقراءة سجل القرار (C17، T-015): السياق المالك يصرّح للمستخدم بإجرائه ثم يشغّل المحرك.
 SYSTEM_ACTIONS = frozenset(
-    {"model.generate", "job.run.read", "job.run.export", "job.run.retention", "job.run.other"}
-)
+    {"model.generate", "job.run.read", "job.run.export", "job.run.retention", "job.run.other",
+     "engine.run", "decision_record.read"}
+)  # fmt: skip
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS
 SEPARATION_OF_DUTIES = frozenset({"evidence.approve", "evidence.reject"})
 
@@ -147,6 +149,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
     "draft.approve": _W, "draft.review": _W, "draft.request": Operation.TASK_START,
     "model.generate": Operation.TASK_START,
+    "engine.run": Operation.TASK_START, "decision_record.read": _R,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
 }  # fmt: skip
