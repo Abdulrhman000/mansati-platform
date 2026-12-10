@@ -303,6 +303,11 @@ def _fire(
         except (JobError, CryptoError) as exc:  # نوع غير مسجل، أو حمولة لم تعد صالحة أو لا تُفك
             log.warning("جدول %s لم يُدرج موعده: %s", schedule_id, type(exc).__name__)
         else:
+            if not decision.allowed and decision.license_state is None:
+                # تعذّر القرار نفسه (OPA متوقف، أو مهلة، أو منح ناقصة؛ T-018d) لا حالة رخصة: لا يُدرج
+                # ولا يُستهلك الموعد، فيُعاد في الدورة التالية (فشل مغلق لا تخطٍّ صامت).
+                log.error("جدول %s لم يُدرج موعده: تعذّر القرار (%s)", schedule_id, decision.reason)
+                return 0
             if not decision.allowed:
                 log.info("جدول %s تخطى موعده بحالة الرخصة: %s", schedule_id, decision.license_state)
             for slot in slots if decision.allowed else ():
