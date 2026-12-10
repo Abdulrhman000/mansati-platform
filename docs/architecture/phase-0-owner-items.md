@@ -12,5 +12,5 @@
 | O-06 | إضافة مهمة `web` في CI من `ci/web-ci.proposed.yml` إلى `.github/workflows/ci.yml` (و `ci/ci.proposed.yml`) | Q-113 | ملف محمي `.github/` |
 | O-07 | فحص Trivy لصور ملفات التعريف (`--profile local-model`) في مهمة `images` | Q-115 | ملف محمي `.github/` |
 | O-08 | قبول التزامات LGPL/GPL ورخصة NVIDIA CUDA قبل توزيع الصور | Q-117 | قرار قانوني للمالك |
-| O-09 | مراجعة قيم الباقات الأربع وأسماء القدرات و `token_budget` في `config/tiers/*.yaml` | Q-130 | قرار المالك قبل G1 |
+| O-09 | مراجعة قيم الباقات الأربع وأسماء القدرات و `token_budget` في `config/tiers/*.yaml`، وحد الفريق `agents.loader.max_skills_per_agent = 7` (Q-167) | Q-130 | قرار المالك قبل G1 |
 | O-10 | CR لإضافة `pypdf` (BSD-3-Clause) و `olefile` (BSD-2-Clause) لمحللي PDF و MSG (DS-07.R011)؛ البديل قارئ CFB بالمكتبة القياسية | Q-151 | يحجب T-016-cont وقبول T-016 الكامل |
