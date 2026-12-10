@@ -36,6 +36,9 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/agents/{agent_id}",
         "/agents/{agent_id}/{step}",
         "/agents/{agent_id}/supervisor",
+        "/audit",
+        "/audit/verify",
+        "/audit/export",
     }
 
 

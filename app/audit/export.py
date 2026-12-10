@@ -36,12 +36,18 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 
 from app.audit.chain import GENESIS_HASH, canonical_json, event_hash, format_timestamp
 from app.commercial.api import LicenseInvalid, TrustedKeys, sign, verify
-from app.commercial.licensing.signing import key_id
 
 EXPORT_TYPE = "mansati-audit-export+jwt"
 FORMAT = "mansati-audit-export"
 FORMAT_VERSION = 1
 KEY_FILE_ENV = "MANSATI_AUDIT_EXPORT_KEY_FILE"
+
+
+def key_id(public_key: Ed25519PublicKey) -> str:
+    """``kid`` بتعريف الرخصة نفسه (أول 16 خانة hex من sha256 للمفتاح العام الخام)، فيطابق
+    ما يتحقق به ``verify``؛ مكرر هنا لأن ``app.commercial.api`` لا يصدّره."""
+    raw = public_key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return hashlib.sha256(raw).hexdigest()[:16]
 
 
 class ExportKeyMissing(Exception):  # noqa: N818 - حالة إعداد
