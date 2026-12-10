@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:skill-manifest:v1",
-  "x-version": "1.0.1",
+  "x-version": "1.1.0",
   "title": "SkillManifest",
   "description": "ملف وصف المهارة (ADR-004) بصيغته الموسعة، وهو المنفذ S2. المحمّل يبني من inputs_schema و outputs_schema رسماً موجهاً، ويرفض: مهارة يتيمة (مدخلها لا ينتجه أحد ولا يأتي من المستخدم)، أو مهارتين بالمخرج نفسه والمرحلة نفسها، أو أداة غير مُدرجة، أو قدرة غير مستحقة في الرخصة.",
   "type": "object",
@@ -86,12 +86,16 @@
         "null"
       ],
       "enum": [
+        "top_leadership",
+        "department_head",
+        "executive_staff",
+        "customer",
         "leadership",
         "employee",
         "citizen",
         null
       ],
-      "description": "سجل الخطاب للمهارات اللغوية (L-04)",
+      "description": "سجل الخطاب للمهارات اللغوية (L-04). 1.1.0: قيم C26 `audience_level` الأربع؛ `leadership` و `employee` و `citizen` مهجورة وتبقى للتوافق",
       "x-sensitivity": "internal"
     },
     "engine_ref": {
