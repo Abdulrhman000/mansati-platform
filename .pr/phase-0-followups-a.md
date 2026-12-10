@@ -101,7 +101,12 @@ T-026a (الجزء الأول من T-026). الجزء الثاني T-026b (ال�
 - [x] `python docs/architecture/deep-specs/_build/build.py --check` ينجح
 
 النتائج:
-RESULTS_PLACEHOLDER
+- `pytest` كاملاً على PostgreSQL مؤقت جديد في كل مرة، بالمحرك الافتراضي (Q-193)، **مرتين على البارد**: 4284 نجح و 80 متخطى (اختبارات OPA الحقيقي)، والتغطية 99.21%، في المرتين. في تشغيل سابق فشل اختبار واحد، `test_app_routes_are_only_the_reviewed_ones`، لأن النقطة الجديدة لم تكن في قائمة المسارات المراجعة؛ أُضيفت في T-026a6.
+- `opa test app/policy/rego tests/rego` بالصورة المثبتة `1.23.0-static`: 29/29، ومنها اختبار Q-165 الجديد.
+- `python -m app.policy.bundle --check` ينجح بالإصدار 1.4.0.
+- `scripts/ci/lockfile.py verify`، و `ruff check` و `ruff format --check`، و `mypy` (142 ملفاً)، و `scripts/ci/check_claims.py`، و `pip-audit -r requirements.lock --require-hashes --disable-pip` (لا ثغرات معروفة)، و `build.py --check` (errors=0): كلها ناجحة.
+- الواجهة: `lint`، و `typecheck`، و `vitest` (47 اختباراً، والتغطية 96.89% للأسطر و 92.63% للفروع)، و `build`، و `npm audit --omit=dev` (صفر).
+- صورة `api` و `worker` بُنيت محلياً وفُحصت، ثم حُذفت دون رفعها.
 
 ## التزام القواعد الصلبة (CLAUDE.md §3)
 - [x] لا ميزة أو مكتبة خارج النطاق: حد المعدل من المكتبة القياسية، ولا تبعية جديدة في Python ولا في الواجهة
