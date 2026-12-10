@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import io
+import logging
 import zipfile
 from xml.etree.ElementTree import Element, TreeBuilder  # noqa: S405 - البناء فقط، التحليل بـ expat
 from xml.parsers import expat
@@ -19,6 +20,19 @@ from xml.parsers import expat
 from app.integration.port import FileRejected, ImportLimits
 
 _ENCRYPTED_FLAG = 0x1
+PARSER_LOGGERS = ("pypdf", "olefile")
+
+
+def quiet_parser_loggers() -> None:
+    """Q-174: مسجّلا المحللين الخارجيين (وما تحتهما مثل ``pypdf._reader``) بعتبة ERROR على الأقل.
+
+    محصور في الاسمين: لا يمس الجذر ولا مسجّلاً آخر. يرفع العتبة ولا يخفضها أبداً: olefile يضبط
+    مسجّله فوق CRITICAL افتراضياً فيبقى كذلك. تحذيراتهما عن بنية ملف غير موثوق قد تحمل مقتطفاً منه،
+    والرفض نفسه يصل برمز ثابت (``FileRejected``) لا بنص المكتبة."""
+    for name in PARSER_LOGGERS:
+        logger = logging.getLogger(name)
+        if logger.level < logging.ERROR:  # NOTSET (0) يرث من الجذر: يُضبط صراحة
+            logger.setLevel(logging.ERROR)
 
 
 class Archive:

@@ -149,18 +149,26 @@ def xlsx_tables(archive: Archive, limits: ImportLimits) -> list[Table]:
     return tables
 
 
+def _decode(data: bytes) -> tuple[str, str]:
+    """النص واسم الترميز كما في ``evidence-item`` 1.3.0 (``utf-8`` أو ``windows-1256``)."""
+    try:
+        return data.decode("utf-8-sig"), "utf-8"
+    except UnicodeDecodeError:
+        return data.decode("cp1256"), "windows-1256"
+
+
 def decode_csv(data: bytes) -> str:
     """UTF-8 (بعلامة BOM أو بدونها) أولاً، وإن فشل فـ Windows-1256 احتياطاً حتمياً (Q-154): ملفات Excel
-    العربية الحكومية. Windows-1256 يعرّف البايتات الـ 256 كلها، فلا رفض بالترميز بعد الآن؛ والترميز
-    المكتشف لا يُسجل لأن شكل ``table`` في ``evidence-item`` لا يحمله (مقترح عقد)."""
-    try:
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return data.decode("cp1256")
+    العربية الحكومية. Windows-1256 يعرّف البايتات الـ 256 كلها، فلا رفض بالترميز. الترميز المكتشف
+    يُسجل في ``encoding`` بشكل ``table`` (Q-176)."""
+    return _decode(data)[0]
 
 
 def csv_table(data: bytes, limits: ImportLimits) -> Table:
-    text = decode_csv(data)
+    return _csv_rows(decode_csv(data), limits)
+
+
+def _csv_rows(text: str, limits: ImportLimits) -> Table:
     lines = text.splitlines()
     separator = delimiter(lines[0] if lines else "")
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator)
@@ -176,6 +184,8 @@ def csv_table(data: bytes, limits: ImportLimits) -> Table:
 
 
 def csv_metadata(data: bytes, limits: ImportLimits) -> dict[str, Any]:
-    table = csv_table(data, limits)
+    text, encoding = _decode(data)
+    table = _csv_rows(text, limits)
     columns = max((len(row) for row in table.rows), default=0)
-    return {"kind": "table", "format": "csv", "rows": len(table.rows), "columns": columns}
+    return {"kind": "table", "format": "csv", "rows": len(table.rows), "columns": columns,
+            "encoding": encoding}  # fmt: skip

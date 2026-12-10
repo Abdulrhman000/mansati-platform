@@ -132,6 +132,7 @@ def test_email_metadata_and_attachments():
         "kind": "email", "from": "planning@example.gov", "to": ["a@example.gov", "b@example.gov"],
         "cc": ["c@example.gov"], "sent_at": "2025-03-04T07:00:00+00:00",
         "subject": "تقرير الربع الأول", "message_id": "<m1@example.gov>", "attachments_count": 2,
+        "has_body": True, "attachments_not_extracted": 0,
     }  # fmt: skip
     names = [(a.name, a.data) for a in result.attachments]
     assert names == [("r.pdf", s.pdf()), ("c.png", s.png())]
@@ -148,8 +149,10 @@ def test_email_without_date_and_odd_headers():
     raw = b"From: x@example.gov\r\nSubject: s\r\nDate: not a date\r\n\r\nbody\r\n"
     meta = inspect(raw, "m.eml", LIMITS).metadata
     assert (meta["sent_at"], meta["to"], meta["attachments_count"]) == (None, [], 0)
-    naive = b"From: x@example.gov\r\nDate: Tue, 04 Mar 2025 10:00:00 -0000\r\n\r\n"
-    assert inspect(naive, "m.eml", LIMITS).metadata["sent_at"] == "2025-03-04T10:00:00+00:00"
+    unknown = b"From: x@example.gov\r\nDate: Tue, 04 Mar 2025 10:00:00 -0000\r\n\r\n"
+    assert inspect(unknown, "m.eml", LIMITS).metadata["sent_at"] is None  # -0000 (Q-172)
+    utc = b"From: x@example.gov\r\nDate: Tue, 04 Mar 2025 10:00:00 +0000\r\n\r\n"
+    assert inspect(utc, "m.eml", LIMITS).metadata["sent_at"] == "2025-03-04T10:00:00+00:00"
 
 
 def test_email_attachment_names_are_basenames():
@@ -341,7 +344,9 @@ def test_csv_delimiter_and_encoding():
     (table,) = read_tables(cp1256, "u.csv", LIMITS)
     assert table.rows == tuple(tuple(r) for r in rows)
     assert inspect(cp1256, "u.csv", LIMITS).metadata == {
-        "kind": "table", "format": "csv", "rows": 2, "columns": 2}  # fmt: skip
+        "kind": "table", "format": "csv", "rows": 2, "columns": 2,
+        "encoding": "windows-1256"}  # fmt: skip
+    assert inspect(s.csv_file(), "u.csv", LIMITS).metadata["encoding"] == "utf-8"
     huge = b'a,"' + b"x" * 200_000 + b'"\n'
     with pytest.raises(FileRejected) as caught:
         read_tables(huge, "u.csv", LIMITS)

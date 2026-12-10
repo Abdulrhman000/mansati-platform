@@ -12,6 +12,7 @@ from app.identity import routes
 from app.main import create_app
 from app.policy import authorize as az
 from app.policy.opa import OpaEngine, OpaSettings
+from tests.conftest import opa_test_settings
 from tests.integration.test_auth_pg import _org
 from tests.licensing_helpers import StaticLicence
 
@@ -48,7 +49,7 @@ def test_routes_fail_closed_when_opa_cannot_decide(http, silent_opa_url, caplog,
 @pytest.mark.skipif(not os.environ.get("MANSATI_TEST_OPA_URL"), reason="بلا OPA للاختبار")
 def test_routes_decide_through_real_opa(http, org):
     url = os.environ["MANSATI_TEST_OPA_URL"]
-    az.configure_engine(OpaEngine(OpaSettings.from_env({"MANSATI_OPA_URL": url})))
+    az.configure_engine(OpaEngine(opa_test_settings(url)))  # مهلة الاختبار في وضع opa (Q-193)
     listed = http.get("/users")
     assert listed.status_code == 200, listed.text
     assert org.admin_email in {u["email"] for u in listed.json()}

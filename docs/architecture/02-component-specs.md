@@ -138,7 +138,7 @@
 - **التنفيذ:** جدول `jobs` مع `FOR UPDATE SKIP LOCKED`، وجدولة دائمة (cron مخزن) تصمد بعد إعادة التشغيل (K-12).
 - **الطابور الآمن:** تخزين وإعادة إرسال للموصلات المتعطلة (F-11 للمكتب الخلفي).
 - **القبول:**
-  - لا تنفيذ مزدوج.
+  - لا تنفيذ مزدوج، و**حجز مهمة واحدة بالضبط لكل استدعاء** أياً كانت خطة المخطِّط (المرشح في CTE بـ `MATERIALIZED`؛ الترحيل 0027، Q-214).
   - احترام حد المحاولات.
   - استئناف الجدولة بعد إعادة التشغيل.
 - **المتطلبات العميقة:** [DS-10.R003](deep-specs/DS-10-technical-kernel.md#ds-10r003)، [DS-10.R004](deep-specs/DS-10-technical-kernel.md#ds-10r004)، [DS-10.R007](deep-specs/DS-10-technical-kernel.md#ds-10r007)، [DS-10.R010](deep-specs/DS-10-technical-kernel.md#ds-10r010)، [DS-10.R020](deep-specs/DS-10-technical-kernel.md#ds-10r020)، [DS-10.R027](deep-specs/DS-10-technical-kernel.md#ds-10r027)، [DS-10.R031](deep-specs/DS-10-technical-kernel.md#ds-10r031)
