@@ -31,6 +31,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/admin/license",
         "/admin/capabilities",
         "/admin/capabilities/{name}",
+        "/admin/tenant/settings",
     }
 
 

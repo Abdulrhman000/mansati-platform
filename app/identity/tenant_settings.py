@@ -3,7 +3,8 @@
 - القراءة ``settings.read`` والتعديل ``settings.manage`` (``system_admin``) عبر ``authorize()``،
   ومعهما حالة الرخصة (Q-59). كل دالة داخل ``tenant_scope`` يفتحه المستدعي (RLS على
   ``identity.tenants``): لا يرى مستأجر إعدادات غيره ولا يعدّلها.
-- ``timezone``: اسم IANA من قاعدة tzdata (``load_zone``) أو ``None`` = UTC؛ منطقة الجداول الجديدة
+- ``timezone``: اسم IANA من قاعدة tzdata (القائمة نفسها التي يقبلها ``cron.load_zone``) أو
+  ``None`` = UTC؛ منطقة الجداول الجديدة
   الافتراضية (``schedules._zone_name``). الجداول القائمة تحتفظ بمنطقتها.
 - ``sovereign_adapters``: أسماء محولات ``sovereign_private`` التي اعتمدها المستأجر صراحة (CLAUDE.md
   §3.7)؛ البوابة تقرؤها (``SovereignApprovals``) بدل ``approved_tenants`` في ملف التوجيه.
@@ -16,11 +17,12 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import cache
 from typing import Any
 from uuid import UUID
+from zoneinfo import available_timezones
 
 from app.audit.api import Actor, append
-from app.audit.jobs import ZoneError, load_zone
 from app.policy.api import Resource, Subject, require
 from app.shared.db import DbSettings
 from app.shared.tenancy import Connection, tenant_scope
@@ -28,6 +30,11 @@ from app.shared.tenancy import Connection, tenant_scope
 FIELDS = ("timezone", "sovereign_adapters")
 MAX_SOVEREIGN_ADAPTERS = 20  # قيد migrations/0021
 _ADAPTER_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,49}$")  # اسم المحول في model-routing.yaml
+
+
+@cache
+def _zones() -> frozenset[str]:
+    return frozenset(available_timezones())
 
 
 class SettingsInvalid(ValueError):
@@ -64,11 +71,9 @@ def _normalize(changes: Mapping[str, Any]) -> dict[str, Any]:
     if unknown:
         raise SettingsInvalid(f"إعدادات غير قابلة للتعديل: {', '.join(sorted(unknown))}")
     values = dict(changes)
-    if values.get("timezone") is not None:
-        try:
-            load_zone(values["timezone"])
-        except ZoneError as exc:
-            raise SettingsInvalid(str(exc)) from exc
+    zone = values.get("timezone")
+    if zone is not None and zone not in _zones():
+        raise SettingsInvalid(f"منطقة زمنية غير معروفة في قاعدة IANA: {zone!r}")
     if "sovereign_adapters" in values:
         names = values["sovereign_adapters"]
         if not isinstance(names, list | tuple) or len(names) > MAX_SOVEREIGN_ADAPTERS:
