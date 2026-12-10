@@ -71,14 +71,9 @@ def evidence(media: str, metadata: dict) -> dict:
     }  # fmt: skip
 
 
-@pytest.mark.parametrize(("name", "data", "media"), [x for x in SAMPLES if x[2] != sniff.PPTX])
-def test_email_and_image_metadata_fit_the_evidence_contract(name, data, media):
-    meta = inspect(data, name, LIMITS).metadata
-    if meta["kind"] in ("email", "image"):
-        validate("evidence-item", evidence(media, meta))
-    else:  # المستندات والجداول لا شكل لها في العقد بعد: T-106 يربطها (مقترح في وصف الـ PR)
-        with pytest.raises(ContractError):
-            validate("evidence-item", evidence(media, meta))
+@pytest.mark.parametrize(("name", "data", "media"), SAMPLES)
+def test_every_format_metadata_fits_the_evidence_contract(name, data, media):
+    validate("evidence-item", evidence(media, inspect(data, name, LIMITS).metadata))
 
 
 def test_image_metadata_dimensions_and_capture_date():
