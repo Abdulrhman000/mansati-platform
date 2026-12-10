@@ -28,8 +28,10 @@ from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
 from app.identity.tenant_routes import router as tenant_router
+from app.policy import decision_log
 from app.policy.api import CapabilityService
 from app.policy.capability.routes import router as capabilities_router
+from app.shared.db import DbSettings
 
 TELEMETRY_OFF: TelemetryConfig = {
     "tracing": False,
@@ -53,7 +55,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "agents", None) is None:  # Manifest مخالف ← LoadRejected فلا إقلاع
         settings = LoaderSettings.from_defaults()
         app.state.agents = AgentRegistry(SkillCatalog.load(), app.state.capabilities, settings)
-    yield
+    writer = _decision_writer(app)
+    try:
+        yield
+    finally:
+        if writer is not None:
+            writer.stop()  # يفرّغ ما بقي قبل الإيقاف
+
+
+def _decision_writer(app: FastAPI) -> decision_log.Writer | None:
+    """كاتب سجل القرارات (C21؛ T-018h) بعد دمج عقده: خيط باتصاله الخاص، و ``authorize()`` بلا
+    اتصال. ``app.state.decision_writer_db`` للاختبار."""
+    log = decision_log.current()
+    if not decision_log.wired() or not isinstance(log, decision_log.DecisionLog):
+        return None
+    db = getattr(app.state, "decision_writer_db", None) or DbSettings.from_env("app")
+    writer = decision_log.Writer(log, db.connect, decision_log.WriterSettings.from_defaults())
+    writer.start()
+    return writer
 
 
 def create_app() -> FastAPI:

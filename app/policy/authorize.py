@@ -18,6 +18,8 @@
   ``clock_rollback`` القراءة والتدقيق والتصدير وتجديد الرخصة (ومهام الاحتفاظ) وحدها، وفي ``invalid``
   تجديد الرخصة وحده. حالة غير معروفة (``Subject.license_state = None``) ← رفض (فشل مغلق).
   الحالة يملؤها ``identity.web.licensed_subject`` لكل طلب، والبوابة والعامل لفاعلهما النظامي.
+- **سجل القرارات (C21؛ T-018f):** كل قرار، وكل تعذّر، يُلحق بسجل القرارات في الذاكرة (لا اتصال
+  قاعدة هنا؛ ``app/policy/decision_log.py``). قرار لا يتسع له السجل رفض ``policy_log_full``.
 - **فاعل النظام** (``Subject.for_system``): مكوّن لا مستخدم (البوابة، والعامل)، بلا منح؛ يملك
   ``SYSTEM_ACTIONS`` وحدها، ولا يملكها مستخدم.
 """
@@ -25,13 +27,15 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
 from app.commercial.api import LicenseState, Operation
+from app.policy import decision_log
 from app.policy.opa import FAILURE_CODES, OpaEngine, OpaSettings, PolicyEngine, PolicyFailure
 
 SYSTEM_USER_ID = UUID(int=0)
@@ -219,16 +223,57 @@ def authorize(
     context: Mapping[str, object] | None = None,
 ) -> Decision:
     """القرار من OPA (T-018a). أي تعذّر ← رفض بسبب داخلي مميز (``FAILURE_REASONS``)."""
-    document = _input(subject, action, resource, context or {})
+    record = Record(
+        subject.tenant_id, ("system" if subject.system else "user", str(subject.user_id)),
+        action, (resource.type, resource.id),
+    )  # fmt: skip
+    return decide("authz", _input(subject, action, resource, context or {}), record,
+                  lambda result: _decision(result, action),
+                  lambda code: Decision(False, FAILURE_REASONS[code]))  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Record:
+    """هوية القرار في سجل القرارات: المستأجر، والفاعل (النوع، المعرّف)، والإجراء، والمورد."""
+
+    tenant_id: UUID
+    subject: tuple[str, str]
+    action: str
+    resource: tuple[str, str | None]
+
+
+def decide[T](
+    query: str,
+    document: Mapping[str, Any],
+    record: Record,
+    translate: Callable[[Mapping[str, Any]], tuple[T, bool, str]],
+    failed: Callable[[str], T],
+) -> T:
+    """يسأل المحرك (``query`` من ``QUERIES``)، ويترجم النتيجة (``translate`` يعيد القيمة والقبول
+    ورمز السبب، أو يرفع ``PolicyFailure``)، ويسجّل القرار. أي تعذّر، أو سجل ممتلئ ←
+    ``failed(code)``."""
+    result: Mapping[str, Any] = {}
     try:
-        return _decision(_current_engine().decide(document), action)
+        engine = _current_engine()
+        result = engine.decide(document) if query == "authz" else engine.decide(document, query)
+        value, allowed, reason = translate(result)
     except PolicyFailure as exc:
-        code = exc.code
+        value, allowed, reason = failed(exc.code), False, exc.code
     except Exception:  # فشل مغلق: خلل غير متوقع في المحرك لا يصير قبولاً
         _log.exception("policy engine raised")
-        code = "policy_error"
-    _log.error("policy decision failed closed: %s (action=%s)", code, action)
-    return Decision(False, FAILURE_REASONS[code])
+        value, allowed, reason = failed("policy_error"), False, "policy_error"
+    if reason in FAILURE_CODES:
+        _log.error("policy decision failed closed: %s (action=%s)", reason, record.action)
+    entry = decision_log.Entry.build(
+        tenant_id=record.tenant_id, subject=record.subject, action=record.action,
+        resource=record.resource, allowed=allowed, reason_code=reason,
+        revision=result.get("revision") if reason not in FAILURE_CODES else None,
+        document=document, now=datetime.now(UTC),
+    )  # fmt: skip
+    if decision_log.current().record(entry):
+        return value
+    _log.error("policy decision failed closed: policy_log_full (action=%s)", record.action)
+    return failed("policy_log_full")
 
 
 def _input(
@@ -254,19 +299,19 @@ def _input(
     }  # fmt: skip
 
 
-def _decision(result: Mapping[str, Any], action: str) -> Decision:
-    """يترجم رمز OPA إلى ``Decision``. نتيجة لا تطابق الشكل المتوقع ← ``policy_error``."""
+def _decision(result: Mapping[str, Any], action: str) -> tuple[Decision, bool, str]:
+    """يترجم رمز OPA إلى ``Decision`` ورمز السبب للسجل. نتيجة بشكل غير متوقع ← ``policy_error``."""
     code, allowed = result.get("code"), result.get("allowed")
     if code == "granted" and allowed is True and isinstance(result.get("granted"), str):
-        return Decision(True, result["granted"])
+        return Decision(True, result["granted"]), True, "granted"
     if allowed is not False:
         raise PolicyFailure("policy_error")
     if code == "unknown_action":
-        return Decision(False, f"إجراء غير معروف: {action}")
+        return Decision(False, f"إجراء غير معروف: {action}"), False, code
     if code == "license" and isinstance(state := result.get("license_state"), str):
-        return Decision(False, LICENSE_MESSAGES.get(state, state), state)
+        return Decision(False, LICENSE_MESSAGES.get(state, state), state), False, f"license_{state}"
     if isinstance(code, str) and code in DENIAL_REASONS:
-        return Decision(False, DENIAL_REASONS[code])
+        return Decision(False, DENIAL_REASONS[code]), False, code
     raise PolicyFailure("policy_error")
 
 

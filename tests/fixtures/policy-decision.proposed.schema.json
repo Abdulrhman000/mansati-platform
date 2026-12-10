@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:policy-decision:v1",
+  "x-version": "1.0.0",
+  "title": "PolicyDecision",
+  "description": "قرار سياسة واحد في policy_decision_log (C21): معرّفات ورموز وبصمة المدخل فقط، بلا محتوى المدخل ولا بيانات شخصية غير المعرّفات. إلحاقي تحت RLS، والحذف بالاحتفاظ وحده.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tenant_id",
+    "decided_at",
+    "subject",
+    "action",
+    "resource",
+    "allowed",
+    "reason_code",
+    "bundle_revision",
+    "input_hash"
+  ],
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "x-sensitivity": "personal",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "user",
+            "system"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      }
+    },
+    "action": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.]{0,99}$",
+      "description": "إجراء authorize()، أو capability.check أو quota.check؛ invalid لإجراء خارج الصيغة",
+      "x-sensitivity": "internal"
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "x-sensitivity": "internal",
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.]{0,99}$"
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "معرّف أطول من 100 حرف يُحفظ sha256:<hex>"
+        }
+      }
+    },
+    "allowed": {
+      "type": "boolean",
+      "x-sensitivity": "internal"
+    },
+    "reason_code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,99}$",
+      "description": "رمز OPA (granted، no_grant، license_<الحالة>...)، أو سبب C15 (allowed، outside_tier...)، أو رمز التعذّر (policy_unavailable...، policy_log_full)",
+      "x-sensitivity": "internal"
+    },
+    "bundle_revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "إصدار حزمة Rego التي قررت؛ null حين تعذّر القرار",
+      "x-sensitivity": "internal"
+    },
+    "input_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "sha256 على JSON قانوني لمدخل OPA (مفاتيح مرتبة، بلا مسافات)",
+      "x-sensitivity": "internal"
+    }
+  }
+}

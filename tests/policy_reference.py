@@ -1,4 +1,7 @@
-"""مرجع التكافؤ لـ T-018a: قرار Python كما كان قبل OPA، ومحرك مرآة له للاختبارات بلا OPA.
+"""مرجع التكافؤ لـ T-018a و T-018e: قرار Python كما كان قبل OPA، ومحرك مرآة له للاختبارات بلا OPA.
+
+- ``legacy_capability_decision`` و ``legacy_quota_decision`` (T-018e): نص ``capability_decision`` و
+  ``quota_decision`` قبل نقلهما إلى Rego حرفياً (T-014b)، حَكَم تكافؤ C15.
 
 - ``legacy_authorize``: نص ``authorize()`` قبل T-018 حرفياً (T-006a و T-014-cont)، على الكائنات.
   هو الحَكَم في اختبارات التكافؤ: قرار Rego يساويه في كل خلية من المصفوفة.
@@ -10,12 +13,26 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import Any
 
-from app.commercial.api import ENFORCEMENT, LicenseState
+from app.commercial.api import ENFORCEMENT, LicenseState, Operation
 from app.policy import authorize as az
 from app.policy.authorize import Decision, Resource, Scope, ScopeKind, Subject
 from app.policy.bundle import BUNDLE_REVISION
+from app.policy.capability.catalog import Tier, TierCatalog
+from app.policy.capability.entitlement import (
+    CONNECTOR_PREFIX,
+    QUOTA_KINDS,
+    TRIGGERS,
+    Entitlements,
+    ThresholdRule,
+    Trigger,
+    _tier_limit,
+)
+from app.policy.capability.entitlement import (
+    Decision as CapabilityDecision,
+)
 
 
 def _covers(scope: Scope, resource: Resource) -> bool:
@@ -58,12 +75,104 @@ def _licensed(state: LicenseState | None, action: str) -> Decision | None:
     return Decision(False, az.LICENSE_MESSAGES.get(state.value, state.value), state.value)
 
 
+# --- C15 قبل T-018e (حرفياً، بأسماء legacy_*) ---
+
+
+def _upgrade(catalog: TierCatalog, current: Tier | None, fits: Any) -> str | None:
+    rank = -1 if current is None else current.rank
+    return next((t.tier for t in catalog.ordered() if t.rank > rank and fits(t)), None)
+
+
+def legacy_capability_decision(
+    ent: Entitlements,
+    catalog: TierCatalog,
+    name: str,
+    trigger: Trigger = "on_demand",
+    signal: tuple[str, Decimal] | None = None,
+) -> CapabilityDecision:
+    if ent.problem is not None or ent.tier is None:
+        return CapabilityDecision(False, ent.problem or "license_invalid")
+    if Operation.TASK_START.value not in ent.operations:
+        return CapabilityDecision(False, f"license_{ent.license_state}")
+    if name.startswith(CONNECTOR_PREFIX):
+        connector = name.removeprefix(CONNECTOR_PREFIX)
+        if connector in ent.tier.connectors:
+            return CapabilityDecision(True, "allowed")
+        upgrade = _upgrade(catalog, ent.tier, lambda t: connector in t.connectors)
+        return CapabilityDecision(False, "outside_tier", upgrade)
+    if name in ent.outside_tier:
+        upgrade = _upgrade(catalog, ent.tier, lambda t: t.feature(name) is not None)
+        return CapabilityDecision(False, "outside_tier", upgrade)
+    capability = ent.capabilities.get(name)
+    if capability is None:
+        return CapabilityDecision(False, "not_entitled")
+    pack = name.split(".", 1)[0]
+    if pack in catalog.packs() and pack not in ent.packs:
+        return CapabilityDecision(False, "pack_not_enabled")
+    if not capability.enabled:
+        return CapabilityDecision(False, "disabled")
+    if capability.activation not in capability.activations:
+        return CapabilityDecision(False, "activation_outside_tier")
+    if trigger not in TRIGGERS[capability.activation]:
+        return CapabilityDecision(False, "activation_mode")
+    if trigger == "threshold":
+        rule = capability.threshold
+        if rule is None or signal is None or not _fires(rule, signal):
+            return CapabilityDecision(False, "threshold_not_crossed")
+    return CapabilityDecision(True, "allowed", limit=capability.monthly_token_cap)
+
+
+def _fires(rule: ThresholdRule, signal: tuple[str, Decimal]) -> bool:
+    return signal[0] == rule.metric and rule.crossed(signal[1])
+
+
+def legacy_threshold_activations(
+    ent: Entitlements, catalog: TierCatalog, observations: Mapping[str, Decimal]
+) -> list[str]:
+    """القدرات التي تطلقها القراءات الآن (G-04): نمط ``threshold`` وعبرت قراءة مقياسها العتبة."""
+    fired = []
+    for name, capability in sorted(ent.capabilities.items()):
+        rule = capability.threshold
+        if capability.activation != "threshold" or rule is None or rule.metric not in observations:
+            continue
+        signal = (rule.metric, observations[rule.metric])
+        if legacy_capability_decision(ent, catalog, name, "threshold", signal).allowed:
+            fired.append(name)
+    return fired
+
+
+def legacy_quota_decision(
+    ent: Entitlements, catalog: TierCatalog, kind: str, amount: int, used: int
+) -> CapabilityDecision:
+    if kind not in QUOTA_KINDS:
+        raise ValueError(f"نوع حصة غير معروف: {kind}")
+    if amount < 0 or used < 0:
+        raise ValueError("الكمية والمستهلك لا يكونان سالبين")
+    if ent.problem is not None:
+        return CapabilityDecision(False, ent.problem)
+    if Operation.WRITE.value not in ent.operations:
+        return CapabilityDecision(False, f"license_{ent.license_state}")
+    limit = ent.quotas[kind]
+    if limit is None or used + amount <= limit:
+        return CapabilityDecision(True, "allowed", limit=limit)
+
+    def fits(tier: Tier) -> bool:
+        bound = _tier_limit(tier, kind)
+        return bound is None or used + amount <= bound
+
+    return CapabilityDecision(False, "quota_exceeded", _upgrade(catalog, ent.tier, fits), limit)
+
+
 class ReferenceEngine:
     """مرآة ``authz.rego`` في Python على مدخل OPA؛ تقرأ جداول ``authorize.py`` وقت الاستدعاء."""
 
     revision = BUNDLE_REVISION
 
-    def decide(self, document: Mapping[str, Any]) -> Mapping[str, Any]:
+    def decide(self, document: Mapping[str, Any], query: str = "authz") -> Mapping[str, Any]:
+        if query == "capability":
+            return {**_EMPTY, **_capability(document), "revision": self.revision}
+        if query == "quota":
+            return {**_EMPTY, **_quota(document), "revision": self.revision}
         return {**self._decision(document), "revision": self.revision}
 
     def _decision(self, doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -99,3 +208,71 @@ class ReferenceEngine:
             if action in az.PERMISSIONS[az.Role(grant["role"])] and covers:
                 return f"{grant['role']}:{scope['kind']}"
         return None
+
+
+# --- مرآة capability.rego و quota.rego على المدخل (T-018e) ---
+
+_EMPTY = {"upgrade_tier": None, "limit": None}
+
+
+def _upgrade_in(doc: Mapping[str, Any], rank: int, candidates: set[str]) -> str | None:
+    return next((t["tier"] for t in doc["catalog"]["tiers"]
+                 if t["rank"] > rank and t["tier"] in candidates), None)  # fmt: skip
+
+
+def _outside(doc: Mapping[str, Any], rank: int, fits: set[str]) -> dict[str, Any]:
+    upgrade = _upgrade_in(doc, rank, fits)
+    return {"allowed": False, "reason": "outside_tier", "upgrade_tier": upgrade}
+
+
+def _capability(doc: Mapping[str, Any]) -> dict[str, Any]:
+    ent, name, tiers = doc["entitlement"], doc["name"], doc["catalog"]["tiers"]
+    if ent["problem"] is not None or ent["tier"] is None:
+        return {"allowed": False, "reason": ent["problem"] or "license_invalid"}
+    if "task_start" not in ent["operations"]:
+        return {"allowed": False, "reason": f"license_{ent['license_state']}"}
+    rank = ent["tier"]["rank"]
+    if name.startswith(CONNECTOR_PREFIX):
+        connector = name.removeprefix(CONNECTOR_PREFIX)
+        if connector in ent["tier"]["connectors"]:
+            return {"allowed": True, "reason": "allowed"}
+        fits = {t["tier"] for t in tiers if connector in t["connectors"]}
+        return _outside(doc, rank, fits)
+    if ent["outside_tier"]:
+        fits = {t["tier"] for t in tiers if name in t["features"]}
+        return _outside(doc, rank, fits)
+    cap = ent["capability"]
+    if cap is None:
+        return {"allowed": False, "reason": "not_entitled"}
+    pack = name.split(".", 1)[0]
+    if pack in doc["catalog"]["packs"] and pack not in ent["packs"]:
+        return {"allowed": False, "reason": "pack_not_enabled"}
+    if cap["enabled"] is not True:
+        return {"allowed": False, "reason": "disabled"}
+    if cap["activation"] not in cap["activations"]:
+        return {"allowed": False, "reason": "activation_outside_tier"}
+    if doc["trigger"] not in TRIGGERS.get(cap["activation"], ()):
+        return {"allowed": False, "reason": "activation_mode"}
+    if doc["trigger"] == "threshold":
+        rule, signal = cap["threshold"], doc["signal"]
+        crossed = {"above": 1, "below": -1}
+        if (rule is None or signal is None or signal["metric"] != rule["metric"]
+                or signal["cmp"] != crossed[rule["direction"]]):  # fmt: skip
+            return {"allowed": False, "reason": "threshold_not_crossed"}
+    return {"allowed": True, "reason": "allowed", "limit": cap["monthly_token_cap"]}
+
+
+def _quota(doc: Mapping[str, Any]) -> dict[str, Any]:
+    ent, kind = doc["entitlement"], doc["kind"]
+    if ent["problem"] is not None:
+        return {"allowed": False, "reason": ent["problem"]}
+    if "write" not in ent["operations"]:
+        return {"allowed": False, "reason": f"license_{ent['license_state']}"}
+    requested, limit = doc["used"] + doc["amount"], ent["quotas"][kind]
+    if limit is None or requested <= limit:
+        return {"allowed": True, "reason": "allowed", "limit": limit}
+    fits = {t["tier"] for t in doc["catalog"]["tiers"]
+            if (b := t["limits"].get(kind, 0)) is None or requested <= b}  # fmt: skip
+    rank = -1 if ent["tier"] is None else ent["tier"]["rank"]
+    upgrade = _upgrade_in(doc, rank, fits)
+    return {"allowed": False, "reason": "quota_exceeded", "upgrade_tier": upgrade, "limit": limit}
