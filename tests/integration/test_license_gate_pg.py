@@ -36,8 +36,15 @@ WRITES = [
     ("post", "/sso/providers", BODY | {"name": "بوابة"}),
     ("patch", "/sso/providers/{provider}", {"enabled": False}),
     ("patch", "/admin/capabilities/analysis.scenarios", {"enabled": False}),
+    ("patch", "/admin/tenant/settings", {"timezone": "Asia/Riyadh"}),
 ]
-READS = ["/users", "/users/{user}", "/sso/providers", "/admin/capabilities"]
+READS = [
+    "/users",
+    "/users/{user}",
+    "/sso/providers",
+    "/admin/capabilities",
+    "/admin/tenant/settings",
+]
 
 
 @pytest.fixture(scope="module")
