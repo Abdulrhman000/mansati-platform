@@ -38,6 +38,7 @@ EXPECTED = {
         "user.update", "user.invitation.issue", "settings.read",
         "settings.manage", "license.manage", "sso.provider.read", "sso.provider.manage",
         "capability.read", "capability.manage",
+        "agent.read", "agent.register", "agent.manage", "agent.supervisor.assign",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
