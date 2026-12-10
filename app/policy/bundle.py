@@ -1,8 +1,10 @@
 """حزمة سياسات OPA (C21، S10؛ T-018a؛ DS-11.R010): بناء حتمي وتحقق من السلامة والإصدار.
 
 الحزمة مجلد ``app/policy/rego/`` بصيغة حزم OPA:
-- ``mansati/*.rego``: المنطق (RBAC، والنطاق، والرخصة، والقرار المركّب).
-- ``mansati/tables/data.json``: الجداول، **مولّدة** من ``app/policy/authorize.py`` (مصدرها الوحيد)
+- ``mansati/*.rego``: المنطق (RBAC، والنطاق، والرخصة، والقرار المركّب؛ والقدرات والحصص وترقية
+  الباقة منذ T-018e، والكتالوج الموقع يصلها في المدخل).
+- ``mansati/tables/data.json``: الجداول، **مولّدة** من ``app/policy/authorize.py`` وأنماط التفعيل من
+  ``app/policy/capability/entitlement.py`` (مصدرها الوحيد)
   بترتيب ثابت، فلا تنحرف السياسة عن الجداول المختبرة.
 - ``.manifest``: الإصدار (``revision``)، والجذر، وبصمة SHA-256 لكل الملفات عدا الـ manifest.
 
@@ -24,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 BUNDLE_DIR = Path(__file__).with_name("rego")
-BUNDLE_REVISION = "1.0.0"
+BUNDLE_REVISION = "1.1.0"
 """إصدار الحزمة الذي يقبله هذا الكود. يُرفع مع كل تغيير في المنطق أو الجداول."""
 ROOT = "mansati"
 DATA_PATH = "mansati/tables/data.json"
@@ -34,6 +36,9 @@ LOAD_ORDER = (
     "mansati/licence.rego",
     "mansati/rbac.rego",
     "mansati/authz.rego",
+    "mansati/tiers.rego",
+    "mansati/capability.rego",
+    "mansati/quota.rego",
 )
 """ترتيب الرفع إلى OPA: الوحدة بعد ما تستدعي دواله (OPA يترجم كل وحدة عند رفعها)."""
 
@@ -61,14 +66,17 @@ def tables() -> dict[str, Any]:
     """الجداول من ``authorize.py`` بترتيب ثابت (القوائم مرتبة)."""
     from app.commercial.api import ENFORCEMENT
     from app.policy import authorize as az
+    from app.policy.capability.entitlement import CONNECTOR_PREFIX, TRIGGERS
 
     return {
+        "connector_prefix": CONNECTOR_PREFIX,
         "enforcement": {s.value: sorted(o.value for o in ops) for s, ops in ENFORCEMENT.items()},
         "operations": {a: op.value for a, op in az.ACTION_OPERATIONS.items()},
         "permissions": {r.value: sorted(acts) for r, acts in az.PERMISSIONS.items()},
         "revision": BUNDLE_REVISION,
         "separation_of_duties": sorted(az.SEPARATION_OF_DUTIES),
         "system_actions": sorted(az.SYSTEM_ACTIONS),
+        "triggers": {mode: sorted(t) for mode, t in TRIGGERS.items()},
     }
 
 

@@ -24,7 +24,7 @@ decide(i) := r if {
 }
 
 test_admin_reads_users if {
-	decide(req("user.read", [admin], "active", null)) == {"allowed": true, "code": "granted", "granted": "system_admin:tenant", "revision": "1.0.0"}
+	decide(req("user.read", [admin], "active", null)) == {"allowed": true, "code": "granted", "granted": "system_admin:tenant", "revision": data.mansati.tables.revision}
 }
 
 test_unknown_action_is_denied_first if {
@@ -42,7 +42,7 @@ test_cross_tenant_is_denied_before_grants if {
 }
 
 test_no_grants_no_access if {
-	decide(req("user.read", [], "active", null)) == {"allowed": false, "code": "no_grant", "revision": "1.0.0"}
+	decide(req("user.read", [], "active", null)) == {"allowed": false, "code": "no_grant", "revision": data.mansati.tables.revision}
 }
 
 test_admin_cannot_approve_evidence if {
@@ -69,7 +69,7 @@ test_separation_of_duties if {
 }
 
 test_unknown_licence_denies_even_reads if {
-	decide(req("user.read", [admin], null, null)) == {"allowed": false, "code": "license", "license_state": "unknown", "revision": "1.0.0"}
+	decide(req("user.read", [admin], null, null)) == {"allowed": false, "code": "license", "license_state": "unknown", "revision": data.mansati.tables.revision}
 }
 
 test_expired_keeps_reads_and_renewal_only if {
