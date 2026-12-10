@@ -403,3 +403,72 @@ value = 30
 unit = "seconds"
 status = "تقدير"
 source = "02 C17 §ميزانية الأداء، و 02 §متطلبات غير وظيفية عامة (المحركات الثقيلة غير متزامنة عبر الطابور)؛ أقل بكثير من إيجار المهمة jobs.lease_seconds [تقدير]"
+
+# --- منفذ الموصلات: مستورد الملفات (C19، T-016، DS-07.R011) ---
+# الملف المرفوع غير موثوق: كل حد هنا يُفحص قبل التحليل أو أثناءه، وما تجاوزه يُرفض كاملاً.
+
+[connectors.file_import.max_file_bytes]
+value = 52428800
+unit = "bytes"
+status = "قرار"
+source = "evidence-item 1.1.1: file.size_bytes سقف صلب 50 MiB في العقد؛ الحد الفعلي لا يتجاوزه (P-01)"
+
+[connectors.file_import.max_uncompressed_bytes]
+value = 209715200
+unit = "bytes"
+status = "تقدير"
+source = "02 C4 (حد حجم قابل للضبط): مجموع الأحجام المعلنة لأجزاء ZIP (XLSX و DOCX و PPTX)؛ أربعة أضعاف سقف الملف تكفي جداول كبيرة وتمنع قنبلة الضغط [تقدير]"
+
+[connectors.file_import.max_compression_ratio]
+value = 100
+unit = "ratio"
+status = "تقدير"
+source = "نسبة الحجم المفكوك إلى المضغوط لكل جزء ZIP؛ XML المكتب نادراً يتجاوز 20، وقنابل الضغط تتجاوز 1000 [تقدير]"
+
+[connectors.file_import.max_archive_entries]
+value = 5000
+unit = "entries"
+status = "تقدير"
+source = "عدد أجزاء حزمة OOXML؛ المستند العادي عشرات إلى مئات الأجزاء [تقدير]"
+
+[connectors.file_import.max_nesting_depth]
+value = 3
+unit = "levels"
+status = "تقدير"
+source = "DS-07.R011: مرفقات الإيميل أدلة فرعية؛ إيميل محوَّل داخل إيميل حتى 3 مستويات، وما بعدها لا يُستخرج [تقدير]"
+
+[connectors.file_import.max_attachments]
+value = 100
+unit = "attachments"
+status = "تقدير"
+source = "DS-07.R011: مرفقات الإيميل الواحد التي تُستخرج أدلة فرعية [تقدير]"
+
+[connectors.file_import.max_sheets]
+value = 100
+unit = "sheets"
+status = "تقدير"
+source = "02 C2 و C3 و C25: استيراد XLSX متعدد الأوراق [تقدير]"
+
+[connectors.file_import.max_rows]
+value = 100000
+unit = "rows"
+status = "تقدير"
+source = "02 C2: استيراد 500 وحدة؛ وجداول المؤشرات أكبر بكثير، بهامش واسع [تقدير]"
+
+[connectors.file_import.max_columns]
+value = 1000
+unit = "columns"
+status = "تقدير"
+source = "أعمدة الورقة أو ملف CSV الواحد [تقدير]"
+
+[connectors.file_import.max_cell_chars]
+value = 32767
+unit = "chars"
+status = "قرار"
+source = "حد Excel لطول الخلية؛ يُطبق على CSV أيضاً"
+
+[connectors.file_import.max_xml_depth]
+value = 100
+unit = "levels"
+status = "تقدير"
+source = "عمق البنية: عناصر XML في أجزاء OOXML وأجزاء MIME في الإيميل؛ الحقيقية أقل من 30 [تقدير]"
