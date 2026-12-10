@@ -1,0 +1,47 @@
+"""الواجهة العامة لسياق integration (C19، S11): ما يستورده غيره من السياقات."""
+
+from app.integration.file_import import (
+    CAPABILITY,
+    IMPORTED_ACTION,
+    REJECTED_ACTION,
+    CapabilityGate,
+    FileImport,
+    ImportResult,
+    Inspected,
+    RejectedAttachment,
+    inspect,
+    read_tables,
+)
+from app.integration.port import (
+    MESSAGES,
+    Connector,
+    ConnectorError,
+    ConnectorRefused,
+    FileRejected,
+    ImportLimits,
+)
+from app.integration.store import FileStore, ImportedFile, ImportedFileNotFound
+from app.integration.tables import Table
+
+__all__ = [
+    "CAPABILITY",
+    "IMPORTED_ACTION",
+    "MESSAGES",
+    "REJECTED_ACTION",
+    "CapabilityGate",
+    "Connector",
+    "ConnectorError",
+    "ConnectorRefused",
+    "FileImport",
+    "FileRejected",
+    "FileStore",
+    "ImportLimits",
+    "ImportResult",
+    "ImportedFile",
+    "ImportedFileNotFound",
+    "Inspected",
+    "RejectedAttachment",
+    "Table",
+    "inspect",
+    "read_tables",
+]
