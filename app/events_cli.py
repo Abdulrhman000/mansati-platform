@@ -1,4 +1,7 @@
-"""أداة المشغّل لتيارات الأحداث (C18، Q-120، Q-122؛ T-027c): ``python -m app.audit.events <أمر>``.
+"""أداة المشغّل لتيارات الأحداث (C18، Q-120، Q-122؛ T-027d): ``python -m app.events_cli <أمر>``.
+
+خارج السياقات كـ ``app/worker.py``: تركّب ``audit`` (العمليات) و ``identity`` (منح المستخدم) و
+``policy`` (سجل القرارات)، فلا يستورد سياق داخليات غيره.
 
 كل أمر يلزمه ``--tenant-id`` ومعرّف مستخدم المشغّل ``--user-id`` (``system_admin`` عبر ``authorize()``
 بحالة رخصة المستأجر؛ ``streams.py``):
@@ -25,14 +28,15 @@ from app.audit.events import streams as ops
 from app.audit.events.dispatch import EventBus
 from app.audit.events.retry import BlockedStream
 from app.audit.jobs import LicenseStates
+from app.identity.users import load_grants
 from app.policy import decision_log
-from app.policy.api import PermissionDenied
-from app.shared.tenancy import Connection
+from app.policy.api import PermissionDenied, Subject
+from app.shared.tenancy import Connection, tenant_scope
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="app.audit.events",
+        prog="app.events_cli",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -54,6 +58,18 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def operator_subject(
+    conn: Connection, tenant_id: UUID, user_id: UUID, licensing: LicenseStates
+) -> Subject:
+    """فاعل المشغّل من القاعدة: مستخدم ``active`` في المستأجر بمنحه الحالية وحالة الرخصة."""
+    with tenant_scope(conn, tenant_id):
+        row = conn.execute("SELECT status FROM identity.users WHERE id = %s", (user_id,)).fetchone()
+        if row is None or row[0] != "active":
+            raise ops.OperatorRefused("المستخدم غير موجود في هذا المستأجر أو غير مفعّل")
+        grants = load_grants(conn, user_id)
+    return Subject(user_id, tenant_id, grants, licensing.state_for(tenant_id))
+
+
 def run(
     args: argparse.Namespace,
     conn: Connection,
@@ -65,7 +81,7 @@ def run(
     """ينفذ الأمر ويطبع نتيجته. 0 نجاح، 1 رفض (الصلاحية أو الرخصة أو الحدود)."""
     moment = now or datetime.now(UTC)
     try:
-        subject = ops.operator_subject(conn, args.tenant_id, args.user_id, licensing)
+        subject = operator_subject(conn, args.tenant_id, args.user_id, licensing)
         if args.command == "blocked":
             _print_blocked(ops.list_blocked(conn, bus, subject))
         elif args.command == "head":

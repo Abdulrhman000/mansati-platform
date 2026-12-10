@@ -1,7 +1,7 @@
 """عمليات المشغّل على تيارات الأحداث (C18، Q-120، Q-122، DS-10.R003، DS-10.R010؛ T-027c).
 
-الواجهة ``python -m app.audit.events`` (``__main__.py``). لكل عملية مستأجر صريح وفاعل بشري يُبنى
-``Subject`` له من القاعدة (منحه الحالية، والمستخدم ``active``) مع حالة رخصة المستأجر، ثم
+الواجهة ``python -m app.events_cli``. لكل عملية مستأجر صريح وفاعل بشري، يبني الأداة ``Subject`` له
+من القاعدة (منحه الحالية، والمستخدم ``active``) مع حالة رخصة المستأجر، ثم تمر كل عملية هنا بـ
 ``authorize()``: ``event.stream.read`` للعرض و ``event.stream.manage`` للتغيير (``system_admin``؛
 الإدارة WRITE فتُحجب في ``expired`` و ``clock_rollback`` و ``invalid``).
 
@@ -32,8 +32,6 @@ from app.audit.api import Actor, append
 from app.audit.events.dispatch import ADVANCE_CURSOR, STREAM_RESOURCE, EventBus, dead_lettered
 from app.audit.events.envelope import EventError, Subscriber
 from app.audit.events.retry import BlockedStream, inspect
-from app.audit.jobs import LicenseStates
-from app.identity.users import load_grants
 from app.policy.api import Resource, Subject, require
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -59,18 +57,6 @@ _EXISTS = "SELECT 1 FROM audit.domain_events WHERE tenant_id = %s AND seq = %s"
 
 class OperatorRefused(EventError):
     """عملية لا تُنفذ (مستخدم غير صالح، أو حدود المؤشر، أو رأس تغيّر). الرسالة للمشغّل."""
-
-
-def operator_subject(
-    conn: Connection, tenant_id: UUID, user_id: UUID, licensing: LicenseStates
-) -> Subject:
-    """فاعل المشغّل من القاعدة: مستخدم ``active`` في المستأجر بمنحه الحالية وحالة الرخصة."""
-    with tenant_scope(conn, tenant_id):
-        row = conn.execute("SELECT status FROM identity.users WHERE id = %s", (user_id,)).fetchone()
-        if row is None or row[0] != "active":
-            raise OperatorRefused("المستخدم غير موجود في هذا المستأجر أو غير مفعّل")
-        grants = load_grants(conn, user_id)
-    return Subject(user_id, tenant_id, grants, licensing.state_for(tenant_id))
 
 
 @dataclass(frozen=True)
@@ -250,7 +236,6 @@ __all__: Sequence[str] = [
     "OperatorRefused",
     "StreamHead",
     "list_blocked",
-    "operator_subject",
     "reset_cursor",
     "show_head",
     "skip_head",

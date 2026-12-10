@@ -1,4 +1,4 @@
-"""T-027c على PostgreSQL حقيقي: أداة المشغّل ``python -m app.audit.events`` (C18، Q-120، Q-122،
+"""T-027c على PostgreSQL حقيقي: أداة المشغّل ``python -m app.events_cli`` (C18، Q-120، Q-122،
 DS-10.R003، DS-10.R010): الصلاحية والرخصة، والتجربة الافتراضية، والتدقيق مرة واحدة في معاملة
 التغيير، وحدود التخطي والنقل، والإعادة idempotent بصندوق الوارد، وعزل المستأجرين."""
 
@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 
-from app.audit.events import __main__ as cli
+from app import events_cli as cli
 from app.audit.events import dispatch, streams
 from app.commercial.api import LicenseState
 from app.identity import users
