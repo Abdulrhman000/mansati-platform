@@ -55,3 +55,15 @@ hash = sha256( prev_hash_ascii || canonical_json(الحدث دون hash) )   →
 **حدّ معروف:** حذف آخر الأحداث من ذيل السلسلة (بتجاوز الـ trigger بصلاحية مميزة) لا تكشفه السلسلة وحدها؛
 كشفه يحتاج مرساة خارجية لآخر `hash` (تخزين WORM حسب البيئة، DS-11.R013)، وعلاجه في المهمة T-311
 (مرساة WORM، قرار المعماري Q-07). حتى ذلك الحين: `verify` يثبت سلامة ما بقي من السلسلة، لا اكتمالها.
+
+## المهام والرخصة (T-014-cont، Q-71، Q-59)
+
+كل نوع مهمة يعلن فئته عند التسجيل: `register(..., job_class=)` من `read` و `export` و `retention` و
+`other` (الافتراضي). قبل تنفيذ المهمة وقبل إطلاق الجدول يُسأل `authorize()` بفاعل النظام
+(`Subject.for_system`) والإجراء `job.run.<الفئة>`:
+- `expired` و `clock_rollback`: تمر `read` و `export` و `retention`؛ `other` تُؤجَّل.
+- `invalid`: تؤجَّل كل الفئات.
+- المهمة المؤجلة تعود `queued` دون احتساب محاولة، بعد `jobs.license_deferral_seconds`، و `last_error`
+  = `license_<الحالة>`. الجدول يتقدم إلى موعده التالي دون إدراج، ولا تعويض للمواعيد الفائتة.
+- `JobRunner` و `JobWorker` و `fire_due` تأخذ `licensing` (`LicenseService`) إلزامياً؛ العامل يبنيه من
+  البيئة (`compose.yaml`: متغيرات الرخصة والمفاتيح).
