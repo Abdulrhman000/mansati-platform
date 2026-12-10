@@ -104,6 +104,9 @@ class Decision:
 
 
 # مصفوفة الدور × الإجراء (ADR-003 §4). الإجراءات غير المذكورة هنا غير معروفة فتُرفض.
+# سجل التدقيق (C10، T-020): ``audit.read`` يعرض الأحداث بحقولها الشخصية محجوبة، و
+# ``audit.personal.read`` يكشفها؛ ``audit.export`` يصدّرها كاملة (السلسلة لا تُتحقق إلا كاملة).
+# المراجع يقرأ السجل محجوباً بمنحة نطاق المستأجر فقط (المورد بلا معيار) [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -125,6 +128,10 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "agent.register",
             "agent.manage",
             "agent.supervisor.assign",
+            "audit.read",
+            "audit.personal.read",
+            "audit.verify",
+            "audit.export",
         }
     ),
     Role.CRITERION_OWNER: frozenset(
@@ -139,6 +146,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "evidence.reject",
             "draft.read",
             "draft.review",
+            "audit.read",
         }
     ),
 }
@@ -170,6 +178,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "connector.import": _W, "imported_file.read": _R,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
+    "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,
+    "audit.verify": Operation.AUDIT, "audit.export": Operation.EXPORT,
 }  # fmt: skip
 if set(ACTION_OPERATIONS) != ACTIONS:  # pragma: no cover - يكسر الاستيراد لا التشغيل
     raise RuntimeError("لكل إجراء فئة عملية واحدة في ACTION_OPERATIONS")

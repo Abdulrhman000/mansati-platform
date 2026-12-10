@@ -39,6 +39,7 @@ EXPECTED = {
         "settings.manage", "license.manage", "sso.provider.read", "sso.provider.manage",
         "capability.read", "capability.manage",
         "agent.read", "agent.register", "agent.manage", "agent.supervisor.assign",
+        "audit.read", "audit.personal.read", "audit.verify", "audit.export",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -46,7 +47,7 @@ EXPECTED = {
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
-        "draft.read", "draft.review",
+        "draft.read", "draft.review", "audit.read",
     },
 }  # fmt: skip
 

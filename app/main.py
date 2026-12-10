@@ -2,7 +2,7 @@
 
 كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10). T-006a: ``/users``؛ T-006b: ``/auth``؛
 T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabilities``؛
-T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``.
+T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``.
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
 الرخصة (C11، T-007): الإقلاع يتحقق منها (``lifespan``)، ورخصة غير صالحة ← لا إقلاع. وكتالوج الباقات
@@ -22,6 +22,7 @@ from fastapi.telemetry import TelemetryConfig
 
 from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
 from app.agents.routes import router as agents_router
+from app.audit.routes import router as audit_router
 from app.commercial.licensing.routes import router as license_router
 from app.commercial.licensing.service import LicenseService
 from app.identity.auth_routes import router as auth_router
@@ -95,4 +96,5 @@ def create_app() -> FastAPI:
     app.include_router(capabilities_router)
     app.include_router(tenant_router)
     app.include_router(agents_router)
+    app.include_router(audit_router)
     return app
