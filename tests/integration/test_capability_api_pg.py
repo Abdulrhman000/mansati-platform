@@ -177,3 +177,22 @@ def test_capabilities_without_service_are_unavailable(database, orgs):
     http = TestClient(app, base_url="https://testserver")
     _as(http, orgs[0].admin())
     assert http.get(URL).status_code == 503
+
+
+def test_patch_writes_capability_updated_once_and_nothing_when_unchanged(database, http, orgs):
+    a, _ = orgs
+
+    def count():
+        with database.app_scope(a.id) as conn:
+            return conn.execute(
+                "SELECT count(*) FROM audit.events WHERE tenant_id = %s"
+                " AND action = 'capability.updated' AND resource->>'id' = 'analysis.deep_gap'",
+                (a.id,),
+            ).fetchone()[0]
+
+    _as(http, a.admin())
+    before = count()
+    for _ in range(2):
+        response = http.patch(f"{URL}/analysis.deep_gap", json={"monthly_token_cap": 777})
+        assert response.status_code == 200
+    assert count() == before + 1

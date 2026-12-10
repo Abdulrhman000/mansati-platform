@@ -13,6 +13,7 @@ from app.policy.api import CapabilityService
 from app.shared.tenancy import tenant_scope
 from tests.capability_helpers import FakeLicensing, licence_status, signed_catalog, tier_entitlement
 from tests.integration.test_auth_pg import _org
+from tests.integration.test_capability_pg import _user
 from tests.integration.test_model_gateway_pg import rows
 from tests.unit.test_model_gateway import MSGS, Harness
 
@@ -63,7 +64,7 @@ def test_switchboard_cap_and_tier_department_budget_apply(database, catalog):
     org = _org(database, "capgw-s")
     h, service = _gateway(database, catalog, org)
     with database.app_conn() as conn, tenant_scope(conn, org.id):
-        service.update(conn, org.id, org.admin_id, "excellence.draft", {"monthly_token_cap": 50})
+        service.update(conn, org.id, _user(org), "excellence.draft", {"monthly_token_cap": 50})
     with pytest.raises(TokenCapReached) as exc:
         _generate(h, org, capability="excellence.draft")
     assert (exc.value.cap.scope, exc.value.cap.limit) == ("capability", 50)
