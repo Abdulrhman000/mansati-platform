@@ -25,6 +25,7 @@ from app.policy.authorize import (
     Subject,
     authorize,
 )
+from app.policy.bundle import BUNDLE_REVISION
 from app.policy.capability.entitlement import capability_decision, quota_decision
 from app.policy.opa import PolicyFailure
 from tests.capability_parity import CATALOG, entitlements
@@ -65,7 +66,7 @@ def test_every_decision_is_recorded_with_ids_codes_and_input_hash(decision_log):
     first, second = decision_log.drain(10)
     assert (first.subject_type, first.subject_id, first.action) == ("user", str(USER), "user.read")
     assert (first.resource_type, first.resource_id, first.allowed) == ("user", str(SUBMITTER), True)
-    assert (first.reason_code, first.bundle_revision) == ("granted", az._current_engine().revision)  # type: ignore[attr-defined]
+    assert (first.reason_code, first.bundle_revision) == ("granted", BUNDLE_REVISION)
     assert (second.allowed, second.reason_code) == (False, "license_expired")
     document = az._input(ADMIN, "user.read", Resource("user", TENANT, str(SUBMITTER)), {})
     assert first.input_hash == dl.input_hash(document)
