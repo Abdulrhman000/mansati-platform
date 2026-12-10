@@ -94,7 +94,7 @@ def test_devtool_refuses_outside_development(tmp_path, environment, capsys):
 def test_devtool_output_is_never_accepted_in_production(tmp_path):
     """ولو وُضع مفتاح التطوير مكان المفتاح الإنتاجي: الوسم development يُرفض."""
     body = devtool.build_payload(
-        {k: v for k, v in payload(TENANT, INSTALL).items() if k in devtool_fields()},
+        {k: v for k, v in payload(TENANT, INSTALL)["entitlement"].items() if k in devtool_fields()},
         tenant_id=TENANT, installation_id=INSTALL, valid_days=30, now=T0,
     )  # fmt: skip
     token, public = devtool.issue(body, "test")

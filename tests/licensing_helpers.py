@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -38,19 +39,19 @@ def payload(
     environment: str = "development",
     **extra: Any,
 ) -> dict[str, Any]:
-    return (
-        ENTITLEMENT
-        | {
-            "license_id": str(uuid4()),
-            "tenant_id": str(tenant_id),
-            "installation_id": str(installation_id),
-            "environment": environment,
-            "issued_at": iso(issued_at or valid_from),
-            "valid_from": iso(valid_from),
-            "valid_until": iso(valid_until),
-        }
-        | extra
-    )
+    """حمولة ``license-claims`` متداخلة؛ ``extra`` حقول الاستحقاق (مثل ``grace_period_days``)."""
+    entitlement = copy.deepcopy(ENTITLEMENT) | {
+        "license_id": str(uuid4()),
+        "tenant_id": str(tenant_id),
+        "valid_until": iso(valid_until),
+    }
+    return {
+        "installation_id": str(installation_id),
+        "environment": environment,
+        "issued_at": iso(issued_at or valid_from),
+        "valid_from": iso(valid_from),
+        "entitlement": entitlement | extra,
+    }
 
 
 def dev_trust(key: Ed25519PrivateKey, environment: str = "test", **kw: Any) -> TrustedKeys:

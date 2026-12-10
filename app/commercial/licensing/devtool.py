@@ -11,7 +11,7 @@
 3. الرخصة موسومة ``development``، والإنتاج يرفض هذا الوسم ولو وقّعها مفتاح موثوق.
 
 الاستحقاق من ``config/licensing/dev_entitlement.json`` (قيم تطوير لا افتراضات منصة)
-أو من ``--entitlement``.
+أو من ``--entitlement``، ويُكمَّل بمعرّف الرخصة والمستأجر والانتهاء ثم يُغلَّف بعقد ``license-claims``.
 """
 
 from __future__ import annotations
@@ -59,17 +59,21 @@ def build_payload(
     now: datetime,
     grace_days: int | None = None,
 ) -> dict[str, Any]:
-    payload = dict(entitlement) | {
+    """حمولة ``license-claims``: الغلاف ومعه ``entitlement`` من ملف الاستحقاق ومعرّفاته وانتهائه."""
+    ent = dict(entitlement) | {
         "license_id": str(uuid4()),
         "tenant_id": str(tenant_id),
+        "valid_until": _iso(now + timedelta(days=valid_days)),
+    }
+    if grace_days is not None:
+        ent["grace_period_days"] = grace_days
+    payload = {
         "installation_id": str(installation_id),
         "environment": "development",
         "issued_at": _iso(now),
         "valid_from": _iso(now),
-        "valid_until": _iso(now + timedelta(days=valid_days)),
+        "entitlement": ent,
     }
-    if grace_days is not None:
-        payload["grace_period_days"] = grace_days
     parse_claims(payload)  # تفشل هنا لا عند التثبيت
     return payload
 
@@ -112,7 +116,7 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
         print(f"لم تُصدر رخصة: {exc}", file=sys.stderr)
         return 1
     args.out.write_text(token + "\n", encoding="utf-8")
-    print(f"كُتبت رخصة التطوير {payload['license_id']} إلى {args.out}")
+    print(f"كُتبت رخصة التطوير {payload['entitlement']['license_id']} إلى {args.out}")
     print(f"{DEV_PUBLIC_KEY_ENV}={public_key}")
     return 0
 
