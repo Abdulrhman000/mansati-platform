@@ -115,8 +115,9 @@ def test_unreachable_opa_denies(use):  # مهلة واسعة: Windows يعيد �
     assert _code(authorize(ADMIN, "user.read", USERS)) == "policy_unavailable"
 
 
-def test_a_decision_slower_than_the_timeout_denies(use):
-    use(_engine(decision_timeout_seconds=1e-6))  # التحميل بمهلته العادية، والقرار بمهلة لا تكفي
+def test_an_opa_that_does_not_answer_in_time_denies(use, silent_opa_url):
+    # مهلة 1e-6 على OPA محلي سريع كانت تتوقف على التوقيت (T-018d)؛ الخادم الصامت حتمي.
+    use(OpaEngine(OpaSettings(silent_opa_url, 0.2, 0.2, 65536)))
     assert _code(authorize(ADMIN, "user.read", USERS)) == "policy_timeout"
 
 

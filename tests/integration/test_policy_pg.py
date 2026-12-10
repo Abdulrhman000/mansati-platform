@@ -33,19 +33,16 @@ def http(database, org):
 
 
 @pytest.mark.parametrize(
-    "engine",
-    [
-        OpaEngine(OpaSettings("http://127.0.0.1:1", 0.25, 10.0, 65536)),  # OPA متوقف
-        OpaEngine(OpaSettings("http://127.0.0.1:1", 1e-6, 1e-6, 65536)),  # مهلة
-    ],
-    ids=["opa_down", "timeout"],
+    ("failure", "code"), [("down", "policy_unavailable"), ("silent", "policy_timeout")]
 )
-def test_routes_fail_closed_when_opa_cannot_decide(http, engine):
-    az.configure_engine(engine)
+def test_routes_fail_closed_when_opa_cannot_decide(http, silent_opa_url, caplog, failure, code):
+    url = "http://127.0.0.1:1" if failure == "down" else silent_opa_url
+    az.configure_engine(OpaEngine(OpaSettings(url, 0.2, 10.0 if failure == "down" else 0.2, 65536)))
     for path in ("/users", "/admin/capabilities"):
         response = http.get(path)
         assert response.status_code == 403, (path, response.text)
         assert response.json()["detail"] == "غير مصرح"
+    assert f"failed closed: {code}" in caplog.text
 
 
 @pytest.mark.skipif(not os.environ.get("MANSATI_TEST_OPA_URL"), reason="بلا OPA للاختبار")
