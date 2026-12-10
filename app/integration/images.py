@@ -4,16 +4,16 @@
 الالتقاط من EXIF ``DateTimeOriginal`` إن وُجد. الناتج يطابق شكل ``image`` في
 ``evidence-item.extracted_metadata``.
 
-**المنطقة الزمنية:** EXIF يحمل التاريخ بلا منطقة؛ تُؤخذ من ``OffsetTimeOriginal`` إن وُجد، وإلا يُعد
-التاريخ بالتوقيت العالمي ``[افتراض]`` (سؤال في وصف الـ PR). تاريخ غير صالح يُهمل (``None``) ولا يرفض
-الصورة.
+**المنطقة الزمنية:** EXIF يحمل التاريخ بلا منطقة؛ تُؤخذ من ``OffsetTimeOriginal`` إن وُجد وصلح، وإلا
+فالتاريخ ``None`` (Q-152: لا نخترع منطقة، فوقت بلا منطقة ليس لحظة يُعتمد عليها). تاريخ غير صالح
+يُهمل (``None``) ولا يرفض الصورة.
 """
 
 from __future__ import annotations
 
 import re
 import struct
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.integration.port import FileRejected
@@ -148,10 +148,10 @@ def captured_at(tiff: bytes) -> str | None:
         moment = datetime.strptime(stamp or "", "%Y:%m:%d %H:%M:%S")
     except ValueError:
         return None
-    zone: timezone = UTC
     match = _OFFSET.match(offset or "")
-    if match:
-        delta = timedelta(hours=int(match[2]), minutes=int(match[3]))
-        if delta < timedelta(hours=15):
-            zone = timezone(delta if match[1] == "+" else -delta)
-    return moment.replace(tzinfo=zone).isoformat()
+    if match is None:
+        return None
+    delta = timedelta(hours=int(match[2]), minutes=int(match[3]))
+    if delta >= timedelta(hours=15):
+        return None
+    return moment.replace(tzinfo=timezone(delta if match[1] == "+" else -delta)).isoformat()

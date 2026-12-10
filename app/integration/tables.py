@@ -149,11 +149,18 @@ def xlsx_tables(archive: Archive, limits: ImportLimits) -> list[Table]:
     return tables
 
 
-def csv_table(data: bytes, limits: ImportLimits) -> Table:
+def decode_csv(data: bytes) -> str:
+    """UTF-8 (بعلامة BOM أو بدونها) أولاً، وإن فشل فـ Windows-1256 احتياطاً حتمياً (Q-154): ملفات Excel
+    العربية الحكومية. Windows-1256 يعرّف البايتات الـ 256 كلها، فلا رفض بالترميز بعد الآن؛ والترميز
+    المكتشف لا يُسجل لأن شكل ``table`` في ``evidence-item`` لا يحمله (مقترح عقد)."""
     try:
-        text = data.decode("utf-8-sig")
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise FileRejected("encoding") from None
+        return data.decode("cp1256")
+
+
+def csv_table(data: bytes, limits: ImportLimits) -> Table:
+    text = decode_csv(data)
     lines = text.splitlines()
     separator = delimiter(lines[0] if lines else "")
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator)
