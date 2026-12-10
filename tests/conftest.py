@@ -1,5 +1,6 @@
 """إعداد مشترك لكل الاختبارات: محرك قرار ``authorize()`` (T-018a).
 
+- المحرك يُثبَّت قبل كل اختبار (``policy_engine``)، فالقرار لا يتوقف على ترتيب الاختبارات.
 - افتراضياً ``ReferenceEngine`` (مرآة Rego في Python): الـ CI الحالي بلا خدمة OPA.
 - ``MANSATI_TEST_POLICY_ENGINE=opa`` مع ``MANSATI_TEST_OPA_URL``: الحزمة كلها على OPA حقيقي.
   إن ضُبط وتعذر OPA تفشل الاختبارات (لا تخطٍّ صامت)، كما في PostgreSQL.
@@ -10,12 +11,13 @@
 from __future__ import annotations
 
 import os
+import socket
 from collections.abc import Iterator
 
 import pytest
 
 from app.policy.authorize import configure_engine
-from app.policy.opa import OpaEngine, OpaSettings
+from app.policy.opa import OpaEngine, OpaSettings, PolicyEngine
 from tests.policy_reference import ReferenceEngine
 
 
@@ -27,12 +29,31 @@ def opa_engine_from_test_env() -> OpaEngine | None:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def policy_engine() -> Iterator[None]:
-    engine = None
+def session_policy_engine() -> Iterator[PolicyEngine]:
+    engine: PolicyEngine | None = None
     if os.environ.get("MANSATI_TEST_POLICY_ENGINE") == "opa":
         engine = opa_engine_from_test_env()
         if engine is None:
             pytest.fail("MANSATI_TEST_POLICY_ENGINE=opa يتطلب MANSATI_TEST_OPA_URL")
-    configure_engine(engine or ReferenceEngine())
-    yield
+    chosen = engine or ReferenceEngine()
+    configure_engine(chosen)  # لتجهيزات الجلسة والوحدة أيضاً، قبل أي اختبار
+    yield chosen
     configure_engine(None)
+
+
+@pytest.fixture(autouse=True)
+def policy_engine(session_policy_engine: PolicyEngine) -> Iterator[None]:
+    """محرك الجلسة يُثبَّت قبل كل اختبار ويُعاد بعده (T-018d): لا اختبار يرث محركاً تركه غيره،
+    فلا يتوقف القرار على ترتيب التشغيل."""
+    configure_engine(session_policy_engine)
+    yield
+    configure_engine(session_policy_engine)
+
+
+@pytest.fixture
+def silent_opa_url() -> Iterator[str]:
+    """عنوان يقبل الاتصال ولا يرد أبداً: مهلة حتمية لا تتوقف على سرعة OPA أو الجهاز (T-018d)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(8)
+        yield f"http://127.0.0.1:{listener.getsockname()[1]}"
