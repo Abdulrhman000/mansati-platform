@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { SESSION, UNAUTHORIZED, USER, mockApi, renderAt } from "./helpers";
+import { SESSION, UNAUTHORIZED, USER, axeViolations, mockApi, renderAt } from "./helpers";
 
 const SELF = { id: SESSION.user_id, email: SESSION.email, display_name: SESSION.display_name, status: "active", roles: SESSION.roles };
 const INVITATION = { token: "t", path: "/invite#secret-token-1", expires_at: "2026-12-12T10:00:00Z", purpose: "invitation" };
@@ -159,5 +159,58 @@ describe("تغيير كلمة المرور", () => {
     const calls = api.find(`POST /users/${SESSION.user_id}/password`);
     expect(calls[1]?.body).toEqual({ current_password: "old", new_password: "new passphrase" });
     expect(calls[1]?.headers["X-CSRF-Token"]).toBe("csrf-from-session");
+  });
+});
+
+describe("منح الأدوار وسحبها (Q-112)", () => {
+  it("منح بنطاق معيار وبنطاق الجهة، وسحب، بعد التأكيد و CSRF في كل طلب", async () => {
+    const api = adminApi({
+      [`POST /users/${USER.id}/roles`]: [{ status: 200, json: { changed: true } }, { status: 200, json: { changed: false } }],
+      [`POST /users/${USER.id}/roles/revoke`]: { status: 200, json: { changed: true } },
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    const user = userEvent.setup();
+    renderAt("/users");
+    expect(await screen.findByRole("table", { name: "مستخدمو الجهة" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: `أدوار ${SELF.display_name}` })).toBeNull();
+    await user.click(screen.getByRole("button", { name: `أدوار ${USER.display_name}` }));
+    const panel = await screen.findByRole("region", { name: `أدوار ${USER.display_name}` });
+    await user.selectOptions(within(panel).getByLabelText("الدور"), "criterion_owner");
+    await user.type(within(panel).getByLabelText("المعيار (اختياري)"), "1.2");
+    await user.click(within(panel).getByRole("button", { name: "منح الدور" }));
+    expect(api.find(`POST /users/${USER.id}/roles`)).toHaveLength(0); // رُفض التأكيد
+    await user.click(within(panel).getByRole("button", { name: "منح الدور" }));
+    expect(await within(panel).findByText("مُنح الدور.")).toBeInTheDocument();
+    const granted = api.find(`POST /users/${USER.id}/roles`)[0];
+    expect(granted?.body).toEqual({ role: "criterion_owner", scope_kind: "criterion", scope_id: "1.2" });
+    expect(granted?.headers["X-CSRF-Token"]).toBe("csrf-from-session");
+    expect(within(panel).getByText(/مالك معيار \(1\.2\)/)).toBeInTheDocument();
+
+    await user.selectOptions(within(panel).getByLabelText("الدور"), "system_admin");
+    expect(within(panel).queryByLabelText("المعيار (اختياري)")).toBeNull();
+    await user.click(within(panel).getByRole("button", { name: "منح الدور" }));
+    expect(await within(panel).findByText("الدور ممنوح من قبل.")).toBeInTheDocument();
+    expect(api.find(`POST /users/${USER.id}/roles`)[1]?.body).toEqual({ role: "system_admin", scope_kind: "tenant", scope_id: "" });
+
+    await user.click(within(panel).getByRole("button", { name: "سحب مراجع" }));
+    expect(await within(panel).findByText("سُحب الدور.")).toBeInTheDocument();
+    expect(api.find(`POST /users/${USER.id}/roles/revoke`)[0]?.body).toEqual(USER.roles[0]);
+    const table = screen.getByRole("table", { name: "مستخدمو الجهة" });
+    expect(within(table).queryByText("مراجع")).toBeNull();
+    expect(confirm).toHaveBeenCalledTimes(4);
+    expect(await axeViolations(document.body)).toEqual([]);
+    await user.click(within(panel).getByRole("button", { name: "إغلاق" }));
+    expect(screen.queryByRole("region", { name: `أدوار ${USER.display_name}` })).toBeNull();
+  });
+
+  it("رفض الخادم (403) برسالة عربية ولا تغيير محلي", async () => {
+    adminApi({ [`POST /users/${USER.id}/roles/revoke`]: { status: 403, json: { detail: "غير مصرح" } } });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    renderAt("/users");
+    await user.click(await screen.findByRole("button", { name: `أدوار ${USER.display_name}` }));
+    await user.click(screen.getByRole("button", { name: "سحب مراجع" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("ليست لديك صلاحية");
+    expect(within(screen.getByRole("table", { name: "مستخدمو الجهة" })).getByText("مراجع")).toBeInTheDocument();
   });
 });
