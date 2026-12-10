@@ -203,10 +203,12 @@ def test_agent_autonomy_above_its_maturity_is_rejected():
     assert (error.rule, error.code) == ("maturity", "autonomy_above_maturity")
 
 
-def test_skill_autonomy_above_agent_maturity_is_rejected():
+def test_skill_autonomy_is_capped_by_agent_maturity_not_rejected():
+    """Q-161: الاستقلالية الفعلية = min(autonomy_max للمهارة، نضج الوكيل)؛ لا رفض."""
     catalog = SkillCatalog([skill("iso.draft", autonomy_max="L2")])
-    assert rejected(catalog, ["iso.draft"]).code == "skill_autonomy_above_maturity"
-    assert load(catalog, ["iso.draft"], maturity_level="L2").skills
+    assert load(catalog, ["iso.draft"]).effective_autonomy("iso.draft") == "L0"
+    assert load(catalog, ["iso.draft"], maturity_level="L1").autonomy == {"iso.draft": "L1"}
+    assert load(catalog, ["iso.draft"], maturity_level="L3").autonomy == {"iso.draft": "L2"}
 
 
 def test_unentitled_capability_is_rejected_with_the_upgrade_tier():

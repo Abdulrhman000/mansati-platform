@@ -31,7 +31,7 @@ from typing import Any, Literal, get_args
 from uuid import UUID
 
 from app.commercial.api import ENFORCEMENT, LicenseStatus
-from app.policy.authorize import Record, decide
+from app.policy.authorize import Record, Subject, decide
 from app.policy.capability.catalog import Activation, Tier, TierCatalog, canonical_activation
 from app.policy.opa import PolicyFailure
 
@@ -173,6 +173,13 @@ def resolve(
 SYSTEM_SUBJECT = ("system", "00000000-0000-0000-0000-000000000000")
 
 
+def _actor(subject: Subject | None) -> tuple[str, str]:
+    """الفاعل في سجل القرارات (Q-189): المستخدم البشري إن مُرِّر، وإلا فاعل النظام."""
+    if subject is None or subject.system:
+        return SYSTEM_SUBJECT
+    return ("user", str(subject.user_id))
+
+
 def _tier_limit(tier: Tier, kind: str) -> int | None:
     return {
         "users": tier.max_users,
@@ -283,10 +290,12 @@ def capability_decision(
     name: str,
     trigger: Trigger = "on_demand",
     signal: tuple[str, Decimal] | None = None,
+    *,
+    subject: Subject | None = None,
 ) -> Decision:
     """القرار من Rego (``data.mansati.capability``؛ T-018e) ويُسجَّل؛ تعذّره رفض برمزه."""
     document = capability_input(ent, catalog, name, trigger, signal)
-    record = Record(ent.tenant_id, SYSTEM_SUBJECT, "capability.check", ("capability", name))
+    record = Record(ent.tenant_id, _actor(subject), "capability.check", ("capability", name))
     return decide("capability", document, record, capability_result, _failed)
 
 
@@ -306,15 +315,16 @@ def threshold_activations(
 
 
 def quota_decision(
-    ent: Entitlements, catalog: TierCatalog, kind: str, amount: int, used: int
-) -> Decision:
+    ent: Entitlements, catalog: TierCatalog, kind: str, amount: int, used: int,
+    *, subject: Subject | None = None,
+) -> Decision:  # fmt: skip
     """القرار من Rego (``data.mansati.quota``؛ T-018e) ويُسجَّل؛ تعذّره رفض برمزه."""
     if kind not in QUOTA_KINDS:
         raise ValueError(f"نوع حصة غير معروف: {kind}")
     if amount < 0 or used < 0:
         raise ValueError("الكمية والمستهلك لا يكونان سالبين")
     document = quota_input(ent, catalog, kind, amount, used)
-    record = Record(ent.tenant_id, SYSTEM_SUBJECT, "quota.check", ("quota", kind))
+    record = Record(ent.tenant_id, _actor(subject), "quota.check", ("quota", kind))
     return decide("quota", document, record, capability_result, _failed)
 
 

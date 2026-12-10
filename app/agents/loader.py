@@ -9,7 +9,9 @@ DS-09.R001، DS-12.R005).
 3. **R2 الحاجة وعدم التكرار:** مهارتان بالدور نفسه (المخرج والمرحلة)؛ ``deterministic`` بلا
    ``engine_ref``؛ ``llm_assisted`` بأدوات (CLAUDE.md §3.5) أو بلا اعتماد بشري.
 4. **الأدوات:** أداة غير مدرجة في قائمة الأدوات المسموحة (فارغة في V1.0: لا أدوات خارجية قبل V1.1).
-5. **النضج:** ``autonomy_level`` للوكيل أو ``autonomy_max`` لمهارة فوق ``maturity_level`` المعتمد.
+5. **النضج:** ``autonomy_level`` للوكيل فوق ``maturity_level`` المعتمد ← رفض.
+   ``autonomy_max`` لمهارة سقف لا رفض (Q-161): الاستقلالية الفعلية للمهارة = الأدنى من
+   ``autonomy_max`` ونضج الوكيل (``Team.autonomy``).
 6. **R1 رسم مترابط لا تكديس:** حجم الفريق فوق ``agents.loader.max_skills_per_agent``؛ مدخل أو مخرج
    فارغ؛ مدخل وسيط لا تنتجه مهارة (يتيم)؛ مخرج وسيط لا تستهلكه مهارة ولا هو مخرج نهائي؛ حلقة؛
    أو أكثر من مكوّن مترابط واحد.
@@ -22,12 +24,13 @@ DS-09.R001، DS-12.R005).
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.agents.manifest import (
     LATER_LENSES,
     LATER_PERIMETERS,
+    LEVELS,
     STAGES,
     LoadRejected,
     SkillManifest,
@@ -57,6 +60,11 @@ class Team:
     """فريق وكيل اجتاز المحمّل: مهاراته بترتيب الدورة ثم المعرّف."""
 
     skills: tuple[SkillManifest, ...]
+    autonomy: Mapping[str, str] = field(default_factory=dict)
+    """الاستقلالية الفعلية لكل مهارة (Q-161): ``min(autonomy_max، نضج الوكيل)``."""
+
+    def effective_autonomy(self, skill_id: str) -> str:
+        return self.autonomy[skill_id]
 
     def resolve_stage(self, stage: str) -> tuple[SkillManifest, ...]:
         if stage not in STAGES:
@@ -109,15 +117,13 @@ def _need(skills: Sequence[SkillManifest], tools: frozenset[str]) -> None:
                                f"أداة غير مدرجة: {', '.join(unlisted)}", skill=s.id)  # fmt: skip
 
 
-def _maturity(agent: Mapping[str, Any], skills: Sequence[SkillManifest]) -> None:
+def _maturity(agent: Mapping[str, Any], skills: Sequence[SkillManifest]) -> dict[str, str]:
+    """يرفض استقلالية الوكيل فوق نضجه، ويعيد الاستقلالية الفعلية لكل مهارة (سقف لا رفض، Q-161)."""
     ceiling = level(agent["maturity_level"])
     if level(agent["autonomy_level"]) > ceiling:
         raise LoadRejected("maturity", "autonomy_above_maturity",
                            "استقلالية الوكيل فوق مستوى نضجه المعتمد")  # fmt: skip
-    for s in skills:
-        if level(s.autonomy_max) > ceiling:
-            message = "سقف استقلالية المهارة فوق نضج الوكيل المعتمد"
-            raise LoadRejected("maturity", "skill_autonomy_above_maturity", message, skill=s.id)
+    return {s.id: LEVELS[min(level(s.autonomy_max), ceiling)] for s in skills}
 
 
 def _graph(skills: Sequence[SkillManifest], settings: LoaderSettings) -> list[tuple[int, int]]:
@@ -211,9 +217,9 @@ def check_team(
     skills = _resolve(agent, catalog)
     _scope(agent, skills)
     _need(skills, tools)
-    _maturity(agent, skills)
+    autonomy = _maturity(agent, skills)
     edges = _graph(skills, settings)
     _stages(skills, edges)
     _entitlement(skills, entitled)
     ordered = sorted(skills, key=lambda s: (STAGES.index(s.stage), s.id))
-    return Team(tuple(ordered))
+    return Team(tuple(ordered), autonomy)

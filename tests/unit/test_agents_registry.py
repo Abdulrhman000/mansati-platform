@@ -109,8 +109,8 @@ class Caps:
     def capability_check(self, tenant_id, name):
         return self.denied.get(name, Decision(True, "allowed"))
 
-    def quota_check(self, tenant_id, kind, amount, *, used):
-        return self.service.quota_check(tenant_id, kind, amount, used=used)
+    def quota_check(self, tenant_id, kind, amount, *, used, subject=None):
+        return self.service.quota_check(tenant_id, kind, amount, used=used, subject=subject)
 
 
 @pytest.fixture(scope="module")
