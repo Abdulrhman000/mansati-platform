@@ -110,6 +110,10 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "license.manage",
             "capability.read",
             "capability.manage",
+            "agent.read",
+            "agent.register",
+            "agent.manage",
+            "agent.supervisor.assign",
         }
     ),
     Role.CRITERION_OWNER: frozenset(
@@ -146,6 +150,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "sso.provider.read": _R, "sso.provider.manage": _W,
     "license.manage": Operation.LICENSE_RENEW,
     "capability.read": _R, "capability.manage": _W,
+    "agent.read": _R, "agent.register": _W, "agent.manage": _W, "agent.supervisor.assign": _W,
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,
     "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
     "draft.approve": _W, "draft.review": _W, "draft.request": Operation.TASK_START,

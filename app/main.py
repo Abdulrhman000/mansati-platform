@@ -2,7 +2,8 @@
 
 كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10). T-006a: ``/users``؛ T-006b: ``/auth``؛
 T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabilities``؛
-T-014-cont: ``/admin/tenant/settings``. حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
+T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``.
+حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
 الرخصة (C11، T-007): الإقلاع يتحقق منها (``lifespan``)، ورخصة غير صالحة ← لا إقلاع. وكتالوج الباقات
 الموقع (C15، T-014) كذلك: توقيع غير صالح ← لا إقلاع.
@@ -19,6 +20,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.telemetry import TelemetryConfig
 
+from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
+from app.agents.routes import router as agents_router
 from app.commercial.licensing.routes import router as license_router
 from app.commercial.licensing.service import LicenseService
 from app.identity.auth_routes import router as auth_router
@@ -47,6 +50,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "capabilities", None) is None:
         db = getattr(app.state, "db_settings", None)
         app.state.capabilities = CapabilityService.from_env(app.state.licensing, db=db)
+    if getattr(app.state, "agents", None) is None:  # Manifest مخالف ← LoadRejected فلا إقلاع
+        settings = LoaderSettings.from_defaults()
+        app.state.agents = AgentRegistry(SkillCatalog.load(), app.state.capabilities, settings)
     yield
 
 
@@ -65,4 +71,5 @@ def create_app() -> FastAPI:
     app.include_router(license_router)
     app.include_router(capabilities_router)
     app.include_router(tenant_router)
+    app.include_router(agents_router)
     return app
