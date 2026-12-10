@@ -39,8 +39,9 @@ QUERIES = frozenset({"authz", "capability", "quota"})
 DATA_PATH = "/v1/data/mansati/tables"
 FAILURE_CODES = frozenset(
     {"policy_unconfigured", "policy_unavailable", "policy_timeout", "policy_error",
-     "policy_undefined", "policy_version_mismatch", "policy_bundle_invalid"}
+     "policy_undefined", "policy_version_mismatch", "policy_bundle_invalid", "policy_log_full"}
 )  # fmt: skip
+"""``policy_log_full``: القرار لا يتسع له سجل القرارات (``app/policy/decision_log.py``؛ T-018f)."""
 
 
 class PolicyFailure(Exception):

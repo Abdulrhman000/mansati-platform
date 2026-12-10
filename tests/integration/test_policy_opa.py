@@ -96,7 +96,7 @@ def test_rego_equals_the_python_decision_over_the_full_matrix(loaded, grants, st
     for (subject, action, resource, context), result in zip(cases, results["result"], strict=True):
         assert result["revision"] == loaded.loaded_revision
         expected = legacy_authorize(subject, action, resource, context)
-        assert az._decision(result, action) == expected, (action, resource, context)
+        assert az._decision(result, action)[0] == expected, (action, resource, context)
 
 
 def test_authorize_through_real_opa(use, loaded):
