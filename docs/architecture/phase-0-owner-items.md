@@ -9,3 +9,4 @@
 | O-03 | تصحيح قيم `deployment_mode` في ADR-001 لتطابق عقد `capability-entitlement` | Q-58 | ملف محمي `docs/decisions/` |
 | O-04 | توفير 30 فقرة عربية عامة حقيقية لكل سجل لتقييم G2، ومراجع بشري للتقييم | Q-98 | إجراء المالك قبل G2 |
 | O-05 | تحديد عتاد التجربة (GPU أو CPU) للنموذج المحلي، واختيار النماذج المرشحة | Q-103، Q-104 | قرار المالك عند G2/G3 |
+| O-06 | إضافة مهمة `web` في CI من `ci/web-ci.proposed.yml` إلى `.github/workflows/ci.yml` (و `ci/ci.proposed.yml`) | Q-113 | ملف محمي `.github/` |
