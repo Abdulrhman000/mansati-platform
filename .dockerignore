@@ -13,3 +13,5 @@ scripts
 .env
 web/node_modules
 *.lock.bak
+web/dist
+web/coverage

@@ -1,0 +1,170 @@
+/*
+ * العربية أولاً و RTL، بخطوط النظام فقط (لا CDN). التباين ≥ 4.5:1 للنص (WCAG 2.1 AA 1.4.3)،
+ * وحلقة تركيز ظاهرة لكل عنصر تفاعلي (2.4.7). الاتجاه بخصائص منطقية (inline-start/end).
+ */
+:root {
+  --fg: #1a1a1a;
+  --bg: #ffffff;
+  --muted: #4a4a4a;
+  --accent: #0b5c4a;
+  --accent-fg: #ffffff;
+  --border: #6b6b6b;
+  --error-bg: #fdecec;
+  --error-fg: #8a1414;
+  --info-bg: #e8f3f0;
+  --focus: #b35c00;
+  color: var(--fg);
+  background: var(--bg);
+  font-family: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, "Geeza Pro", sans-serif;
+  line-height: 1.6;
+}
+
+body {
+  margin: 0;
+}
+
+bdi.latin,
+code {
+  unicode-bidi: isolate;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.skip {
+  position: absolute;
+  inset-inline-start: -10000px;
+}
+.skip:focus {
+  inset-inline-start: 1rem;
+  top: 1rem;
+  background: var(--bg);
+  padding: 0.5rem;
+}
+
+.auth {
+  max-width: 28rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 16rem 1fr;
+  grid-template-areas: "top top" "nav main";
+  min-height: 100vh;
+}
+.topbar {
+  grid-area: top;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-block-end: 1px solid var(--border);
+}
+.topbar .brand {
+  font-weight: bold;
+  margin-inline-end: auto;
+}
+.sidenav {
+  grid-area: nav;
+  border-inline-end: 1px solid var(--border);
+  padding: 1rem;
+}
+.sidenav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sidenav a {
+  display: block;
+  padding: 0.25rem 0;
+  color: var(--accent);
+}
+.sidenav a[aria-current="page"] {
+  font-weight: bold;
+  color: var(--fg);
+}
+.content {
+  grid-area: main;
+  padding: 1rem 2rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  margin-block-end: 1rem;
+}
+.field input {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0.25rem 0 0;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  margin-inline-end: 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  cursor: pointer;
+}
+button:disabled {
+  background: #d9d9d9;
+  color: #404040;
+  border-color: #8c8c8c;
+  cursor: not-allowed;
+}
+.link-button,
+.actions button {
+  background: transparent;
+  color: var(--accent);
+}
+
+.alert {
+  padding: 0.75rem;
+  border-radius: 4px;
+}
+.alert.error {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+.alert.info {
+  background: var(--info-bg);
+}
+
+.panel {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1rem;
+  margin-block: 1rem;
+}
+.codes {
+  columns: 2;
+  text-align: left;
+}
+.break {
+  overflow-wrap: anywhere;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%; /* claims-check: allow (عرض CSS، لا ادعاء) */
+}
+th,
+td {
+  text-align: start;
+  padding: 0.5rem;
+  border-block-end: 1px solid var(--border);
+}
