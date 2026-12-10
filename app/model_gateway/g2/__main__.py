@@ -46,6 +46,7 @@ from app.model_gateway.g2.run import (
 )
 from app.model_gateway.gateway import ModelGateway
 from app.model_gateway.routing import ROUTING_PATH, RoutingConfig, load_routing
+from app.policy.api import CapabilityService, CatalogInvalid
 from app.shared.config import load_defaults
 
 
@@ -121,8 +122,9 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             return 1
         return certify_command(routing, args, Threshold.from_defaults(defaults))
     try:
-        gateway = ModelGateway.from_env(LicenseService.from_env(env), env)
-    except ValueError as exc:  # الرخصة والتوجيه والمحولات والقاعدة: فشل مغلق
+        licensing = LicenseService.from_env(env)
+        gateway = ModelGateway.from_env(licensing, CapabilityService.from_env(licensing, env), env)
+    except (ValueError, CatalogInvalid) as exc:  # الرخصة والكتالوج والتوجيه والقاعدة: فشل مغلق
         print(f"إعداد غير صالح: {exc}", file=sys.stderr)
         return 1
     return run_command(gateway, args, int(defaults["g2.max_output_tokens"].value))

@@ -10,7 +10,14 @@
         ...  # المسار الحتمي يستمر، ويُعاد إدراج الصياغة بعد result.retry_after
 """
 
-from app.model_gateway.caps import CapLimit, CapSource, TokenCapReached, UsageSource
+from app.model_gateway.caps import (
+    CapLimit,
+    CapSource,
+    EntitlementCapSource,
+    TokenBudgetSource,
+    TokenCapReached,
+    UsageSource,
+)
 from app.model_gateway.gateway import ModelGateway
 from app.model_gateway.guardrails import GuardrailRefused
 from app.model_gateway.interface import (
@@ -31,6 +38,7 @@ __all__ = [
     "CallContext",
     "CapLimit",
     "CapSource",
+    "EntitlementCapSource",
     "ChainEntry",
     "GatewayError",
     "GenerationResult",
@@ -41,6 +49,7 @@ __all__ = [
     "RoutingBlocked",
     "RoutingConfig",
     "RoutingConfigError",
+    "TokenBudgetSource",
     "TokenCapReached",
     "UsageSource",
 ]

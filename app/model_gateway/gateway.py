@@ -15,7 +15,8 @@
    منع التصنيف والاعتماد يُسجَّل ``blocked_by_classification``، ومنع G2 يُسجَّل ``blocked_by_g2``
    (Q-82)، كلٌّ صفاً واحداً لكل مدخل ممنوع مع حدث تدقيقه. لا مدخل صالح ←
    ``RoutingBlocked`` (منع سياسة، لا عطل؛ لا ينفع فيه الانتظار).
-3. **السقوف:** المستأجر والإدارة والقدرة؛ التجاوز ← سجل ``blocked_by_cap`` و ``TokenCapReached``.
+3. **السقوف:** المستأجر والإدارة والقدرة من الاستحقاق والباقة (C15، Q-85)؛ التجاوز ← سجل
+   ``blocked_by_cap`` و ``TokenCapReached``.
 4. **الاستدعاء بالترتيب:** محول قاطعه مفتوح يُتخطى؛ الفشل يُسجَّل ويُعد في قاطعه، ثم المدخل التالي.
    محول ``hosted_public`` يتلقى نسخة مخفاة البيانات الشخصية (``pii.py``، DS-11.R003)، والربط في
    الذاكرة لهذا الاستدعاء فقط؛ ``local`` و ``sovereign_private`` و ``mock`` تتلقى النص كما هو.
@@ -44,7 +45,13 @@ from uuid import uuid4
 from app.commercial.api import Operation
 from app.model_gateway.adapters import Adapter, Message, build_adapters
 from app.model_gateway.breaker import BreakerBoard, BreakerSettings
-from app.model_gateway.caps import CapSource, ConfigCapSource, TokenCapReached, check_caps
+from app.model_gateway.caps import (
+    CapSource,
+    EntitlementCapSource,
+    TokenBudgetSource,
+    TokenCapReached,
+    check_caps,
+)
 from app.model_gateway.guardrails import (
     GuardrailRefused,
     GuardrailSettings,
@@ -123,10 +130,12 @@ class ModelGateway:
     def from_env(
         cls,
         license_gate: LicenseGate,
+        budgets: TokenBudgetSource,
         env: Mapping[str, str] | None = None,
         routing_path: Path = ROUTING_PATH,
     ) -> ModelGateway:
-        """الإعداد من ``config/`` والبيئة؛ أي خطأ فيه يمنع البناء (فشل مغلق)."""
+        """الإعداد من ``config/`` والبيئة؛ أي خطأ فيه يمنع البناء (فشل مغلق). السقوف من
+        ``budgets`` (``CapabilityService``، Q-85)."""
         env = os.environ if env is None else env
         defaults = load_defaults()
         routing = load_routing(env.get("MANSATI_ENVIRONMENT", ""), routing_path)
@@ -140,7 +149,7 @@ class ModelGateway:
             build_adapters(routing, max_response_bytes=max_bytes, env=env),
             PgInvocationLog(DbSettings.from_env("app", env)),
             license_gate,
-            ConfigCapSource.from_defaults(defaults),
+            EntitlementCapSource.from_defaults(budgets, defaults),
             BreakerBoard(BreakerSettings.from_defaults(defaults), now),
             now,
             guardrails=GuardrailSettings.from_defaults(defaults),

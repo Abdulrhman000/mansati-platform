@@ -558,8 +558,21 @@ def test_from_env_builds_from_config_and_fails_closed(tmp_path):
         {"adapter": "mock", "model": "echo"}
     ]
     path.write_text(yaml.safe_dump(doc), encoding="utf-8")
-    gateway = ModelGateway.from_env(License(), env, path)
+    budgets = FixedBudgets()
+    gateway = ModelGateway.from_env(License(), budgets, env, path)
     assert set(gateway.routing.adapters) == {"local", "sov", "mock"}
     assert gateway._clock().tzinfo is UTC
+    caps = gateway._caps.limits(TENANT, None, "x.cap", gateway._clock())  # سقوف الاستحقاق (Q-85)
+    assert [(c.scope, c.limit) for c in caps] == [("tenant", 7), ("capability", 3)]
+    assert budgets.asked == [(TENANT, None, "x.cap")]
     with pytest.raises(RoutingConfigError):
-        ModelGateway.from_env(License(), env | {"MANSATI_ENVIRONMENT": "production"}, path)
+        ModelGateway.from_env(License(), budgets, env | {"MANSATI_ENVIRONMENT": "production"}, path)
+
+
+class FixedBudgets:
+    def __init__(self):
+        self.asked = []
+
+    def token_budgets(self, tenant_id, department_id, capability):
+        self.asked.append((tenant_id, department_id, capability))
+        return [("tenant", str(tenant_id), 7), ("capability", capability, 3)]
