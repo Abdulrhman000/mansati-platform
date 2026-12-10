@@ -203,3 +203,48 @@ describe("صفحة العودة /sso/callback", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("تعذر إكمال الدخول");
   });
 });
+
+describe("اكتشاف الدخول الموحّد بلا رابط من المدير (Q-108)", () => {
+  it("الجهة وحدها تكفي: الاكتشاف ثم البدء بالمزود المختار", async () => {
+    const assign = vi.spyOn(external, "assign").mockImplementation(() => undefined);
+    const api = mockApi({
+      "GET /auth/session": UNAUTHORIZED,
+      "GET /auth/sso/discover": { status: 200, json: { providers: [{ id: PROVIDER, name: "Entra الجهة" }] } },
+      [`GET /auth/sso/${PROVIDER}/start`]: { status: 200, json: { authorization_url: "https://idp.example/authorize?x=1" } },
+    });
+    const user = userEvent.setup();
+    renderAt("/login");
+    await user.type(await screen.findByLabelText("معرّف الجهة"), "moe");
+    await user.click(screen.getByRole("button", { name: "عرض طرق الدخول الموحّد لجهتك" }));
+    expect(api.find("GET /auth/sso/discover")[0]?.path).toBe("/auth/sso/discover?tenant=moe");
+    await user.click(await screen.findByRole("button", { name: "الدخول عبر Entra الجهة" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://idp.example/authorize?x=1"));
+    expect(window.sessionStorage.getItem(SSO_PROVIDER_KEY)).toBe(PROVIDER);
+    expect(api.find(`GET /auth/sso/${PROVIDER}/start`)[0]?.path).toBe(`/auth/sso/${PROVIDER}/start?tenant=moe`);
+  });
+
+  it("جهة بلا مزود أو مجهولة: رسالة واحدة؛ وتغيير الجهة يمحو القائمة؛ وحد المعدل برسالة عربية", async () => {
+    mockApi({
+      "GET /auth/session": UNAUTHORIZED,
+      "GET /auth/sso/discover": [
+        { status: 200, json: { providers: [] } },
+        { status: 200, json: { providers: [{ id: PROVIDER, name: "مزود" }] } },
+        { status: 429, json: { detail: "طلبات كثيرة" } },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt("/login");
+    const tenant = await screen.findByLabelText("معرّف الجهة");
+    const find = screen.getByRole("button", { name: "عرض طرق الدخول الموحّد لجهتك" });
+    expect(find).toBeDisabled();
+    await user.type(tenant, "nope");
+    await user.click(find);
+    expect(await screen.findByText("لا دخول موحّداً مفعّلاً لهذه الجهة.")).toBeInTheDocument();
+    await user.click(find);
+    expect(await screen.findByRole("button", { name: "الدخول عبر مزود" })).toBeInTheDocument();
+    await user.type(tenant, "x");
+    expect(screen.queryByRole("button", { name: "الدخول عبر مزود" })).toBeNull();
+    await user.click(find);
+    expect(await screen.findByRole("alert")).toHaveTextContent("محاولات كثيرة");
+  });
+});

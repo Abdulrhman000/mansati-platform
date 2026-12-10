@@ -22,7 +22,7 @@ from app.agents.api import (
     audit_wired,
 )
 from app.commercial.api import LicenseState
-from app.identity import routes
+from app.identity import routes, users
 from app.main import create_app
 from app.policy.api import CapabilityService, Grant, Role, Subject
 from app.policy.capability.catalog import load_catalog
@@ -321,3 +321,60 @@ def test_api_boots_with_the_shipped_skills_directory(database, licensing, orgs):
         _as(http, orgs[0].admin())
         assert http.get(URL).status_code == 200
     assert isinstance(app.state.agents, AgentRegistry)
+
+
+# --- T-026a: إيقاف الوكيل إجراء أمان (Q-165)، والإيقاف التلقائي عند تعطيل المشرف (Q-164) ---
+
+
+def _deployed(database, registry, org, **over):
+    agent = register(database, registry, org, **over)
+    with database.app_conn() as conn:
+        return registry.deploy(conn, org.admin(), agent.id)
+
+
+@pytest.mark.parametrize("state", [LicenseState.EXPIRED, LicenseState.CLOCK_ROLLBACK,
+                                   LicenseState.INVALID])  # fmt: skip
+def test_suspend_is_exempt_from_the_licence_block(
+    database, http, registry, orgs, catalog, licensing, state
+):
+    """Q-165: الإيقاف يقلّص القدرة فيبقى متاحاً؛ النشر والتقاعد يحجبهما الرخصة."""
+    a, _ = orgs
+    agent = _deployed(database, registry, a)
+    licensing.current = licence_status(tier_entitlement(catalog, "core"), a.id, state)
+    _as(http, a.admin())
+    assert http.post(f"{URL}/{agent.id}/retire").json()["detail"]["code"] == f"license_{state}"
+    assert http.post(f"{URL}/{agent.id}/suspend").json()["status"] == "suspended"
+    assert [row[0] for row in _audits(database, a, agent.id, "agent.suspended")] == (
+        ["success"] if audit_wired("agent.suspended") else [])  # fmt: skip
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_suspend_permission_matrix(database, http, registry, orgs, role):
+    a, _ = orgs
+    agent = _deployed(database, registry, a)
+    grants = frozenset() if role is None else frozenset({Grant(role)})
+    _as(http, Subject(a.admin_id, a.id, grants, LicenseState.EXPIRED))
+    response = http.post(f"{URL}/{agent.id}/suspend")
+    assert response.status_code == (200 if role is Role.SYSTEM_ADMIN else 403), response.text
+
+
+def test_disabling_a_supervisor_suspends_their_deployed_agents(database, registry, orgs):
+    """Q-164: في معاملة التعطيل نفسها، بتدقيق ``agent.suspended``؛ وكلاء غيره لا يُمسّون."""
+    a, _ = orgs
+    supervisor, _ = _member(database, a)
+    mine = _deployed(database, registry, a, supervisor_user_id=str(supervisor))
+    validated = register(database, registry, a, supervisor_user_id=str(supervisor))
+    other = _deployed(database, registry, a)
+    with pytest.raises(RuntimeError), database.app_scope(a.id) as conn:  # تراجع: لا شيء يبقى
+        users.update_user(conn, a.admin(), supervisor, status="disabled")
+        raise RuntimeError("rollback")
+    with database.app_scope(a.id) as conn:
+        assert record.load(conn, mine.id).status == "deployed"
+        users.update_user(conn, a.admin(), supervisor, status="disabled")
+    with database.app_scope(a.id) as conn:
+        statuses = {x: record.load(conn, x).status for x in (mine.id, validated.id, other.id)}
+    assert statuses == {mine.id: "suspended", validated.id: "validated", other.id: "deployed"}
+    audits = _audits(database, a, mine.id, "agent.suspended")
+    assert [d for _, d in audits] == [{"from": "deployed", "to": "suspended",
+                                       "reason": "supervisor_disabled"}]  # fmt: skip
+    assert not _audits(database, a, other.id, "agent.suspended")

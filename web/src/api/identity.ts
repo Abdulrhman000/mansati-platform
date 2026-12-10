@@ -44,6 +44,16 @@ export interface User {
   roles: Grant[];
 }
 
+/** مزود SSO كما تعيده نقطة الاكتشاف العامة: المعرّف والاسم المعروض فقط (Q-108). */
+export interface DiscoveredProvider {
+  id: string;
+  name: string;
+}
+
+export interface ChangeResult {
+  changed: boolean;
+}
+
 export type Purpose = "invitation" | "mfa_reset";
 
 export interface Invitation {
@@ -84,6 +94,8 @@ export const identity = {
   reenrollBegin: (token: string) => request<Enrollment>("POST", "/auth/mfa/reenroll/begin", { token }),
   reenroll: (token: string, password: string, code: string) =>
     request<RecoveryCodes>("POST", "/auth/mfa/reenroll", { token, password, code }),
+  ssoDiscover: (tenant: string) =>
+    request<{ providers: DiscoveredProvider[] }>("GET", `/auth/sso/discover?tenant=${enc(tenant)}`),
   ssoStart: (providerId: string, tenant: string) =>
     request<{ authorization_url: string }>(
       "GET",
@@ -98,6 +110,10 @@ export const identity = {
     request<User>("PATCH", `/users/${enc(id)}`, patch),
   reissueInvitation: (id: string) => request<Invitation>("POST", `/users/${enc(id)}/invitation`),
   resetMfa: (id: string) => request<Invitation>("POST", `/users/${enc(id)}/mfa/reset`),
+  assignRole: (id: string, grant: Grant) =>
+    request<ChangeResult>("POST", `/users/${enc(id)}/roles`, grant),
+  revokeRole: (id: string, grant: Grant) =>
+    request<ChangeResult>("POST", `/users/${enc(id)}/roles/revoke`, grant),
   changePassword: (id: string, current_password: string, new_password: string) =>
     request<undefined>("POST", `/users/${enc(id)}/password`, { current_password, new_password }),
 };

@@ -126,6 +126,21 @@ def test_capability_and_quota_decisions_are_recorded(decision_log):
         VALIDATOR.validate(entry.document())
 
 
+def test_capability_and_quota_record_the_human_actor_when_given(decision_log):
+    """Q-189: ``subject`` اختياري بلا كسر الواجهة؛ الفاعل البشري يُسجَّل، والنظامي يبقى نظاماً."""
+    ent = _core()
+    capability_decision(ent, CATALOG, "connector.erp", subject=ADMIN)
+    quota_decision(ent, CATALOG, "active_agents", 1, 0, subject=ADMIN)
+    quota_decision(ent, CATALOG, "active_agents", 1, 0,
+                   subject=Subject.for_system(TENANT, LicenseState.ACTIVE))  # fmt: skip
+    cap, quota, system = decision_log.drain(10)
+    assert (cap.subject_type, cap.subject_id) == ("user", str(USER))
+    assert (quota.subject_type, quota.subject_id) == ("user", str(USER))
+    assert system.subject_type == "system"
+    for entry in (cap, quota):
+        VALIDATOR.validate(entry.document())
+
+
 def test_capability_failure_fails_closed_with_its_code(use, decision_log):
     use(Down())
     ent = next(

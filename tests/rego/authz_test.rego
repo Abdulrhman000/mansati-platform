@@ -110,3 +110,12 @@ test_grants_of_system_subject_are_ignored if {
 test_without_tables_the_result_is_undefined if {
 	not authz.result with input as req("user.read", [admin], "active", null) with data.mansati.tables as {}
 }
+
+# Q-165 (T-026a): إيقاف الوكيل إجراء أمان لا تحجبه حالة رخصة معروفة؛ والمجهولة ترفضه.
+test_agent_suspend_is_licence_exempt if {
+	decide(req("agent.suspend", [admin], "expired", null)).allowed == true
+	decide(req("agent.suspend", [admin], "clock_rollback", null)).allowed == true
+	decide(req("agent.suspend", [admin], "invalid", null)).allowed == true
+	decide(req("agent.manage", [admin], "expired", null)).license_state == "expired"
+	decide(req("agent.suspend", [admin], null, null)).license_state == "unknown"
+}

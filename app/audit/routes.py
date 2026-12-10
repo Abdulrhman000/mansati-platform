@@ -1,7 +1,9 @@
 """واجهات سجل التدقيق (C10، T-020؛ DS-11.R013، DS-11.R003، DS-11.R001، Q-07، Q-08):
 
 - ``GET /audit``: صفحات بالمؤشر ومرشحات (``app/audit/query.py``)، والحقول الشخصية محجوبة ما لم يملك
-  الفاعل ``audit.personal.read``. الإجراء ``audit.read``.
+  الفاعل ``audit.personal.read``. الإجراء ``audit.read``. القراءة غير المقنّعة فعلاً (صفحة غير فارغة
+  بحقولها الشخصية، Q-198) تُدقَّق في معاملة القراءة نفسها بـ ``audit.personal_read`` إن ضمّه العقد
+  (``audit_wired``؛ المقترح في وصف الـ PR)، وإلا لا كتابة لإجراء خارج العقد.
 - ``POST /audit/verify``: يتحقق من السلسلة أو نطاق منها ويعيد أول رابط مكسور وسببه، ويسجل
   ``audit.verified``. محدود بالعدد والزمن؛ ما يتجاوزهما مهمة (202). الإجراء ``audit.verify``.
 - ``GET /audit/export``: ملف JSON Lines حتمي ببيان موقع (``app/audit/export.py``) في لقطة واحدة
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Iterator
+from dataclasses import fields
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
@@ -35,12 +38,13 @@ from app.identity.api import ConnDep, SubjectDep, client_ip
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, denial_detail, require
 from app.shared.contracts import load_schema
 from app.shared.db import DbSettings
-from app.shared.tenancy import tenant_scope
+from app.shared.tenancy import Connection, tenant_scope
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 RESOURCE_TYPE = "audit_log"
 EXPORTED_ACTION = "audit.exported"
 FALLBACK_EXPORT_ACTION = "export.generated"
+PERSONAL_READ_ACTION = "audit.personal_read"
 ActorType = Literal["user", "system", "job", "agent"]
 
 
@@ -51,6 +55,25 @@ def audit_wired(action: str) -> bool:
 
 def export_action() -> str:
     return EXPORTED_ACTION if audit_wired(EXPORTED_ACTION) else FALLBACK_EXPORT_ACTION
+
+
+def record_personal_read(
+    conn: Connection, subject: Subject, ip: str | None, items: list[dict[str, Any]],
+    flt: AuditFilter,
+) -> bool:  # fmt: skip
+    """Q-198: يُدقَّق كشف الحقول الشخصية حين يُستعمل فعلاً (صفحة غير فارغة غير مقنّعة). التفاصيل
+    مدى الصفحة وأسماء المرشحات لا قيمها (قيمة ``actor_id`` شخصية). يعيد هل كُتب."""
+    if not items or not audit_wired(PERSONAL_READ_ACTION):
+        return False
+    seqs = [int(item["seq"]) for item in items]
+    filters = sorted(f.name for f in fields(flt) if getattr(flt, f.name) is not None)
+    append(conn, tenant_id=subject.tenant_id,
+           actor=Actor(type="user", id=str(subject.user_id), ip=ip),
+           action=PERSONAL_READ_ACTION, resource_type=RESOURCE_TYPE,
+           resource_id=str(subject.tenant_id),
+           details={"count": len(seqs), "first_seq": min(seqs), "last_seq": max(seqs),
+                    "filters": filters})  # fmt: skip
+    return True
 
 
 class VerifyBody(BaseModel):
@@ -107,6 +130,8 @@ def list_audit(
     with tenant_scope(conn, subject.tenant_id):
         page = list_events(conn, subject.tenant_id, flt, limit=size, cursor=cursor, order=order,
                            unmask=unmask)  # fmt: skip
+        if unmask and not page.masked:
+            record_personal_read(conn, subject, client_ip(request), page.items, flt)
     return {"items": page.items, "next_cursor": page.next_cursor, "masked": page.masked}
 
 

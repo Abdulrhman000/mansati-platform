@@ -28,6 +28,8 @@ class IdentitySettings:
     sso_clock_skew: int
     sso_metadata_ttl: timedelta
     sso_http_timeout: int
+    sso_discover_rate_limit: int = 20
+    sso_discover_rate_window: timedelta = timedelta(seconds=60)
 
     @classmethod
     def from_settings(cls, settings: dict[str, Setting]) -> IdentitySettings:
@@ -52,6 +54,8 @@ class IdentitySettings:
             sso_clock_skew=get("sso.clock_skew"),
             sso_metadata_ttl=timedelta(seconds=get("sso.metadata_cache_ttl")),
             sso_http_timeout=get("sso.http_timeout"),
+            sso_discover_rate_limit=get("sso.discover_rate_limit"),
+            sso_discover_rate_window=timedelta(seconds=get("sso.discover_rate_window")),
         )
 
     def lock_delay(self, failed_attempts: int) -> timedelta | None:

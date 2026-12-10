@@ -27,6 +27,7 @@ from uuid import UUID
 
 from app.audit.api import Actor, append
 from app.commercial.api import LicenseStatus, Operation
+from app.policy.authorize import Subject
 from app.policy.capability.catalog import TierCatalog, canonical_activation, load_catalog
 from app.policy.capability.entitlement import (
     Decision,
@@ -128,13 +129,20 @@ class CapabilityService:
         name: str,
         trigger: Trigger = "on_demand",
         signal: tuple[str, Decimal] | None = None,
+        *,
+        subject: Subject | None = None,
     ) -> Decision:
-        return capability_decision(self._current(tenant_id), self.catalog, name, trigger, signal)
+        """``subject`` اختياري (Q-189): الفاعل البشري الذي طلب الفحص يُسجَّل في سجل القرارات."""
+        return capability_decision(self._current(tenant_id), self.catalog, name, trigger, signal,
+                                   subject=subject)  # fmt: skip
 
-    def quota_check(self, tenant_id: UUID, kind: str, amount: int, *, used: int) -> Decision:
-        """``used`` العدد الحالي من سياقه (الوكلاء النشطون في C16، المستخدمون في C1...)."""
+    def quota_check(
+        self, tenant_id: UUID, kind: str, amount: int, *, used: int, subject: Subject | None = None
+    ) -> Decision:
+        """``used`` العدد الحالي من سياقه (الوكلاء النشطون في C16، المستخدمون في C1...).
+        ``subject`` اختياري كما في ``capability_check`` (Q-189)."""
         ent = resolve(self._licensing.status(), tenant_id, self.catalog, {})
-        return quota_decision(ent, self.catalog, kind, amount, used)
+        return quota_decision(ent, self.catalog, kind, amount, used, subject=subject)
 
     def threshold_activations(
         self,

@@ -1,7 +1,8 @@
 """واجهة سجل الوكلاء لمدير النظام (C16، T-017e؛ DS-09.R001، DS-12.R005، DS-12.R014):
 
 - ``GET /agents`` (``?status=``) و ``GET /agents/{id}``: ``agent.read``.
-- ``POST /agents/{id}/deploy|suspend|retire``: ``agent.manage``.
+- ``POST /agents/{id}/deploy|retire``: ``agent.manage``؛ و ``POST /agents/{id}/suspend``:
+  ``agent.suspend`` (لا تحجبه الرخصة، Q-165).
 - ``PATCH /agents/{id}/supervisor``: ``agent.supervisor.assign``.
 
 كلها خلف ``authorize()`` بحالة الرخصة (``AgentRegistry``) وفي ``tenant_scope`` الفاعل؛ وكيل مستأجر
