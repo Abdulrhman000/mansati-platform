@@ -151,11 +151,11 @@ class Usage:
 SOURCE = ConfigCapSource(timedelta(hours=24), 1000, 300, 500)
 
 
-def test_config_cap_source_from_defaults():
-    source = ConfigCapSource.from_defaults()
-    defaults = load_defaults()
-    assert source.tenant_tokens == defaults["model_gateway.caps.tenant_tokens"].value
-    assert source.window == timedelta(hours=defaults["model_gateway.caps.window_hours"].value)
+def test_defaults_carry_only_the_cap_window():
+    """Q-133: السقوف من الاستحقاق؛ الإعداد يحمل النافذة وحدها."""
+    keys = {k for k in load_defaults() if k.startswith("model_gateway.caps.")}
+    assert keys == {"model_gateway.caps.window_hours"}
+    assert not hasattr(ConfigCapSource, "from_defaults")
 
 
 @pytest.mark.parametrize(

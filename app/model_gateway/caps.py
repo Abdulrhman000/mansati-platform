@@ -4,7 +4,9 @@
   مصدر التشغيل ``EntitlementCapSource`` (T-014، Q-85): من خدمة القدرات (C15) أي الأصغر بين الرخصة
   (``quotas.max_monthly_tokens`` و ``capabilities[].monthly_token_cap``) و ``token_budget`` الباقة
   ولوحة المفاتيح، لكل مستأجر وإدارة وقدرة؛ القدرة غير المستحقة سقفها صفر. ``ConfigCapSource``
-  سقف ثابت من ``config/defaults.toml`` للاختبار والأدوات فقط.
+  سقوف ثابتة يمررها المستدعي، للاختبارات وحدها (Q-133: لا سقوف في ``config/defaults.toml``؛ يستعملها
+  ``tests/unit/test_model_gateway.py`` و ``tests/unit/test_model_gateway_breaker_caps.py`` و
+  ``tests/integration/test_model_gateway_pg.py``). لا يبنيه مسار تشغيل.
 - ``UsageSource`` يعطي المستهلك منذ بداية نافذة السقف (من سجلات ``model_invocation``).
 - الفحص قبل أي استدعاء: المستهلك + ``max_tokens`` المطلوب > السقف ← ``TokenCapReached``.
   ``max_tokens`` حد أعلى لمخرج الاستدعاء، فلا يتجاوز استدعاء مقبول السقف بمخرجه.
@@ -55,7 +57,7 @@ class UsageSource(Protocol):
 
 @dataclass(frozen=True)
 class ConfigCapSource:
-    """سقف واحد لكل نطاق من الإعداد. الإدارة والقدرة تُفحصان حين يمررهما المستدعي فقط."""
+    """سقف ثابت لكل نطاق (للاختبار). الإدارة والقدرة تُفحصان حين يمررهما المستدعي فقط."""
 
     window: timedelta
     tenant_tokens: int
@@ -67,20 +69,6 @@ class ConfigCapSource:
             raise ValueError("نافذة السقف يجب أن تكون موجبة")
         if min(self.tenant_tokens, self.department_tokens, self.capability_tokens) < 0:
             raise ValueError("السقف لا يكون سالباً")
-
-    @classmethod
-    def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> ConfigCapSource:
-        settings = load_defaults() if settings is None else settings
-
-        def value(key: str) -> int | float:
-            return settings[f"model_gateway.caps.{key}"].value
-
-        return cls(
-            window=timedelta(hours=value("window_hours")),
-            tenant_tokens=int(value("tenant_tokens")),
-            department_tokens=int(value("department_tokens")),
-            capability_tokens=int(value("capability_tokens")),
-        )
 
     def limits(
         self,
