@@ -1,0 +1,29 @@
+# RBAC: الدور × الإجراء (ADR-003 §4) وفاعل النظام (C21، S10؛ DS-11.R010؛ T-018a).
+# الجداول في data.mansati.tables، مولّدة من app/policy/authorize.py (python -m app.policy.bundle).
+# الرفض افتراضي: لا قاعدة هنا تمنح شيئاً ضمناً.
+package mansati.rbac
+
+import data.mansati.scope
+
+tables := data.mansati.tables
+
+known_action if tables.operations[input.action]
+
+# فاعل النظام (البوابة، والعامل) بلا منح: يملك إجراءات النظام وحدها.
+granted := "system" if {
+	input.subject.system == true
+	input.action in tables.system_actions
+}
+
+# المستخدم يملك الإجراء بأول منحة (بترتيب المدخل) يملك دورها الإجراء ويغطي نطاقها المورد؛
+# والسبب يسميها "<الدور>:<نوع النطاق>" كما كان قرار Python.
+granted := sprintf("%s:%s", [grant.role, grant.scope.kind]) if {
+	input.subject.system == false
+	first := min({i | some i, g in input.subject.grants; holds(g)})
+	grant := input.subject.grants[first]
+}
+
+holds(grant) if {
+	input.action in tables.permissions[grant.role]
+	scope.covers(grant.scope)
+}
