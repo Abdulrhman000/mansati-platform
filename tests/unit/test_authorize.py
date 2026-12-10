@@ -11,6 +11,7 @@ from app.commercial.api import ENFORCEMENT, LicenseState, Operation
 from app.policy.authorize import (
     ACTION_OPERATIONS,
     ACTIONS,
+    LICENCE_EXEMPT,
     PERMISSIONS,
     SYSTEM_ACTIONS,
     TENANT_SCOPE,
@@ -38,7 +39,7 @@ EXPECTED = {
         "user.update", "user.invitation.issue", "settings.read",
         "settings.manage", "license.manage", "sso.provider.read", "sso.provider.manage",
         "capability.read", "capability.manage",
-        "agent.read", "agent.register", "agent.manage", "agent.supervisor.assign",
+        "agent.read", "agent.register", "agent.manage", "agent.suspend", "agent.supervisor.assign",
         "event.stream.read", "event.stream.manage",
         "audit.read", "audit.personal.read", "audit.verify", "audit.export",
     },
@@ -145,7 +146,8 @@ def test_every_action_has_one_operation_class():
 def test_licence_matrix_every_user_action_by_every_state(state, action):
     subject = _subject(*ALL_GRANTS, state=state)
     decision = authorize(subject, action, Resource("thing", TENANT, "r", "1.2"))
-    allowed = ACTION_OPERATIONS[action].value in RESTRICTED.get(state, {o.value for o in Operation})
+    permitted = RESTRICTED.get(state, {o.value for o in Operation})
+    allowed = ACTION_OPERATIONS[action].value in permitted or action in LICENCE_EXEMPT
     assert decision.allowed is allowed, (state, action, decision.reason)
     if not allowed:
         assert decision.license_state == state.value
@@ -189,3 +191,21 @@ def test_system_subject_holds_system_actions_only_and_obeys_the_licence(state, a
 @pytest.mark.parametrize("action", sorted(SYSTEM_ACTIONS))
 def test_no_user_role_holds_a_system_action(action):
     assert not authorize(_subject(*ALL_GRANTS), action, Resource("job", TENANT)).allowed
+
+
+def test_agent_suspend_is_a_safety_action_exempt_from_every_known_licence_state():
+    """Q-165: إيقاف وكيل منشور يقلّص القدرة، فلا تحجبه الرخصة؛ والحالة غير المعروفة ترفضه."""
+    assert LICENCE_EXEMPT == {"agent.suspend"}
+    admin = Grant(Role.SYSTEM_ADMIN)
+    for state in LicenseState:
+        decision = authorize(_subject(admin, state=state), "agent.suspend",
+                             Resource("agent", TENANT, "a"))  # fmt: skip
+        assert decision.allowed, state
+    manage = authorize(_subject(admin, state=LicenseState.EXPIRED), "agent.manage",
+                       Resource("agent", TENANT, "a"))  # fmt: skip
+    assert not manage.allowed and manage.license_state == "expired"
+    unknown = authorize(_subject(admin, state=None), "agent.suspend", Resource("agent", TENANT))
+    assert not unknown.allowed and unknown.license_state == "unknown"
+    stranger = authorize(_subject(Grant(Role.REVIEWER), state=LicenseState.EXPIRED),
+                         "agent.suspend", Resource("agent", TENANT))  # fmt: skip
+    assert not stranger.allowed and stranger.license_state is None

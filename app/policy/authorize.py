@@ -17,6 +17,7 @@
   ويُقبل فقط إن سمحت بها حالة رخصة مستأجر الفاعل (``ENFORCEMENT``): في ``expired`` و
   ``clock_rollback`` القراءة والتدقيق والتصدير وتجديد الرخصة (ومهام الاحتفاظ) وحدها، وفي ``invalid``
   تجديد الرخصة وحده. حالة غير معروفة (``Subject.license_state = None``) ← رفض (فشل مغلق).
+  ``LICENCE_EXEMPT`` (إيقاف الوكيل، Q-165) لا تحجبه حالة معروفة.
   الحالة يملؤها ``identity.web.licensed_subject`` لكل طلب، والبوابة والعامل لفاعلهما النظامي.
 - **سجل القرارات (C21؛ T-018f):** كل قرار، وكل تعذّر، يُلحق بسجل القرارات في الذاكرة (لا اتصال
   قاعدة هنا؛ ``app/policy/decision_log.py``). قرار لا يتسع له السجل رفض ``policy_log_full``.
@@ -127,6 +128,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "agent.read",
             "agent.register",
             "agent.manage",
+            "agent.suspend",
             "agent.supervisor.assign",
             "event.stream.read",
             "event.stream.manage",
@@ -171,7 +173,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "sso.provider.read": _R, "sso.provider.manage": _W,
     "license.manage": Operation.LICENSE_RENEW,
     "capability.read": _R, "capability.manage": _W,
-    "agent.read": _R, "agent.register": _W, "agent.manage": _W, "agent.supervisor.assign": _W,
+    "agent.read": _R, "agent.register": _W, "agent.manage": _W, "agent.suspend": _W,
+    "agent.supervisor.assign": _W,
     "event.stream.read": _R, "event.stream.manage": _W,
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,
     "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
@@ -184,7 +187,11 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,
     "audit.verify": Operation.AUDIT, "audit.export": Operation.EXPORT,
 }  # fmt: skip
-if set(ACTION_OPERATIONS) != ACTIONS:  # pragma: no cover - يكسر الاستيراد لا التشغيل
+# إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة (Q-165): إيقاف وكيل منشور يبقى متاحاً في
+# ``expired`` و ``clock_rollback`` و ``invalid``. الحالة غير المعروفة ترفضها كغيرها (فشل مغلق).
+LICENCE_EXEMPT = frozenset({"agent.suspend"})
+_COMPLETE = set(ACTION_OPERATIONS) == ACTIONS and LICENCE_EXEMPT <= ACTIONS
+if not _COMPLETE:  # pragma: no cover - يكسر الاستيراد لا التشغيل
     raise RuntimeError("لكل إجراء فئة عملية واحدة في ACTION_OPERATIONS")
 
 LICENSE_MESSAGES: Mapping[str, str] = {

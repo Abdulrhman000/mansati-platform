@@ -43,11 +43,15 @@
       "license_renew"
     ]
   },
+  "licence_exempt": [
+    "agent.suspend"
+  ],
   "operations": {
     "agent.manage": "write",
     "agent.read": "read",
     "agent.register": "write",
     "agent.supervisor.assign": "write",
+    "agent.suspend": "write",
     "audit.export": "export",
     "audit.personal.read": "audit",
     "audit.read": "audit",
@@ -115,6 +119,7 @@
       "agent.read",
       "agent.register",
       "agent.supervisor.assign",
+      "agent.suspend",
       "audit.export",
       "audit.personal.read",
       "audit.read",
@@ -137,7 +142,7 @@
       "user.update"
     ]
   },
-  "revision": "1.3.0",
+  "revision": "1.4.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"

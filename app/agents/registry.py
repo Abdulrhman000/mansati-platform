@@ -11,7 +11,10 @@ DS-09.R001، DS-12.R005، DS-12.R014).
   يعيد فحص المشرف والمحمّل
   (الاستحقاق قد تغيّر)، ثم حصة ``active_agents`` من الاستحقاق الفعلي (15 / 50 / غير محدود): الوكيل
   فوق الحد ← ``quota_exceeded`` مع أقرب باقة تسعه. قفل استشاري لكل مستأجر يمنع سباق التفعيل.
-- **``suspend``** من ``deployed``، و **``retire``** من أي حالة غير ``retired`` (نهائية، لا حذف).
+- **``suspend``** (``agent.suspend``، إجراء أمان لا تحجبه حالة الرخصة، Q-165) من ``deployed``، و
+  **``suspend_supervised``** (Q-164): تعطيل المشرف يوقف وكلاءه المنشورين في معاملة التعطيل نفسها
+  بتدقيق ``agent.suspended`` (``reason = supervisor_disabled``)، و **``retire``** من أي حالة غير
+  ``retired`` (نهائية، لا حذف).
 - **``assign_supervisor``** (``agent.supervisor.assign``): مشرف نشط من المستأجر، والإصدار +1.
 - **``load_skills``** (``agent.read``): فريق وكيل منشور (``Team``) للمنسق: ``resolve_stage`` و
   ``activate`` (R3).
@@ -52,7 +55,7 @@ _LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('agents.deploy:' || %s, 0
 class CapabilityPort(Protocol):
     def capability_check(self, tenant_id: UUID, name: str) -> CapabilityDecision: ...
     def quota_check(
-        self, tenant_id: UUID, kind: str, amount: int, *, used: int
+        self, tenant_id: UUID, kind: str, amount: int, *, used: int, subject: Subject | None = None
     ) -> CapabilityDecision: ...
 
 
@@ -186,7 +189,8 @@ class AgentRegistry:
         self, conn: Connection, subject: Subject, agent_id: UUID, step: str, ip: str | None = None
     ) -> AgentDefinition:
         """``step``: ``deploy`` أو ``suspend`` أو ``retire`` (``POST /agents/{id}/<step>``)."""
-        require(subject, "agent.manage", Resource("agent", subject.tenant_id, str(agent_id)))
+        action = "agent.suspend" if step == "suspend" else "agent.manage"
+        require(subject, action, Resource("agent", subject.tenant_id, str(agent_id)))
         with self._denials(conn, subject, ip, agent_id), tenant_scope(conn, subject.tenant_id):
             if step == "deploy":
                 conn.execute(_LOCK, (str(subject.tenant_id),))
@@ -196,7 +200,7 @@ class AgentRegistry:
                 raise AgentRejected("invalid_transition", message, "conflict")
             if step == "deploy":
                 self._check(conn, agent)
-                self._quota(conn, subject.tenant_id)
+                self._quota(conn, subject)
             changed = agent.changed(self._clock(), status=TO[step])
             record.update(conn, changed)
             self._audit(conn, subject, ip, f"agent.{TO[step]}", agent.id,
@@ -241,14 +245,21 @@ class AgentRegistry:
         if row[0] != "active":
             raise AgentRejected("supervisor_inactive", "المشرف غير نشط", rule="supervisor")
 
-    def _quota(self, conn: Connection, tenant_id: UUID) -> None:
+    def _quota(self, conn: Connection, subject: Subject) -> None:
         used = record.count_deployed(conn)
-        decision = self._caps.quota_check(tenant_id, "active_agents", 1, used=used)
+        decision = self._caps.quota_check(subject.tenant_id, "active_agents", 1, used=used,
+                                          subject=subject)  # fmt: skip
         if not decision.allowed:
             message = "تجاوز سقف الوكلاء النشطين في الباقة؛ رقِّ الباقة"
             raise AgentRejected(decision.reason, message, "forbidden", rule="quota",
                                 upgrade_tier=decision.upgrade_tier,
                                 limit=decision.limit)  # fmt: skip
+
+    def suspend_supervised(
+        self, conn: Connection, subject: Subject, supervisor_id: UUID, ip: str | None = None
+    ) -> list[UUID]:
+        """Q-164: على اتصال المستدعي ومعاملته (داخل ``tenant_scope``)."""
+        return suspend_supervised(conn, subject, supervisor_id, ip, now=self._clock())
 
     def _audit(
         self, conn: Connection, subject: Subject, ip: str | None, action: str,
@@ -261,3 +272,26 @@ class AgentRegistry:
         append(conn, tenant_id=subject.tenant_id, actor=actor, action=action,
                resource_type="agent", resource_id=str(agent_id), details=details,
                outcome=outcome, now=self._clock())  # fmt: skip
+
+
+def suspend_supervised(
+    conn: Connection, subject: Subject, supervisor_id: UUID, ip: str | None = None,
+    *, now: datetime | None = None,
+) -> list[UUID]:  # fmt: skip
+    """يوقف الوكلاء المنشورين تحت إشراف ``supervisor_id`` (Q-164) في معاملة المستدعي (داخل
+    ``tenant_scope``)؛ كل وكيل خلف ``agent.suspend`` ويُدقَّق ``agent.suspended``. رفض أي منها يرفع
+    ``PermissionDenied`` فيتراجع التعطيل كله: لا وكيل منشور بمشرف معطّل."""
+    moment = now or utcnow()
+    suspended = []
+    for agent in record.deployed_supervised_by(conn, supervisor_id):
+        require(subject, "agent.suspend", Resource("agent", subject.tenant_id, str(agent.id)))
+        changed = agent.changed(moment, status="suspended")
+        record.update(conn, changed)
+        if audit_wired("agent.suspended"):
+            actor = Actor(type="user", id=str(subject.user_id), ip=ip)
+            append(conn, tenant_id=subject.tenant_id, actor=actor, action="agent.suspended",
+                   resource_type="agent", resource_id=str(agent.id),
+                   details={"from": "deployed", "to": "suspended",
+                            "reason": "supervisor_disabled"}, now=moment)  # fmt: skip
+        suspended.append(agent.id)
+    return suspended

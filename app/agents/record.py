@@ -163,6 +163,14 @@ def update(conn: Connection, a: AgentDefinition) -> None:
     conn.execute(_UPDATE, (a.status, a.supervisor_user_id, a.version, a.updated_at, a.id))
 
 
+def deployed_supervised_by(conn: Connection, supervisor_id: UUID) -> list[AgentDefinition]:
+    """الوكلاء المنشورون تحت إشراف مستخدم، مقفلة للتحديث بترتيب ثابت (Q-164)."""
+    where = " WHERE supervisor_user_id = %s AND status = 'deployed' ORDER BY id FOR UPDATE"
+    query = _SELECT + where
+    rows = conn.execute(query, (supervisor_id,)).fetchall()
+    return [_row(r) for r in rows]
+
+
 def count_deployed(conn: Connection) -> int:
     """الوكلاء النشطون للحصة ``active_agents`` (M51: "يمنع تفعيل الوكيل رقم 16")."""
     row = conn.execute("SELECT count(*) FROM agents.agent_definitions WHERE status = 'deployed'")

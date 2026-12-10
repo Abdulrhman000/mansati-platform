@@ -11,7 +11,12 @@ WORKDIR /srv
 
 # التثبيت من القفل بالبصمات فقط (Q-04): كل تبعية مباشرة ومتعدية بإصدار وبصمة، ولا حل تبعيات هنا.
 COPY requirements.lock ./
-RUN pip install --require-hashes --no-deps -r requirements.lock
+# ثم تُزال أدوات التثبيت من صورة التشغيل (Q-114): pip و setuptools و wheel لا يحتاجها التطبيق، وكانت
+# مصدر ثغرات (pip 25.0.1). تُحذف معها عجلات ensurepip المضمّنة كي لا تُعاد ولا يلتقطها الفحص.
+RUN pip install --require-hashes --no-deps -r requirements.lock \
+    && python -m pip uninstall -y pip setuptools wheel \
+    && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled \
+    && ! python -c "import pip" 2>/dev/null
 
 COPY app ./app
 COPY config ./config

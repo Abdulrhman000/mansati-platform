@@ -1,5 +1,7 @@
 """نقاط الدخول (C1، T-006b): ``/auth/login``، ثم ``/auth/mfa/verify``، ثم ``/auth/logout``.
 بعد إعادة تعيين MFA: ``/auth/mfa/reenroll/begin`` ثم ``/auth/mfa/reenroll`` (T-022).
+الاكتشاف (T-026a، Q-108): ``GET /auth/sso/discover?tenant=<slug>`` عامة محدودة المعدل، تعيد معرّف
+المزود واسمه المعروض فقط، فيبدأ الدخول الموحد بلا رابط يوزعه المدير.
 OIDC (T-019a): ``GET /auth/sso/{id}/start`` ثم ``POST /auth/sso/{id}/callback`` (من صفحة العودة في
 الواجهة بـ ``code`` و ``state``)، ثم ``/auth/mfa/verify`` إن لم يثبت المزود عاملاً ثانياً.
 SAML (T-019b): ``GET /auth/sso/{id}/start`` نفسها، ثم ``POST /auth/saml/acs`` من مزود الهوية (ربط
@@ -20,7 +22,9 @@ from pydantic import BaseModel, Field
 
 from app.identity import auth, invitations, oidc, saml, sessions, sso
 from app.identity.passwords import PasswordPolicyError
+from app.identity.ratelimit import RateLimiter
 from app.identity.routes import GrantBody
+from app.identity.settings import identity_settings
 from app.identity.web import (
     CSRF_HEADER,
     SESSION_COOKIE,
@@ -223,6 +227,44 @@ def _transport(request: Request) -> oidc.Transport:
     """النقل المحقون في ``app.state.sso_transport`` (الاختبارات)، وإلا HTTPS بالمكتبة القياسية."""
     injected: oidc.Transport | None = getattr(request.app.state, "sso_transport", None)
     return injected or sso.default_transport()
+
+
+class DiscoveredProvider(BaseModel):
+    id: UUID
+    name: str
+
+
+class DiscoverOut(BaseModel):
+    providers: list[DiscoveredProvider]
+
+
+def _discover_limiter(request: Request) -> RateLimiter:
+    limiter: RateLimiter | None = getattr(request.app.state, "sso_discover_limiter", None)
+    if limiter is None:
+        settings = identity_settings()
+        limiter = RateLimiter(settings.sso_discover_rate_limit, settings.sso_discover_rate_window,
+                              now)  # fmt: skip
+        request.app.state.sso_discover_limiter = limiter
+    return limiter
+
+
+@router.get("/sso/discover", response_model=DiscoverOut)
+def sso_discover(
+    request: Request,
+    response: Response,
+    conn: ConnDep,
+    tenant: str = Query(min_length=1, max_length=63),
+) -> DiscoverOut:
+    """عامة بلا جلسة. الرد واحد الشكل لمستأجر مجهول ولمستأجر بلا مزود (قائمة فارغة)، ولا يُخزَّن.
+    تجاوز حد المعدل لعنوان العميل ← 429 مع ``Retry-After`` قبل أي استعلام."""
+    retry = _discover_limiter(request).hit(client_ip(request) or "unknown")
+    if retry is not None:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
+                            "طلبات كثيرة؛ أعد المحاولة بعد قليل",
+                            headers={"Retry-After": str(retry)})  # fmt: skip
+    response.headers["Cache-Control"] = "no-store"
+    found = sso.discover(conn, tenant)
+    return DiscoverOut(providers=[DiscoveredProvider(id=p.id, name=p.name) for p in found])
 
 
 class SsoStartOut(BaseModel):

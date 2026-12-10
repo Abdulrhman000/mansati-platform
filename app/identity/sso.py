@@ -86,6 +86,26 @@ def _store(
     )
 
 
+@dataclass(frozen=True)
+class Discovered:
+    id: UUID
+    name: str
+
+
+def discover(conn: Connection, tenant_slug: str) -> list[Discovered]:
+    """مزودو SSO المفعّلون لمستأجر قبل الدخول (Q-108): المعرّف والاسم المعروض فقط، بلا أسرار ولا
+    نطاقات ولا بروتوكول. مستأجر غير موجود ← قائمة فارغة كمستأجر بلا مزود (لا تعداد للمستأجرين)،
+    ولا مستخدمين هنا أصلاً (لا تعداد للمستخدمين)."""
+    row = conn.execute("SELECT identity.tenant_by_slug(%s)", (tenant_slug,)).fetchone()
+    if row is None or row[0] is None:
+        return []
+    with tenant_scope(conn, row[0]):
+        found = conn.execute(
+            "SELECT id, name FROM identity.sso_providers WHERE enabled ORDER BY name, id"
+        ).fetchall()
+    return [Discovered(r[0], r[1]) for r in found]
+
+
 def start(
     conn: Connection,
     *,

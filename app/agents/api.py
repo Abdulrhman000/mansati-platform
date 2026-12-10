@@ -4,7 +4,7 @@
 from app.agents.loader import LoaderSettings, Team, check_team
 from app.agents.manifest import LoadRejected, SkillCatalog, SkillManifest
 from app.agents.record import AgentDefinition, AgentNotFound
-from app.agents.registry import AgentRegistry, AgentRejected, audit_wired
+from app.agents.registry import AgentRegistry, AgentRejected, audit_wired, suspend_supervised
 
 __all__ = [
     "AgentDefinition",
@@ -18,4 +18,5 @@ __all__ = [
     "Team",
     "audit_wired",
     "check_team",
+    "suspend_supervised",
 ]

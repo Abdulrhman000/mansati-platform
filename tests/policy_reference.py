@@ -70,8 +70,8 @@ def legacy_authorize(
 def _licensed(state: LicenseState | None, action: str) -> Decision | None:
     if state is None:
         return Decision(False, az.LICENSE_MESSAGES["unknown"], "unknown")
-    if az.ACTION_OPERATIONS[action] in ENFORCEMENT[state]:
-        return None
+    if az.ACTION_OPERATIONS[action] in ENFORCEMENT[state] or action in az.LICENCE_EXEMPT:
+        return None  # الاستثناء من Q-165 (T-026a)، لا من النص قبل OPA
     return Decision(False, az.LICENSE_MESSAGES.get(state.value, state.value), state.value)
 
 
@@ -190,7 +190,10 @@ class ReferenceEngine:
         state = subject["license_state"]
         if state is None:
             return {"allowed": False, "code": "license", "license_state": "unknown"}
-        if az.ACTION_OPERATIONS[action] not in ENFORCEMENT[LicenseState(state)]:
+        if (
+            az.ACTION_OPERATIONS[action] not in ENFORCEMENT[LicenseState(state)]
+            and action not in az.LICENCE_EXEMPT
+        ):
             return {"allowed": False, "code": "license", "license_state": state}
         return {"allowed": True, "code": "granted", "granted": granted}
 

@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 import psycopg
 
+from app.agents.api import suspend_supervised
 from app.audit.api import Actor, append
 from app.identity import invitations
 from app.identity.invitations import Invitation
@@ -331,7 +332,8 @@ def update_user(
     display_name: str | None = None,
     status: str | None = None,
 ) -> User:
-    """تعديل الاسم أو الحالة. التعطيل يبطل الجلسات (``user.disabled``)؛ لا يعطّل المدير نفسه."""
+    """تعديل الاسم أو الحالة. التعطيل يبطل الجلسات (``user.disabled``) ويوقف الوكلاء المنشورين تحت
+    إشرافه في المعاملة نفسها (Q-164، ``agent.suspended``)؛ لا يعطّل المدير نفسه."""
     require(subject, "user.update", _user_resource(subject, user_id))
     current = get_user(conn, subject, user_id)
     if status == "disabled" and user_id == subject.user_id:
@@ -360,4 +362,5 @@ def update_user(
     )
     if disabled:
         revoke_sessions(conn, subject, user_id, "disabled")
+        suspend_supervised(conn, subject, user_id)
     return get_user(conn, subject, user_id)

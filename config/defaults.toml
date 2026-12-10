@@ -201,6 +201,20 @@ unit = "seconds"
 status = "تقدير"
 source = "مهلة طلب مزود الهوية؛ تجاوزها فشل مغلق (02 C1 §أنماط الفشل) [تقدير]"
 
+# --- اكتشاف مزود SSO قبل الدخول (T-026a، Q-108، DS-11.R004) ---
+
+[identity.sso.discover_rate_limit]
+value = 20
+unit = "requests"
+status = "تقدير"
+source = "سقف طلبات GET /auth/sso/discover لكل عنوان عميل في النافذة؛ نقطة عامة بلا مصادقة (OWASP API Security Top 10 2023 API4: استهلاك موارد غير مقيد) [تقدير]"
+
+[identity.sso.discover_rate_window]
+value = 60
+unit = "seconds"
+status = "تقدير"
+source = "نافذة حد المعدل الثابتة لنقطة الاكتشاف؛ تتجاوز 429 مع Retry-After (RFC 6585 §4) [تقدير]"
+
 # --- الرخصة (C11، T-007، DS-12.R001، DS-12.R002) ---
 
 [licensing.grace_period_days]
