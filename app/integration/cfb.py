@@ -24,6 +24,9 @@ from dataclasses import dataclass, field
 import olefile  # type: ignore[import-untyped]  # الحزمة بلا أنواع، ولا stubs مقفلة لها
 
 from app.integration.port import FileRejected, ImportLimits
+from app.integration.safety import quiet_parser_loggers
+
+quiet_parser_loggers()  # Q-174: olefile لا يسجل بنية ملف غير موثوق تحت ERROR
 
 Path = tuple[str, ...]
 MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"

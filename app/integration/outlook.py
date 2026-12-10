@@ -6,12 +6,15 @@ CR-002).
 والوقت). الناتج شكل ``email`` نفسه لـ EML في ``evidence-item``: المرسل (عنوان SMTP وحده؛ عنوان
 Exchange الداخلي لا يُعد بريداً فيُهمل)، والمستلمون ``to`` و ``cc`` (``bcc`` لا يدخل الشكل كما في
 EML)، ووقت الإرسال ``PR_CLIENT_SUBMIT_TIME`` (FILETIME بالتوقيت العالمي أصلاً)، والموضوع، ومعرّف
-الرسالة، وعدد المرفقات المستخرجة. لا يُقرأ المتن.
+الرسالة، وعدد المرفقات المستخرجة، و ``has_body`` (Q-176: تيار ``PR_BODY`` نصاً أو ``PR_HTML`` غير
+فارغ؛ يُفحص وجوده ولا يُخزَّن منه شيء. ``PR_RTF_COMPRESSED`` وحده لا يُعد متناً: Outlook يكتبه ولو كان
+المتن فارغاً)، و ``attachments_not_extracted``. لا يُخزَّن المتن.
 
 **المرفقات:** بالقيمة (``PR_ATTACH_METHOD`` = 1) بايتاتها كما هي، والرسالة المضمّنة (= 5) تُكتب ملف
 MSG مستقلاً (``cfb.write``) ليُستورد رسالة فرعية، فالتداخل يُعد مستوىً في ``max_nesting_depth`` كما
 الإيميل المرفق في EML. المرفق بالمرجع (2 إلى 4: مسار خارجي) لا يُتبع أبداً، وكائن OLE (6) لا
-يُستخرج. أكثر من ``max_attachments`` يرفض الرسالة كاملة (Q-157).
+يُستخرج؛ كلاهما (وكل مخزن مرفق لا بيانات فيه) يُعد في ``attachments_not_extracted``. أكثر من
+``max_attachments`` يرفض الرسالة كاملة (Q-157).
 """
 
 from __future__ import annotations
@@ -33,6 +36,8 @@ _NAMEID = "__nameid_version1.0"
 _EMBEDDED = "__substg1.0_3701000D"
 _BY_VALUE = "__substg1.0_37010102"
 _CLASS = ("__substg1.0_001A001F", "__substg1.0_001A001E")
+_BODY = ("__substg1.0_1000001F", "__substg1.0_1000001E", "__substg1.0_10130102",
+         "__substg1.0_1013001F", "__substg1.0_1013001E")  # fmt: skip
 _LONG, _TIME = 0x0003, 0x0040
 _MAX_ADDRESS, _MAX_HEADER, _MAX_NAME = 320, 998, 255
 _EPOCH = datetime(1601, 1, 1, tzinfo=UTC)
@@ -79,6 +84,14 @@ class _Props:
                 value = self._cfb.read(path).decode(codec, errors="replace")
                 return " ".join(value.replace("\x00", " ").split()) or None
         return None
+
+    def has_body(self) -> bool:
+        """متن نصي أو HTML غير فارغ؛ لا يُعاد شيء منه."""
+        for name in _BODY:
+            path = self._prefix + (name,)
+            if path in self._cfb.streams and self._cfb.read(path).strip(b"\x00 \t\r\n"):
+                return True
+        return False
 
     def smtp(self, address: int, fallback: int, kind: int) -> str | None:
         value = self.text(address)
@@ -129,6 +142,7 @@ def parse(cfb: Cfb, limits: ImportLimits) -> tuple[dict[str, Any], list[Attachme
             if address and kind in recipients:
                 recipients[kind].append(address)
     attachments = _attachments(cfb, limits)
+    storages = sum(1 for n in cfb.children(()) if n.startswith(_ATTACH))
     subject, message_id = message.text(0x0037), message.text(0x1035)
     meta = {
         "kind": "email",
@@ -139,5 +153,7 @@ def parse(cfb: Cfb, limits: ImportLimits) -> tuple[dict[str, Any], list[Attachme
         "subject": subject[:_MAX_HEADER] if subject else None,
         "message_id": message_id[:_MAX_HEADER] if message_id else None,
         "attachments_count": len(attachments),
+        "has_body": message.has_body(),
+        "attachments_not_extracted": storages - len(attachments),
     }
     return meta, attachments

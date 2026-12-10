@@ -29,7 +29,7 @@ def test_pages_and_document_properties():
     assert inspect(s.pdf(info=s.PDF_INFO), "a.pdf", LIMITS).metadata == {
         "kind": "document", "format": "pdf", "pdf_version": "1.7", "pages": 2,
         "title": "تقرير الأداء", "creator": "Planner",
-        "created": "2025-01-02T03:04:05+03:00", "modified": "2025-02-03T04:05:06",
+        "created": "2025-01-02T03:04:05+03:00", "modified": None,  # بلا منطقة (Q-172)
     }  # fmt: skip
 
 
