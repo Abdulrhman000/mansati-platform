@@ -175,6 +175,43 @@ services:
       <<: *healthcheck-timing
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${WEB_PORT:?}/healthz"]
 
+  # نموذج محلي اختياري (Q-86، T-010): خادم OpenAI-compatible لتشغيل A7 (بلا اتصال خارجي) و G2.
+  # لا ينطلق مع up؛ يُشغَّل صراحة: docker compose --profile local-model up -d model-local
+  # - الصورة: vLLM الرسمية (Apache-2.0)، مثبتة بالإصدار والبصمة. منفذها 8000 و /v1 يطابقان المحول
+  #   local في config/model-routing.yaml، و --served-model-name يطابق اسم النموذج local-instruct.
+  #   تحتاج GPU من NVIDIA (NVIDIA Container Toolkit على المضيف).
+  # - الأوزان لا تُودع في المستودع ولا تُبنى في صورة، ولا تُنزَّل وقت التشغيل: ينزّلها المشغّل على جهاز
+  #   متصل (مثل: huggingface-cli download <المستودع> --revision <commit> --local-dir <مجلد>)، ويتحقق
+  #   من بصماتها، وينقلها إلى المضيف، ويضع مسار المجلد في LOCAL_MODEL_DIR. يُركَّب للقراءة فقط.
+  # - على شبكة backend الداخلية وحدها (بلا خروج)، والوضع غير المتصل وإيقاف إحصاءات الاستخدام صريحان
+  #   (CLAUDE.md §3.6). أي نموذج جديد غير معتمد في G2 حتى يقيّمه: python -m app.model_gateway.g2 run
+  model-local:
+    <<: *hardening
+    profiles: [local-model]
+    image: vllm/vllm-openai:v0.34.0@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
+    entrypoint: ["vllm", "serve", "/models"]
+    command: ["--served-model-name", "local-instruct", "--host", "0.0.0.0", "--port", "${LOCAL_MODEL_PORT:?}"]
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+    volumes:
+      - ${LOCAL_MODEL_DIR:?}:/models:ro
+    shm_size: ${LOCAL_MODEL_SHM_SIZE:?}
+    cap_drop: [ALL]
+    networks: [backend]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${LOCAL_MODEL_PORT:?}/health', timeout=2)"]
+
 networks:
   backend:
     internal: true
