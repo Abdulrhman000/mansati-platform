@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:domain-event:v1",
+  "x-version": "1.0.0",
+  "title": "DomainEvent",
+  "description": "غلاف حدث نطاق كما يُسلَّم للمشترك (C18). الحمولة مشفرة بمفتاح المستأجر في التخزين؛ الغلاف معرّفات فقط بلا محتوى.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "seq",
+    "type",
+    "schema_version",
+    "aggregate",
+    "actor",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "تسلسل بلا فجوات لكل مستأجر = ترتيب الإثبات",
+      "x-sensitivity": "internal"
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "maxLength": 100,
+      "x-sensitivity": "internal"
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "إصدار نموذج حمولة النوع",
+      "x-sensitivity": "internal"
+    },
+    "aggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,49}$"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+        }
+      },
+      "x-sensitivity": "internal"
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "user",
+            "system",
+            "job",
+            "agent"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "x-sensitivity": "internal"
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "payload": {
+      "type": "object",
+      "description": "حمولة النوع (نموذج مسجل لكل type و schema_version)؛ تُشفر في التخزين (DS-10.R031)",
+      "x-sensitivity": "confidential"
+    }
+  }
+}
