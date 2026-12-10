@@ -9,10 +9,16 @@ tables := data.mansati.tables
 
 known_action if tables.operations[input.action]
 
-# فاعل النظام (البوابة، والعامل) بلا منح: يملك إجراءات النظام وحدها.
+# فاعل النظام (البوابة، والعامل) بلا منح: يملك إجراءات النظام، وإجراءات الأمان التي يملكها
+# المستخدمون أيضاً (إيقاف الوكيل الآلي عند تعطيل مشرفه، Q-210).
 granted := "system" if {
 	input.subject.system == true
 	input.action in tables.system_actions
+}
+
+granted := "system" if {
+	input.subject.system == true
+	input.action in tables.system_safety_actions
 }
 
 # المستخدم يملك الإجراء بأول منحة (بترتيب المدخل) يملك دورها الإجراء ويغطي نطاقها المورد؛
