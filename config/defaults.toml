@@ -547,3 +547,9 @@ value = 86400
 unit = "seconds"
 status = "تقدير"
 source = "C12 جدول الاحتفاظ يومياً [تقدير]"
+
+[policy.health.interval_seconds]
+value = 30
+unit = "seconds"
+status = "تقدير"
+source = "C21 'OPA غير متاح ← رفض وحدث تنبيه': فحص دوري محدود المعدل في العامل، حدث واحد لكل نافذة تعذّر [تقدير]"

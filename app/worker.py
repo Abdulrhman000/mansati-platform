@@ -1,6 +1,7 @@
 """عملية العامل (``worker``): نبض الحياة (T-002) وطابور المهام والجدولة الدائمة (C13، T-008).
 
-وخطوات قبل الحجز: تفريغ سجل قرارات العامل والاحتفاظ به (C21؛ T-018h).
+وخطوات قبل الحجز: فحص صحة OPA محدود المعدل، وتفريغ سجل قرارات العامل والاحتفاظ به
+(C21؛ T-018h، T-018i).
 
 كل دورة: نبض حياة في ملف، ثم خطوة الطابور (``app.audit.jobs.JobWorker``): إدراج مواعيد الجداول
 المستحقة ومهام توصيل الأحداث (C18، T-013) وتنفيذ مهمة واحدة، بحالة الرخصة (``LicenseService``،
@@ -101,6 +102,7 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     from app.audit.jobs import REGISTRY, JobSettings, JobWorker
     from app.commercial.api import LicenseService
     from app.policy import decision_log
+    from app.policy.health import HealthCheck
     from app.shared.db import DbSettings
 
     settings = JobSettings.from_defaults()
@@ -109,6 +111,7 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     log_settings = decision_log.WriterSettings.from_defaults()
     pre_steps = [
         dispatch_in(BUS, REGISTRY, settings),
+        HealthCheck.from_defaults().step,  # OPA: حدث واحد لكل نافذة تعذّر (T-018i)
         decision_log.flush_step(log_settings),  # قرارات العامل نفسه (T-018h)
         decision_log.purge_step(log_settings),
     ]

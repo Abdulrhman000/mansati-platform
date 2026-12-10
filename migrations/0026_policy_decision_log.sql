@@ -78,3 +78,16 @@ REVOKE ALL ON policy.decision_log FROM PUBLIC;
 GRANT SELECT, INSERT ON policy.decision_log TO mansati_app;
 REVOKE ALL ON FUNCTION policy.decision_log_purge(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION policy.decision_log_purge(integer) TO mansati_app;
+
+-- فحص صحة OPA في العامل (T-018i): حدث policy.engine_unavailable في سجل تدقيق كل مستأجر، مرة لكل
+-- نافذة تعذّر. معرّفات المستأجرين فقط (نمط Q-19)؛ الكتابة نفسها تحت RLS في معاملة كل مستأجر.
+CREATE FUNCTION policy.tenant_ids()
+    RETURNS SETOF uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, identity
+AS $$
+    SELECT t.id FROM identity.tenants t ORDER BY t.id
+$$;
+
+REVOKE ALL ON FUNCTION policy.tenant_ids() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION policy.tenant_ids() TO mansati_app;
