@@ -1,4 +1,8 @@
-"""الاستحقاق الفعلي وقرارات القدرة والحصة (C15، S1، G-04؛ T-014b). دوال حتمية بلا قاعدة ولا ساعة.
+"""الاستحقاق الفعلي وقرارات القدرة والحصة (C15، S1، G-04؛ T-014b). بلا قاعدة ولا ساعة.
+
+**القرار في OPA/Rego منذ T-018e** (``app/policy/rego/mansati/capability.rego`` و ``quota.rego``؛
+DS-09.R011): هنا يُحسب الاستحقاق الفعلي ويُبنى المدخل ويُترجم الرد، والقرار نفسه في Rego. تعذّر القرار
+← رفض برمز التعذّر (``policy_unavailable`` ...، فشل مغلق)، وكل قرار يُسجَّل (``decision_log``).
 
 **الاستحقاق الفعلي** = الرخصة الموقعة (عقد ``capability-entitlement``) ∩ حدود باقتها في الكتالوج ∩
 لوحة المفاتيح (إعدادات المستأجر). الأرقام: الأصغر بين الرخصة والباقة (``None`` = غير محدود).
@@ -26,8 +30,10 @@ from decimal import Decimal
 from typing import Any, Literal, get_args
 from uuid import UUID
 
-from app.commercial.api import ENFORCEMENT, LicenseStatus, Operation
+from app.commercial.api import ENFORCEMENT, LicenseStatus
+from app.policy.authorize import Record, decide
 from app.policy.capability.catalog import Activation, Tier, TierCatalog, canonical_activation
+from app.policy.opa import PolicyFailure
 
 Trigger = Literal["on_demand", "schedule", "threshold"]
 Direction = Literal["above", "below"]
@@ -164,9 +170,111 @@ def resolve(
     )  # fmt: skip
 
 
-def _upgrade(catalog: TierCatalog, current: Tier | None, fits: Any) -> str | None:
-    rank = -1 if current is None else current.rank
-    return next((t.tier for t in catalog.ordered() if t.rank > rank and fits(t)), None)
+SYSTEM_SUBJECT = ("system", "00000000-0000-0000-0000-000000000000")
+
+
+def _tier_limit(tier: Tier, kind: str) -> int | None:
+    return {
+        "users": tier.max_users,
+        "active_agents": tier.max_active_agents,
+        "monthly_tokens": tier.token_budget.monthly_tokens,
+        "packs": tier.packs.max_enabled,
+    }.get(kind, 0)
+
+
+def catalog_input(catalog: TierCatalog) -> dict[str, Any]:
+    """إسقاط الكتالوج الموقع (بعد التحقق من توقيعه) لمدخل Rego: الترقية وحزم الكتالوج."""
+    return {
+        "packs": sorted(catalog.packs()),
+        "tiers": [{"tier": t.tier, "rank": t.rank, "features": [f.name for f in t.features],
+                   "connectors": list(t.connectors),
+                   "limits": {k: _tier_limit(t, k) for k in QUOTA_KINDS}}
+                  for t in catalog.ordered()],
+    }  # fmt: skip
+
+
+def entitlement_input(ent: Entitlements, name: str | None = None) -> dict[str, Any]:
+    """الاستحقاق الفعلي لمدخل Rego؛ مع ``name`` القدرة المسماة وحدها وهل هي خارج الباقة."""
+    capability = None if name is None else ent.capabilities.get(name)
+    tier = ent.tier
+    return {
+        "problem": ent.problem,
+        "license_state": ent.license_state,
+        "operations": sorted(ent.operations),
+        "tier": None if tier is None else {"tier": tier.tier, "rank": tier.rank,
+                                           "connectors": list(tier.connectors)},
+        "packs": sorted(ent.packs),
+        "quotas": dict(ent.quotas),
+        "outside_tier": name in ent.outside_tier,
+        "capability": None if capability is None else {
+            "enabled": capability.enabled, "activation": capability.activation,
+            "activations": list(capability.activations),
+            "monthly_token_cap": capability.monthly_token_cap,
+            "threshold": None if capability.threshold is None else {
+                "metric": capability.threshold.metric,
+                "direction": capability.threshold.direction},
+        },
+    }  # fmt: skip
+
+
+def _signal_input(
+    capability: Capability | None, trigger: str, signal: tuple[str, Decimal] | None
+) -> dict[str, Any] | None:
+    """القراءة لمدخل Rego: المقياس وإشارة فرقها عن قيمة العتبة (مقارنة عشرية دقيقة هنا، فلا يحسب
+    Rego أرقاماً عشرية). لا مقارنة لغير نمط العتبة أو لمقياس آخر؛ و NaN ← بلا إشارة (لا يعبر)."""
+    if signal is None:
+        return None
+    rule = None if capability is None else capability.threshold
+    cmp = None
+    if trigger == "threshold" and rule is not None and signal[0] == rule.metric:
+        sign = Decimal(signal[1]).compare(rule.value)
+        cmp = None if sign.is_nan() else int(sign)
+    return {"metric": signal[0], "cmp": cmp}
+
+
+def capability_input(
+    ent: Entitlements,
+    catalog: TierCatalog,
+    name: str,
+    trigger: str,
+    signal: tuple[str, Decimal] | None,
+) -> dict[str, Any]:
+    """مدخل ``data.mansati.capability``."""
+    return {
+        "name": name, "trigger": trigger, "entitlement": entitlement_input(ent, name),
+        "signal": _signal_input(ent.capabilities.get(name), trigger, signal),
+        "catalog": catalog_input(catalog),
+    }  # fmt: skip
+
+
+def quota_input(
+    ent: Entitlements, catalog: TierCatalog, kind: str, amount: int, used: int
+) -> dict[str, Any]:
+    """مدخل ``data.mansati.quota``."""
+    return {
+        "kind": kind, "amount": amount, "used": used,
+        "entitlement": entitlement_input(ent), "catalog": catalog_input(catalog),
+    }  # fmt: skip
+
+
+def capability_result(result: Mapping[str, Any]) -> tuple[Decision, bool, str]:
+    """رد Rego ← ``Decision``؛ شكل غير متوقع ← ``policy_error`` (لا قبول أبداً)."""
+    allowed, reason = result.get("allowed"), result.get("reason")
+    upgrade, limit = result.get("upgrade_tier"), result.get("limit")
+    if (
+        not isinstance(allowed, bool)
+        or not isinstance(reason, str)
+        or (allowed and reason != "allowed")
+        or (not allowed and reason == "allowed")
+        or not (upgrade is None or isinstance(upgrade, str))
+        or not (limit is None or (isinstance(limit, int) and not isinstance(limit, bool)))
+    ):
+        raise PolicyFailure("policy_error")
+    return Decision(allowed, reason, upgrade, limit), allowed, reason  # fmt: skip
+
+
+def _failed(code: str) -> Decision:
+    return Decision(False, code)
 
 
 def capability_decision(
@@ -176,40 +284,10 @@ def capability_decision(
     trigger: Trigger = "on_demand",
     signal: tuple[str, Decimal] | None = None,
 ) -> Decision:
-    if ent.problem is not None or ent.tier is None:
-        return Decision(False, ent.problem or "license_invalid")
-    if Operation.TASK_START.value not in ent.operations:
-        return Decision(False, f"license_{ent.license_state}")
-    if name.startswith(CONNECTOR_PREFIX):
-        connector = name.removeprefix(CONNECTOR_PREFIX)
-        if connector in ent.tier.connectors:
-            return Decision(True, "allowed")
-        upgrade = _upgrade(catalog, ent.tier, lambda t: connector in t.connectors)
-        return Decision(False, "outside_tier", upgrade)
-    if name in ent.outside_tier:
-        upgrade = _upgrade(catalog, ent.tier, lambda t: t.feature(name) is not None)
-        return Decision(False, "outside_tier", upgrade)
-    capability = ent.capabilities.get(name)
-    if capability is None:
-        return Decision(False, "not_entitled")
-    pack = name.split(".", 1)[0]
-    if pack in catalog.packs() and pack not in ent.packs:
-        return Decision(False, "pack_not_enabled")
-    if not capability.enabled:
-        return Decision(False, "disabled")
-    if capability.activation not in capability.activations:
-        return Decision(False, "activation_outside_tier")
-    if trigger not in TRIGGERS[capability.activation]:
-        return Decision(False, "activation_mode")
-    if trigger == "threshold":
-        rule = capability.threshold
-        if rule is None or signal is None or not _fires(rule, signal):
-            return Decision(False, "threshold_not_crossed")
-    return Decision(True, "allowed", limit=capability.monthly_token_cap)
-
-
-def _fires(rule: ThresholdRule, signal: tuple[str, Decimal]) -> bool:
-    return signal[0] == rule.metric and rule.crossed(signal[1])
+    """القرار من Rego (``data.mansati.capability``؛ T-018e) ويُسجَّل؛ تعذّره رفض برمزه."""
+    document = capability_input(ent, catalog, name, trigger, signal)
+    record = Record(ent.tenant_id, SYSTEM_SUBJECT, "capability.check", ("capability", name))
+    return decide("capability", document, record, capability_result, _failed)
 
 
 def threshold_activations(
@@ -227,35 +305,17 @@ def threshold_activations(
     return fired
 
 
-def _tier_limit(tier: Tier, kind: str) -> int | None:
-    return {
-        "users": tier.max_users,
-        "active_agents": tier.max_active_agents,
-        "monthly_tokens": tier.token_budget.monthly_tokens,
-        "packs": tier.packs.max_enabled,
-    }.get(kind, 0)
-
-
 def quota_decision(
     ent: Entitlements, catalog: TierCatalog, kind: str, amount: int, used: int
 ) -> Decision:
+    """القرار من Rego (``data.mansati.quota``؛ T-018e) ويُسجَّل؛ تعذّره رفض برمزه."""
     if kind not in QUOTA_KINDS:
         raise ValueError(f"نوع حصة غير معروف: {kind}")
     if amount < 0 or used < 0:
         raise ValueError("الكمية والمستهلك لا يكونان سالبين")
-    if ent.problem is not None:
-        return Decision(False, ent.problem)
-    if Operation.WRITE.value not in ent.operations:
-        return Decision(False, f"license_{ent.license_state}")
-    limit = ent.quotas[kind]
-    if limit is None or used + amount <= limit:
-        return Decision(True, "allowed", limit=limit)
-
-    def fits(tier: Tier) -> bool:
-        bound = _tier_limit(tier, kind)
-        return bound is None or used + amount <= bound
-
-    return Decision(False, "quota_exceeded", _upgrade(catalog, ent.tier, fits), limit)
+    document = quota_input(ent, catalog, kind, amount, used)
+    record = Record(ent.tenant_id, SYSTEM_SUBJECT, "quota.check", ("quota", kind))
+    return decide("quota", document, record, capability_result, _failed)
 
 
 def token_budgets(

@@ -30,6 +30,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [audit-event.schema.json](audit-event.schema.json) | حدث تدقيق | Audit & Governance |
 | [domain-event.schema.json](domain-event.schema.json) | غلاف حدث نطاق (Outbox) | Audit & Governance (C18) |
 | [license-claims.schema.json](license-claims.schema.json) | حمولة الرخصة الموقعة | Commercial (C11) |
+| [policy-decision.schema.json](policy-decision.schema.json) | قرار سياسة في سجل القرارات | Policy (C21) |
 | [model-invocation.schema.json](model-invocation.schema.json) | استدعاء نموذج | Model Gateway |
 | [capability-entitlement.schema.json](capability-entitlement.schema.json) | الاستحقاقات من الرخصة (S1) | Policy & Capability |
 | [skill-manifest.schema.json](skill-manifest.schema.json) | وصف المهارة الموسّع (S2) | Agent Registry & Skill Runtime |
@@ -59,6 +60,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.11.0 | `connector.file_imported` و `connector.file_rejected` (T-016): بصمة ونوع وحجم وعمق، بلا اسم ملف ولا محتوى | MINOR: توسيع enum |
 | `audit-event` | 1.12.0 | `agent.registered`، و `agent.deployed`، و `agent.suspended`، و `agent.retired`، و `agent.load_rejected` (T-017) | MINOR: توسيع enum |
 | `audit-event` | 1.13.0 | `policy.engine_unavailable` (T-018): رمز السبب والإجراء المرفوض؛ يكتبه فحص صحة دوري في العامل لا كل قرار | MINOR: توسيع enum |
+| `policy-decision` | 1.0.0 (جديد) | سجل قرارات السياسة (C21، T-018-cont): معرّفات ورموز وبصمة المدخل فقط | عقد جديد |
 | `evidence-item` | 1.2.0 | PPTX في `media_type`؛ شكلا `document` و `table` في `extracted_metadata` (T-016) | MINOR: توسيع enum و oneOf |
 | `evidence-item` | 1.3.0 | اختيارية: `has_body` و `attachments_not_extracted` في `email`، و `encoding` في `table` (T-016-cont) | MINOR: حقول اختيارية |
 | `capability-entitlement` | 1.1.0 | `tier_catalog_version` اختياري؛ `activation` يضيف `lean` (C15) ويهجر `always`؛ تصحيح وصف `tier` بعد D01 (T-014) | MINOR: حقل اختياري وتوسيع enum |

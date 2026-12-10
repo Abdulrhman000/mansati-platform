@@ -15,3 +15,4 @@
 | O-09 | مراجعة قيم الباقات الأربع وأسماء القدرات و `token_budget` في `config/tiers/*.yaml`، وحد الفريق `agents.loader.max_skills_per_agent = 7` (Q-167) | Q-130 | قرار المالك قبل G1 |
 | O-10 | CR لإضافة `pypdf` (BSD-3-Clause) و `olefile` (BSD-2-Clause) لمحللي PDF و MSG (DS-07.R011)؛ البديل قارئ CFB بالمكتبة القياسية | Q-151 | **أُغلق:** اعتمده المالك 2026-12-10 ([CR-002](../change-requests/CR-002-pdf-msg-parsers.md)) |
 | O-11 | إضافة خدمة OPA (الصورة المثبتة نفسها) إلى `ci.yml` مع `MANSATI_TEST_OPA_URL=http://localhost:8181`، وخطوة `docker run --rm -v "$PWD:/w:ro" -w /w openpolicyagent/opa:1.23.0-static@sha256:5eda3af02ff7b2c5f12bbf893a5bdebfde3adb8d6338e7fcf1f37d90b819e88d test app/policy/rego tests/rego` | Q-182 | بدونها تُتخطى اختبارات التكافؤ مع OPA الحقيقي في CI بسبب صريح |
+| O-12 | مدة الاحتفاظ بسجل قرارات السياسة في ADR-005 (المؤقت 365 يوماً، وهو أيضاً أرضية دالة المحو) | Q-185 | قرار المالك؛ تغيير الأرضية بترحيل |

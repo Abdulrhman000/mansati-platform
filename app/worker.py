@@ -1,5 +1,8 @@
 """عملية العامل (``worker``): نبض الحياة (T-002) وطابور المهام والجدولة الدائمة (C13، T-008).
 
+وخطوات قبل الحجز: فحص صحة OPA محدود المعدل، وتفريغ سجل قرارات العامل والاحتفاظ به
+(C21؛ T-018h، T-018i).
+
 كل دورة: نبض حياة في ملف، ثم خطوة الطابور (``app.audit.jobs.JobWorker``): إدراج مواعيد الجداول
 المستحقة ومهام توصيل الأحداث (C18، T-013) وتنفيذ مهمة واحدة، بحالة الرخصة (``LicenseService``،
 Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api``.
@@ -98,13 +101,22 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     from app.audit.events import BUS, dispatch_in
     from app.audit.jobs import REGISTRY, JobSettings, JobWorker
     from app.commercial.api import LicenseService
+    from app.policy import decision_log
+    from app.policy.health import HealthCheck
     from app.shared.db import DbSettings
 
     settings = JobSettings.from_defaults()
     BUS.install(REGISTRY)
     licensing = LicenseService.from_env()  # الرخصة لكل مهمة بفئتها (Q-71)
+    log_settings = decision_log.WriterSettings.from_defaults()
+    pre_steps = [
+        dispatch_in(BUS, REGISTRY, settings),
+        HealthCheck.from_defaults().step,  # OPA: حدث واحد لكل نافذة تعذّر (T-018i)
+        decision_log.flush_step(log_settings),  # قرارات العامل نفسه (T-018h)
+        decision_log.purge_step(log_settings),
+    ]
     jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, settings, licensing=licensing,
-                     pre_steps=[dispatch_in(BUS, REGISTRY, settings)])  # fmt: skip
+                     pre_steps=pre_steps)  # fmt: skip
     try:
         run(config, stop, jobs.step, jobs.settings.poll_interval_seconds)
     finally:

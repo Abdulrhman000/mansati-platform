@@ -4,6 +4,8 @@
 - افتراضياً ``ReferenceEngine`` (مرآة Rego في Python): الـ CI الحالي بلا خدمة OPA.
 - ``MANSATI_TEST_POLICY_ENGINE=opa`` مع ``MANSATI_TEST_OPA_URL``: الحزمة كلها على OPA حقيقي.
   إن ضُبط وتعذر OPA تفشل الاختبارات (لا تخطٍّ صامت)، كما في PostgreSQL.
+- سجل القرارات (T-018f) يُحقن مخزناً جديداً لكل اختبار دون شرط العقد (``decision_log`` يعيده)،
+  فلا يتوقف اختبار على ما سجّله غيره، ولا على دمج عقد ``policy-decision``.
 - اختبارات التكافؤ (``tests/unit/test_policy_opa_parity.py``) تطلب OPA بـ ``MANSATI_TEST_OPA_URL``
   وحده، وتُتخطى بسبب صريح إن لم يُضبط.
 """
@@ -16,6 +18,7 @@ from collections.abc import Iterator
 
 import pytest
 
+from app.policy import decision_log as policy_log
 from app.policy.authorize import configure_engine
 from app.policy.opa import OpaEngine, OpaSettings, PolicyEngine
 from tests.policy_reference import ReferenceEngine
@@ -57,3 +60,12 @@ def silent_opa_url() -> Iterator[str]:
         listener.bind(("127.0.0.1", 0))
         listener.listen(8)
         yield f"http://127.0.0.1:{listener.getsockname()[1]}"
+
+
+@pytest.fixture(autouse=True)
+def decision_log() -> Iterator[policy_log.DecisionLog]:
+    """مخزن سجل القرارات لهذا الاختبار وحده (سعة واسعة: لا امتلاء إلا في اختباره)."""
+    log = policy_log.DecisionLog(capacity=1_000_000)
+    policy_log.configure(log)
+    yield log
+    policy_log.configure(log)

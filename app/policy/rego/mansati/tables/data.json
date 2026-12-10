@@ -1,4 +1,5 @@
 {
+  "connector_prefix": "connector.",
   "enforcement": {
     "active": [
       "agent_activate",
@@ -123,7 +124,7 @@
       "user.update"
     ]
   },
-  "revision": "1.0.0",
+  "revision": "1.1.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"
@@ -138,5 +139,23 @@
     "job.run.read",
     "job.run.retention",
     "model.generate"
-  ]
+  ],
+  "triggers": {
+    "lean": [
+      "on_demand",
+      "schedule",
+      "threshold"
+    ],
+    "on_demand": [
+      "on_demand"
+    ],
+    "scheduled": [
+      "on_demand",
+      "schedule"
+    ],
+    "threshold": [
+      "on_demand",
+      "threshold"
+    ]
+  }
 }

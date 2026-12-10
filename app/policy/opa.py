@@ -6,8 +6,9 @@ OPA عملية جانبية على الشبكة الداخلية (``compose.yaml
 - **التحميل** (أول قرار، أو بعد قرار غير معرّف): الحزمة تُقرأ ويُتحقق من بصمتها وإصدارها
   (``app/policy/bundle.py``)، ثم تُرفع وحداتها وجداولها إلى OPA (``PUT /v1/policies`` و
   ``PUT /v1/data``)، ثم تُقرأ ثانيةً وتُقارن بما رُفع حرفياً. أي اختلاف ← ``policy_bundle_invalid``.
-- **القرار:** ``POST /v1/data/mansati/authz/result``. نتيجة غير معرّفة (OPA أُعيد تشغيله بلا
-  سياسات) ← إعادة تحميل مرة واحدة ثم ``policy_undefined``. إصدار في النتيجة غير المحمَّل ←
+- **القرار:** ``POST /v1/data/mansati/authz/result`` (و ``capability`` و ``quota`` لقرارات C15؛
+  T-018e). نتيجة غير معرّفة (OPA أُعيد تشغيله بلا سياسات) ← إعادة تحميل مرة واحدة ثم
+  ``policy_undefined``. إصدار في النتيجة غير المحمَّل ←
   ``policy_version_mismatch``.
 - **الأعطال:** OPA غير متاح ← ``policy_unavailable``؛ تجاوز المهلة (``policy.opa.*`` في
   ``config/defaults.toml``) ← ``policy_timeout``؛ رد غير 2xx أو غير JSON أو أكبر من الحد ←
@@ -33,11 +34,14 @@ from app.shared.config import load_defaults
 
 URL_ENV = "MANSATI_OPA_URL"
 DECISION_PATH = "/v1/data/mansati/authz/result"
+QUERIES = frozenset({"authz", "capability", "quota"})
+"""حزم القرار: ``authorize()`` (authz)، و ``capability_check`` و ``quota_check`` (C15؛ T-018e)."""
 DATA_PATH = "/v1/data/mansati/tables"
 FAILURE_CODES = frozenset(
     {"policy_unconfigured", "policy_unavailable", "policy_timeout", "policy_error",
-     "policy_undefined", "policy_version_mismatch", "policy_bundle_invalid"}
+     "policy_undefined", "policy_version_mismatch", "policy_bundle_invalid", "policy_log_full"}
 )  # fmt: skip
+"""``policy_log_full``: القرار لا يتسع له سجل القرارات (``app/policy/decision_log.py``؛ T-018f)."""
 
 
 class PolicyFailure(Exception):
@@ -51,7 +55,9 @@ class PolicyFailure(Exception):
 
 
 class PolicyEngine(Protocol):
-    def decide(self, document: Mapping[str, Any]) -> Mapping[str, Any]: ...
+    def decide(self, document: Mapping[str, Any], query: str = "authz") -> Mapping[str, Any]:
+        """نتيجة ``data.mansati.<query>.result`` للمدخل؛ ``query`` من ``QUERIES``."""
+        ...
 
 
 class Opener(Protocol):
@@ -107,21 +113,24 @@ class OpaEngine:
     def loaded_revision(self) -> str | None:
         return self._loaded
 
-    def decide(self, document: Mapping[str, Any]) -> Mapping[str, Any]:
+    def decide(self, document: Mapping[str, Any], query: str = "authz") -> Mapping[str, Any]:
+        if query not in QUERIES:  # pragma: no cover - خطأ برمجي
+            raise ValueError(query)
         expected = self._ensure_loaded()
-        result = self._query(document)
+        result = self._query(document, query)
         if result is None:
             self._invalidate(expected)
             expected = self._ensure_loaded()
-            result = self._query(document)
+            result = self._query(document, query)
             if result is None:
                 raise PolicyFailure("policy_undefined")
         if result.get("revision") != expected:
             raise PolicyFailure("policy_version_mismatch")
         return result
 
-    def _query(self, document: Mapping[str, Any]) -> Mapping[str, Any] | None:
-        body = self._call("POST", DECISION_PATH, {"input": document},
+    def _query(self, document: Mapping[str, Any], query: str) -> Mapping[str, Any] | None:
+        path = DECISION_PATH if query == "authz" else f"/v1/data/mansati/{query}/result"
+        body = self._call("POST", path, {"input": document},
                           self.settings.decision_timeout_seconds)  # fmt: skip
         result = _result(body)
         if result is None:
