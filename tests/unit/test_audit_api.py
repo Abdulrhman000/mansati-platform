@@ -374,3 +374,36 @@ def test_non_ed25519_keys_are_refused(tmp_path):
     )
     with pytest.raises(ValueError):
         ex.load_public_key(public)
+
+
+# --- Q-198 (T-026a): القراءة غير المقنّعة تُدقَّق؛ الكاتب مُستبدل دائماً في الوحدة ---
+
+
+def _personal_read(monkeypatch, wired, items, flt=None):
+    written = []
+    monkeypatch.setattr(routes, "audit_wired", lambda action: wired)
+    monkeypatch.setattr(routes, "append", lambda conn, **kw: written.append(kw))
+    subject = Subject(uuid.uuid4(), TENANT, frozenset({Grant(Role.SYSTEM_ADMIN)}),
+                      LicenseState.ACTIVE)  # fmt: skip
+    done = routes.record_personal_read(object(), subject, "203.0.113.9", items,
+                                       flt or routes.AuditFilter())  # fmt: skip
+    return done, written, subject
+
+
+def test_unmasked_read_is_audited_with_range_and_filter_names_only(monkeypatch):
+    flt = routes.AuditFilter(actor_id="secret-user", action="auth.login_failed")
+    done, written, subject = _personal_read(monkeypatch, True, [{"seq": 7}, {"seq": 4}], flt)
+    assert done and len(written) == 1
+    entry = written[0]
+    assert (entry["action"], entry["resource_type"], entry["resource_id"]) == (
+        "audit.personal_read", "audit_log", str(TENANT))  # fmt: skip
+    assert entry["actor"].id == str(subject.user_id) and entry["actor"].ip == "203.0.113.9"
+    assert entry["details"] == {"count": 2, "first_seq": 4, "last_seq": 7,
+                                "filters": ["action", "actor_id"]}  # fmt: skip
+    assert "secret-user" not in repr(entry["details"])
+
+
+def test_empty_page_or_unwired_action_writes_nothing(monkeypatch):
+    assert _personal_read(monkeypatch, True, [])[:2] == (False, [])
+    assert _personal_read(monkeypatch, False, [{"seq": 1}])[:2] == (False, [])
+    assert routes.audit_wired(routes.PERSONAL_READ_ACTION) is False  # المقترح خارج العقد 1.14.0
