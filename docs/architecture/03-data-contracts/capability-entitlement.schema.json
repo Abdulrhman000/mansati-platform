@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:capability-entitlement:v1",
-  "x-version": "1.0.1",
+  "x-version": "1.1.0",
   "title": "CapabilityEntitlement",
   "description": "الاستحقاقات المستخرجة من الرخصة الموقعة (ADR-001) بعد التحقق منها، وهي التي يقرأها capability_check(). أي قدرة غير مذكورة هنا مرفوضة (فشل مغلق). المنفذ S1 في سجل المساءلة.",
   "type": "object",
@@ -36,7 +36,7 @@
         "gov",
         "sovereign"
       ],
-      "description": "pilot في V1.0؛ الباقات الثلاث تُنفَّذ في V1.3 (M-06)",
+      "description": "الباقات الأربع بيانات في كتالوج موقّع منذ V1.0 (M-06، D01)",
       "x-sensitivity": "internal"
     },
     "deployment_mode": {
@@ -78,12 +78,13 @@
           "activation": {
             "type": "string",
             "enum": [
-              "always",
+              "lean",
               "on_demand",
               "scheduled",
-              "threshold"
+              "threshold",
+              "always"
             ],
-            "description": "on_demand و scheduled و threshold تُستخدم من V1.3 (G-04)"
+            "description": "أنماط C15 في V1.0 (G-04). `lean` الافتراضي؛ `always` اسم مهجور مرادف لـ `lean` يبقى للتوافق"
           },
           "monthly_token_cap": {
             "type": [
@@ -151,6 +152,12 @@
       "default": 14,
       "x-sensitivity": "internal",
       "description": "سقف صلب 90 يوماً في العقد؛ القيمة الفعلية من الرخصة أو الاستحقاق، والافتراضي في config/ (P-01)."
+    },
+    "tier_catalog_version": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "بصمة كتالوج الباقات الموقع المستخدم في حساب الاستحقاق الفعلي (C15)؛ يملؤها `capability` لا الرخصة",
+      "x-sensitivity": "internal"
     }
   }
 }
