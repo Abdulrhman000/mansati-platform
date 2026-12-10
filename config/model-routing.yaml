@@ -14,6 +14,7 @@ currency: USD
 adapters:
   # النموذج المحلي داخل شبكة الجهة (vLLM أو Ollama أو TGI بصيغة OpenAI) بلا اتصال صادر (A7).
   # HTTP مسموح لهذا المحول وحده لأنه عنوان داخلي معزول؛ استعمل HTTPS إن توفر.
+  # خدمة Compose الاختيارية model-local (ملف التعريف local-model، vLLM، T-010) تخدم هذا العنوان.
   local:
     class: local
     endpoint: http://model-local:8000/v1
@@ -30,6 +31,16 @@ adapters:
 task_types:
   draft_subcriterion:
     # A3: صياغة المعيار الفرعي ≤ 10 دقائق؛ مهلة الاستدعاء الواحد أقل منها بهامش للسلسلة.
+    timeout_seconds: 120
+    reasoning_effort: medium
+    arabic_drafting: true
+    fallback_chain:
+      - adapter: local
+        model: local-instruct
+
+  g2_evaluation:
+    # أداة G2 (T-010): probe يستدعي كل مرشح بعينه بنص public، فالسلسلة هنا لا تحدد إلا المهلة
+    # والجهد. arabic_drafting: true كي لا يصبح هذا النوع عبر generate منفذاً لصياغة بنموذج غير معتمد.
     timeout_seconds: 120
     reasoning_effort: medium
     arabic_drafting: true

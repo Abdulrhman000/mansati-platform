@@ -54,7 +54,7 @@ class MemoryLog:
     """سجل في الذاكرة يتحقق من العقد كما ``PgInvocationLog``."""
 
     def __init__(self) -> None:
-        self.records, self.actors = [], []
+        self.records, self.actors, self.refusals = [], [], []
 
     def record(self, invocation, actor) -> None:
         validate("model-invocation", invocation.to_contract())
@@ -72,6 +72,9 @@ class MemoryLog:
                 continue
             total += (r.input_tokens or 0) + (r.output_tokens or 0)
         return total
+
+    def refused(self, tenant_id, actor, code, now) -> None:
+        self.refusals.append((tenant_id, actor, code, now))
 
 
 class License:

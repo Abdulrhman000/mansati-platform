@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from app.model_gateway.adapters import Message
 from app.model_gateway.interface import GatewayError
+from app.model_gateway.invocations import OutputViolation
 from app.model_gateway.pii import find_pii
 from app.shared.config import Setting, load_defaults
 
@@ -54,7 +55,9 @@ def check_input(messages: Sequence[Message], settings: GuardrailSettings) -> Non
         raise GuardrailRefused("input_too_large")
 
 
-def output_violation(text: str, settings: GuardrailSettings, *, hosted: bool) -> str | None:
+def output_violation(
+    text: str, settings: GuardrailSettings, *, hosted: bool
+) -> OutputViolation | None:
     """رمز المخالفة أو ``None``؛ المستدعي يسجل الاستدعاء ثم يرفض."""
     if len(text) > settings.max_output_chars:
         return "output_too_large"

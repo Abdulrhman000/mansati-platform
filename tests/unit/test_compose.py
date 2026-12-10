@@ -1,6 +1,8 @@
 """T-002: بنية compose.yaml و .env.example، تُفحص بلا Docker."""
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,8 @@ ENV_EXAMPLE = (ROOT / ".env.example").read_text(encoding="utf-8")
 EXPECTED_SERVICES = {"api", "worker", "web", "postgres", "opa"}
 # مهام لمرة واحدة (تخرج بعد التنفيذ): بلا فحص صحة وبلا إعادة تشغيل.
 ONE_SHOT_SERVICES = {"migrate", "bootstrap"}
+# خدمات اختيارية بملف تعريف لا تنطلق مع up (Q-86).
+OPTIONAL_SERVICES = {"model-local"}
 PINNED_IMAGE = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 VAR_REF = re.compile(r"\$\{([A-Z0-9_]+)(?::?[?-][^}]*)?\}")
 SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|KEY", re.IGNORECASE)
@@ -39,7 +43,7 @@ def _env_example() -> dict[str, tuple[str, str]]:
 
 
 def test_exactly_the_five_services_plus_the_one_shot_tasks():
-    assert set(SERVICES) == EXPECTED_SERVICES | ONE_SHOT_SERVICES
+    assert set(SERVICES) == EXPECTED_SERVICES | ONE_SHOT_SERVICES | OPTIONAL_SERVICES
 
 
 def test_registry_images_are_pinned_by_version_and_digest():
@@ -215,3 +219,54 @@ def test_backend_subnet_matches_the_trusted_proxies():
     assert trusted["value"] == [_env_example()["BACKEND_SUBNET"][0]]
     nginx = (ROOT / "docker/web/default.conf.template").read_text(encoding="utf-8")
     assert "proxy_set_header X-Forwarded-For $remote_addr;" in nginx
+
+
+def test_local_model_is_optional_offline_and_matches_the_routing_placeholder():
+    """Q-86: ملف تعريف local-model، صورة مثبتة بالبصمة، بلا خروج ولا تنزيل، ويطابق المحول local."""
+    from urllib.parse import urlsplit
+
+    from app.model_gateway.routing import load_routing
+
+    service = SERVICES["model-local"]
+    assert service["profiles"] == ["local-model"]
+    assert PINNED_IMAGE.match(service["image"])
+    assert service["image"].startswith("vllm/vllm-openai:")
+    assert service["networks"] == ["backend"]
+    assert "ports" not in service
+    assert service["volumes"] == ["${LOCAL_MODEL_DIR:?}:/models:ro"]
+    env = service["environment"]
+    assert env["HF_HUB_OFFLINE"] == env["VLLM_NO_USAGE_STATS"] == "1"
+    routing = load_routing("production")
+    local = routing.adapters["local"]
+    endpoint = urlsplit(local.endpoint)
+    assert (endpoint.hostname, endpoint.path) == ("model-local", "/v1")
+    assert str(endpoint.port) == _env_example()["LOCAL_MODEL_PORT"][0]
+    assert "${LOCAL_MODEL_PORT:?}" in service["command"]
+    served = service["command"][service["command"].index("--served-model-name") + 1]
+    assert served in local.models
+    assert "model-local" not in {
+        name for name, svc in SERVICES.items() if "local-model" not in svc.get("profiles", [])
+    }
+
+
+DOCKER = shutil.which("docker")
+
+
+def _compose_services(*profiles: str) -> list[str]:
+    flags = [arg for profile in profiles for arg in ("--profile", profile)]
+    result = subprocess.run(  # noqa: S603 - أمر ثابت بمسار docker الكامل
+        [DOCKER, "compose", "--env-file", ".env.example", *flags, "config", "--services"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.split()
+
+
+@pytest.mark.skipif(DOCKER is None, reason="docker غير مثبت")
+def test_compose_config_validates_with_the_local_model_profile():
+    """``docker compose --profile local-model config`` بمتغيرات .env.example، بلا سحب صور."""
+    assert "model-local" in _compose_services("local-model")
+    assert "model-local" not in _compose_services()  # لا ينطلق افتراضياً
