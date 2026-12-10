@@ -19,6 +19,7 @@ from app.policy.api import Grant, PermissionDenied, Role, Subject
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_jobs_pg import registry_with
 from tests.licensing_helpers import StaticLicence
+from tests.unit.test_model_gateway import Harness, routing
 
 URL = "/admin/tenant/settings"
 
@@ -150,3 +151,17 @@ def test_service_refuses_without_permission(database, orgs):
     with database.app_scope(a.id) as conn, pytest.raises(PermissionDenied):
         tenant_settings.update_settings(conn, reviewer, {"timezone": "UTC"},
                                         Actor(type="user", id=str(a.admin_id)))  # fmt: skip
+
+
+def test_gateway_reads_sovereign_approval_from_the_tenant_setting(database, http):
+    """Q-83: الاعتماد من إعدادات المستأجر لا من ملف التوجيه، ويسري فوراً ويُسحب فوراً."""
+    org = _org(database, "ts-gw")
+    chain = [{"adapter": "sov", "model": "s1"}, {"adapter": "local", "model": "m1"}]
+    h = Harness(routing(fallback_chain=chain), approvals=SovereignApprovals(database.app))
+    assert h.generate("confidential", tenant_id=org.id).adapter == "local"
+    _as(http, org.admin())
+    http.patch(URL, json={"sovereign_adapters": ["sov"]})
+    assert h.generate("confidential", tenant_id=org.id).adapter == "sov"
+    http.patch(URL, json={"sovereign_adapters": []})
+    result = h.generate("confidential", tenant_id=org.id)
+    assert result.attempts[0].outcome == "sovereign_not_approved" and result.adapter == "local"
