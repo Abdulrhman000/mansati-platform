@@ -141,6 +141,12 @@ def test_opa_never_checks_for_updates():
     assert "--skip-version-check" in SERVICES["opa"]["command"]
 
 
+def test_api_and_worker_decide_through_the_internal_opa():  # T-018a
+    for name in ("api", "worker"):
+        assert SERVICES[name]["environment"]["MANSATI_OPA_URL"] == "http://opa:${OPA_PORT:?}", name
+    assert SERVICES["api"]["depends_on"]["opa"]["condition"] == "service_healthy"
+
+
 def test_postgres_does_not_trust_local_connections():
     args = SERVICES["postgres"]["environment"]["POSTGRES_INITDB_ARGS"]
     assert "--auth-local=scram-sha-256" in args

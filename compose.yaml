@@ -40,6 +40,11 @@ x-keys-env: &keys-env
   # كتالوج الباقات (T-014): مفتاح تطوير عام لتوقيعه، مرفوض في الإنتاج كمفتاح الرخصة.
   MANSATI_TIER_CATALOG_DEV_PUBLIC_KEY: ${TIER_CATALOG_DEV_PUBLIC_KEY:-}
 
+# نقطة القرار (C21، T-018a): api و worker يرفعان حزمة السياسات المتحقق منها إلى OPA ويسألانه.
+# OPA غير متاح أو مهلة (config/defaults.toml policy.opa.*) ← رفض (فشل مغلق).
+x-policy-env: &policy-env
+  MANSATI_OPA_URL: http://opa:${OPA_PORT:?}
+
 services:
   postgres:
     <<: *hardening
@@ -64,7 +69,8 @@ services:
   opa:
     <<: *hardening
     image: openpolicyagent/opa:1.23.0-static@sha256:5eda3af02ff7b2c5f12bbf893a5bdebfde3adb8d6338e7fcf1f37d90b819e88d
-    # --skip-version-check: لا فحص إصدار مقابل GitHub (لا اتصال صادر). السياسات تأتي في T-018.
+    # --skip-version-check: لا فحص إصدار مقابل GitHub (لا اتصال صادر). السياسات يرفعها api و worker
+    # من الحزمة المتحقق منها في صورتهما (app/policy/rego، T-018a)؛ لا حزم بعيدة ولا سجلات قرارات.
     command: ["run", "--server", "--addr", "0.0.0.0:${OPA_PORT:?}", "--skip-version-check"]
     read_only: true
     cap_drop: [ALL]
@@ -103,7 +109,7 @@ services:
     image: mansati/python:dev
     entrypoint: ["python", "-m", "app.identity.bootstrap"]
     environment:
-      <<: [*db-app-env, *keys-env]
+      <<: [*db-app-env, *keys-env, *policy-env]
     secrets: [local_master]
     read_only: true
     cap_drop: [ALL]
@@ -120,7 +126,7 @@ services:
     image: mansati/python:dev
     command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "${API_PORT:?}", "--no-server-header"]
     environment:
-      <<: [*db-app-env, *keys-env]
+      <<: [*db-app-env, *keys-env, *policy-env]
     secrets: [local_master]
     read_only: true
     cap_drop: [ALL]
@@ -140,7 +146,7 @@ services:
     command: ["python", "-m", "app.worker"]
     # المفاتيح والرخصة كـ api: العامل يفك حمولات المهام (T-024) ويقرر كل مهمة بحالة الرخصة (Q-71).
     environment:
-      <<: [*db-app-env, *keys-env]
+      <<: [*db-app-env, *keys-env, *policy-env]
       WORKER_HEARTBEAT_PATH: /tmp/worker-heartbeat
       WORKER_HEARTBEAT_INTERVAL_SECONDS: ${WORKER_HEARTBEAT_INTERVAL_SECONDS:?}
       WORKER_HEARTBEAT_MAX_AGE_SECONDS: ${WORKER_HEARTBEAT_MAX_AGE_SECONDS:?}

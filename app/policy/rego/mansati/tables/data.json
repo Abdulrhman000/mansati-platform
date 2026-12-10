@@ -1,0 +1,142 @@
+{
+  "enforcement": {
+    "active": [
+      "agent_activate",
+      "audit",
+      "export",
+      "license_renew",
+      "read",
+      "retention",
+      "task_start",
+      "tool_run",
+      "workspace_create",
+      "write"
+    ],
+    "clock_rollback": [
+      "audit",
+      "export",
+      "license_renew",
+      "read",
+      "retention"
+    ],
+    "expired": [
+      "audit",
+      "export",
+      "license_renew",
+      "read",
+      "retention"
+    ],
+    "grace": [
+      "agent_activate",
+      "audit",
+      "export",
+      "license_renew",
+      "read",
+      "retention",
+      "task_start",
+      "tool_run",
+      "workspace_create",
+      "write"
+    ],
+    "invalid": [
+      "license_renew"
+    ]
+  },
+  "operations": {
+    "agent.manage": "write",
+    "agent.read": "read",
+    "agent.register": "write",
+    "agent.supervisor.assign": "write",
+    "capability.manage": "write",
+    "capability.read": "read",
+    "connector.import": "write",
+    "criterion.read": "read",
+    "decision_record.read": "read",
+    "draft.approve": "write",
+    "draft.read": "read",
+    "draft.request": "task_start",
+    "draft.review": "write",
+    "engine.run": "task_start",
+    "evidence.approve": "write",
+    "evidence.link": "write",
+    "evidence.read": "read",
+    "evidence.reject": "write",
+    "evidence.submit": "write",
+    "imported_file.read": "read",
+    "job.run.export": "export",
+    "job.run.other": "write",
+    "job.run.read": "read",
+    "job.run.retention": "retention",
+    "license.manage": "license_renew",
+    "model.generate": "task_start",
+    "settings.manage": "write",
+    "settings.read": "read",
+    "sso.provider.manage": "write",
+    "sso.provider.read": "read",
+    "user.create": "write",
+    "user.invitation.issue": "write",
+    "user.mfa.reset": "write",
+    "user.read": "read",
+    "user.role.assign": "write",
+    "user.role.revoke": "write",
+    "user.update": "write"
+  },
+  "permissions": {
+    "criterion_owner": [
+      "criterion.read",
+      "draft.approve",
+      "draft.request",
+      "evidence.link",
+      "evidence.read"
+    ],
+    "evidence_contributor": [
+      "criterion.read",
+      "evidence.read",
+      "evidence.submit"
+    ],
+    "reviewer": [
+      "criterion.read",
+      "draft.read",
+      "draft.review",
+      "evidence.approve",
+      "evidence.read",
+      "evidence.reject"
+    ],
+    "system_admin": [
+      "agent.manage",
+      "agent.read",
+      "agent.register",
+      "agent.supervisor.assign",
+      "capability.manage",
+      "capability.read",
+      "license.manage",
+      "settings.manage",
+      "settings.read",
+      "sso.provider.manage",
+      "sso.provider.read",
+      "user.create",
+      "user.invitation.issue",
+      "user.mfa.reset",
+      "user.read",
+      "user.role.assign",
+      "user.role.revoke",
+      "user.update"
+    ]
+  },
+  "revision": "1.0.0",
+  "separation_of_duties": [
+    "evidence.approve",
+    "evidence.reject"
+  ],
+  "system_actions": [
+    "connector.import",
+    "decision_record.read",
+    "engine.run",
+    "imported_file.read",
+    "job.run.export",
+    "job.run.other",
+    "job.run.read",
+    "job.run.retention",
+    "model.generate"
+  ]
+}
