@@ -6,12 +6,13 @@
 |---|---|---|
 | ``active`` | ``valid_from ≤ الآن < valid_until`` | كل شيء |
 | ``grace`` | ``valid_until ≤ الآن < valid_until + مهلة السماح`` | كل شيء، مع تنبيه بالتجديد |
-| ``expired`` | ``الآن ≥ valid_until + مهلة السماح`` | قراءة اللوحة والتدقيق والتصدير والتجديد فقط |
+| ``expired`` | ``الآن ≥ valid_until + مهلة السماح`` | القراءة والتدقيق والتصدير والتجديد¹ |
 | ``clock_rollback`` | ``الآن < last_seen_at − السماحية`` | مثل ``expired`` حتى تُصحَّح الساعة |
 
 ومعها ``invalid`` (ليست حالة تشغيل بل فشل مغلق): لا رخصة، أو توقيع أو مفتاح أو تثبيت خاطئ، أو قبل
 ``valid_from``. عند الإقلاع ← لا إقلاع؛ أثناء التشغيل ← لا شيء إلا تثبيت رخصة صالحة.
 لا احتجاز للبيانات (ADR-001): القراءة والتدقيق والتصدير تبقى في ``expired`` و ``clock_rollback``.
+¹ ومعها مهام الاحتفاظ المجدولة (``Operation.RETENTION``، Q-71).
 """
 
 from __future__ import annotations
@@ -48,9 +49,19 @@ class Operation(StrEnum):
     TASK_START = "task_start"
     """يشمل الصياغة والمحركات وسير العمل (ADR-001: قبل كل عملية صياغة)."""
     TOOL_RUN = "tool_run"
+    RETENTION = "retention"
+    """مهام الاحتفاظ والحذف المجدولة (Q-71): تستمر في ``expired`` كي لا تُحتجز البيانات."""
 
 
-READ_ONLY = frozenset({Operation.READ, Operation.AUDIT, Operation.EXPORT, Operation.LICENSE_RENEW})
+READ_ONLY = frozenset(
+    {
+        Operation.READ,
+        Operation.AUDIT,
+        Operation.EXPORT,
+        Operation.LICENSE_RENEW,
+        Operation.RETENTION,
+    }
+)
 ENFORCEMENT: Mapping[LicenseState, frozenset[Operation]] = {
     LicenseState.ACTIVE: frozenset(Operation),
     LicenseState.GRACE: frozenset(Operation),

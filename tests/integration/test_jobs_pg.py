@@ -26,6 +26,9 @@ from app.audit.jobs import (
     set_schedule_enabled,
 )
 from app.shared.tenancy import tenant_scope
+from tests.licensing_helpers import StaticLicence
+
+LICENCE = StaticLicence()
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 SETTINGS = JobSettings(
@@ -37,6 +40,7 @@ SETTINGS = JobSettings(
     max_catchup_slots=5,
     due_batch=100,
     max_lease_seconds=90,
+    license_deferral_seconds=300,
 )
 TENANT_A = uuid.uuid4()
 TENANT_B = uuid.uuid4()
@@ -135,7 +139,7 @@ def put(database, registry, tenant=TENANT_A, value=1, now=T0, **kwargs):
 
 
 def runner(registry, clock, name="w1") -> JobRunner:
-    return JobRunner(registry, SETTINGS, worker_id=name, clock=clock)
+    return JobRunner(registry, SETTINGS, worker_id=name, licensing=LICENCE, clock=clock)
 
 
 # --- الإدراج و idempotency ---
@@ -256,7 +260,8 @@ def test_worker_killed_mid_job_is_resumed_by_a_new_worker(database):
 
     clock = Clock()
     put(database, registry_with())
-    doomed = JobWorker(database.app_conn, registry_with(blocking), SETTINGS, worker_id="doomed",
+    doomed = JobWorker(database.app_conn, registry_with(blocking), SETTINGS, licensing=LICENCE,
+                       worker_id="doomed",
                        clock=clock)  # fmt: skip
     outcome: list = []
     thread = threading.Thread(target=lambda: outcome.append(doomed.step()))
@@ -270,7 +275,14 @@ def test_worker_killed_mid_job_is_resumed_by_a_new_worker(database):
     assert effects(database) == []
     assert jobs(database, "status", "attempts") == [("running", 1)]
 
-    fresh = JobWorker(database.app_conn, registry_with(), SETTINGS, worker_id="fresh", clock=clock)
+    fresh = JobWorker(
+        database.app_conn,
+        registry_with(),
+        SETTINGS,
+        licensing=LICENCE,
+        worker_id="fresh",
+        clock=clock,
+    )
     assert fresh.step() is None  # الإيجار لم ينته بعد
     clock.advance(seconds=SETTINGS.lease_seconds)
     assert fresh.step().outcome == "succeeded"
@@ -403,7 +415,7 @@ def schedule(database, registry, now=T0, tenant=TENANT_A, name="daily", **kwargs
 
 def fire(database, registry, now) -> int:
     with database.app_conn() as conn:
-        return fire_due(conn, registry, SETTINGS, now=now)
+        return fire_due(conn, registry, SETTINGS, now=now, licensing=LICENCE)
 
 
 def schedule_row(database, *columns: str) -> tuple:
@@ -447,7 +459,7 @@ def test_each_slot_is_enqueued_once_across_concurrent_workers(database):
         try:
             with database.app_conn() as conn:
                 barrier.wait()
-                totals.append(fire_due(conn, registry, SETTINGS, now=now))
+                totals.append(fire_due(conn, registry, SETTINGS, now=now, licensing=LICENCE))
         except Exception as exc:  # pragma: no cover - يظهر في التأكيد
             errors.append(exc)
 
@@ -481,11 +493,15 @@ def test_schedule_resumes_after_worker_restart(database):
     registry = registry_with()
     clock = Clock()
     schedule(database, registry, cron="0 6 * * *")
-    before = JobWorker(database.app_conn, registry, SETTINGS, worker_id="before", clock=clock)
+    before = JobWorker(
+        database.app_conn, registry, SETTINGS, licensing=LICENCE, worker_id="before", clock=clock
+    )
     assert before.step() is None
     before.close()  # توقف الخادم لحظة الموعد
     clock.advance(hours=30)
-    after = JobWorker(database.app_conn, registry, SETTINGS, worker_id="after", clock=clock)
+    after = JobWorker(
+        database.app_conn, registry, SETTINGS, licensing=LICENCE, worker_id="after", clock=clock
+    )
     result = after.step()
     assert result.outcome == "succeeded"
     assert after.step() is None

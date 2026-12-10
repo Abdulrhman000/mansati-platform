@@ -1,7 +1,8 @@
 """مصنع تطبيق FastAPI للواجهة البرمجية (``api``).
 
 كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10). T-006a: ``/users``؛ T-006b: ``/auth``؛
-T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabilities``.
+T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabilities``؛
+T-014-cont: ``/admin/tenant/settings``. حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
 الرخصة (C11، T-007): الإقلاع يتحقق منها (``lifespan``)، ورخصة غير صالحة ← لا إقلاع. وكتالوج الباقات
 الموقع (C15، T-014) كذلك: توقيع غير صالح ← لا إقلاع.
@@ -23,6 +24,7 @@ from app.commercial.licensing.service import LicenseService
 from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
+from app.identity.tenant_routes import router as tenant_router
 from app.policy.api import CapabilityService
 from app.policy.capability.routes import router as capabilities_router
 
@@ -62,4 +64,5 @@ def create_app() -> FastAPI:
     app.include_router(sso_router)
     app.include_router(license_router)
     app.include_router(capabilities_router)
+    app.include_router(tenant_router)
     return app

@@ -1,13 +1,16 @@
 """مطالبات الرخصة بعد التحقق من توقيعها (C11، DS-12.R001، DS-12.R002، ADR-001 + CR-001؛ T-007a).
 
-الحمولة = **الاستحقاق** (عقد ``capability-entitlement``، المنفذ S1) + **غلاف الرخصة**:
+الحمولة تطابق عقد ``license-claims`` (Q-56، Q-135): **غلاف الرخصة** ومعه **الاستحقاق** متداخلاً في
+``entitlement`` (عقد ``capability-entitlement``، المنفذ S1، بـ ``$ref`` يحله مدقق العقود من السجل
+المحلي):
 - ``installation_id``: يربط الرخصة بتثبيت واحد (``commercial.installation``، migrations/0011)؛
 - ``environment``: ``production`` أو ``development`` (أداة التطوير). رخصة تطوير في الإنتاج مرفوضة
   ولو وقّعها مفتاح موثوق؛
-- ``issued_at`` و ``valid_from``: تاريخا الإصدار وبدء السريان (``valid_until`` من العقد).
+- ``issued_at`` و ``valid_from``: تاريخا الإصدار وبدء السريان (``entitlement.valid_until`` نهايته).
 
-أي حقل غير معروف مرفوض (الاستحقاق ``additionalProperties: false``، والغلاف قائمة مغلقة). الرخصة لا
-تحمل بيانات شخصية (ADR-001 §5). ``skill_learning_mode`` يقبل في V1.0 ``isolated_sovereign`` فقط
+أي حقل غير معروف مرفوض (``additionalProperties: false`` في العقدين). الرخصة لا تحمل بيانات شخصية
+(ADR-001 §5). لا رخص إنتاجية صادرة بعد (Q-55)، فلا توافق مع الحمولة المسطحة السابقة: ترفض.
+``skill_learning_mode`` يقبل في V1.0 ``isolated_sovereign`` فقط
 (وصف العقد؛ M-09 في V2.0).
 """
 
@@ -22,9 +25,7 @@ from uuid import UUID
 from app.commercial.licensing.signing import LicenseInvalid, TrustedKeys, verify
 from app.shared.contracts import ContractError, validate
 
-ENTITLEMENT_CONTRACT = "capability-entitlement"
-ENVELOPE_FIELDS = frozenset({"installation_id", "environment", "issued_at", "valid_from"})
-LICENSE_ENVIRONMENTS = frozenset({"production", "development"})
+LICENSE_CONTRACT = "license-claims"
 V1_SKILL_LEARNING_MODES = frozenset({"isolated_sovereign"})
 LicenseEnvironment = Literal["production", "development"]
 
@@ -63,28 +64,22 @@ def _uuid(payload: Mapping[str, Any], name: str) -> UUID:
 
 
 def parse_claims(payload: Mapping[str, Any]) -> LicenseClaims:
-    """يتحقق من الحمولة (العقد + الغلاف) ويعيد المطالبات. أي مخالفة ← ``LicenseInvalid``."""
-    missing = sorted(ENVELOPE_FIELDS - set(payload))
-    if missing:
-        raise LicenseInvalid("invalid_claims", f"حقول ناقصة في الرخصة: {', '.join(missing)}")
-    entitlement = {k: v for k, v in payload.items() if k not in ENVELOPE_FIELDS}
+    """يتحقق من الحمولة بعقد ``license-claims`` ويعيد المطالبات. أي مخالفة ← ``LicenseInvalid``."""
     try:
-        validate(ENTITLEMENT_CONTRACT, entitlement)
+        validate(LICENSE_CONTRACT, payload)
     except ContractError as exc:
         raise LicenseInvalid("invalid_claims", str(exc)) from exc
-    environment = payload["environment"]
-    if environment not in LICENSE_ENVIRONMENTS:
-        raise LicenseInvalid("invalid_claims", f"بيئة رخصة غير معروفة: {environment!r}")
+    entitlement: Mapping[str, Any] = payload["entitlement"]
     if entitlement["skill_learning_mode"] not in V1_SKILL_LEARNING_MODES:
         raise LicenseInvalid("invalid_claims", "نمط تعلم المهارات غير مقبول في V1.0")
     claims = LicenseClaims(
-        license_id=_uuid(payload, "license_id"),
-        tenant_id=_uuid(payload, "tenant_id"),
+        license_id=_uuid(entitlement, "license_id"),
+        tenant_id=_uuid(entitlement, "tenant_id"),
         installation_id=_uuid(payload, "installation_id"),
-        environment=cast(LicenseEnvironment, environment),
+        environment=cast(LicenseEnvironment, payload["environment"]),
         issued_at=_timestamp(payload, "issued_at"),
         valid_from=_timestamp(payload, "valid_from"),
-        valid_until=_timestamp(payload, "valid_until"),
+        valid_until=_timestamp(entitlement, "valid_until"),
         grace_period_days=entitlement.get("grace_period_days"),
         entitlement=entitlement,
     )

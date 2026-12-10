@@ -4,7 +4,8 @@
 خلف ``authorize()``: ``capability.read`` و ``capability.manage`` (``system_admin``)، وفي
 ``tenant_scope`` الفاعل فلا يرى مستأجر إعدادات غيره (RLS). التعديل ضمن حدود الباقة والرخصة فقط
 (``CapabilityService.update``): خارج الباقة ← 403 بـ ``upgrade_tier`` (زر "ترقية الباقة")، وقيمة
-خارج الحدود ← 422. الخدمة من ``app.state.capabilities`` (يضعها الإقلاع)؛ غيابها ← 503.
+خارج الحدود ← 422. كل تعديل غيّر شيئاً يكتب ``capability.updated`` (Q-127). الخدمة من
+``app.state.capabilities`` (يضعها الإقلاع)؛ غيابها ← 503.
 """
 
 from __future__ import annotations
@@ -15,14 +16,15 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Path, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.identity.api import ConnDep, SubjectDep
-from app.policy.authorize import Resource, Subject, authorize
+from app.audit.api import Actor
+from app.identity.api import ConnDep, SubjectDep, client_ip
+from app.policy.authorize import Resource, Subject, authorize, denial_detail
+from app.policy.capability.catalog import ActivationIn as Activation
 from app.policy.capability.entitlement import Capability, Entitlements, ThresholdRule
 from app.policy.capability.service import CapabilityRefused, CapabilityService
 from app.shared.tenancy import tenant_scope
 
 router = APIRouter(prefix="/admin/capabilities", tags=["capabilities"])
-Activation = Literal["always", "on_demand", "scheduled", "threshold"]
 NamePath = Annotated[str, Path(pattern=r"^[a-z][a-z0-9_.]{2,80}$")]
 MESSAGES = {
     "not_entitled": "القدرة غير مستحقة في الرخصة",
@@ -107,8 +109,9 @@ def _service(request: Request) -> CapabilityService:
 
 
 def _authorize(subject: Subject, action: str) -> None:
-    if not authorize(subject, action, Resource("capability", subject.tenant_id)).allowed:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "غير مصرح")
+    decision = authorize(subject, action, Resource("capability", subject.tenant_id))
+    if not decision.allowed:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(decision))
 
 
 @router.get("", response_model=CapabilitiesOut)
@@ -134,7 +137,8 @@ def patch_capability(
         changes["threshold"] = ThresholdRule(t.metric, t.direction, t.value)
     try:
         with tenant_scope(conn, subject.tenant_id):
-            ent = service.update(conn, subject.tenant_id, subject.user_id, name, changes)
+            actor = Actor(type="user", id=str(subject.user_id), ip=client_ip(request))
+            ent = service.update(conn, subject.tenant_id, actor, name, changes)
     except CapabilityRefused as exc:
         code = status.HTTP_422_UNPROCESSABLE_CONTENT if exc.invalid else status.HTTP_403_FORBIDDEN
         message = MESSAGES.get(exc.code, "التعديل مرفوض بحالة الرخصة أو الاستحقاق")

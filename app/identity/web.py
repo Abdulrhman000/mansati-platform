@@ -5,6 +5,8 @@
 - رمز CSRF يُعاد في جسم الرد وفي cookie مقروء (``__Host-mansati_csrf``)، ويُرسل في الترويسة
   ``X-CSRF-Token`` مع كل طلب يغيّر حالة؛ يُطابق بصمته المخزنة مع الجلسة.
 - ``tenant_id`` من الجلسة دائماً، ولا يُقبل من العميل.
+- ``SubjectDep`` = الفاعل ومعه حالة رخصة مستأجره (``licensed_subject``، C11، Q-59): بها يقرر
+  ``authorize()`` كل مسار. بلا خدمة رخصة في ``app.state.licensing`` ← حالة غير معروفة، فرفض.
 """
 
 from __future__ import annotations
@@ -12,13 +14,16 @@ from __future__ import annotations
 import ipaddress
 import tomllib
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Protocol
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, Response, status
 
+from app.commercial.api import LicenseState
 from app.identity import sessions
 from app.identity.auth import Authenticated, authenticate
 from app.identity.sessions import IssuedSession
@@ -127,7 +132,21 @@ def current_subject(auth: AuthDep) -> Subject:
     return auth.subject
 
 
-SubjectDep = Annotated[Subject, Depends(current_subject)]
+class LicenseStates(Protocol):
+    """``LicenseService.state_for`` من ``app.commercial.api``."""
+
+    def state_for(self, tenant_id: UUID) -> LicenseState: ...
+
+
+def licensed_subject(
+    request: Request, subject: Annotated[Subject, Depends(current_subject)]
+) -> Subject:
+    licensing: LicenseStates | None = getattr(request.app.state, "licensing", None)
+    state = None if licensing is None else licensing.state_for(subject.tenant_id)
+    return replace(subject, license_state=state)
+
+
+SubjectDep = Annotated[Subject, Depends(licensed_subject)]
 
 
 def set_session_cookies(response: Response, issued: IssuedSession) -> None:

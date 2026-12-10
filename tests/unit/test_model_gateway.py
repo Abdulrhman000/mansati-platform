@@ -12,7 +12,8 @@ from decimal import Decimal
 
 import pytest
 
-from app.commercial.api import LicenseDecision, LicenseDenied, LicenseState, Operation
+from app.commercial.api import LicenseDenied, LicenseState
+from app.model_gateway import gateway as gateway_module
 from app.model_gateway.adapters import MockAdapter, OpenAICompatibleAdapter, Secret
 from app.model_gateway.api import (
     PENDING_MESSAGE,
@@ -28,6 +29,7 @@ from app.model_gateway.breaker import BreakerBoard, BreakerSettings
 from app.model_gateway.caps import ConfigCapSource
 from app.model_gateway.routing import parse_routing
 from app.model_gateway.transport import AdapterError, HttpTransport
+from app.policy.authorize import LICENSE_MESSAGES
 from app.shared.contracts import validate
 from tests.unit.test_model_gateway_adapters import FakeOpener, ok_body
 from tests.unit.test_model_gateway_routing import TENANT, document
@@ -78,13 +80,24 @@ class MemoryLog:
 
 
 class License:
+    """``state_for`` كـ ``LicenseService``؛ القرار نفسه من ``authorize()`` في البوابة (Q-80)."""
+
     def __init__(self, state: LicenseState = LicenseState.ACTIVE) -> None:
         self.state, self.calls = state, []
 
-    def require(self, operation, tenant_id) -> None:
-        self.calls.append((operation, tenant_id))
-        if self.state not in (LicenseState.ACTIVE, LicenseState.GRACE):
-            raise LicenseDenied(LicenseDecision(False, self.state, "انتهت الرخصة"))
+    def state_for(self, tenant_id) -> LicenseState:
+        self.calls.append(tenant_id)
+        return self.state
+
+
+class Approvals:
+    """إعدادات المستأجر (Q-83): المحولات السيادية التي اعتمدها كل مستأجر."""
+
+    def __init__(self, approved=None) -> None:
+        self.by_tenant = {TENANT: frozenset({"sov"})} if approved is None else approved
+
+    def approved(self, tenant_id) -> frozenset[str]:
+        return self.by_tenant.get(tenant_id, frozenset())
 
 
 class Scripted:
@@ -113,9 +126,13 @@ CHAIN_PUB_LOCAL = [{"adapter": "pub", "model": "p1"}, {"adapter": "local", "mode
 
 
 class Harness:
-    def __init__(self, config=None, *, license_state=LicenseState.ACTIVE, caps=None, **transports):
+    def __init__(
+        self, config=None, *, license_state=LicenseState.ACTIVE, caps=None, approvals=None,
+        **transports,
+    ):  # fmt: skip
         self.config = config or routing(fallback_chain=CHAIN_PUB_LOCAL)
         self.clock, self.log, self.license = Clock(), MemoryLog(), License(license_state)
+        self.approvals = approvals or Approvals()
         self.transports = {
             name: transports.get(name, Scripted(ok_body(f"من {name}")))
             for name in ("local", "sov", "pub")
@@ -139,6 +156,7 @@ class Harness:
             self.breakers,
             self.clock,
             monotonic=lambda: 0.0,
+            approvals=self.approvals,
         )
 
     def generate(self, classification="internal", register="executive_staff", **ctx):
@@ -400,7 +418,38 @@ def test_no_generation_without_a_valid_license(state):
         h.generate()
     assert h.calls("pub") == h.calls("local") == 0
     assert h.log.records == []
-    assert h.license.calls == [(Operation.TASK_START, TENANT)]
+    assert h.license.calls == [TENANT]
+
+
+@pytest.mark.parametrize(
+    "state", [LicenseState.EXPIRED, LicenseState.CLOCK_ROLLBACK, LicenseState.INVALID]
+)
+def test_licence_refusal_is_the_authorize_decision_for_the_system_subject(state, monkeypatch):
+    """Q-80: البوابة لا تفحص الرخصة بنفسها؛ تسأل authorize() بإجراء model.generate."""
+    seen = []
+    real = gateway_module.authorize
+
+    def spy(subject, action, resource, context=None):
+        seen.append((subject.system, subject.license_state, action, resource.tenant_id))
+        return real(subject, action, resource, context)
+
+    monkeypatch.setattr(gateway_module, "authorize", spy)
+    with pytest.raises(LicenseDenied) as exc:
+        Harness(license_state=state).generate()
+    assert seen == [(True, state, "model.generate", TENANT)]
+    assert exc.value.decision.state is state
+    assert exc.value.decision.reason == LICENSE_MESSAGES[state.value]
+
+
+def test_sovereign_approval_is_per_adapter_and_read_per_call():
+    chain = [{"adapter": "sov", "model": "s1"}, {"adapter": "local", "model": "m1"}]
+    approvals = Approvals({TENANT: frozenset({"another-sov"})})
+    h = Harness(routing(fallback_chain=chain), approvals=approvals)
+    assert h.generate("confidential").adapter == "local"  # اعتماد محول آخر لا يكفي
+    approvals.by_tenant[TENANT] = frozenset({"sov"})
+    assert h.generate("confidential").adapter == "sov"  # يسري الاعتماد فوراً
+    approvals.by_tenant[TENANT] = frozenset()
+    assert h.generate("confidential").attempts[0].outcome == "sovereign_not_approved"
 
 
 def test_grace_still_generates():
@@ -507,7 +556,8 @@ def test_invalid_requests_are_rejected_before_license_and_calls(kwargs, code):
 def test_gateway_requires_an_adapter_for_every_routed_name():
     h = Harness()
     with pytest.raises(RoutingConfigError):
-        ModelGateway(h.config, {}, h.log, h.license, None, h.breakers, h.clock)
+        ModelGateway(h.config, {}, h.log, h.license, None, h.breakers, h.clock,
+                     approvals=h.approvals)  # fmt: skip
 
 
 # --- أداة G2 (T-010) ---

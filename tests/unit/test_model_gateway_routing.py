@@ -37,7 +37,6 @@ def document() -> dict:
                 "class": "sovereign_private",
                 "endpoint": "https://sovereign.example.sa/v1",
                 "api_key_env": "MANSATI_MODEL_SOV_KEY",
-                "approved_tenants": [str(TENANT)],
                 "models": {"s1": {"g2_certified": False, "input_cost_per_1k": 0.5}},
             },
             "pub": {
@@ -67,7 +66,6 @@ def test_valid_document_is_parsed():
     local = config.adapters["local"]
     assert local.adapter_class is AdapterClass.LOCAL
     assert local.endpoint == "http://model-local:8000/v1"
-    assert config.adapters["sov"].approved_tenants == frozenset({TENANT})
     assert config.adapters["sov"].models["s1"].input_cost_per_1k == Decimal("0.5")
     assert config.adapters["pub"].api_key_file == "/run/secrets/model_pub_key"
     route = config.route("draft_subcriterion")
@@ -136,8 +134,7 @@ T = "task_types.draft_subcriterion"
         ("adapters.pub.api_key_file", "secrets/key"),
         ("adapters.mock.api_key_env", "MANSATI_MODEL_X"),
         ("adapters.pub.approved_tenants", [str(TENANT)]),
-        ("adapters.sov.approved_tenants", "all"),
-        ("adapters.sov.approved_tenants", ["not-a-uuid"]),
+        ("adapters.sov.approved_tenants", [str(TENANT)]),  # نُقل إلى إعدادات المستأجر (Q-83)
         ("adapters.local.models", {}),
         ("adapters.local.models.m1.g2_certified", DELETE),
         ("adapters.local.models.m1.g2_certified", "true"),

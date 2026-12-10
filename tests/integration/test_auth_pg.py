@@ -10,13 +10,16 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.commercial.api import LicenseState
 from app.identity import auth, mfa, routes, sessions, users
 from app.identity.settings import identity_settings
 from app.identity.web import CSRF_HEADER, SESSION_COOKIE
 from app.main import create_app
 from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
 from app.shared import keyring
+from tests.licensing_helpers import StaticLicence
 
+ACTIVE = LicenseState.ACTIVE
 PASSWORD = "correct horse battery"  # noqa: S105 - كلمة مرور اختبار
 WRONG = "wrong password"  # noqa: S105
 SETTINGS = identity_settings()
@@ -30,7 +33,7 @@ class Org:
     admin_email: str
 
     def admin(self) -> Subject:
-        return Subject(self.admin_id, self.id, frozenset({Grant(Role.SYSTEM_ADMIN)}))
+        return Subject(self.admin_id, self.id, frozenset({Grant(Role.SYSTEM_ADMIN)}), ACTIVE)
 
 
 def _org(database, label) -> Org:
@@ -106,6 +109,7 @@ def _actions(database, org):
 def http(database):
     app = create_app()
     app.state.db_settings = database.app
+    app.state.licensing = StaticLicence()
     return TestClient(app, base_url="https://testserver")
 
 

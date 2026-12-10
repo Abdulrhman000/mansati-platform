@@ -5,11 +5,12 @@
 0. **حاجز المدخلات (DS-11.R002):** عدد الرسائل ومجموع أحرفها ضمن الحدود، وإلا ``GuardrailRefused``
    بعد حدث ``model.guardrail_refused`` واحد (Q-93) لمستأجر ``ctx`` وفاعله: السياق إلزامي في كل
    استدعاء، فالمستأجر معروف قبل أي محول.
-1. **الرخصة (C11، Q-57):** ``TASK_START`` لمستأجر السياق؛ ``expired`` و ``clock_rollback`` و
-   ``invalid`` ← ``LicenseDenied`` قبل أي شيء (القراءة والتصدير لا تمر بالبوابة أصلاً).
+1. **الرخصة (C11، Q-57، Q-80):** ``authorize()`` بفاعل النظام لمستأجر السياق والإجراء
+   ``model.generate`` (فئة ``TASK_START``)؛ ``expired`` و ``clock_rollback`` و ``invalid`` ←
+   ``LicenseDenied`` قبل أي شيء (القراءة والتصدير لا تمر بالبوابة أصلاً).
 2. **قواعد كل مدخل في ``fallback_chain`` (قبل أي اتصال):**
    - ``confidential`` و ``secret`` إلى ``local`` أو ``sovereign_private`` فقط (CLAUDE.md §3.7)؛
-   - ``sovereign_private`` لمستأجر في ``approved_tenants`` فقط (اعتماد صريح)؛
+   - ``sovereign_private`` لمحول اعتمده المستأجر صراحة في إعداداته (``sovereign_adapters``، Q-83)؛
    - الصياغة العربية (``register`` ممرَّر، أو ``arabic_drafting`` للنوع) إلى نموذج
      ``g2_certified`` فقط (P-09، DS-05.R007).
    منع التصنيف والاعتماد يُسجَّل ``blocked_by_classification``، ومنع G2 يُسجَّل ``blocked_by_g2``
@@ -42,7 +43,8 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
-from app.commercial.api import Operation
+from app.commercial.api import LicenseDecision, LicenseDenied
+from app.identity.api import SovereignApprovals
 from app.model_gateway.adapters import Adapter, Message, build_adapters
 from app.model_gateway.breaker import BreakerBoard, BreakerSettings
 from app.model_gateway.caps import (
@@ -67,8 +69,9 @@ from app.model_gateway.interface import (
     CallContext,
     GenerationResult,
     InvalidRequest,
-    LicenseGate,
+    LicenseStates,
     RoutingBlocked,
+    SovereignApprovalSource,
     validate_request,
 )
 from app.model_gateway.invocations import (
@@ -91,6 +94,7 @@ from app.model_gateway.routing import (
     load_routing,
 )
 from app.model_gateway.transport import AdapterError
+from app.policy.api import Resource, Subject, authorize
 from app.shared.config import load_defaults
 from app.shared.db import DbSettings
 
@@ -111,31 +115,34 @@ class ModelGateway:
         routing: RoutingConfig,
         adapters: Mapping[str, Adapter],
         log: InvocationLog,
-        license_gate: LicenseGate,
+        licensing: LicenseStates,
         caps: CapSource,
         breakers: BreakerBoard,
         clock: Callable[[], datetime],
         monotonic: Callable[[], float] = time.monotonic,
         guardrails: GuardrailSettings | None = None,
+        *,
+        approvals: SovereignApprovalSource,
     ) -> None:
         missing = sorted(set(routing.adapters) - set(adapters))
         if missing:
             raise RoutingConfigError(f"محولات بلا تنفيذ: {', '.join(missing)}")
         self.routing, self._adapters, self._log = routing, adapters, log
-        self._license, self._caps, self._breakers = license_gate, caps, breakers
+        self._license, self._caps, self._breakers = licensing, caps, breakers
+        self._approvals = approvals
         self._clock, self._monotonic = clock, monotonic
         self._guardrails = guardrails or GuardrailSettings.from_defaults()
 
     @classmethod
     def from_env(
         cls,
-        license_gate: LicenseGate,
+        licensing: LicenseStates,
         budgets: TokenBudgetSource,
         env: Mapping[str, str] | None = None,
         routing_path: Path = ROUTING_PATH,
     ) -> ModelGateway:
         """الإعداد من ``config/`` والبيئة؛ أي خطأ فيه يمنع البناء (فشل مغلق). السقوف من
-        ``budgets`` (``CapabilityService``، Q-85)."""
+        ``budgets`` (``CapabilityService``، Q-85)، والاعتماد السيادي من إعدادات المستأجر (Q-83)."""
         env = os.environ if env is None else env
         defaults = load_defaults()
         routing = load_routing(env.get("MANSATI_ENVIRONMENT", ""), routing_path)
@@ -144,15 +151,17 @@ class ModelGateway:
         def now() -> datetime:
             return datetime.now(UTC)
 
+        db = DbSettings.from_env("app", env)
         return cls(
             routing,
             build_adapters(routing, max_response_bytes=max_bytes, env=env),
-            PgInvocationLog(DbSettings.from_env("app", env)),
-            license_gate,
+            PgInvocationLog(db),
+            licensing,
             EntitlementCapSource.from_defaults(budgets, defaults),
             BreakerBoard(BreakerSettings.from_defaults(defaults), now),
             now,
             guardrails=GuardrailSettings.from_defaults(defaults),
+            approvals=SovereignApprovals(db),
         )
 
     def generate(
@@ -216,7 +225,11 @@ class ModelGateway:
             route = self.routing.route(task_type)
         except RoutingConfigError:
             raise InvalidRequest("unknown_task_type") from None
-        self._license.require(Operation.TASK_START, ctx.tenant_id)
+        state = self._license.state_for(ctx.tenant_id)
+        subject = Subject.for_system(ctx.tenant_id, state)
+        decision = authorize(subject, "model.generate", Resource("model_invocation", ctx.tenant_id))
+        if not decision.allowed:
+            raise LicenseDenied(LicenseDecision(False, state, decision.reason))
         return _Call(task_type, route, messages, max_tokens, classification, ctx)
 
     def _permitted(
@@ -227,7 +240,7 @@ class ModelGateway:
             outcome: AttemptOutcome = "blocked_by_classification"
         elif (
             spec.adapter_class is AdapterClass.SOVEREIGN_PRIVATE
-            and call.ctx.tenant_id not in spec.approved_tenants
+            and entry.adapter not in self._approvals.approved(call.ctx.tenant_id)
         ):
             outcome = "sovereign_not_approved"
         elif require_g2 and not self.routing.model(entry).g2_certified:

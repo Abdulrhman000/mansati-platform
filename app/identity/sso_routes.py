@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.identity import sso_providers
 from app.identity.web import ConnDep, SubjectDep, now
-from app.policy.api import PermissionDenied
+from app.policy.api import PermissionDenied, denial_detail
 from app.shared.tenancy import tenant_scope
 
 router = APIRouter(prefix="/sso/providers", tags=["sso"])
@@ -87,7 +87,7 @@ class ProviderCreate(ProviderPatch):
 
 def _errors(exc: Exception) -> HTTPException:
     if isinstance(exc, PermissionDenied):
-        return HTTPException(status.HTTP_403_FORBIDDEN, "غير مصرح")
+        return HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(exc.decision))
     if isinstance(exc, sso_providers.ProviderNotFound):
         return HTTPException(status.HTTP_404_NOT_FOUND, "المزود غير موجود")
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))

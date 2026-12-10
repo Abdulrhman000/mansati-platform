@@ -12,11 +12,11 @@ connectors: [files, api_basic, erp, bpmn, process_mining, data_diode]
 deployment: [shared_cloud, dedicated_cloud, on_premise, air_gapped]
 features:
   - name: excellence.draft
-    activations: [always, on_demand]
+    activations: [lean, on_demand]
   - name: iso.draft
-    activations: [always, on_demand]
+    activations: [lean, on_demand]
   - name: bpr.draft
-    activations: [always, on_demand]
+    activations: [lean, on_demand]
   - name: analysis.deep_gap
     activations: [on_demand, scheduled, threshold]
   - name: analysis.benchmarking

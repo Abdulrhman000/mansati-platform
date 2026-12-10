@@ -7,6 +7,9 @@
 آثاره في القاعدة وإتمام المهمة يُثبَّتان معاً أو يتراجعان معاً. الأثر الخارجي (نظام مرتبط) لا تحميه
 المعاملة، فعلى المعالج أن يكون idempotent بمعرّف المهمة
 (DS-10.R004: "إعادة التنفيذ دون تكرار الأثر").
+
+**فئة النوع (Q-71):** ``read`` أو ``export`` أو ``retention`` أو ``other`` (الافتراضي، أضيقها). عند
+انتهاء الرخصة لا يُدرج موعد ولا تُنفذ مهمة إلا من الفئات الثلاث الأولى (``licence.py``).
 """
 
 from __future__ import annotations
@@ -15,13 +18,15 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal, get_args
 from uuid import UUID
 
 import psycopg
 from pydantic import BaseModel, ValidationError
 
 _TYPE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
+JobClass = Literal["read", "export", "retention", "other"]
+JOB_CLASSES: tuple[JobClass, ...] = get_args(JobClass)
 
 
 class JobError(Exception):
@@ -77,6 +82,7 @@ class JobType:
     payload_model: type[BaseModel]
     handler: Handler
     max_attempts: int | None = None
+    job_class: JobClass = "other"
 
     def validate(self, payload: Mapping[str, Any] | BaseModel) -> BaseModel:
         try:
@@ -99,6 +105,7 @@ class Registry:
         handler: Handler,
         *,
         max_attempts: int | None = None,
+        job_class: JobClass = "other",
     ) -> JobType:
         if not _TYPE.match(name):
             raise ValueError(f"اسم نوع المهمة يجب أن يكون <سياق>.<اسم>: {name!r}")
@@ -106,7 +113,9 @@ class Registry:
             raise ValueError(f"نوع المهمة مسجل مسبقاً: {name}")
         if max_attempts is not None and max_attempts < 1:
             raise ValueError("max_attempts يجب أن يكون موجباً")
-        job_type = JobType(name, payload_model, handler, max_attempts)
+        if job_class not in JOB_CLASSES:
+            raise ValueError(f"فئة نوع المهمة غير معروفة: {job_class!r}")
+        job_type = JobType(name, payload_model, handler, max_attempts, job_class)
         self._types[name] = job_type
         return job_type
 

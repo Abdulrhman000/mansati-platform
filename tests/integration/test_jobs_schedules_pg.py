@@ -21,6 +21,7 @@ from app.audit.jobs import (
 )
 from app.shared.tenancy import tenant_scope
 from tests.integration.test_jobs_pg import (
+    LICENCE,
     SETTINGS,
     T0,
     TENANT_A,
@@ -82,7 +83,7 @@ def events(database, sid) -> list[tuple]:
 
 def fire(database, now) -> int:
     with database.app_conn() as conn:
-        return fire_due(conn, registry_with(), SETTINGS, now=now)
+        return fire_due(conn, registry_with(), SETTINGS, now=now, licensing=LICENCE)
 
 
 # --- المنطقة الزمنية ---

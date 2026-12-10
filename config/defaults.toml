@@ -266,6 +266,12 @@ unit = "schedules"
 status = "تقدير"
 source = "عدد الجداول المستحقة التي يعالجها العامل في الدورة الواحدة (C13) [تقدير]"
 
+[jobs.license_deferral_seconds]
+value = 300
+unit = "seconds"
+status = "تقدير"
+source = "Q-71: مهمة محجوزة من فئة لا تسمح بها الرخصة (other عند الانتهاء) تعود إلى الطابور بعد هذه المدة دون احتساب محاولة، فلا تزاحم مهام القراءة والتصدير والاحتفاظ؛ وبعد التجديد تُنفذ خلالها [تقدير]"
+
 [jobs.max_lease_seconds]
 value = 1800
 unit = "seconds"
@@ -311,33 +317,15 @@ unit = "bytes"
 status = "تقدير"
 source = "حد حجم رد المحول (فشل مغلق إن تجاوزه، نمط T-019a)؛ 4 MiB تتسع لأكبر رد صياغة متوقع (آلاف التوكنز) بهامش واسع [تقدير]"
 
-# سقوف التوكنز (02 C9 §قواعد قبل الاستدعاء 3): مصدر افتراضي من الإعداد حتى تأتي الاستحقاقات (T-014:
-# capability-entitlement quotas.max_monthly_tokens و capabilities[].monthly_token_cap). النافذة متحركة،
-# والاستدعاء يُرفض إن تجاوز المستهلك فيها مع max_tokens المطلوب السقف.
+# سقوف التوكنز (02 C9 §قواعد قبل الاستدعاء 3): السقوف نفسها من الاستحقاق (T-014، Q-85: الرخصة ∩ الباقة ∩
+# لوحة المفاتيح)؛ هنا النافذة وحدها (Q-133). النافذة متحركة، والاستدعاء يُرفض إن تجاوز المستهلك فيها مع
+# max_tokens المطلوب السقف.
 
 [model_gateway.caps.window_hours]
 value = 720
 unit = "hours"
 status = "تقدير"
 source = "capability-entitlement.schema.json (max_monthly_tokens و monthly_token_cap: سقوف شهرية)؛ نافذة متحركة 30 يوماً حتى تحسب T-014 الشهر التقويمي [تقدير]"
-
-[model_gateway.caps.tenant_tokens]
-value = 20000000
-unit = "tokens"
-status = "تقدير"
-source = "02 C9 §قواعد قبل الاستدعاء 3 (سقف المستأجر)؛ نحو 2000 صياغة معيار فرعي شهرياً بـ 10k توكن لكل منها (A3) [تقدير]"
-
-[model_gateway.caps.department_tokens]
-value = 5000000
-unit = "tokens"
-status = "تقدير"
-source = "02 C9 §قواعد قبل الاستدعاء 3 (سقف الإدارة)؛ ربع سقف المستأجر كي لا تستنفده إدارة واحدة [تقدير]"
-
-[model_gateway.caps.capability_tokens]
-value = 10000000
-unit = "tokens"
-status = "تقدير"
-source = "02 C9 §قواعد قبل الاستدعاء 3 (سقف القدرة)؛ نصف سقف المستأجر لكل قدرة حتى تحدده الباقة (T-014، capabilities[].monthly_token_cap) [تقدير]"
 
 # حواجز البوابة (T-025، DS-11.R002 "حدود المحتوى" في V1.0، السجل K-22): حدود حتمية للمدخلات والمخرجات؛
 # التجاوز رفض سياسة (GuardrailRefused) لا "الصياغة معلقة".

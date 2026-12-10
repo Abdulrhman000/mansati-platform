@@ -5,8 +5,9 @@
 ولا تُستعمل البوابة.
 
 - **المحولات:** اسم فريد لكل نقطة، وفئة من أربع: ``local`` (OpenAI-compatible بعنوان داخلي)، و
-  ``sovereign_private`` (نقطة خاصة داخل الدولة يعتمدها المستأجر صراحة)، و ``hosted_public``، و
-  ``mock`` (اختبار وتطوير؛ مرفوض في الإنتاج).
+  ``sovereign_private`` (نقطة خاصة داخل الدولة يعتمدها المستأجر صراحة في إعداداته، Q-83؛ مفتاح
+  ``approved_tenants`` القديم مرفوض كأي مفتاح غير معروف)، و ``hosted_public``، و ``mock`` (اختبار
+  وتطوير؛ مرفوض في الإنتاج).
 - **العنوان:** HTTPS فقط، عدا محول ``local`` يصرّح بـ ``allow_insecure_http`` (شبكة داخلية معزولة).
   لا بيانات دخول ولا استعلام في العنوان.
 - **الأسرار:** لا مفتاح في الملف. ``api_key_env`` اسم متغير بيئة (``MANSATI_MODEL_*``) أو
@@ -27,7 +28,6 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
-from uuid import UUID
 
 import yaml
 
@@ -47,7 +47,6 @@ _ADAPTER_KEYS = {
     "allow_insecure_http",
     "api_key_env",
     "api_key_file",
-    "approved_tenants",
     "models",
 }
 _MODEL_KEYS = {
@@ -88,7 +87,6 @@ class AdapterSpec:
     allow_insecure_http: bool
     api_key_env: str | None
     api_key_file: str | None
-    approved_tenants: frozenset[UUID]
     models: Mapping[str, ModelSpec]
 
 
@@ -225,15 +223,6 @@ def _adapter(name: str, raw: object, environment: str) -> AdapterSpec:
         raise RoutingConfigError(f"{where}: api_key_file مسار مطلق لسر Compose")
     if (env_name or key_file) and (not remote or (env_name and key_file)):
         raise RoutingConfigError(f"{where}: مصدر مفتاح واحد فقط، ولا مفتاح لـ mock")
-    tenants = spec.get("approved_tenants", [])
-    if tenants and adapter_class is not AdapterClass.SOVEREIGN_PRIVATE:
-        raise RoutingConfigError(f"{where}: approved_tenants لمحول sovereign_private وحده")
-    if not isinstance(tenants, list):
-        raise RoutingConfigError(f"{where}: approved_tenants قائمة معرّفات")
-    try:
-        approved = frozenset(UUID(str(t)) for t in tenants)
-    except ValueError:
-        raise RoutingConfigError(f"{where}: معرّف مستأجر غير صالح") from None
     models = spec["models"]
     if not isinstance(models, dict) or not models:
         raise RoutingConfigError(f"{where}.models: جدول نماذج غير فارغ")
@@ -244,7 +233,6 @@ def _adapter(name: str, raw: object, environment: str) -> AdapterSpec:
         allow_insecure_http=insecure,
         api_key_env=env_name,
         api_key_file=key_file,
-        approved_tenants=approved,
         models={m: _model(m, raw_model, f"{where}.models") for m, raw_model in models.items()},
     )
 

@@ -8,7 +8,7 @@
 
 الرفض بسبب لا يصلحه الانتظار يُرفع استثناءً: ``InvalidRequest`` و ``RoutingBlocked`` و
 ``TokenCapReached`` (``caps.py``) و ``GuardrailRefused`` (``guardrails.py``) و ``LicenseDenied``
-(``app.commercial.api``).
+(``app.commercial.api``، بقرار ``authorize()`` لفاعل النظام، Q-80).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from typing import Literal, Protocol, get_args
 from uuid import UUID
 
 from app.audit.api import Actor
-from app.commercial.api import Operation
+from app.commercial.api import LicenseState
 from app.model_gateway.adapters import Message
 from app.model_gateway.invocations import Classification
 from app.model_gateway.routing import AdapterClass
@@ -36,10 +36,16 @@ PENDING_MESSAGE = (
 )
 
 
-class LicenseGate(Protocol):
-    """``LicenseService.require`` من ``app.commercial.api``."""
+class LicenseStates(Protocol):
+    """``LicenseService.state_for`` من ``app.commercial.api``: حالة الرخصة لـ ``authorize()``."""
 
-    def require(self, operation: Operation, tenant_id: UUID) -> None: ...
+    def state_for(self, tenant_id: UUID) -> LicenseState: ...
+
+
+class SovereignApprovalSource(Protocol):
+    """``SovereignApprovals.approved`` من ``app.identity.api`` (إعدادات المستأجر، Q-83)."""
+
+    def approved(self, tenant_id: UUID) -> frozenset[str]: ...
 
 
 class GatewayError(Exception):

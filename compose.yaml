@@ -138,11 +138,13 @@ services:
     <<: *hardening
     image: mansati/python:dev
     command: ["python", "-m", "app.worker"]
+    # المفاتيح والرخصة كـ api: العامل يفك حمولات المهام (T-024) ويقرر كل مهمة بحالة الرخصة (Q-71).
     environment:
-      <<: *db-app-env
+      <<: [*db-app-env, *keys-env]
       WORKER_HEARTBEAT_PATH: /tmp/worker-heartbeat
       WORKER_HEARTBEAT_INTERVAL_SECONDS: ${WORKER_HEARTBEAT_INTERVAL_SECONDS:?}
       WORKER_HEARTBEAT_MAX_AGE_SECONDS: ${WORKER_HEARTBEAT_MAX_AGE_SECONDS:?}
+    secrets: [local_master]
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

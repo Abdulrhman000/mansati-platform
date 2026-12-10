@@ -4,9 +4,12 @@
 """
 
 from app.audit.jobs.cron import CronError, CronExpression, ZoneError, load_zone
+from app.audit.jobs.licence import LicenseStates
 from app.audit.jobs.queue import Enqueued, JobRunner, RunResult, enqueue, utc_now
 from app.audit.jobs.registry import (
+    JOB_CLASSES,
     InvalidPayload,
+    JobClass,
     JobContext,
     JobError,
     LeaseLost,
@@ -27,17 +30,20 @@ from app.audit.jobs.worker import JobWorker
 REGISTRY = Registry()
 
 __all__ = [
+    "JOB_CLASSES",
     "REGISTRY",
     "CronError",
     "CronExpression",
     "Enqueued",
     "InvalidPayload",
     "JobContext",
+    "JobClass",
     "JobError",
     "JobRunner",
     "JobSettings",
     "JobWorker",
     "LeaseLost",
+    "LicenseStates",
     "PermanentJobError",
     "Registry",
     "RunResult",

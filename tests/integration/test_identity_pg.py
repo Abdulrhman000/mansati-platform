@@ -15,9 +15,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.audit.log import check_chain
+from app.commercial.api import LicenseState
 from app.identity import routes, users
 from app.main import create_app
 from app.policy.authorize import Grant, Role, Scope, ScopeKind, Subject
+from tests.licensing_helpers import StaticLicence
+
+ACTIVE = LicenseState.ACTIVE
 
 TENANT_TABLES = {
     "identity.tenants": "id",
@@ -35,7 +39,7 @@ class Tenant:
     member_id: uuid.UUID
 
     def admin(self) -> Subject:
-        return Subject(self.admin_id, self.id, frozenset({Grant(Role.SYSTEM_ADMIN)}))
+        return Subject(self.admin_id, self.id, frozenset({Grant(Role.SYSTEM_ADMIN)}), ACTIVE)
 
 
 def _make_tenant(database, label: str) -> Tenant:
@@ -49,7 +53,7 @@ def _make_tenant(database, label: str) -> Tenant:
             admin_name="مدير النظام",
         )
     tenant_id, admin_id = created.tenant_id, created.admin_id
-    subject = Subject(admin_id, tenant_id, frozenset({Grant(Role.SYSTEM_ADMIN)}))
+    subject = Subject(admin_id, tenant_id, frozenset({Grant(Role.SYSTEM_ADMIN)}), ACTIVE)
     with database.app_scope(tenant_id) as conn:
         member, _ = users.create_user(
             conn, subject, email=f"member@{slug}.test", display_name="عضو"
@@ -278,6 +282,7 @@ def _call(client, operation, target):
 def client(database):
     app = create_app()
     app.state.db_settings = database.app
+    app.state.licensing = StaticLicence()
     return app, TestClient(app)
 
 

@@ -16,6 +16,7 @@ from app.identity.web import CSRF_HEADER
 from app.main import create_app
 from tests.fake_idp import CLIENT_ID, CLIENT_SECRET, DROP, FakeIdP
 from tests.integration.test_auth_pg import _activate, _member, _org, fresh_code
+from tests.licensing_helpers import StaticLicence
 
 
 @pytest.fixture(autouse=True)
@@ -52,6 +53,7 @@ def idp():
 def http(database, idp):
     app = create_app()
     app.state.db_settings = database.app
+    app.state.licensing = StaticLicence()
     app.state.sso_transport = idp
     return TestClient(app, base_url="https://testserver")
 

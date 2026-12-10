@@ -8,7 +8,7 @@
 | الملف | ما فيه |
 |---|---|
 | `signing.py` | صيغة JWS المضغوطة (`EdDSA`)، والمفاتيح الموثوقة لكل بيئة، والتوقيع والتحقق |
-| `claims.py` | المطالبات: الاستحقاق بعقد `capability-entitlement`، والغلاف (`installation_id` و `environment` و `issued_at` و `valid_from`)، والربط بالتثبيت والبيئة |
+| `claims.py` | المطالبات بعقد `license-claims` 1.0.0: الغلاف (`installation_id` و `environment` و `issued_at` و `valid_from`) والاستحقاق متداخلاً في `entitlement` (عقد `capability-entitlement` بـ `$ref`)، والربط بالتثبيت والبيئة |
 | `state.py` | الحالات، وجدول الإنفاذ `ENFORCEMENT`، والإعدادات من `config/defaults.toml` (`licensing.*`) |
 | `service.py` | `LicenseService`: الإقلاع، والقرار بذاكرة مؤقتة لثوانٍ، ومنع إرجاع الساعة، والتثبيت والتجديد، والتدقيق |
 | `routes.py` | `GET /admin/license` و `PUT /admin/license` خلف `license.manage` |
@@ -27,8 +27,15 @@
 | `clock_rollback` | مثل `expired` حتى تُصحَّح الساعة |
 | `invalid` | `license_renew` فقط؛ وعند الإقلاع لا إقلاع |
 
-المستهلك يسأل `service.check(Operation.X, tenant_id)` أو `require(...)`. مستأجر غير مستأجر الرخصة ← رفض.
-الدخول والجلسات لا تُحجب بالرخصة. الصياغة والمحركات وسير العمل فئة `task_start`.
+كل مسار يغيّر حالة يمر بـ `authorize()` (Q-59، Q-80): الفاعل يحمل حالة الرخصة (`service.state_for(tenant_id)`)، وكل إجراء له فئة `Operation`. مستأجر غير مستأجر الرخصة ← `invalid`. البوابة والمهام تسأل `authorize()` بفاعل النظام (`Subject.for_system`). مهام الاحتفاظ المجدولة (`retention`) تمر في `expired` و `clock_rollback` (Q-71).
+الدخول والجلسات وتغيير كلمة المرور لا تُحجب بالرخصة. الصياغة والمحركات وسير العمل فئة `task_start`.
+
+## شكل الحمولة (`license-claims` 1.0.0، Q-135)
+```json
+{"installation_id": "...", "environment": "development", "issued_at": "...", "valid_from": "...",
+ "entitlement": {"license_id": "...", "tenant_id": "...", "tier": "pilot", "valid_until": "...", "...": "..."}}
+```
+لا رخص إنتاجية صادرة بعد (Q-55)، فلا طبقة توافق مع الحمولة المسطحة السابقة: ترفض بـ `invalid_claims`. رخص التطوير القديمة تُعاد بأداة التطوير.
 
 ## التشغيل في التطوير
 1. `python -m app.shared.migrate`، ثم `python -m app.identity.bootstrap ...` (يطبع معرّف المستأجر).
@@ -53,4 +60,4 @@
 ## حدود معروفة
 - `last_seen_at` يحميه trigger من دور التطبيق، لا من superuser القاعدة (مثل Q-07).
 - مصدر SaaS (استحقاق Marketplace عبر C28) والتبديل بين المصدرين: مع T-301.
-- لا وسيط إنفاذ على المسارات القائمة بعد: `capability` (T-014) و `jobs` (T-008) و `authorize` يستهلكون `check()`.
+- الإنفاذ على المسارات عبر `authorize()` (T-014-cont)؛ لا وسيط HTTP عام: المسار الجديد يعلن إجراءه في `ACTION_OPERATIONS`.

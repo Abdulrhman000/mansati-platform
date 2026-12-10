@@ -15,6 +15,7 @@ from datetime import datetime
 
 import psycopg
 
+from app.audit.jobs.licence import LicenseStates
 from app.audit.jobs.queue import Clock, JobRunner, RunResult, utc_now
 from app.audit.jobs.registry import Registry
 from app.audit.jobs.schedules import fire_due
@@ -35,6 +36,7 @@ class JobWorker:
         registry: Registry,
         settings: JobSettings,
         *,
+        licensing: LicenseStates,
         worker_id: str | None = None,
         clock: Clock = utc_now,
         pre_steps: Sequence[Callable[[Connection, datetime], object]] = (),
@@ -45,15 +47,15 @@ class JobWorker:
         self.registry = registry
         self.settings = settings
         self.clock = clock
-        self.runner = JobRunner(
-            registry, settings, worker_id=worker_id or default_worker_id(), clock=clock
-        )
+        self.licensing = licensing
+        self.runner = JobRunner(registry, settings, worker_id=worker_id or default_worker_id(),
+                                licensing=licensing, clock=clock)  # fmt: skip
 
     def step(self) -> RunResult | None:
         """دورة واحدة. ``None`` إن لم تُنفذ مهمة (الطابور فارغ أو القاعدة غير متاحة)."""
         try:
             conn = self._connection()
-            fire_due(conn, self.registry, self.settings, now=self.clock())
+            fire_due(conn, self.registry, self.settings, now=self.clock(), licensing=self.licensing)
             for pre_step in self.pre_steps:  # مثل موزع الأحداث (C18): يُدرج مهاماً قبل الحجز
                 pre_step(conn, self.clock())
             return self.runner.run_once(conn)

@@ -1,7 +1,7 @@
 """مزودو SSO لكل مستأجر: OIDC (T-019a) و SAML 2.0 (T-019b)؛ DS-11.R004، DS-12.R004.
 
 - كل دالة داخل ``tenant_scope`` يفتحه المستدعي (RLS)، والإدارة خلف ``authorize()`` بإجراء
-  ``sso.provider.manage`` (Q-42).
+  ``sso.provider.manage`` (Q-42)، والقراءة بـ ``sso.provider.read`` فتبقى عند انتهاء الرخصة.
 - سر عميل OIDC مشفر بمفتاح بيانات المستأجر (T-021) ببيانات مرتبطة بالمزود؛ لا يُعاد أبداً.
   شهادات توقيع SAML عامة، تُخزن PEM بعد التحقق منها، وتُعرض بصماتها (sha256) لا نصها.
 - الإنشاء والتعديل والتعطيل تُكتب في التدقيق (Q-49): ``sso.provider_created`` و ``_updated``
@@ -26,6 +26,7 @@ from app.shared import keyring
 from app.shared.tenancy import Connection
 
 ACTION = "sso.provider.manage"
+READ_ACTION = "sso.provider.read"
 SECRET_COLUMN = "identity.sso_providers.client_secret"  # noqa: S105 - اسم عمود لا سر
 OIDC, SAML = "oidc", "saml"
 _OIDC_FIELDS = ("issuer", "client_id", "redirect_uri")
@@ -137,7 +138,7 @@ def find(conn: Connection, provider_id: UUID) -> Provider | None:
 
 
 def list_providers(conn: Connection, subject: Subject) -> list[Provider]:
-    require(subject, ACTION, _resource(subject))
+    require(subject, READ_ACTION, _resource(subject))
     query = f"SELECT {_COLUMNS} FROM identity.sso_providers ORDER BY name, id"  # noqa: S608
     return [_row(r) for r in conn.execute(query).fetchall()]
 

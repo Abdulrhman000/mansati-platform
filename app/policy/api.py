@@ -12,6 +12,7 @@ from app.policy.authorize import (
     ScopeKind,
     Subject,
     authorize,
+    denial_detail,
     require,
 )
 from app.policy.capability.catalog import CatalogInvalid, TierCatalog
@@ -36,5 +37,6 @@ __all__ = [
     "ScopeKind",
     "Subject",
     "authorize",
+    "denial_detail",
     "require",
 ]

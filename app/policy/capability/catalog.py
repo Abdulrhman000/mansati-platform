@@ -24,7 +24,15 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationError
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+    ValidationError,
+)
 
 from app.commercial.api import LicenseConfigError, LicenseInvalid, TrustedKeys, verify
 
@@ -37,7 +45,16 @@ PAYLOAD_KEYS = frozenset({"catalog", "environment", "files"})
 TIER_IDS = ("pilot", "core", "gov", "sovereign")  # تعداد tier في عقد capability-entitlement
 
 TierId = Literal["pilot", "core", "gov", "sovereign"]
-Activation = Literal["always", "on_demand", "scheduled", "threshold"]
+Activation = Literal["lean", "on_demand", "scheduled", "threshold"]
+ACTIVATION_ALIASES = {"always": "lean"}  # Q-129: اسم مهجور يُقرأ ``lean``، ولا يُكتب أبداً
+
+
+def canonical_activation(value: Any) -> Any:
+    """``always`` (مهجور، Q-129) ← ``lean`` عند القراءة؛ ما عداه كما هو ليتحقق منه المستدعي."""
+    return ACTIVATION_ALIASES.get(value, value) if isinstance(value, str) else value
+
+
+ActivationIn = Annotated[Activation, BeforeValidator(canonical_activation)]
 Deployment = Literal["on_premise", "dedicated_cloud", "shared_cloud", "air_gapped"]
 Name = Annotated[StrictStr, Field(pattern=r"^[a-z][a-z0-9_.]{2,80}$")]
 Slug = Annotated[StrictStr, Field(pattern=r"^[a-z][a-z0-9_]{1,40}$")]
@@ -58,7 +75,7 @@ class _Strict(BaseModel):
 
 class Feature(_Strict):
     name: Name
-    activations: Annotated[tuple[Activation, ...], Field(min_length=1)]
+    activations: Annotated[tuple[ActivationIn, ...], Field(min_length=1)]
 
 
 class Packs(_Strict):

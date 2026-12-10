@@ -64,8 +64,9 @@ def test_version_changes_with_any_edit(tiers):
         ("rank: 1", "rank: 2", "invalid_tier"),  # ترتيب مكرر مع gov
         ("rank: 1", "rank: 1\nrank: 1", "duplicate_key"),
         ("deployment: [shared_cloud]", "deployment: [moon]", "invalid_tier"),
-        ("activations: [always, on_demand]", "activations: [always, always]", "invalid_tier"),
-        ("activations: [always, on_demand]", "activations: [lean]", "invalid_tier"),
+        ("activations: [lean, on_demand]", "activations: [lean, lean]", "invalid_tier"),
+        ("activations: [lean, on_demand]", "activations: [always, lean]", "invalid_tier"),  # مرادف
+        ("activations: [lean, on_demand]", "activations: [sometimes]", "invalid_tier"),
         ("tier: core", "tier: [core", "malformed"),
         ("  - name: iso.draft", "  - name: excellence.draft", "invalid_tier"),
     ],
@@ -78,6 +79,16 @@ def test_invalid_tier_data_fails_closed(tiers, old, new, code):
     with pytest.raises(CatalogInvalid) as exc:
         parse_catalog(read_files(tiers))
     assert exc.value.code == code
+
+
+def test_deprecated_always_reads_as_lean(tiers):
+    """Q-129: ``always`` اسم مهجور يُقرأ ``lean``؛ الكتالوج لا يحمل ``always`` بعد القراءة."""
+    path = tiers / "core.yaml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("[lean, on_demand]", "[always, on_demand]"), encoding="utf-8")
+    catalog = parse_catalog(read_files(tiers))
+    activations = {a for f in catalog.tiers["core"].features for a in f.activations}
+    assert "lean" in activations and "always" not in activations
 
 
 def test_empty_catalog_is_refused():

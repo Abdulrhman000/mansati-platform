@@ -27,8 +27,9 @@ from app.model_gateway.interface import (
     GatewayError,
     GenerationResult,
     InvalidRequest,
-    LicenseGate,
+    LicenseStates,
     RoutingBlocked,
+    SovereignApprovalSource,
 )
 from app.model_gateway.routing import ChainEntry, RoutingConfig, RoutingConfigError
 
@@ -44,11 +45,12 @@ __all__ = [
     "GenerationResult",
     "GuardrailRefused",
     "InvalidRequest",
-    "LicenseGate",
+    "LicenseStates",
     "ModelGateway",
     "RoutingBlocked",
     "RoutingConfig",
     "RoutingConfigError",
+    "SovereignApprovalSource",
     "TokenBudgetSource",
     "TokenCapReached",
     "UsageSource",

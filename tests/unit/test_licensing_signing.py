@@ -51,7 +51,7 @@ def test_tampered_payload_is_rejected():
     token = sign(KEY, payload(TENANT, INSTALL))
     header, body, sig = token.split(".")
     data = json.loads(base64.urlsafe_b64decode(body + "=="))
-    data["quotas"]["max_users"] = 5000
+    data["entitlement"]["quotas"]["max_users"] = 5000
     forged = f"{header}.{_b64(json.dumps(data, sort_keys=True).encode())}.{sig}"
     with pytest.raises(LicenseInvalid) as exc:
         verify(forged, dev_trust(KEY))
@@ -173,16 +173,20 @@ def test_wrong_installation_is_rejected():
     "mutate",
     [
         lambda p: p.pop("installation_id"),
+        lambda p: p.pop("entitlement"),
         lambda p: p.update(unknown_field=1),
-        lambda p: p.update(tier="platinum"),
+        lambda p: p["entitlement"].update(unknown_field=1),
+        lambda p: p["entitlement"].update(tier="platinum"),
+        lambda p: p["entitlement"].pop("tenant_id"),
         lambda p: p.update(environment="staging"),
-        lambda p: p.update(skill_learning_mode="federated_opt_in"),
+        lambda p: p["entitlement"].update(skill_learning_mode="federated_opt_in"),
         lambda p: p.update(issued_at="yesterday"),
         lambda p: p.update(valid_from="2027-01-01T00:00:00"),
         lambda p: p.update(installation_id="not-a-uuid"),
-        lambda p: p.update(grace_period_days=91),
-        lambda p: p.update(valid_until=p["valid_from"]),
+        lambda p: p["entitlement"].update(grace_period_days=91),
+        lambda p: p["entitlement"].update(valid_until=p["valid_from"]),
         lambda p: p.update(issued_at="2030-01-01T00:00:00Z"),
+        lambda p: p.update(entitlement=[]),
     ],
 )
 def test_invalid_claims_are_rejected(mutate):
@@ -191,6 +195,30 @@ def test_invalid_claims_are_rejected(mutate):
     with pytest.raises(LicenseInvalid) as exc:
         parse_claims(body)
     assert exc.value.code == "invalid_claims"
+
+
+def test_flat_payload_of_the_previous_shape_is_rejected():
+    """license-claims 1.0.0 (Q-135): لا رخص إنتاجية صادرة، فلا توافق مع الشكل المسطح."""
+    nested = payload(TENANT, INSTALL)
+    flat = {k: v for k, v in nested.items() if k != "entitlement"} | nested["entitlement"]
+    with pytest.raises(LicenseInvalid) as exc:
+        parse_claims(flat)
+    assert exc.value.code == "invalid_claims"
+    with pytest.raises(LicenseInvalid) as exc:
+        read_license(sign(KEY, flat), dev_trust(KEY), INSTALL)
+    assert exc.value.code == "invalid_claims"
+
+
+def test_payload_is_validated_by_the_license_claims_contract():
+    from app.shared.contracts import ContractError, validate
+
+    good = payload(TENANT, INSTALL)
+    validate("license-claims", good)
+    good["entitlement"]["quotas"]["max_users"] = "many"
+    with pytest.raises(ContractError):
+        validate("license-claims", good)
+    with pytest.raises(LicenseInvalid):
+        parse_claims(good)
 
 
 def test_entitlement_matches_the_contract_without_envelope_fields():

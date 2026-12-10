@@ -13,6 +13,7 @@ import pytest
 from app.commercial.api import LicenseState
 from app.policy.capability.catalog import TIERS_DIR, parse_catalog, read_files
 from app.policy.capability.entitlement import (
+    TRIGGERS,
     Setting,
     ThresholdRule,
     capability_decision,
@@ -105,7 +106,7 @@ def test_pack_limit_of_each_tier(tier):
 
 def test_pack_outside_tier_disables_its_capabilities():
     ent = ent_for("pilot", enabled_packs=["iso"],
-                  capabilities=[{"name": "excellence.draft", "activation": "always"}])  # fmt: skip
+                  capabilities=[{"name": "excellence.draft", "activation": "lean"}])  # fmt: skip
     assert capability_decision(ent, CATALOG, "excellence.draft").reason == "pack_not_enabled"
 
 
@@ -163,18 +164,18 @@ def test_token_budget_of_each_tier(tier):
 
 
 def test_token_budgets_take_the_licence_and_switchboard_caps():
-    caps = [{"name": "excellence.draft", "activation": "always", "monthly_token_cap": 300}]
+    caps = [{"name": "excellence.draft", "activation": "lean", "monthly_token_cap": 300}]
     ent = ent_for("core", capabilities=caps)
     assert ent.capabilities["excellence.draft"].cap_ceiling == 300
     assert list(token_budgets(ent, None, "excellence.draft"))[-1][2] == 300
-    tighter = ent_for("core", {"excellence.draft": Setting(True, "always", 50)}, capabilities=caps)
+    tighter = ent_for("core", {"excellence.draft": Setting(True, "lean", 50)}, capabilities=caps)
     assert list(token_budgets(tighter, None, "excellence.draft"))[-1][2] == 50
 
 
 def test_token_budgets_reject_unentitled_or_disabled_capability():
     assert list(token_budgets(ent_for(), None, "analysis.unknown"))[-1] == (
         "capability", "analysis.unknown", 0)  # fmt: skip
-    off = ent_for("core", {"excellence.draft": Setting(False, "always")})
+    off = ent_for("core", {"excellence.draft": Setting(False, "lean")})
     assert list(token_budgets(off, None, "excellence.draft"))[-1][2] == 0
     invalid = resolve(status(None), TENANT, CATALOG, {})
     assert list(token_budgets(invalid, "d", "excellence.draft")) == [("tenant", str(TENANT), 0)]
@@ -237,7 +238,7 @@ RULE = ThresholdRule("satisfaction.index", "below", Decimal("70"))
 
 
 def test_disabled_capability_is_denied():
-    ent = ent_for("core", {"excellence.draft": Setting(False, "always")})
+    ent = ent_for("core", {"excellence.draft": Setting(False, "lean")})
     assert capability_decision(ent, CATALOG, "excellence.draft").reason == "disabled"
 
 
@@ -249,8 +250,8 @@ def test_activation_outside_tier_is_denied():
 @pytest.mark.parametrize(
     ("activation", "trigger", "allowed"),
     [
-        ("always", "on_demand", True),
-        ("always", "schedule", True),
+        ("lean", "on_demand", True),
+        ("lean", "schedule", True),
         ("on_demand", "on_demand", True),
         ("on_demand", "schedule", False),
         ("on_demand", "threshold", False),
@@ -264,8 +265,8 @@ def test_activation_outside_tier_is_denied():
 def test_activation_modes_admit_their_triggers(activation, trigger, allowed):
     rule = RULE if activation == "threshold" else None
     ent = ent_for("gov", {"analysis.deep_gap": Setting(True, activation, threshold=rule)})
-    if activation == "always":
-        caps = [{"name": "excellence.draft", "activation": "always"}]
+    if activation == "lean":
+        caps = [{"name": "excellence.draft", "activation": "lean"}]
         ent, name = ent_for("gov", capabilities=caps), "excellence.draft"
     else:
         name = "analysis.deep_gap"
@@ -312,3 +313,16 @@ def test_threshold_activation_respects_the_switch_and_the_licence():
     assert threshold_activations(ent_for("gov", settings), CATALOG, low) == ["analysis.scenarios"]
     expired = ent_for("gov", settings, LicenseState.EXPIRED)
     assert threshold_activations(expired, CATALOG, low) == []
+
+
+def test_deprecated_always_in_a_licence_or_setting_reads_as_lean():
+    """Q-129: رخصة أو إعداد قديم بـ ``always`` يعمل كـ ``lean`` تماماً."""
+    old = ent_for("core", capabilities=[{"name": "excellence.draft", "activation": "always"}])
+    assert old.capabilities["excellence.draft"].activation == "lean"
+    from app.policy.capability.catalog import canonical_activation
+
+    assert (
+        canonical_activation("always") == "lean"
+        and canonical_activation("on_demand") == "on_demand"
+    )
+    assert "always" not in TRIGGERS

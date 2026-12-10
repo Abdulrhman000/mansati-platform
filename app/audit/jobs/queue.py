@@ -20,6 +20,9 @@
 **dead والتدقيق (Q-73):** كل انتقال إلى ``dead`` يكتب ``job.dead_lettered`` مرة واحدة في معاملة
 الانتقال نفسها: الفشل النهائي، واستنفاد المحاولات، وانتهاء إيجار آخر محاولة (``reap``، بدل 0012).
 
+**الرخصة (Q-71، T-014-cont):** قبل المعالج يُسأل ``authorize()`` بفئة النوع (``licence.py``)؛ الرفض
+يعيد المهمة إلى ``queued`` بعد ``jobs.license_deferral_seconds`` دون احتساب المحاولة (``deferred``).
+
 **الحمولة مشفرة (DS-10.R031، T-024):** تُخزن في ``payload_enc`` بمفتاح بيانات المستأجر، والبيانات
 المرتبطة المستأجر و ``audit.jobs.payload`` ومعرّف المهمة (app/shared/keyring.py). مفتاح idempotency
 يبقى صريحاً لأنه قيد فريد، فلا يحمل بيانات حساسة: معرّف حدث أو موعد، لا محتوى.
@@ -38,13 +41,14 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel
 
 from app.audit.api import Actor, append
+from app.audit.jobs.licence import LicenseStates, job_decision
 from app.audit.jobs.registry import JobContext, JobError, LeaseLost, Registry
 from app.audit.jobs.settings import JobSettings
 from app.shared.keyring import JOB_PAYLOAD_COLUMN, decrypt_json, encrypt_json
 from app.shared.tenancy import Connection, tenant_scope
 
 Clock = Callable[[], datetime]
-Outcome = Literal["succeeded", "retry", "dead", "lease_lost"]
+Outcome = Literal["succeeded", "retry", "dead", "lease_lost", "deferred"]
 _ERROR_MAX = 500
 JOBS_ACTOR = Actor(type="system", id="audit.jobs")
 log = logging.getLogger(__name__)
@@ -136,11 +140,13 @@ class JobRunner:
         settings: JobSettings,
         *,
         worker_id: str,
+        licensing: LicenseStates,
         clock: Clock = utc_now,
     ) -> None:
         self.registry = registry
         self.settings = settings
         self.worker_id = worker_id
+        self.licensing = licensing
         self.clock = clock
 
     def claim(self, conn: Connection) -> Claim | None:
@@ -203,6 +209,10 @@ class JobRunner:
                 if row is None:
                     return RunResult(claim, "lease_lost")
                 job_type = self.registry.get(row[0])
+                decision = job_decision(self.licensing, claim.tenant_id, job_type)
+                if not decision.allowed:
+                    self._defer(conn, claim, decision.license_state or "denied")
+                    return RunResult(claim, "deferred")
                 data = decrypt_json(conn, claim.tenant_id, JOB_PAYLOAD_COLUMN, claim.job_id, row[1])
                 payload = job_type.validate(data)
                 context = JobContext(
@@ -219,6 +229,17 @@ class JobRunner:
             return self._fail(conn, claim, exc, permanent=True)
         except Exception as exc:
             return self._fail(conn, claim, exc, permanent=False)
+
+    def _defer(self, conn: Connection, claim: Claim, state: str) -> None:
+        """تعود المهمة إلى الطابور بلا احتساب محاولة ولا فشل (الرخصة لا المعالج)."""
+        retry_at = self.clock() + timedelta(seconds=self.settings.license_deferral_seconds)
+        conn.execute(
+            "UPDATE audit.jobs SET status = 'queued', attempts = attempts - 1, run_at = %s,"
+            " lease_until = NULL, claim_token = NULL, locked_by = NULL, last_error = %s"
+            " WHERE tenant_id = %s AND id = %s AND claim_token = %s",
+            (retry_at, f"license_{state}", claim.tenant_id, claim.job_id, claim.token),
+        )
+        log.info("مهمة مؤجلة بحالة الرخصة: %s (%s)", claim.job_id, state)
 
     def _extend_lease(self, conn: Connection, claim: Claim) -> datetime:
         """نبض المعالج: الإيجار ``lease_seconds`` من الآن بسقف ``max_lease_seconds`` من الحجز."""
