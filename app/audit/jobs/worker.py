@@ -1,4 +1,5 @@
-"""خطوة العامل: إدراج مواعيد الجداول المستحقة ثم تنفيذ مهمة واحدة (C13؛ T-008e).
+"""خطوة العامل: إدراج مواعيد الجداول المستحقة والخطوات السابقة (موزع الأحداث C18، T-013) ثم
+تنفيذ مهمة واحدة (C13؛ T-008e).
 
 تستدعيها حلقة ``app/worker.py``. الاتصال بدور التطبيق ويُعاد فتحه إن سقط؛ سقوطه أثناء مهمة لا يضيعها
 (الإيجار يعيدها). عدة عمال (حاويات أو عمليات) آمنون معاً.
@@ -9,7 +10,8 @@ from __future__ import annotations
 import logging
 import os
 import socket
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from datetime import datetime
 
 import psycopg
 
@@ -35,8 +37,10 @@ class JobWorker:
         *,
         worker_id: str | None = None,
         clock: Clock = utc_now,
+        pre_steps: Sequence[Callable[[Connection, datetime], object]] = (),
     ) -> None:
         self._connect = connect
+        self.pre_steps = tuple(pre_steps)
         self._conn: Connection | None = None
         self.registry = registry
         self.settings = settings
@@ -50,6 +54,8 @@ class JobWorker:
         try:
             conn = self._connection()
             fire_due(conn, self.registry, self.settings, now=self.clock())
+            for pre_step in self.pre_steps:  # مثل موزع الأحداث (C18): يُدرج مهاماً قبل الحجز
+                pre_step(conn, self.clock())
             return self.runner.run_once(conn)
         except psycopg.OperationalError as exc:
             log.warning("اتصال الطابور بالقاعدة سقط: %s", type(exc).__name__)
