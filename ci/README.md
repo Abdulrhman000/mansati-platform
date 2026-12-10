@@ -46,3 +46,10 @@ docker run -d --rm --name mansati-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_US
 MANSATI_TEST_DB_HOST=127.0.0.1 MANSATI_TEST_DB_PORT=55432 MANSATI_TEST_DB_ADMIN_USER=mansati MANSATI_TEST_DB_ADMIN_PASSWORD=change-me-local-test MANSATI_TEST_DB_ADMIN_DB=mansati pytest
 ```
 بعد تعديل التبعيات في `pyproject.toml`: `python scripts/ci/lockfile.py compile` (يتطلب uv من قفل التطوير).
+
+## استثناءات قاعدة العمر (EXCLUDE_NEWER / --before)
+
+| الحزمة | الإصدار | السبب | القرار |
+|---|---|---|---|
+| `cross-spawn` (npm، تطوير، عابرة) | 7.1.2 | سد ثغرة حرجة GHSA-ghv9-86vm-4v8m | Q-105 |
+| `minimatch` (npm، تطوير، عابرة) | 11.0.12 | سد ثغرة منخفضة GHSA-3924-r96c-gp9w | Q-105 |
