@@ -5,7 +5,9 @@
 توصيل هنا؛ الموزع يقرأ الصفوف المُثبَّتة وحدها (``dispatch.py``).
 
 ``seq`` يُخصَّص تحت قفل سلسلة التدقيق للمستأجر (migrations/0019)، فترتيبه ترتيب الإثبات.
-الحمولة تُتحقق بنموذج نوعها ثم تُشفَّر بمفتاح بيانات المستأجر، والبيانات المرتبطة المستأجر و
+الغلاف كاملاً (بالحمولة الصريحة) يُتحقق منه بعقد ``domain-event`` قبل الكتابة (T-027a): ما يخالفه
+يُرفض بـ ``InvalidEnvelope`` ولا يُكتب. الحمولة تُتحقق بنموذج نوعها ثم تُشفَّر بمفتاح بيانات
+المستأجر، والبيانات المرتبطة المستأجر و
 ``audit.domain_events.payload`` ومعرّف الحدث (app/shared/keyring.py).
 """
 
@@ -20,7 +22,13 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel
 
 from app.audit.api import Actor
-from app.audit.events.envelope import Aggregate, EventError, EventRegistry
+from app.audit.events.envelope import (
+    Aggregate,
+    EventError,
+    EventRegistry,
+    check_envelope,
+    envelope_document,
+)
 from app.shared.keyring import encrypt_json
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -67,6 +75,12 @@ def publish(
         row = conn.execute(_NEXT, (tenant_id,)).fetchone()
         assert row is not None  # noqa: S101 - max() يعيد صفاً دائماً
         seq = int(row[0])
+        check_envelope(envelope_document(
+            event_id=event_id, tenant_id=tenant_id, seq=seq, event_type=event_type,
+            schema_version=definition.schema_version, aggregate=(aggregate.type, aggregate.id),
+            actor=(actor.type, actor.id), occurred_at=now, causation_id=causation_id,
+            payload=data,
+        ))  # fmt: skip
         blob = encrypt_json(conn, tenant_id, EVENT_PAYLOAD_COLUMN, event_id, data)
         conn.execute(
             _INSERT,
