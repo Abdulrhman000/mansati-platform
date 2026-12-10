@@ -37,6 +37,8 @@ x-keys-env: &keys-env
   MANSATI_LOCAL_MASTER_FILE: /run/secrets/local_master
   # الرخصة (T-007): مفتاح تطوير عام إضافي، مرفوض في الإنتاج. فارغ = المفتاح الإنتاجي المضمّن وحده.
   MANSATI_LICENSE_DEV_PUBLIC_KEY: ${LICENSE_DEV_PUBLIC_KEY:-}
+  # كتالوج الباقات (T-014): مفتاح تطوير عام لتوقيعه، مرفوض في الإنتاج كمفتاح الرخصة.
+  MANSATI_TIER_CATALOG_DEV_PUBLIC_KEY: ${TIER_CATALOG_DEV_PUBLIC_KEY:-}
 
 services:
   postgres:

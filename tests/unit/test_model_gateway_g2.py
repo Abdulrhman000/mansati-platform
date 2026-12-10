@@ -264,14 +264,15 @@ def test_main_fails_closed_on_missing_configuration(capsys):
 def test_main_builds_the_gateway_from_the_environment(tmp_path, monkeypatch):
     built = {}
 
-    def fake_from_env(license_gate, env):
-        built["env"] = env
+    def fake_from_env(license_gate, budgets, env):
+        built["env"], built["budgets"] = env, budgets
         return Harness(g2_routing()).gateway
 
     monkeypatch.setattr(cli.LicenseService, "from_env", staticmethod(lambda env: object()))
+    monkeypatch.setattr(cli.CapabilityService, "from_env", staticmethod(lambda lic, env: "caps"))
     monkeypatch.setattr(cli.ModelGateway, "from_env", staticmethod(fake_from_env))
     out = tmp_path / "run.csv"
     argv = ["run", "--tenant-id", str(TENANT), "--out", str(out), "--candidates", "mock/echo"]
     assert cli.main(argv, env={"X": "1"}) == 0
-    assert built["env"] == {"X": "1"}
+    assert built["env"] == {"X": "1"} and built["budgets"] == "caps"
     assert len(read_csv(out)) == len(REGISTERS) * 3

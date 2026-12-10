@@ -141,9 +141,11 @@ def _json_part(data: bytes) -> dict[str, Any]:
     return value
 
 
-def sign(private_key: Ed25519PrivateKey, payload: Mapping[str, Any]) -> str:
-    """يوقّع الحمولة. للاختبارات وأداة التطوير؛ إصدار الرخص الإنتاجية أداة لدى المالك."""
-    header = {"alg": "EdDSA", "kid": key_id(private_key.public_key()), "typ": TOKEN_TYPE}
+def sign(private_key: Ed25519PrivateKey, payload: Mapping[str, Any], typ: str = TOKEN_TYPE) -> str:
+    """يوقّع الحمولة. للاختبارات وأدوات التطوير؛ إصدار الرخص الإنتاجية أداة لدى المالك.
+
+    ``typ`` يميّز الوثيقة الموقعة (الرخصة، أو كتالوج الباقات في C15) فلا تُقبل إحداهما مكان الأخرى."""
+    header = {"alg": "EdDSA", "kid": key_id(private_key.public_key()), "typ": typ}
     parts = [
         _b64encode(json.dumps(part, ensure_ascii=False, sort_keys=True).encode("utf-8"))
         for part in (header, payload)
@@ -152,7 +154,7 @@ def sign(private_key: Ed25519PrivateKey, payload: Mapping[str, Any]) -> str:
     return f"{signing_input.decode('ascii')}.{_b64encode(private_key.sign(signing_input))}"
 
 
-def verify(token: str, trusted: TrustedKeys) -> tuple[str, dict[str, Any]]:
+def verify(token: str, trusted: TrustedKeys, typ: str = TOKEN_TYPE) -> tuple[str, dict[str, Any]]:
     """يتحقق من الصيغة والتوقيع ويعيد ``(kid, payload)``. لا يفحص المطالبات (claims.py)."""
     token = token.strip()
     if not token:
@@ -161,11 +163,7 @@ def verify(token: str, trusted: TrustedKeys) -> tuple[str, dict[str, Any]]:
         raise LicenseInvalid("malformed", "صيغة الرخصة غير صالحة")
     header_b64, payload_b64, signature_b64 = token.split(".")
     header = _json_part(_b64decode(header_b64))
-    if (
-        set(header) != {"alg", "kid", "typ"}
-        or header["alg"] != "EdDSA"
-        or (header["typ"] != TOKEN_TYPE)
-    ):
+    if set(header) != {"alg", "kid", "typ"} or header["alg"] != "EdDSA" or (header["typ"] != typ):
         raise LicenseInvalid("malformed", "ترويسة الرخصة غير مقبولة")
     kid = header["kid"]
     public_key = trusted.keys.get(kid) if isinstance(kid, str) else None

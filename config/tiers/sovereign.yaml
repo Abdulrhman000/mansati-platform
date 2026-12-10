@@ -1,0 +1,31 @@
+# باقة Sovereign Enterprise (C15، M51، DS-12.R014). بيانات تُعدَّل بلا كود ثم يُعاد توقيع الكتالوج
+# (app/policy/capability/README.md). null = غير محدود. الأرقام [تقدير] قابلة للتعديل (P-01).
+tier: sovereign
+rank: 3
+name_ar: الباقة السيادية
+max_active_agents: null
+max_users: null
+packs:
+  allowed: [excellence, iso, bpr]
+  max_enabled: null
+connectors: [files, api_basic, erp, bpmn, process_mining, data_diode]
+deployment: [shared_cloud, dedicated_cloud, on_premise, air_gapped]
+features:
+  - name: excellence.draft
+    activations: [always, on_demand]
+  - name: iso.draft
+    activations: [always, on_demand]
+  - name: bpr.draft
+    activations: [always, on_demand]
+  - name: analysis.deep_gap
+    activations: [on_demand, scheduled, threshold]
+  - name: analysis.benchmarking
+    activations: [on_demand, scheduled, threshold]
+  - name: analysis.scenarios
+    activations: [on_demand, scheduled, threshold]
+  - name: framework.custom
+    activations: [on_demand]
+token_budget:
+  monthly_tokens: 100000000
+  department_monthly_tokens: 20000000
+  capability_monthly_tokens: 50000000

@@ -44,7 +44,9 @@ def test_api_boots_with_a_valid_license(database, orgs, installation, clock):
     a, _ = orgs
     service = _service(database, clock)
     service.install(_token(a, installation), ADMIN_ACTOR, a.id)
-    with TestClient(_app(service), base_url="https://testserver") as http:
+    app = _app(service)
+    app.state.db_settings = database.app
+    with TestClient(app, base_url="https://testserver") as http:
         http.app.dependency_overrides[routes.current_subject] = a.admin
         body = http.get("/admin/license").json()
     assert body["state"] == "active" and body["installation_id"] == str(installation)

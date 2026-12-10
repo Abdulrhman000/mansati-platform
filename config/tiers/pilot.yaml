@@ -1,0 +1,21 @@
+# الطيار السريع (C15، DS-12.R015): حزمة واحدة بحدود الباقة الأساسية، وأي نمط نشر لأنه تجربة محدودة
+# المدة لدى الجهة [افتراض]. بيانات تُعدَّل بلا كود ثم يُعاد توقيع الكتالوج. null = غير محدود.
+tier: pilot
+rank: 0
+name_ar: الطيار السريع
+max_active_agents: 15
+max_users: null
+packs:
+  allowed: [excellence]
+  max_enabled: 1
+connectors: [files, api_basic]
+deployment: [shared_cloud, dedicated_cloud, on_premise, air_gapped]
+features:
+  - name: excellence.draft
+    activations: [always, on_demand]
+  - name: analysis.deep_gap
+    activations: [on_demand, scheduled, threshold]
+token_budget:
+  monthly_tokens: 2000000
+  department_monthly_tokens: 500000
+  capability_monthly_tokens: 1000000

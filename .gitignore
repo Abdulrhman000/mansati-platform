@@ -10,3 +10,4 @@ dist/
 build/
 .env
 .local/
+config/tiers/catalog.sig

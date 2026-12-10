@@ -1,0 +1,25 @@
+# باقة Enterprise Core (C15، M51، DS-12.R014). بيانات تُعدَّل بلا كود ثم يُعاد توقيع الكتالوج
+# (app/policy/capability/README.md). null = غير محدود. الأرقام [تقدير] قابلة للتعديل (P-01).
+tier: core
+rank: 1
+name_ar: الباقة الأساسية
+max_active_agents: 15
+max_users: null
+packs:
+  allowed: [excellence, iso, bpr]
+  max_enabled: 1
+connectors: [files, api_basic]
+deployment: [shared_cloud]
+features:
+  - name: excellence.draft
+    activations: [always, on_demand]
+  - name: iso.draft
+    activations: [always, on_demand]
+  - name: bpr.draft
+    activations: [always, on_demand]
+  - name: analysis.deep_gap
+    activations: [on_demand, scheduled, threshold]
+token_budget:
+  monthly_tokens: 5000000
+  department_monthly_tokens: 1000000
+  capability_monthly_tokens: 2000000

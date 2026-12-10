@@ -1,9 +1,10 @@
 """سقوف التوكنز للمستأجر والإدارة والقدرة (C9 §قواعد قبل الاستدعاء 3، T-009c؛ DS-10.R027).
 
-- ``CapSource`` يعطي السقوف السارية للاستدعاء. المصدر الافتراضي ``ConfigCapSource`` من
-  ``config/defaults.toml`` (``model_gateway.caps.*``) بنافذة متحركة. الاستحقاقات من الرخصة
-  (capability-entitlement: ``quotas.max_monthly_tokens`` و ``capabilities[].monthly_token_cap``)
-  تأتي في T-014 بمصدر آخر يطبق الواجهة نفسها، دون تغيير البوابة.
+- ``CapSource`` يعطي السقوف السارية للاستدعاء بنافذة متحركة (``model_gateway.caps.window_hours``).
+  مصدر التشغيل ``EntitlementCapSource`` (T-014، Q-85): من خدمة القدرات (C15) أي الأصغر بين الرخصة
+  (``quotas.max_monthly_tokens`` و ``capabilities[].monthly_token_cap``) و ``token_budget`` الباقة
+  ولوحة المفاتيح، لكل مستأجر وإدارة وقدرة؛ القدرة غير المستحقة سقفها صفر. ``ConfigCapSource``
+  سقف ثابت من ``config/defaults.toml`` للاختبار والأدوات فقط.
 - ``UsageSource`` يعطي المستهلك منذ بداية نافذة السقف (من سجلات ``model_invocation``).
 - الفحص قبل أي استدعاء: المستهلك + ``max_tokens`` المطلوب > السقف ← ``TokenCapReached``.
   ``max_tokens`` حد أعلى لمخرج الاستدعاء، فلا يتجاوز استدعاء مقبول السقف بمخرجه.
@@ -14,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal, Protocol
+from typing import Literal, Protocol, cast
 from uuid import UUID
 
 from app.shared.config import Setting, load_defaults
@@ -95,6 +96,45 @@ class ConfigCapSource:
         if capability is not None:
             limits.append(CapLimit("capability", capability, self.capability_tokens, start))
         return limits
+
+
+class TokenBudgetSource(Protocol):
+    """``CapabilityService.token_budgets`` من ``app.policy.api``: ``(النطاق، معرّفه، السقف)``."""
+
+    def token_budgets(
+        self, tenant_id: UUID, department_id: str | None, capability: str | None
+    ) -> Sequence[tuple[str, str, int]]: ...
+
+
+@dataclass(frozen=True)
+class EntitlementCapSource:
+    """السقوف من الاستحقاق والباقة (Q-85). دلالة الرفض كما C9: ``TokenCapReached`` لا تحويل."""
+
+    budgets: TokenBudgetSource
+    window: timedelta
+
+    @classmethod
+    def from_defaults(
+        cls, budgets: TokenBudgetSource, settings: Mapping[str, Setting] | None = None
+    ) -> EntitlementCapSource:
+        settings = load_defaults() if settings is None else settings
+        hours = settings["model_gateway.caps.window_hours"].value
+        return cls(budgets, timedelta(hours=hours))
+
+    def limits(
+        self,
+        tenant_id: UUID,
+        department_id: str | None,
+        capability: str | None,
+        now: datetime,
+    ) -> Sequence[CapLimit]:
+        start = now - self.window
+        return [
+            CapLimit(cast(CapScope, scope), scope_id, limit, start)
+            for scope, scope_id, limit in self.budgets.token_budgets(
+                tenant_id, department_id, capability
+            )
+        ]
 
 
 def check_caps(

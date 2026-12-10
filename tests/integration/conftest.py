@@ -86,6 +86,33 @@ def local_key_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     crypto.key_provider.cache_clear()
 
 
+@pytest.fixture(scope="session", autouse=True)
+def tier_catalog_signature(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """كتالوج الباقات المشحون موقعاً بمفتاح اختبار (T-014)، كي يقلع ``create_app`` في الاختبار."""
+    from app.policy.capability.catalog import (
+        DEV_PUBLIC_KEY_ENV,
+        SIGNATURE_FILE_ENV,
+        TIERS_DIR,
+        read_files,
+    )  # fmt: skip
+    from app.policy.capability.devtool import sign_catalog
+    from tests.capability_helpers import CATALOG_KEY, dev_env
+
+    path = tmp_path_factory.mktemp("tiers") / "catalog.sig"
+    path.write_text(sign_catalog(CATALOG_KEY, read_files(TIERS_DIR), "development"), "utf-8")
+    names = (DEV_PUBLIC_KEY_ENV, SIGNATURE_FILE_ENV)
+    saved = {name: os.environ.get(name) for name in names}
+    os.environ.update(
+        {DEV_PUBLIC_KEY_ENV: dev_env()[DEV_PUBLIC_KEY_ENV], SIGNATURE_FILE_ENV: str(path)}
+    )
+    yield path
+    for name, value in saved.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+
 @pytest.fixture(scope="session")
 def database() -> Iterator[PgDatabase]:
     admin = _admin_settings()
