@@ -97,11 +97,15 @@ class CapabilityService:
 
     @classmethod
     def from_env(
-        cls, licensing: LicenseStatusSource, env: Mapping[str, str] | None = None
+        cls,
+        licensing: LicenseStatusSource,
+        env: Mapping[str, str] | None = None,
+        db: DbSettings | None = None,
     ) -> CapabilityService:
         """الكتالوج أولاً: توقيع غير صالح ← ``CatalogInvalid`` قبل أي اتصال (لا إقلاع)."""
         env = os.environ if env is None else env
-        return cls(load_catalog(env), licensing, DbSettings.from_env("app", env))
+        catalog = load_catalog(env)
+        return cls(catalog, licensing, db or DbSettings.from_env("app", env))
 
     def entitlements(self, conn: Connection, tenant_id: UUID) -> Entitlements:
         """في معاملة المستأجر (``tenant_scope``) على ``conn``."""

@@ -32,7 +32,8 @@ EXPECTED = {
     Role.SYSTEM_ADMIN: {
         "user.read", "user.create", "user.role.assign", "user.role.revoke", "user.mfa.reset",
         "user.update", "user.invitation.issue",
-        "settings.manage", "license.manage", "sso.provider.manage",
+        "settings.manage", "license.manage", "sso.provider.manage", "capability.read",
+        "capability.manage",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",

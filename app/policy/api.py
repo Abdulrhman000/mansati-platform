@@ -1,4 +1,5 @@
-"""الواجهة العامة لسياق policy: نقطة القرار ``authorize`` (S10) وأنواعها."""
+"""الواجهة العامة لسياق policy: نقطة القرار ``authorize`` (S10) وأنواعها، وخدمة القدرات (C15، S1):
+``capability_check`` و ``quota_check`` والعتبة وسقوف التوكنز من الرخصة وكتالوج الباقات الموقع."""
 
 from app.policy.authorize import (
     TENANT_SCOPE,
@@ -13,9 +14,19 @@ from app.policy.authorize import (
     authorize,
     require,
 )
+from app.policy.capability.catalog import CatalogInvalid, TierCatalog
+from app.policy.capability.entitlement import Decision as CapabilityDecision
+from app.policy.capability.entitlement import ThresholdRule
+from app.policy.capability.service import CapabilityRefused, CapabilityService
 
 __all__ = [
     "TENANT_SCOPE",
+    "CapabilityDecision",
+    "CapabilityRefused",
+    "CapabilityService",
+    "CatalogInvalid",
+    "ThresholdRule",
+    "TierCatalog",
     "Decision",
     "Grant",
     "PermissionDenied",

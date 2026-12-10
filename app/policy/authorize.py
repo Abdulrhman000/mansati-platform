@@ -86,6 +86,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "settings.manage",
             "sso.provider.manage",
             "license.manage",
+            "capability.read",
+            "capability.manage",
         }
     ),
     Role.CRITERION_OWNER: frozenset(

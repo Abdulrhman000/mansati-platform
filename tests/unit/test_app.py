@@ -29,6 +29,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/auth/saml/acs",
         "/sso/providers/{provider_id}",
         "/admin/license",
+        "/admin/capabilities",
+        "/admin/capabilities/{name}",
     }
 
 
