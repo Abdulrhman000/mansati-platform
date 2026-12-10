@@ -23,7 +23,7 @@ from tests.integration.test_engines_pg import ensure_tenant
 from tests.licensing_helpers import StaticLicence
 
 T0 = datetime(2027, 1, 1, tzinfo=UTC)
-SETTINGS = dl.WriterSettings(0.01, 2, 30, 1.0)
+SETTINGS = dl.WriterSettings(0.01, 2, 365, 1.0)
 
 
 @pytest.fixture
@@ -93,7 +93,7 @@ def test_retention_removes_only_expired_rows(database, tenants, decision_log):
     old = dl.Entry.build(tenant_id=a, subject=("user", "u"), action="user.read",
                          resource=("user", "old"), allowed=True, reason_code="granted",
                          revision="1.1.0", document={"old": 1},
-                         now=datetime.now(UTC) - timedelta(days=31))  # fmt: skip
+                         now=datetime.now(UTC) - timedelta(days=400))  # fmt: skip
     with database.owner_conn() as conn:
         conn.execute(dl._INSERT, old.row())
     authorize(_admin(a), "user.read", Resource("user", a, "fresh"))
@@ -103,6 +103,8 @@ def test_retention_removes_only_expired_rows(database, tenants, decision_log):
         assert step(conn, T0) >= 1
         with pytest.raises(psycopg.errors.InvalidParameterValue):
             dl.purge(conn, 0)
+        with pytest.raises(psycopg.errors.InvalidParameterValue):
+            dl.purge(conn, 364)  # أرضية القاعدة (Q-185)
     assert [r[4] for r in _rows(database, a)] == ["fresh"]
 
 

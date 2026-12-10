@@ -1,0 +1,17 @@
+{
+  "tenant_id": "3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a99",
+  "decided_at": "2026-12-10T00:00:00Z",
+  "subject": {
+    "type": "user",
+    "id": "7d1f0e2a-1b3c-4d5e-8f90-a1b2c3d4e5f6"
+  },
+  "action": "user.read",
+  "resource": {
+    "type": "user",
+    "id": null
+  },
+  "allowed": true,
+  "reason_code": "granted",
+  "bundle_revision": "1.1.0",
+  "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

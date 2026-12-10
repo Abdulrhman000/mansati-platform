@@ -33,11 +33,8 @@ from tests.capability_parity import CATALOG, entitlements
 TENANT, USER, SUBMITTER = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 ADMIN = Subject(USER, TENANT, frozenset({Grant(Role.SYSTEM_ADMIN)}), LicenseState.ACTIVE)
 REVIEWER = Subject(USER, TENANT, frozenset({Grant(Role.REVIEWER)}), LicenseState.EXPIRED)
-SCHEMA = json.loads(
-    (Path(__file__).parents[1] / "fixtures" / "policy-decision.proposed.schema.json").read_text(
-        encoding="utf-8"
-    )
-)
+CONTRACTS = Path(__file__).parents[2] / "docs" / "architecture" / "03-data-contracts"
+SCHEMA = json.loads((CONTRACTS / "policy-decision.schema.json").read_text(encoding="utf-8"))
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=Draft202012Validator.FORMAT_CHECKER)
 T0 = datetime(2027, 1, 1, tzinfo=UTC)
 

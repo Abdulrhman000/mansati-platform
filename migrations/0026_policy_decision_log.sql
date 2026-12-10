@@ -62,8 +62,10 @@ AS $$
 DECLARE
     removed bigint;
 BEGIN
-    IF p_retention_days IS NULL OR p_retention_days < 1 THEN
-        RAISE EXCEPTION 'مدة الاحتفاظ يوم على الأقل' USING ERRCODE = 'invalid_parameter_value';
+    -- أرضية في القاعدة لا يتجاوزها دور التطبيق (Q-185): لا يمحو تطبيق مخترق السجل باستدعاء قصير.
+    -- تغييرها بترحيل بقرار المالك (O-12).
+    IF p_retention_days IS NULL OR p_retention_days < 365 THEN
+        RAISE EXCEPTION 'مدة الاحتفاظ 365 يوماً على الأقل' USING ERRCODE = 'invalid_parameter_value';
     END IF;
     PERFORM set_config('mansati.decision_log_purge', 'on', true);
     DELETE FROM policy.decision_log
