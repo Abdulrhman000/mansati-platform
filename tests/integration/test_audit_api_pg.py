@@ -111,7 +111,12 @@ def test_keyset_pages_are_complete_disjoint_and_stable(database, http, org):
     again = http.get("/audit", params={"limit": 3, "cursor": pages[0][-1]}).json()
     assert again == second
     ascending = [s for page in _seqs(http, limit=4, order="asc") for s in page]
-    assert ascending == list(range(1, len(flat) + 3))
+    assert ascending == list(range(1, len(ascending) + 1))  # متصلة بلا فجوة
+    # كل قراءة غير مقنّعة تُدقَّق (Q-198، audit-event 1.15.0): ما بعد الأحداث المُدخلة قراءات فقط
+    actions = [e["action"] for e in http.get("/audit", params={"limit": 500, "order": "asc"})
+               .json()["items"] if e["seq"] in ascending]  # fmt: skip
+    assert len([a for a in actions if a != "audit.personal_read"]) == len(flat) + 2
+    assert actions.count("audit.personal_read") >= 1
 
 
 def test_filters_by_action_actor_resource_and_time(database, http, org):
