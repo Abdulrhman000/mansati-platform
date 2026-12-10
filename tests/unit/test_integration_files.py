@@ -21,7 +21,7 @@ LIMITS = ImportLimits.from_defaults()
 EXIF = s.tiff_exif()
 
 SAMPLES = [
-    ("report.pdf", s.pdf(), sniff.PDF),
+    ("report.pdf", s.pdf(info=s.PDF_INFO), sniff.PDF),
     ("report.docx", s.docx(), sniff.DOCX),
     ("units.xlsx", s.xlsx(), sniff.XLSX),
     ("deck.pptx", s.pptx(), sniff.PPTX),

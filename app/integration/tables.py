@@ -5,8 +5,7 @@
 المخزنة نصاً كما هي (``<v>``)، والتاريخ رقمه التسلسلي
 كما خزنه Excel؛ تفسيره لسياق الاستيراد (T-101، T-104).
 
-**PDF:** إصدار الصيغة من الترويسة وحده؛ عدد الصفحات وخصائص المستند يحتاجان محللاً معتمداً
-(T-016-cont، طلب تغيير للمكتبة).
+**PDF** في ``pdf.py`` بـ pypdf (T-016-cont، CR-002).
 """
 
 from __future__ import annotations
@@ -37,7 +36,6 @@ _CORE = {
 _APP = "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}"
 _COUNTS = {DOCX: ("Pages", "Words"), PPTX: ("Slides",), XLSX: ()}
 _FORMATS = {DOCX: "docx", XLSX: "xlsx", PPTX: "pptx"}
-_PDF_VERSION = re.compile(rb"^%PDF-(\d\.\d)")
 _CELL_REF = re.compile(r"^([A-Z]{1,3})\d+$")
 _MAX_TEXT = 300
 
@@ -46,13 +44,6 @@ _MAX_TEXT = 300
 class Table:
     name: str
     rows: tuple[tuple[str, ...], ...]
-
-
-def pdf(data: bytes) -> dict[str, Any]:
-    match = _PDF_VERSION.match(data)
-    if match is None:
-        raise FileRejected("malformed")
-    return {"kind": "document", "format": "pdf", "pdf_version": match[1].decode()}
 
 
 def _text(node: Element | None) -> str | None:

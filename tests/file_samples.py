@@ -83,8 +83,60 @@ def webp_lossy(width: int = 11, height: int = 12) -> bytes:
     return _riff(_webp_chunk(b"VP8 ", frame))
 
 
-def pdf(version: str = "1.7") -> bytes:
-    return f"%PDF-{version}\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n".encode()
+PDF_INFO = {
+    "Title": "تقرير الأداء",
+    "Author": "Planner",
+    "Creator": "Writer",
+    "CreationDate": "D:20250102030405+03'00'",
+    "ModDate": "D:20250203040506",
+}
+
+
+def _pdf_text(value: str) -> str:
+    if value.isascii():
+        return "(" + value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") + ")"
+    return "<FEFF" + value.encode("utf-16-be").hex().upper() + ">"
+
+
+def pdf(
+    version: str = "1.7",
+    pages: int = 2,
+    info: dict[str, str] | None = None,
+    encrypt: bool = False,
+    catalog_extra: str = "",
+    count: int | None = None,
+    extra_objects: tuple[str, ...] = (),
+) -> bytes:
+    """PDF صغير صالح بجدول xref صحيح: كتالوج، وشجرة صفحات مسطحة، و ``/Info`` اختياري.
+
+    ``count`` يكذب في ``/Count`` المعلن، و ``encrypt`` يضيف قاموس ``/Encrypt`` (لا يُشفَّر شيء فعلاً:
+    المستورد يرفض قبل أي فك)، و ``extra_objects`` كائنات تبدأ من بعد الصفحات و ``/Info``.
+    """
+    kids = " ".join(f"{3 + i} 0 R" for i in range(pages))
+    objects = [
+        f"<< /Type /Catalog /Pages 2 0 R {catalog_extra}>>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {pages if count is None else count} >>",
+        *["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"] * pages,
+    ]
+    trailer = "/Root 1 0 R /Size {size}"
+    if info is not None:
+        objects.append("<< " + " ".join(f"/{k} {_pdf_text(v)}" for k, v in info.items()) + " >>")
+        trailer += f" /Info {len(objects)} 0 R"
+    objects.extend(extra_objects)
+    if encrypt:
+        objects.append("<< /Filter /Standard /V 1 /R 2 /O <00> /U <00> /P -4 >>")
+        trailer += f" /Encrypt {len(objects)} 0 R /ID [<01> <01>]"
+    out = f"%PDF-{version}\n%\xe2\xe3\xcf\xd3\n".encode("latin-1")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n".encode("latin-1")
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{at:010d} 00000 n \n".encode() for at in offsets)
+    size = len(objects) + 1
+    out += f"trailer\n<< {trailer.format(size=size)} >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
 
 
 def package(parts: dict[str, bytes | str], compression: int = zipfile.ZIP_DEFLATED) -> bytes:
@@ -213,3 +265,16 @@ def nested_eml(levels: int) -> bytes:
     for level in range(1, levels + 1):
         current = eml(inner=current, subject=f"level-{level}")
     return current
+
+
+def pdf_xref_stream_bomb(inflated: int = 5_000_000) -> bytes:
+    """PDF جدول مراجعه تيار Flate يُفك إلى ``inflated`` بايت من أصفار (قنبلة ضغط صغيرة)."""
+    bomb = zlib.compress(b"\x00" * inflated, 9)
+    head = (
+        f"<< /Type /XRef /Size 5 /W [1 4 2] /Root 1 0 R /Filter /FlateDecode /Length {len(bomb)} >>"
+    )
+    base = pdf()
+    body = base[: base.index(b"xref\n")]
+    at = len(body)
+    body += b"9 0 obj\n" + head.encode() + b"\nstream\n" + bomb + b"\nendstream\nendobj\n"
+    return body + f"startxref\n{at}\n%%EOF\n".encode()

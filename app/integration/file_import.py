@@ -28,7 +28,7 @@ from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from app.audit.api import Actor, append
-from app.integration import images, mail, tables
+from app.integration import images, mail, pdf, tables
 from app.integration.port import (
     ConnectorError,
     ConnectorRefused,
@@ -109,7 +109,7 @@ def inspect(data: bytes, original_name: str, limits: ImportLimits) -> Inspected:
 
 
 _PARSERS: Mapping[str, Callable[[bytes, ImportLimits], dict[str, Any]]] = {
-    PDF: lambda data, _: tables.pdf(data),
+    PDF: pdf.metadata,
     CSV: tables.csv_metadata,
     PNG: lambda data, _: images.png(data),
     JPEG: lambda data, _: images.jpeg(data),
