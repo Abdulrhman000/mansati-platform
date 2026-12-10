@@ -25,6 +25,9 @@ from app.audit.jobs.queue import _describe
 from app.audit.jobs.schedules import missed_slots, next_slot
 from app.shared.config import load_defaults
 from app.worker import WorkerConfig, run
+from tests.licensing_helpers import StaticLicence
+
+LICENCE = StaticLicence()
 
 
 def at(*parts: int) -> datetime:
@@ -170,6 +173,7 @@ def _settings(**overrides):
         max_catchup_slots=5,
         due_batch=10,
         max_lease_seconds=60,
+        license_deferral_seconds=300,
     )
     values.update(overrides)
     return JobSettings(**values)
@@ -250,7 +254,7 @@ def test_job_worker_survives_an_unreachable_database():
     def connect():
         raise psycopg.OperationalError("down")
 
-    worker = JobWorker(connect, Registry(), _settings(), worker_id="w")
+    worker = JobWorker(connect, Registry(), _settings(), licensing=LICENCE, worker_id="w")
     assert worker.step() is None
     worker.close()
 

@@ -20,6 +20,7 @@ from app.shared.crypto import CryptoError
 from app.shared.db import DbSettings
 from tests.integration.conftest import _admin_settings
 from tests.integration.test_jobs_pg import (
+    LICENCE,
     SETTINGS,
     T0,
     TENANT_A,
@@ -115,7 +116,10 @@ def test_schedule_payload_is_encrypted_and_fired_jobs_reencrypt(database):
         with pytest.raises(CryptoError):
             keyring.decrypt_json(conn, TENANT_A, JOBS, sid, blob)
     with database.app_conn() as conn:
-        assert fire_due(conn, registry, SETTINGS, now=T0 + timedelta(minutes=1)) == 1
+        assert (
+            fire_due(conn, registry, SETTINGS, now=T0 + timedelta(minutes=1), licensing=LICENCE)
+            == 1
+        )
     ((job_id, job_blob),) = jobs(database, "id", "payload_enc")
     assert bytes(job_blob) != bytes(blob)
     with database.app_scope(TENANT_A) as conn:
@@ -128,7 +132,10 @@ def test_undecryptable_schedule_payload_advances_without_enqueue(database):
     with database.owner_conn() as conn:
         conn.execute("UPDATE audit.job_schedules SET payload_enc = %s", (b"\x01" * 40,))
     with database.app_conn() as conn:
-        assert fire_due(conn, registry, SETTINGS, now=T0 + timedelta(minutes=5)) == 0
+        assert (
+            fire_due(conn, registry, SETTINGS, now=T0 + timedelta(minutes=5), licensing=LICENCE)
+            == 0
+        )
     assert jobs(database, "id") == []
 
 

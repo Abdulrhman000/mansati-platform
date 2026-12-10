@@ -14,6 +14,8 @@
 - **المنطقة الزمنية (Q-66، T-024):** لكل جدول منطقة IANA (``timezone``)، افتراضها منطقة المستأجر
   ثم UTC، ويُقيَّم cron بوقتها المحلي (قواعد التوقيت الصيفي في ``cron.py``). الفاصل الثابت ثوانٍ
   مطلقة لا تتأثر بالمنطقة.
+- **الرخصة (Q-71):** موعد نوع لا تسمح به حالة رخصة المستأجر (``licence.py``) يُتخطى ولا يُلحق، كمواعيد
+  الجدول المعطَّل؛ القراءة والتصدير والاحتفاظ تستمر عند الانتهاء.
 - **التدقيق (Q-73):** ``job.schedule_created`` عند الإنشاء، و ``job.schedule_updated`` عند كل تعديل
   أو تعطيل أو إعادة تفعيل بأسماء الحقول المتغيرة وحدها، في معاملة التغيير نفسها.
 """
@@ -31,6 +33,7 @@ from pydantic import BaseModel
 
 from app.audit.api import Actor, append
 from app.audit.jobs.cron import CronExpression, load_zone
+from app.audit.jobs.licence import LicenseStates, job_decision
 from app.audit.jobs.queue import JOBS_ACTOR, enqueue
 from app.audit.jobs.registry import JobError, Registry
 from app.audit.jobs.settings import JobSettings
@@ -255,18 +258,26 @@ def set_schedule_enabled(
                            enabled=enabled) is not None  # fmt: skip
 
 
-def fire_due(conn: Connection, registry: Registry, settings: JobSettings, *, now: datetime) -> int:
+def fire_due(
+    conn: Connection,
+    registry: Registry,
+    settings: JobSettings,
+    *,
+    now: datetime,
+    licensing: LicenseStates,
+) -> int:
     """يدرج مهام الجداول المستحقة لكل المستأجرين. يعيد عدد المهام المدرجة."""
     due = conn.execute(
         "SELECT tenant_id, id FROM audit.job_schedules_due(%s, %s)", (now, settings.due_batch)
     ).fetchall()
-    return sum(_fire(conn, registry, settings, row[0], row[1], now) for row in due)
+    return sum(_fire(conn, registry, settings, licensing, row[0], row[1], now) for row in due)
 
 
 def _fire(
     conn: Connection,
     registry: Registry,
     settings: JobSettings,
+    licensing: LicenseStates,
     tenant_id: UUID,
     schedule_id: UUID,
     now: datetime,
@@ -288,10 +299,13 @@ def _fire(
         try:
             payload = decrypt_json(conn, tenant_id, SCHEDULE_PAYLOAD_COLUMN, schedule_id, blob)
             registry.payload_json(job_type, payload)
+            decision = job_decision(licensing, tenant_id, registry.get(job_type))
         except (JobError, CryptoError) as exc:  # نوع غير مسجل، أو حمولة لم تعد صالحة أو لا تُفك
             log.warning("جدول %s لم يُدرج موعده: %s", schedule_id, type(exc).__name__)
         else:
-            for slot in slots:
+            if not decision.allowed:
+                log.info("جدول %s تخطى موعده بحالة الرخصة: %s", schedule_id, decision.license_state)
+            for slot in slots if decision.allowed else ():
                 created += enqueue(
                     conn, registry, settings, tenant_id, job_type, payload, now=now,
                     run_at=slot, idempotency_key=f"schedule:{schedule_id}:{slot.isoformat()}",

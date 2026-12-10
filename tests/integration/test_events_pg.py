@@ -31,6 +31,9 @@ from app.audit.jobs import JobSettings, JobWorker, Registry, enqueue
 from app.shared.crypto import CryptoError
 from app.shared.keyring import decrypt_json
 from app.shared.tenancy import tenant_scope
+from tests.licensing_helpers import StaticLicence
+
+LICENCE = StaticLicence()
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 JOBS = JobSettings(
@@ -42,6 +45,7 @@ JOBS = JobSettings(
     max_catchup_slots=5,
     due_batch=100,
     max_lease_seconds=90,
+    license_deferral_seconds=300,
 )
 TENANT_A = uuid.uuid4()
 TENANT_B = uuid.uuid4()
@@ -93,7 +97,8 @@ def make_bus(handler=record, *, deliver_batch: int = 100, extra=()):
 
 
 def worker(database, bus, jobs, clock) -> JobWorker:
-    return JobWorker(database.app_conn, jobs, JOBS, worker_id=f"w-{uuid.uuid4().hex[:6]}",
+    return JobWorker(database.app_conn, jobs, JOBS, licensing=LICENCE,
+                     worker_id=f"w-{uuid.uuid4().hex[:6]}",
                      clock=clock, pre_steps=[dispatch_in(bus, jobs, JOBS)])  # fmt: skip
 
 

@@ -1,7 +1,8 @@
 """عملية العامل (``worker``): نبض الحياة (T-002) وطابور المهام والجدولة الدائمة (C13، T-008).
 
 كل دورة: نبض حياة في ملف، ثم خطوة الطابور (``app.audit.jobs.JobWorker``): إدراج مواعيد الجداول
-المستحقة ومهام توصيل الأحداث (C18، T-013) وتنفيذ مهمة واحدة.
+المستحقة ومهام توصيل الأحداث (C18، T-013) وتنفيذ مهمة واحدة، بحالة الرخصة (``LicenseService``،
+Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api``.
 إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
 ``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
 الطابور من ``config/defaults.toml`` (P-01)، لا ثوابت في الكود.
@@ -96,11 +97,13 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     from app.audit.events import BUS, dispatch_in
     from app.audit.jobs import REGISTRY, JobSettings, JobWorker
+    from app.commercial.api import LicenseService
     from app.shared.db import DbSettings
 
     settings = JobSettings.from_defaults()
     BUS.install(REGISTRY)
-    jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, settings,
+    licensing = LicenseService.from_env()  # الرخصة لكل مهمة بفئتها (Q-71)
+    jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, settings, licensing=licensing,
                      pre_steps=[dispatch_in(BUS, REGISTRY, settings)])  # fmt: skip
     try:
         run(config, stop, jobs.step, jobs.settings.poll_interval_seconds)

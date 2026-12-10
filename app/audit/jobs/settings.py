@@ -18,9 +18,11 @@ class JobSettings:
     max_catchup_slots: int
     due_batch: int
     max_lease_seconds: int
+    license_deferral_seconds: int
 
     def __post_init__(self) -> None:
-        for name in ("lease_seconds", "max_attempts", "max_catchup_slots", "due_batch"):
+        for name in ("lease_seconds", "max_attempts", "max_catchup_slots", "due_batch",
+                     "license_deferral_seconds"):  # fmt: skip
             if getattr(self, name) < 1:
                 raise ValueError(f"إعداد الطابور {name} يجب أن يكون موجباً")
         for name in ("poll_interval_seconds", "backoff_base_seconds"):
@@ -47,6 +49,7 @@ class JobSettings:
             max_catchup_slots=int(value("schedule.max_catchup_slots")),
             due_batch=int(value("schedule.due_batch")),
             max_lease_seconds=int(value("max_lease_seconds")),
+            license_deferral_seconds=int(value("license_deferral_seconds")),
         )
 
     def backoff_seconds(self, attempt: int) -> float:
