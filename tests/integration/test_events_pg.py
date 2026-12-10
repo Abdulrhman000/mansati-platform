@@ -47,6 +47,9 @@ JOBS = JobSettings(
     max_lease_seconds=90,
     license_deferral_seconds=300,
 )
+# إعادة التيار المتوقف (T-027b): الفحص كل دورة، ثم 100 ث تتضاعف حتى 400 ث
+RETRY = {"retry_interval_seconds": 0.001, "retry_backoff_base_seconds": 100,
+         "retry_backoff_max_seconds": 400}  # fmt: skip
 TENANT_A = uuid.uuid4()
 TENANT_B = uuid.uuid4()
 ACTOR = Actor(type="user", id=str(uuid.uuid4()))
@@ -90,7 +93,7 @@ def make_bus(handler=record, *, deliver_batch: int = 100, extra=()):
     events.subscribe("test.recorder", ["test.changed"], handler)
     for name, types, fn in extra:
         events.subscribe(name, types, fn)
-    bus = EventBus(events, EventSettings(deliver_batch=deliver_batch, dispatch_batch=100))
+    bus = EventBus(events, EventSettings(deliver_batch=deliver_batch, dispatch_batch=100, **RETRY))
     jobs = Registry()
     bus.install(jobs)
     return events, bus, jobs

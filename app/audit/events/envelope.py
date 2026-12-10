@@ -1,7 +1,8 @@
-"""غلاف الحدث وسجل أنواعه ومشتركيه (C18، DS-10.R003، DS-03.R025؛ T-013a).
+"""غلاف الحدث وسجل أنواعه ومشتركيه (C18، DS-10.R003، DS-03.R025؛ T-013a، T-027a).
 
-لا عقد في ``03-data-contracts/`` لغلاف الحدث بعد؛ الغلاف معرّف هنا (``Event``)، ومقترح عقده
-``domain-event`` في وصف الـ PR. كل نوع حدث يُعرَّف مرة بنموذج pydantic لحمولته (``define``)، وكل
+الغلاف ``Event`` يطابق عقد ``domain-event`` (Q-121): ``envelope_document`` يبنيه وثيقةً بلا تحويل،
+و ``check_envelope`` يتحقق منها عند النشر وعند التوصيل (دفاع في العمق). كل نوع حدث يُعرَّف مرة
+بنموذج pydantic لحمولته (``define``)، وكل
 مشترك معالج داخل العملية يُسجَّل باسم ثابت وقائمة أنواع (``subscribe``). اسم المشترك هو مفتاح مؤشره
 في القاعدة، فتغييره يبدأ التيار من أوله (صندوق الوارد يمنع تكرار ما عولج باسمه القديم فقط).
 """
@@ -17,6 +18,8 @@ from uuid import UUID
 
 import psycopg
 from pydantic import BaseModel, ValidationError
+
+from app.shared.contracts import ContractError, validate
 
 NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 AGGREGATE_TYPE = re.compile(r"^[a-z][a-z0-9_]{0,49}$")
@@ -34,6 +37,49 @@ class UnknownEventType(EventError):
 
 class InvalidEventPayload(EventError):
     """حمولة لا يقبلها نموذج النوع."""
+
+
+class InvalidEnvelope(EventError):
+    """غلاف لا يطابق عقد ``domain-event``. ``fields`` مسارات الحقول المخالفة وحدها، بلا قيمها."""
+
+    def __init__(self, fields: list[str]) -> None:
+        super().__init__(f"غلاف الحدث لا يطابق عقد {ENVELOPE_CONTRACT}: {', '.join(fields)}")
+        self.fields = fields
+
+
+ENVELOPE_CONTRACT = "domain-event"
+
+
+def envelope_document(
+    *,
+    event_id: UUID,
+    tenant_id: UUID,
+    seq: int,
+    event_type: str,
+    schema_version: int,
+    aggregate: tuple[str, str],
+    actor: tuple[str, str],
+    occurred_at: datetime,
+    causation_id: UUID | None,
+    payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """وثيقة ``domain-event`` كما يتلقاها المشترك. الوقت بـ ``isoformat`` فوقت بلا منطقة يُرفض."""
+    return {
+        "id": str(event_id), "tenant_id": str(tenant_id), "seq": seq, "type": event_type,
+        "schema_version": schema_version,
+        "aggregate": {"type": aggregate[0], "id": aggregate[1]},
+        "actor": {"type": actor[0], "id": actor[1]},
+        "causation_id": None if causation_id is None else str(causation_id),
+        "occurred_at": occurred_at.isoformat(), "payload": payload,
+    }  # fmt: skip
+
+
+def check_envelope(document: Mapping[str, Any]) -> None:
+    """يرفع ``InvalidEnvelope`` إن خالف الغلاف عقده."""
+    try:
+        validate(ENVELOPE_CONTRACT, document)
+    except ContractError as exc:
+        raise InvalidEnvelope(sorted({v.path for v in exc.violations})) from exc
 
 
 @dataclass(frozen=True)
