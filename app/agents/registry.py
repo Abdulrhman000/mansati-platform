@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 import psycopg
@@ -37,7 +37,6 @@ from app.agents.loader import LoaderSettings, Team, check_team
 from app.agents.manifest import LoadRejected, SkillCatalog
 from app.agents.record import AgentDefinition
 from app.audit.api import Actor, append
-from app.audit.log import Outcome
 from app.policy.api import CapabilityDecision, Resource, Subject, require
 from app.shared.contracts import ContractError, load_schema, validate
 from app.shared.tenancy import Connection, tenant_scope
@@ -46,6 +45,7 @@ FILLED = frozenset({"id", "tenant_id", "status", "version", "created_at", "matur
 FROM = {"deploy": ("validated", "suspended"), "suspend": ("deployed",),
         "retire": ("created", "validated", "deployed", "suspended")}  # fmt: skip
 TO = {"deploy": "deployed", "suspend": "suspended", "retire": "retired"}
+Outcome = Literal["success", "denied", "failure"]
 _LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('agents.deploy:' || %s, 0))"
 
 
