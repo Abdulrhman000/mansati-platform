@@ -3,7 +3,11 @@
 من البايتات في الذاكرة: إصدار الصيغة من الترويسة، وعدد الصفحات من شجرة الصفحات، وخصائص قاموس
 ``/Info``: العنوان، والمؤلف ``/Author`` في الحقل ``creator`` (يقابل ``dc:creator`` في OOXML وفي ربط
 XMP بالمواصفة ISO 32000؛ أما ``/Creator`` في PDF فاسم البرنامج المنشئ ولا يُقرأ)، وتاريخا الإنشاء
-والتعديل بصيغة ISO 8601. تاريخ بلا منطقة يبقى بلا منطقة: لا نخترعها (Q-152)؛ وغير الصالح ``None``.
+والتعديل بصيغة ISO 8601. تاريخ بلا منطقة ← ``None`` كتاريخ EXIF (Q-172، Q-152): لا نخترع منطقة؛
+وغير الصالح ``None`` كذلك.
+
+**السجلات (Q-174):** مسجّل ``pypdf`` بعتبة ERROR (``safety.quiet_parser_loggers``): تحذيراته عن بنية
+ملف غير موثوق (وقد تحمل مقتطفاً منه) لا تصل إلى سجلات التطبيق عند INFO أو WARNING.
 
 **ما لا يُفعل أبداً:** لا فك تشفير: PDF المشفر يُرفض بـ ``encrypted`` قبل أي محاولة، ولو بكلمة مرور
 فارغة (``_Reader`` يستبدل معالج التشفير في pypdf). ولا تنفيذ JavaScript، ولا جلب موارد خارجية،
@@ -28,6 +32,9 @@ from pypdf.errors import LimitReachedError
 from pypdf.generic import DictionaryObject
 
 from app.integration.port import FileRejected, ImportLimits
+from app.integration.safety import quiet_parser_loggers
+
+quiet_parser_loggers()
 
 _VERSION = re.compile(rb"^%PDF-(\d\.\d)")
 _MAX_TEXT = 300
@@ -70,7 +77,9 @@ def _date(read: Any) -> str | None:
         moment = read()
     except ValueError:
         return None
-    return None if moment is None else str(moment.isoformat())
+    if moment is None or moment.tzinfo is None:  # بلا منطقة (Q-172)
+        return None
+    return str(moment.isoformat())
 
 
 def _pages(reader: PdfReader, limits: ImportLimits) -> int:

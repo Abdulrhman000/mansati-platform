@@ -42,6 +42,7 @@ def test_msg_metadata_matches_the_email_shape():
         "kind": "email", "from": "planning@example.gov", "to": ["a@example.gov", "b@example.gov"],
         "cc": ["c@example.gov"], "sent_at": "2025-03-04T07:00:00+00:00",
         "subject": "تقرير الربع الأول", "message_id": "<m1@example.gov>", "attachments_count": 2,
+        "has_body": True, "attachments_not_extracted": 0,
     }  # fmt: skip
     assert [(a.name, a.data) for a in result.attachments] == [
         ("r.pdf", s.pdf()),
@@ -114,6 +115,7 @@ def test_reference_and_ole_attachments_are_not_followed():
     result = inspect(cfb.write(streams), "m.msg", LIMITS)
     assert [a.name for a in result.attachments] == ["a.pdf"]
     assert result.metadata["attachments_count"] == 1
+    assert result.metadata["attachments_not_extracted"] == 2  # المرجع و OLE (Q-176)
 
 
 def test_attachment_names_are_basenames_with_fallback():
