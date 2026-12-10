@@ -69,7 +69,11 @@ def _decision_writer(app: FastAPI) -> decision_log.Writer | None:
     log = decision_log.current()
     if not decision_log.wired() or not isinstance(log, decision_log.DecisionLog):
         return None
-    db = getattr(app.state, "decision_writer_db", None) or DbSettings.from_env("app")
+    db = (
+        getattr(app.state, "decision_writer_db", None)
+        or getattr(app.state, "db_settings", None)
+        or DbSettings.from_env("app")
+    )
     writer = decision_log.Writer(log, db.connect, decision_log.WriterSettings.from_defaults())
     writer.start()
     return writer
