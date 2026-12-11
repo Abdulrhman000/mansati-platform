@@ -1,5 +1,5 @@
 {
- "format_version": 1,
+ "format_version": 2,
  "pack": {
   "version": 3,
   "source": "docs/inputs/g1/style/قائمة_العبارات_المحظورة_والبدائل_وأداة_الفحص.xlsx",
@@ -116,7 +116,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
    "patterns": [
     "في عالم يتسم بالتطور المتسارع"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A02",
@@ -132,7 +135,10 @@
    "patterns": [
     "في ظل التحولات",
     "في ظل التطورات"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A03",
@@ -148,7 +154,10 @@
    "patterns": [
     "في عصرنا الحالي",
     "في وقتنا الراهن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A04",
@@ -163,7 +172,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
    "patterns": [
     "مما لا شك فيه أن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A05",
@@ -178,7 +190,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
    "patterns": [
     "لا يخفى على أحد أن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A06",
@@ -193,7 +208,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
    "patterns": [
     "هذا ما سنتعرف عليه في السطور القادمة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A07",
@@ -209,7 +227,10 @@
    "patterns": [
     "وفي الختام",
     "ختاماً يمكن القول"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A08",
@@ -224,7 +245,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
    "patterns": [
     "نأمل أن يكون هذا التقرير قد حقق الهدف المنشود"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A09",
@@ -239,7 +263,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
    "patterns": [
     "يُعد هذا الموضوع من أهم الموضوعات"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "A10",
@@ -254,7 +281,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
    "patterns": [
     "تكتسب هذه الدراسة أهمية بالغة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "B01",
@@ -269,7 +299,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
    "patterns": [
     "تجدر الإشارة إلى أن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "B02",
@@ -284,7 +317,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
    "patterns": [
     "من الجدير بالذكر أن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "B03",
@@ -299,7 +335,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
    "patterns": [
     "لا بد من التنويه إلى أن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "B04",
@@ -315,7 +354,10 @@
    "patterns": [
     "كما هو معلوم",
     "كما هو معروف"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "B05",
@@ -330,7 +372,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
    "patterns": [
     "وهنا يأتي دور"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "B06",
@@ -345,7 +390,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
    "patterns": [
     "سنستعرض فيما يلي"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "B07",
@@ -360,7 +408,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
    "patterns": [
     "والسؤال الذي يطرح نفسه هنا"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "B08",
@@ -375,7 +426,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
    "patterns": [
     "بعبارة أخرى"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C01",
@@ -391,7 +445,10 @@
    "patterns": [
     "يلعب دوراً",
     "تلعب دوراً"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C02",
@@ -406,7 +463,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "في نهاية المطاف"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C03",
@@ -423,7 +483,10 @@
     "على أساس يومي",
     "على أساس شهري",
     "على أساس سنوي"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C04",
@@ -438,7 +501,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "أخذ بعين الاعتبار"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C05",
@@ -451,7 +517,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قواعد الأسلوب العربي",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C06",
@@ -466,7 +535,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "لا يقتصر"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C07",
@@ -481,7 +553,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "ليس مجرد"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C08",
@@ -496,7 +571,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "على حد سواء"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C09",
@@ -511,7 +589,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "قصة نجاح ملهمة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C10",
@@ -524,7 +605,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قواعد الأسلوب العربي",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C11",
@@ -539,7 +623,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "خارطة طريق"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C12",
@@ -554,7 +641,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "اتخاذ خطوات جادة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "C13",
@@ -569,7 +659,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "أتمنى أن تصلكم رسالتي وأنتم بخير"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D01",
@@ -584,7 +677,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
    "patterns": [
     "يتم "
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D02",
@@ -599,7 +695,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
    "patterns": [
     " تم "
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D03",
@@ -614,7 +713,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
    "patterns": [
     "العمل على تعزيز وتطوير وتحسين"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D04",
@@ -627,7 +729,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D05",
@@ -642,7 +747,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
    "patterns": [
     "من خلال"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D06",
@@ -658,7 +766,10 @@
    "patterns": [
     "حيث أن",
     "حيث إن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D07",
@@ -673,7 +784,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
    "patterns": [
     "بحيث يتم"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D08",
@@ -688,7 +802,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
    "patterns": [
     "القيام بـ"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D09",
@@ -701,7 +818,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D10",
@@ -714,7 +834,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "D11",
@@ -729,7 +852,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
    "patterns": [
     "مما أثار"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E01",
@@ -746,7 +872,10 @@
     "بشكل كبير",
     "بصورة ملحوظة",
     "بشكل ملحوظ"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E02",
@@ -762,7 +891,10 @@
    "patterns": [
     "بشكل فعال",
     "على نحو فعّال"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E03",
@@ -777,7 +909,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
    "patterns": [
     "الحل الأمثل"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E04",
@@ -792,7 +927,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
    "patterns": [
     "نقلة نوعية"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E05",
@@ -808,7 +946,10 @@
    "patterns": [
     "ثورة حقيقية",
     "غير مسبوق"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E06",
@@ -825,7 +966,10 @@
     "رائد",
     "ريادي",
     "الأفضل من نوعه"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E07",
@@ -840,7 +984,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
    "patterns": [
     "متكامل وشامل"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E08",
@@ -855,7 +1002,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
    "patterns": [
     "لا غنى عنه"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E09",
@@ -870,7 +1020,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
    "patterns": [
     "أفضل الممارسات العالمية"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E10",
@@ -885,7 +1038,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
    "patterns": [
     "الجهات الكبرى تعتمد هذه المنهجية"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E11",
@@ -901,7 +1057,10 @@
    "patterns": [
     "تشير الدراسات",
     "يؤكد الخبراء"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "E12",
@@ -916,7 +1075,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
    "patterns": [
     "جودة عالية"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "F01",
@@ -931,7 +1093,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "مما يسهم في تعزيز"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "F02",
@@ -946,7 +1111,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "الأمر الذي يعكس التزام الجهة بـ"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "F03",
@@ -959,7 +1127,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قواعد الأسلوب العربي",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "F04",
@@ -974,7 +1145,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "وصولاً إلى تحقيق الأهداف المنشودة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "F05",
@@ -989,7 +1163,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "بما يحقق التميز والريادة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "F06",
@@ -1004,7 +1181,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "وذلك بهدف"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G01",
@@ -1020,7 +1200,10 @@
    "patterns": [
     "بالتأكيد",
     "بكل سرور"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G02",
@@ -1036,7 +1219,10 @@
    "patterns": [
     "إليك التقرير",
     "إليك النسخة المحدثة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G03",
@@ -1051,7 +1237,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "آمل أن يكون هذا مفيداً"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G04",
@@ -1066,7 +1255,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "هل تريد أن أعدّ نسخة أقصر؟"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G05",
@@ -1082,7 +1274,10 @@
    "patterns": [
     "بصفتي نموذج ذكاء اصطناعي",
     "حسب معلوماتي حتى تاريخ"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G06",
@@ -1097,7 +1292,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "لا تتردد في التواصل"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G07",
@@ -1114,7 +1312,10 @@
     "Certainly!",
     "Of course!",
     "Great question"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G08",
@@ -1130,7 +1331,10 @@
    "patterns": [
     "Here's the updated",
     "Here is the updated"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G09",
@@ -1146,7 +1350,10 @@
    "patterns": [
     "I hope this helps",
     "Let me know if"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G10",
@@ -1161,7 +1368,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "As an AI language model"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G11",
@@ -1174,7 +1384,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قواعد الأسلوب العربي",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G12",
@@ -1190,7 +1403,10 @@
    "patterns": [
     "—",
     "–"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G13",
@@ -1203,7 +1419,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قواعد الأسلوب العربي",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "G14",
@@ -1218,7 +1437,10 @@
    "reference": "قواعد الأسلوب العربي",
    "patterns": [
     "oaicite"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H01",
@@ -1233,7 +1455,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "Not Captured"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H02",
@@ -1250,7 +1475,10 @@
     "To Be Confirmed",
     "TBC",
     "TBD"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H03",
@@ -1265,7 +1493,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "Pending"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H04",
@@ -1280,7 +1511,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "Not Yet Measured"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H05",
@@ -1295,7 +1529,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "None"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H06",
@@ -1311,7 +1548,10 @@
    "patterns": [
     "Not Applicable",
     "N/A"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H07",
@@ -1326,7 +1566,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "Subject to Verification"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H08",
@@ -1341,7 +1584,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "Evidence Required"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H09",
@@ -1356,7 +1602,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "To Be Assigned"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H10",
@@ -1371,7 +1620,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "No Formal Target"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H11",
@@ -1386,7 +1638,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "Data to be reconciled"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H12",
@@ -1401,7 +1656,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "No validated impact study"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H13",
@@ -1417,7 +1675,10 @@
    "patterns": [
     "غير متوفر",
     "لا يوجد"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H14",
@@ -1432,7 +1693,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "قيد الدراسة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H15",
@@ -1448,7 +1712,10 @@
    "patterns": [
     "سيتم تحديده لاحقاً",
     "يُحدد لاحقاً"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H16",
@@ -1463,7 +1730,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "لم يتم القياس بعد"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H17",
@@ -1479,7 +1749,10 @@
    "patterns": [
     "بحاجة إلى دليل",
     "الدليل مطلوب"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H18",
@@ -1494,7 +1767,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "لا ينطبق"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H19",
@@ -1509,7 +1785,10 @@
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
    "patterns": [
     "يخضع للتحقق"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "H20",
@@ -1522,7 +1801,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I01",
@@ -1538,7 +1820,10 @@
    "patterns": [
     "النسخة السابقة",
     "الإصدار السابق"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I02",
@@ -1555,7 +1840,10 @@
     "تم حذف",
     "حُذف",
     "أُزيل"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I03",
@@ -1571,7 +1859,10 @@
    "patterns": [
     "تم استبعاد",
     "استُبعد"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I04",
@@ -1587,7 +1878,10 @@
    "patterns": [
     "بعد التعديل",
     "بعد التصحيح"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I05",
@@ -1602,7 +1896,10 @@
    "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
    "patterns": [
     "(محدّث)"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I06",
@@ -1617,7 +1914,10 @@
    "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
    "patterns": [
     "كان يُسمى سابقاً"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I07",
@@ -1632,7 +1932,10 @@
    "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
    "patterns": [
     "تم تصحيح"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I08",
@@ -1645,7 +1948,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "I09",
@@ -1662,7 +1968,10 @@
     "Previously",
     "formerly",
     "was removed"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "J01",
@@ -1675,7 +1984,10 @@
    "example_before": "أعددنا دليلاً من 40 صفحة يغطي 7 جهات.",
    "example_after": "يوحّد الدليل طريقة توثيق الإجراءات، فتُراجع أي خدمة بالمعيار نفسه.",
    "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "J02",
@@ -1690,7 +2002,10 @@
    "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
    "patterns": [
     "تم إعداد"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "J03",
@@ -1705,7 +2020,10 @@
    "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
    "patterns": [
     "مهامي"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "J04",
@@ -1718,7 +2036,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "J05",
@@ -1731,7 +2052,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "J06",
@@ -1746,7 +2070,10 @@
    "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
    "patterns": [
     "Prepared a 30-slide deck"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K01",
@@ -1761,7 +2088,10 @@
    "reference": "English style rules",
    "patterns": [
     "delve"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K02",
@@ -1776,7 +2106,10 @@
    "reference": "English style rules",
    "patterns": [
     "leverage"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K03",
@@ -1791,7 +2124,10 @@
    "reference": "English style rules",
    "patterns": [
     "robust"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K04",
@@ -1806,7 +2142,10 @@
    "reference": "English style rules",
    "patterns": [
     "seamless"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K05",
@@ -1822,7 +2161,10 @@
    "patterns": [
     "In today's fast-paced",
     "ever-evolving landscape"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K06",
@@ -1838,7 +2180,10 @@
    "patterns": [
     "important to note",
     "worth noting"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K07",
@@ -1855,7 +2200,10 @@
     "pivotal",
     "crucial",
     "vital role"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K08",
@@ -1872,7 +2220,10 @@
     "tapestry",
     "testament to",
     "beacon"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K09",
@@ -1889,7 +2240,10 @@
     "game-changer",
     "cutting-edge",
     "state-of-the-art"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K10",
@@ -1904,7 +2258,10 @@
    "reference": "English style rules",
    "patterns": [
     "synerg"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K11",
@@ -1921,7 +2278,10 @@
     "unlock",
     "empower",
     "supercharge"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K12",
@@ -1936,7 +2296,10 @@
    "reference": "English style rules",
    "patterns": [
     "navigate the complexities of"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K13",
@@ -1951,7 +2314,10 @@
    "reference": "English style rules",
    "patterns": [
     "Not only"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K14",
@@ -1966,7 +2332,10 @@
    "reference": "English style rules",
    "patterns": [
     "a wide range"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K15",
@@ -1979,7 +2348,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "English style rules",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K16",
@@ -1996,7 +2368,10 @@
     "Moreover",
     "Furthermore",
     "Additionally"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K17",
@@ -2012,7 +2387,10 @@
    "patterns": [
     "In conclusion",
     "To sum up"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K18",
@@ -2027,7 +2405,10 @@
    "reference": "English style rules",
    "patterns": [
     "I hope this email finds you well"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K19",
@@ -2043,7 +2424,10 @@
    "patterns": [
     "world-class",
     "best-in-class"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K20",
@@ -2056,7 +2440,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "English style rules",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "K21",
@@ -2071,7 +2458,10 @@
    "reference": "English style rules",
    "patterns": [
     "—"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "L01",
@@ -2088,7 +2478,10 @@
     "[اسم",
     "[التاريخ]",
     "XX"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "L02",
@@ -2103,7 +2496,10 @@
    "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
    "patterns": [
     "ملاحظة:"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "L03",
@@ -2120,7 +2516,10 @@
     "بيانات توضيحية",
     "افتراضية",
     "تجريبية"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "L04",
@@ -2133,7 +2532,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "L05",
@@ -2148,7 +2550,10 @@
    "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
    "patterns": [
     "Sheet1"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "L06",
@@ -2163,7 +2568,10 @@
    "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
    "patterns": [
     "مسودة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "L07",
@@ -2176,7 +2584,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة المالك: لا ملاحظات مستخدم في الملفات (ديسمبر 2026)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "L08",
@@ -2189,7 +2600,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة المالك: لا ملاحظات مستخدم في الملفات (ديسمبر 2026)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "M01",
@@ -2206,7 +2620,10 @@
     "الزبون",
     "تجربة العميل",
     "رضا العملاء"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "phrase"
   },
   {
    "id": "M02",
@@ -2222,7 +2639,10 @@
    "patterns": [
     "خدمة العملاء",
     "رضا العميل"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "sa",
+   "market_basis": "phrase"
   },
   {
    "id": "M03",
@@ -2235,7 +2655,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "alternative"
   },
   {
    "id": "M04",
@@ -2251,7 +2674,10 @@
    "patterns": [
     "القضاء على البيروقراطية",
     "إلغاء الروتين"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "alternative"
   },
   {
    "id": "M05",
@@ -2267,7 +2693,10 @@
    "patterns": [
     "مدة الخدمة",
     "وقت المعاملة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M06",
@@ -2283,7 +2712,10 @@
    "patterns": [
     "خدمة تلقائية",
     "خدمة دون طلب"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M07",
@@ -2299,7 +2731,10 @@
    "patterns": [
     "حزمة خدمات",
     "مجموعة خدمات مدمجة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M08",
@@ -2315,7 +2750,10 @@
    "patterns": [
     "خطوات المعاملة",
     "مسار الطلب"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M09",
@@ -2330,7 +2768,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
    "patterns": [
     "استبيان رضا المتعاملين"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M10",
@@ -2346,7 +2787,10 @@
    "patterns": [
     "منافذ الخدمة",
     "طرق التقديم"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M11",
@@ -2361,7 +2805,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
    "patterns": [
     "خدمة إلكترونية دون موظف"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M12",
@@ -2377,7 +2824,10 @@
    "patterns": [
     "لجان المتعاملين",
     "ورش المتعاملين"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M13",
@@ -2392,7 +2842,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
    "patterns": [
     "التصنيف المجتمعي للعملاء"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M14",
@@ -2405,7 +2858,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "phrase"
   },
   {
    "id": "M15",
@@ -2418,7 +2874,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M16",
@@ -2433,7 +2892,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
    "patterns": [
     "مردود"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M17",
@@ -2448,7 +2910,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
    "patterns": [
     "المرونة المؤسسية"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M18",
@@ -2461,7 +2926,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M19",
@@ -2474,7 +2942,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M20",
@@ -2489,7 +2960,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
    "patterns": [
     "خدمات سهلة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M21",
@@ -2505,7 +2979,10 @@
    "patterns": [
     "التخطيط للمستقبل",
     "التنبؤ"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M22",
@@ -2520,7 +2997,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
    "patterns": [
     "التوافق مع الاستراتيجية"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M23",
@@ -2533,7 +3013,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "النموذج الوطني للتميز المؤسسي، الإصدار الرابع 2026 (جائزة الملك عبدالعزيز للجودة)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "sa",
+   "market_basis": "phrase"
   },
   {
    "id": "M24",
@@ -2548,7 +3031,10 @@
    "reference": "النموذج الوطني للتميز المؤسسي، الإصدار الرابع 2026 (جائزة الملك عبدالعزيز للجودة)",
    "patterns": [
     "نتائج العملاء"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "sa",
+   "market_basis": "phrase"
   },
   {
    "id": "M25",
@@ -2561,7 +3047,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (2023)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "ambiguous"
   },
   {
    "id": "M26",
@@ -2576,7 +3065,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0 (2023)",
    "patterns": [
     "يُفضّل أن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "ambiguous"
   },
   {
    "id": "M27",
@@ -2592,7 +3084,10 @@
    "patterns": [
     "الكاونتر",
     "موظفو الاستقبال"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M28",
@@ -2607,7 +3102,10 @@
    "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
    "patterns": [
     "خلف الكواليس"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M29",
@@ -2620,7 +3118,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "phrase"
   },
   {
    "id": "M30",
@@ -2633,7 +3134,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M31",
@@ -2646,7 +3150,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M32",
@@ -2659,7 +3166,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "M33",
@@ -2674,7 +3184,10 @@
    "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
    "patterns": [
     "معالجة طلب"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "reference"
   },
   {
    "id": "N01",
@@ -2687,7 +3200,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "phrase"
   },
   {
    "id": "N02",
@@ -2704,7 +3220,10 @@
     "أبو ظبي",
     "ابوظبي",
     " بوظبي"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N03",
@@ -2721,7 +3240,10 @@
     "الشارقه",
     "راس الخيمه",
     "ام القوين"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N04",
@@ -2738,7 +3260,10 @@
     "٠",
     "١",
     "٢"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N05",
@@ -2754,7 +3279,10 @@
    "patterns": [
     "/202",
     "/201"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N06",
@@ -2767,7 +3295,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N07",
@@ -2780,7 +3311,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N08",
@@ -2795,7 +3329,10 @@
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
    "patterns": [
     "الشئون"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N09",
@@ -2811,7 +3348,10 @@
    "patterns": [
     "حتي ",
     "علي ال"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N10",
@@ -2827,7 +3367,10 @@
    "patterns": [
     "مبادره",
     "إماره"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N11",
@@ -2843,7 +3386,10 @@
    "patterns": [
     "إسم",
     "إستخدام"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N12",
@@ -2859,7 +3405,10 @@
    "patterns": [
     "جوجل",
     "انستجرام"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N13",
@@ -2876,7 +3425,10 @@
     " ؟",
     " :",
     " ،"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N14",
@@ -2889,7 +3441,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N15",
@@ -2902,7 +3457,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N16",
@@ -2915,7 +3473,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N17",
@@ -2928,7 +3489,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N18",
@@ -2943,7 +3507,10 @@
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
    "patterns": [
     "بأبوظبي"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "phrase"
   },
   {
    "id": "N19",
@@ -2956,7 +3523,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N20",
@@ -2969,7 +3539,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N21",
@@ -2985,7 +3558,10 @@
    "patterns": [
     "+971",
     "+ 971"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N22",
@@ -2998,7 +3574,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة الدليل",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N23",
@@ -3011,7 +3590,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة الدليل",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "N24",
@@ -3024,7 +3606,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "ae",
+   "market_basis": "category"
   },
   {
    "id": "O01",
@@ -3040,7 +3625,10 @@
    "patterns": [
     "للأسف",
     "نأسف"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "O02",
@@ -3055,7 +3643,10 @@
    "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
    "patterns": [
     "رغم الجهود المبذولة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "O03",
@@ -3071,7 +3662,10 @@
    "patterns": [
     "بعض التحديات",
     "بعض الصعوبات"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "O04",
@@ -3086,7 +3680,10 @@
    "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
    "patterns": [
     "ظروف خارجة عن الإرادة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "O05",
@@ -3101,7 +3698,10 @@
    "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
    "patterns": [
     "يجري العمل على معالجة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "O06",
@@ -3117,7 +3717,10 @@
    "patterns": [
     "مستوى مقبول",
     "جيد نسبياً"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "O07",
@@ -3132,7 +3735,10 @@
    "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
    "patterns": [
     "سيتم العمل على التحسين مستقبلاً"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "O08",
@@ -3148,7 +3754,10 @@
    "patterns": [
     "Despite our best efforts",
     "some challenges"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P01",
@@ -3163,7 +3772,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "أنا ألعب"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P02",
@@ -3178,7 +3790,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "كيف الطريق"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P03",
@@ -3194,7 +3809,10 @@
    "patterns": [
     "كيف هو ",
     "كيف هي "
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P04",
@@ -3207,7 +3825,10 @@
    "example_before": "المؤشر هو مهم للجهة.",
    "example_after": "المؤشر مهم للجهة.",
    "reference": "قاعدة الترجمة بالسياق في الدليل",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P05",
@@ -3223,7 +3844,10 @@
    "patterns": [
     "قامت بإطلاق",
     "قام بإطلاق"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P06",
@@ -3239,7 +3863,10 @@
    "patterns": [
     "بواسطة",
     "من قِبل"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P07",
@@ -3255,7 +3882,10 @@
    "patterns": [
     "الخاص بال",
     "الخاصة بال"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P08",
@@ -3271,7 +3901,10 @@
    "patterns": [
     "يعمل كمدير",
     "كمدير "
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P09",
@@ -3288,7 +3921,10 @@
     "واحد من أكثر",
     "واحدة من أهم",
     "واحد من أهم"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P10",
@@ -3303,7 +3939,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "حقيقة أن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P11",
@@ -3318,7 +3957,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "إنه من المهم"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P12",
@@ -3334,7 +3976,10 @@
    "patterns": [
     "دعونا",
     "دعنا "
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P13",
@@ -3350,7 +3995,10 @@
    "patterns": [
     "قادراً على",
     "قادرة على"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P14",
@@ -3366,7 +4014,10 @@
    "patterns": [
     "يأخذ مكاناً",
     "تأخذ مكاناً"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P15",
@@ -3383,7 +4034,10 @@
     "يأخذ خطوة",
     "يأخذ قرار",
     "تأخذ قرار"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P16",
@@ -3398,7 +4052,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "في حين أن"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P17",
@@ -3414,7 +4071,10 @@
    "patterns": [
     "فيما يتعلق ب",
     "من حيث"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P18",
@@ -3429,7 +4089,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "بالإضافة إلى ذلك"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P19",
@@ -3444,7 +4107,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "يتطلع إلى"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P20",
@@ -3457,7 +4123,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة الترجمة بالسياق في الدليل",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P21",
@@ -3470,7 +4139,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "قاعدة الترجمة بالسياق في الدليل",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P22",
@@ -3485,7 +4157,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "نقاط الألم"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P23",
@@ -3501,7 +4176,10 @@
    "patterns": [
     "الثمار المتدلية",
     "القطف السهل"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P24",
@@ -3516,7 +4194,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "يحرك الإبرة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P25",
@@ -3531,7 +4212,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "غوص عميق"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P26",
@@ -3546,7 +4230,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "نفس الصفحة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P27",
@@ -3561,7 +4248,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "الصورة الكبيرة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P28",
@@ -3577,7 +4267,10 @@
    "patterns": [
     "يعنون",
     "يخاطب المشكلة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P29",
@@ -3594,7 +4287,10 @@
     "يقود النتائج",
     "يسلّم القيمة",
     "يسلم القيمة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P30",
@@ -3610,7 +4306,10 @@
    "patterns": [
     "تعزيز الملكية",
     "ملكية المبادرة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P31",
@@ -3625,7 +4324,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "بطل التغيير"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P32",
@@ -3640,7 +4342,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "رؤى"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P33",
@@ -3655,7 +4360,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "بنود العمل"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P34",
@@ -3670,7 +4378,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "المضي قدماً"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P35",
@@ -3685,7 +4396,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "المأخوذات"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P36",
@@ -3700,7 +4414,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "ورقة بيضاء"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "P37",
@@ -3715,7 +4432,10 @@
    "reference": "قاعدة الترجمة بالسياق في الدليل",
    "patterns": [
     "لمس القاعدة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "Q01",
@@ -3730,7 +4450,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
    "patterns": [
     "الزبون"
-   ]
+   ],
+   "glossary_term": "Customer",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q02",
@@ -3746,7 +4469,10 @@
    "patterns": [
     "تجربة العميل",
     "خبرة المتعامل"
-   ]
+   ],
+   "glossary_term": "Customer experience",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q03",
@@ -3762,7 +4488,10 @@
    "patterns": [
     "رحلة العميل",
     "مسار العميل"
-   ]
+   ],
+   "glossary_term": "Customer journey",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q04",
@@ -3777,7 +4506,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
    "patterns": [
     "مسار الخدمة"
-   ]
+   ],
+   "glossary_term": "Service journey",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q05",
@@ -3794,7 +4526,10 @@
     "الخدمة الوقائية",
     "الخدمة التلقائية",
     "الخدمة المسبقة"
-   ]
+   ],
+   "glossary_term": "Proactive service",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q06",
@@ -3810,7 +4545,10 @@
    "patterns": [
     "حزمة الخدمات",
     "رزمة الخدمات"
-   ]
+   ],
+   "glossary_term": "Service bundle",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q07",
@@ -3826,7 +4564,10 @@
    "patterns": [
     "حدث الحياة",
     "مناسبة حياتية"
-   ]
+   ],
+   "glossary_term": "Life event",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q08",
@@ -3842,7 +4583,10 @@
    "patterns": [
     "منفذ الخدمة",
     "نافذة الخدمة"
-   ]
+   ],
+   "glossary_term": "Service delivery channel",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q09",
@@ -3858,7 +4602,10 @@
    "patterns": [
     "زمن المعالجة",
     "وقت الدورة"
-   ]
+   ],
+   "glossary_term": "Service completion time",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q10",
@@ -3875,7 +4622,10 @@
     "القضاء على البيروقراطية",
     "صفر بيروقراطية",
     "إلغاء البيروقراطية"
-   ]
+   ],
+   "glossary_term": "Zero bureaucracy",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q11",
@@ -3890,7 +4640,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
    "patterns": [
     "نبض العميل"
-   ]
+   ],
+   "glossary_term": "Customer Pulse",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q12",
@@ -3906,7 +4659,10 @@
    "patterns": [
     "درجة رضا العملاء",
     "نقاط رضا العميل"
-   ]
+   ],
+   "glossary_term": "Customer Satisfaction Score (CSAT)",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q13",
@@ -3921,7 +4677,10 @@
    "reference": "دليل تجربة المتعامل لأبوظبي 2023",
    "patterns": [
     "درجة جهد العميل"
-   ]
+   ],
+   "glossary_term": "Customer Effort Score",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q14",
@@ -3937,7 +4696,10 @@
    "patterns": [
     "تجزئة العملاء",
     "تقسيم العملاء"
-   ]
+   ],
+   "glossary_term": "Customer segmentation",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q15",
@@ -3952,7 +4714,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
    "patterns": [
     "مجالس العملاء"
-   ]
+   ],
+   "glossary_term": "Customer councils",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q16",
@@ -3967,7 +4732,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
    "patterns": [
     "معمل تجربة المستخدم"
-   ]
+   ],
+   "glossary_term": "UX Lab",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q17",
@@ -3982,7 +4750,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
    "patterns": [
     "مرقب الخدمات"
-   ]
+   ],
+   "glossary_term": "Government Services Observatory",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q18",
@@ -3998,7 +4769,10 @@
    "patterns": [
     "قابلية التشغيل المتبادل",
     "التوافقية"
-   ]
+   ],
+   "glossary_term": "Interoperability",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q19",
@@ -4013,7 +4787,10 @@
    "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
    "patterns": [
     "التحقق متعدد العوامل"
-   ]
+   ],
+   "glossary_term": "Multi-factor authentication",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q20",
@@ -4029,7 +4806,10 @@
    "patterns": [
     "المكتب الأمامي",
     "الواجهة الأمامية"
-   ]
+   ],
+   "glossary_term": "Front office / front line",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q21",
@@ -4044,7 +4824,10 @@
    "reference": "دليل تجربة المتعامل لأبوظبي 2023",
    "patterns": [
     "المكتب الخلفي"
-   ]
+   ],
+   "glossary_term": "Back office",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q22",
@@ -4060,7 +4843,10 @@
    "patterns": [
     "تجربة سلسة بدون مجهود",
     "تجربة بدون مجهود"
-   ]
+   ],
+   "glossary_term": "Effortless customer experience",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q23",
@@ -4075,7 +4861,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0",
    "patterns": [
     "اللغة السهلة"
-   ]
+   ],
+   "glossary_term": "Plain language",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q24",
@@ -4090,7 +4879,10 @@
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
    "patterns": [
     "نموذج التميز الحكومي"
-   ]
+   ],
+   "glossary_term": "Government Excellence Model (GEM)",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q25",
@@ -4105,7 +4897,10 @@
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
    "patterns": [
     "إنجاز الرؤية"
-   ]
+   ],
+   "glossary_term": "Achieving the Vision",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q26",
@@ -4121,7 +4916,10 @@
    "patterns": [
     "القيمة الفريدة",
     "القيمة المتميزة"
-   ]
+   ],
+   "glossary_term": "Distinctive Value",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q27",
@@ -4136,7 +4934,10 @@
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
    "patterns": [
     "العوامل التمكينية"
-   ]
+   ],
+   "glossary_term": "Enablers",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q28",
@@ -4152,7 +4953,10 @@
    "patterns": [
     "الأطراف ذات العلاقة",
     "الشركاء المعنيون"
-   ]
+   ],
+   "glossary_term": "Stakeholders",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q29",
@@ -4167,7 +4971,10 @@
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
    "patterns": [
     "نوعية الحياة"
-   ]
+   ],
+   "glossary_term": "Quality of life",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q30",
@@ -4183,7 +4990,10 @@
    "patterns": [
     "الاستعداد للمستقبل",
     "التأهب المستقبلي"
-   ]
+   ],
+   "glossary_term": "Future readiness",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q31",
@@ -4198,7 +5008,10 @@
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
    "patterns": [
     "الكفاءات النادرة"
-   ]
+   ],
+   "glossary_term": "Talent",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q32",
@@ -4213,7 +5026,10 @@
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
    "patterns": [
     "التفعيل الذكي"
-   ]
+   ],
+   "glossary_term": "Smart enablement",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q33",
@@ -4226,7 +5042,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": "Government communication",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q34",
@@ -4241,7 +5060,10 @@
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
    "patterns": [
     "حوكمة البيانات والمعارف"
-   ]
+   ],
+   "glossary_term": "Data and knowledge management",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q35",
@@ -4256,7 +5078,10 @@
    "reference": "دليل منظومة التميز الحكومي GEM 2.1",
    "patterns": [
     "الشراكات والاندماج"
-   ]
+   ],
+   "glossary_term": "Partnership and integration",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q36",
@@ -4272,7 +5097,10 @@
    "patterns": [
     "التنبؤ المستقبلي",
     "البصيرة الاستراتيجية"
-   ]
+   ],
+   "glossary_term": "Future Foresight",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q37",
@@ -4289,7 +5117,10 @@
     "القياس المرجعي",
     "المقارنة المرجعية",
     "المعايرة"
-   ]
+   ],
+   "glossary_term": "Benchmarking",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q38",
@@ -4304,7 +5135,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "المحاسبية"
-   ]
+   ],
+   "glossary_term": "Accountability",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q39",
@@ -4319,7 +5153,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "التطوير المتواصل"
-   ]
+   ],
+   "glossary_term": "Continual Improvement",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q40",
@@ -4334,7 +5171,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "القابلية للتأقلم"
-   ]
+   ],
+   "glossary_term": "Adaptability",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q41",
@@ -4349,7 +5189,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "المحاذاة"
-   ]
+   ],
+   "glossary_term": "Alignment",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q42",
@@ -4362,7 +5205,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": "Effectiveness",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q43",
@@ -4377,7 +5223,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "النجاعة"
-   ]
+   ],
+   "glossary_term": "Efficiency",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q44",
@@ -4390,7 +5239,10 @@
    "example_before": "",
    "example_after": "",
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
-   "patterns": []
+   "patterns": [],
+   "glossary_term": "Impact",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q45",
@@ -4405,7 +5257,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "القيمة العمومية"
-   ]
+   ],
+   "glossary_term": "Public value",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q46",
@@ -4421,7 +5276,10 @@
    "patterns": [
     "المركزية البشرية",
     "الإنسان أولاً"
-   ]
+   ],
+   "glossary_term": "Human-Centric",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q47",
@@ -4437,7 +5295,10 @@
    "patterns": [
     "الإدماج الرقمي",
     "الاحتواء الرقمي"
-   ]
+   ],
+   "glossary_term": "Digital inclusion",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q48",
@@ -4453,7 +5314,10 @@
    "patterns": [
     "النظام البيئي",
     "الإيكوسيستم"
-   ]
+   ],
+   "glossary_term": "Ecosystem",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q49",
@@ -4469,7 +5333,10 @@
    "patterns": [
     "بطاقة الأداء",
     "لوحة النقاط"
-   ]
+   ],
+   "glossary_term": "Scorecard",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q50",
@@ -4484,7 +5351,10 @@
    "reference": "مصطلح معتمد في جوائز التميز الحكومي (أكّده المالك)",
    "patterns": [
     "المحكّم"
-   ]
+   ],
+   "glossary_term": "Assessor",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q51",
@@ -4499,7 +5369,10 @@
    "reference": "نظام النجوم العالمي لتصنيف الخدمات 2021",
    "patterns": [
     "زيارة الموقع"
-   ]
+   ],
+   "glossary_term": "Site visit",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q52",
@@ -4515,7 +5388,10 @@
    "patterns": [
     "الخط القاعدي",
     "القيمة المرجعية"
-   ]
+   ],
+   "glossary_term": "Baseline",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q53",
@@ -4530,7 +5406,10 @@
    "reference": "دليل تطوير الخدمات الحكومية 2.0",
    "patterns": [
     "الهدف الرقمي"
-   ]
+   ],
+   "glossary_term": "Target",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q54",
@@ -4546,7 +5425,10 @@
    "patterns": [
     "مؤشر الأداء المفتاحي",
     "مؤشر الأداء الأساسي"
-   ]
+   ],
+   "glossary_term": "Key Performance Indicator (KPI)",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q55",
@@ -4562,7 +5444,10 @@
    "patterns": [
     "الحصيلة",
     "المحصلة"
-   ]
+   ],
+   "glossary_term": "Outcome / Output",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q56",
@@ -4577,7 +5462,10 @@
    "reference": "دليل إعداد السياسات العامة 2024",
    "patterns": [
     "الجهة القائدة"
-   ]
+   ],
+   "glossary_term": "Lead entity / Partner entities",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q57",
@@ -4592,7 +5480,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "الدروس المتعلمة"
-   ]
+   ],
+   "glossary_term": "Lessons learned",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q58",
@@ -4607,7 +5498,10 @@
    "reference": "دليل إعداد السياسات العامة 2024",
    "patterns": [
     "المذكرة السياساتية"
-   ]
+   ],
+   "glossary_term": "Public policy / Policy memo",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q59",
@@ -4622,7 +5516,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "المحفزات / المعجلات / المخرجات"
-   ]
+   ],
+   "glossary_term": "Drivers / Accelerators / Outcomes",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q60",
@@ -4637,7 +5534,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "إدراك الرؤية / الامتياز التشغيلي"
-   ]
+   ],
+   "glossary_term": "Vision Realisation / Operational Excellence",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q61",
@@ -4653,7 +5553,10 @@
    "patterns": [
     "خدمات بدون مجهود",
     "خدمات سلسة"
-   ]
+   ],
+   "glossary_term": "Effortless Services",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q62",
@@ -4669,7 +5572,10 @@
    "patterns": [
     "صناعة الأثر",
     "خلق الأثر"
-   ]
+   ],
+   "glossary_term": "Impact Creation",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q63",
@@ -4684,7 +5590,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "نقطة الانعطاف"
-   ]
+   ],
+   "glossary_term": "Inflection Point",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q64",
@@ -4700,7 +5609,10 @@
    "patterns": [
     "الابتكار الكاسر",
     "الابتكار الثوري"
-   ]
+   ],
+   "glossary_term": "Ground-Breaking Innovation",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q65",
@@ -4716,7 +5628,10 @@
    "patterns": [
     "المعرفة الصامتة",
     "المعرفة الكامنة"
-   ]
+   ],
+   "glossary_term": "Tacit Knowledge",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q66",
@@ -4731,7 +5646,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "البيانات الجديرة بالثقة"
-   ]
+   ],
+   "glossary_term": "Trustworthy Data",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q67",
@@ -4746,7 +5664,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "على أساس الاستحقاق"
-   ]
+   ],
+   "glossary_term": "Merit-Based",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q68",
@@ -4761,7 +5682,10 @@
    "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
    "patterns": [
     "المردود"
-   ]
+   ],
+   "glossary_term": "Return",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q69",
@@ -4777,7 +5701,10 @@
    "patterns": [
     "الرغبة في المخاطرة",
     "شهية المخاطرة"
-   ]
+   ],
+   "glossary_term": "Risk appetite",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q70",
@@ -4792,7 +5719,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "القدرة على تحمل المخاطرة"
-   ]
+   ],
+   "glossary_term": "Risk tolerance",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q71",
@@ -4808,7 +5738,10 @@
    "patterns": [
     "صاحب الخطر",
     "مالك المخاطرة"
-   ]
+   ],
+   "glossary_term": "Risk owner",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q72",
@@ -4823,7 +5756,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "سجل المخاطرة"
-   ]
+   ],
+   "glossary_term": "Risk register",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q73",
@@ -4839,7 +5775,10 @@
    "patterns": [
     "المخاطر الباقية",
     "الخطر المتخلف"
-   ]
+   ],
+   "glossary_term": "Residual risk",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q74",
@@ -4854,7 +5793,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "الخطر الصاعد"
-   ]
+   ],
+   "glossary_term": "Emerging risk",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q75",
@@ -4869,7 +5811,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "مؤشر المخاطر المفتاحي"
-   ]
+   ],
+   "glossary_term": "Key Risk Indicator (KRI)",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q76",
@@ -4884,7 +5829,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "الأرجحية"
-   ]
+   ],
+   "glossary_term": "Likelihood / Probability",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q77",
@@ -4899,7 +5847,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "التبعة"
-   ]
+   ],
+   "glossary_term": "Consequence",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q78",
@@ -4914,7 +5865,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "علاج المخاطر"
-   ]
+   ],
+   "glossary_term": "Risk treatment",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q79",
@@ -4929,7 +5883,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "المعلومات المدونة"
-   ]
+   ],
+   "glossary_term": "Documented information",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q80",
@@ -4945,7 +5902,10 @@
    "patterns": [
     "عدم التوافق",
     "اللامطابقة"
-   ]
+   ],
+   "glossary_term": "Nonconformity",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q81",
@@ -4960,7 +5920,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "التفكير المبني على المخاطر"
-   ]
+   ],
+   "glossary_term": "Risk-based thinking",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q82",
@@ -4976,7 +5939,10 @@
    "patterns": [
     "النهج العملياتي",
     "المقاربة بالعمليات"
-   ]
+   ],
+   "glossary_term": "Process approach",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q83",
@@ -4991,7 +5957,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "المورّد الخارجي"
-   ]
+   ],
+   "glossary_term": "External provider",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q84",
@@ -5006,7 +5975,10 @@
    "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
    "patterns": [
     "المراجعة الإدارية"
-   ]
+   ],
+   "glossary_term": "Management review",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q85",
@@ -5022,7 +5994,10 @@
    "patterns": [
     "التعامل مع الشكاوى",
     "الشاكي"
-   ]
+   ],
+   "glossary_term": "Complaints handling / Complainant",
+   "market": "all",
+   "market_basis": "glossary"
   },
   {
    "id": "Q86",
@@ -5037,7 +6012,10 @@
    "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
    "patterns": [
     "حزمة الحج"
-   ]
+   ],
+   "glossary_term": "Hajj Package",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q87",
@@ -5052,7 +6030,10 @@
    "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
    "patterns": [
     "مكتب الحجاج الإماراتي"
-   ]
+   ],
+   "glossary_term": "UAE Pilgrims Affairs Office",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q88",
@@ -5067,7 +6048,10 @@
    "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
    "patterns": [
     "منتدى الحجاج"
-   ]
+   ],
+   "glossary_term": "Pilgrims' Forum",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "Q89",
@@ -5082,7 +6066,10 @@
    "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
    "patterns": [
     "العناية بالمساجد"
-   ]
+   ],
+   "glossary_term": "Mosque care",
+   "market": "ae",
+   "market_basis": "glossary"
   },
   {
    "id": "R01",
@@ -5099,7 +6086,10 @@
     "كما طلبتم",
     "بناءً على طلبك",
     "حسب طلبك"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R02",
@@ -5116,7 +6106,10 @@
     "كما ذكرتم",
     "كما قلت",
     "كما أشرت"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R03",
@@ -5133,7 +6126,10 @@
     "وفق التعليمات",
     "حسب التوجيهات المعطاة",
     "وفقاً للبرومبت"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R04",
@@ -5150,7 +6146,10 @@
     "لم أطابق",
     "لم أتحقق",
     "لم أتمكن من"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R05",
@@ -5167,7 +6166,10 @@
     "بالطريقة المطلوبة",
     "بالصيغة المطلوبة",
     "حسب المطلوب"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R06",
@@ -5184,7 +6186,10 @@
     "قمت ب",
     "أعددت لك",
     "سأقوم ب"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R07",
@@ -5199,7 +6204,10 @@
    "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
    "patterns": [
     "اخترت"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R08",
@@ -5216,7 +6224,10 @@
     "المستخدم طلب",
     "طلب المستخدم",
     "ملاحظات المستخدم"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R09",
@@ -5233,7 +6244,10 @@
     "في هذه النسخة",
     "أضفنا",
     "أضفت"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R10",
@@ -5250,7 +6264,10 @@
     "للتوضيح لك",
     "أردت أن أوضح",
     "أود الإشارة"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R11",
@@ -5266,7 +6283,10 @@
    "patterns": [
     "يمكنك",
     "يمكنكم"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   },
   {
    "id": "R12",
@@ -5283,7 +6303,10 @@
     "as requested",
     "per your request",
     "as you mentioned"
-   ]
+   ],
+   "glossary_term": null,
+   "market": "all",
+   "market_basis": "default"
   }
  ],
  "glossary": [
@@ -5296,7 +6319,14 @@
     "الزبون"
    ],
    "scope": "في نصوص ISO يبقى «العميل» إذا نُقل مصطلح المواصفة",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q01",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [
+    "العميل"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Customer experience",
@@ -5307,7 +6337,12 @@
     "خبرة المتعامل"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q02",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Customer journey",
@@ -5318,7 +6353,12 @@
     "مسار العميل"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q03",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Service journey",
@@ -5328,7 +6368,12 @@
     "مسار الخدمة"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q04",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Proactive service",
@@ -5340,7 +6385,12 @@
     "الخدمة المسبقة"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q05",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Service bundle",
@@ -5351,7 +6401,12 @@
     "رزمة الخدمات"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q06",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Life event",
@@ -5362,7 +6417,12 @@
     "مناسبة حياتية"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q07",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Self-service",
@@ -5370,7 +6430,12 @@
    "preferred_sa": null,
    "avoid": [],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "market": "ae",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Service delivery channel",
@@ -5381,7 +6446,12 @@
     "نافذة الخدمة"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q08",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Service completion time",
@@ -5392,7 +6462,12 @@
     "وقت الدورة"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q09",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Zero bureaucracy",
@@ -5404,7 +6479,12 @@
     "إلغاء البيروقراطية"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q10",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Customer Pulse",
@@ -5414,7 +6494,12 @@
     "نبض العميل"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q11",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Customer Satisfaction Score (CSAT)",
@@ -5425,7 +6510,12 @@
     "نقاط رضا العميل"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q12",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Customer Effort Score",
@@ -5435,7 +6525,12 @@
     "درجة جهد العميل"
    ],
    "scope": "أبوظبي",
-   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "rule_id": "Q13",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Customer segmentation",
@@ -5446,7 +6541,12 @@
     "تقسيم العملاء"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q14",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Customer councils",
@@ -5456,7 +6556,12 @@
     "مجالس العملاء"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q15",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "UX Lab",
@@ -5466,7 +6571,12 @@
     "معمل تجربة المستخدم"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q16",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Government Services Observatory",
@@ -5476,7 +6586,12 @@
     "مرقب الخدمات"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q17",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Interoperability",
@@ -5487,7 +6602,12 @@
     "التوافقية"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q18",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Multi-factor authentication",
@@ -5497,7 +6617,12 @@
     "التحقق متعدد العوامل"
    ],
    "scope": "",
-   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "rule_id": "Q19",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Front office / front line",
@@ -5508,7 +6633,17 @@
     "الواجهة الأمامية"
    ],
    "scope": "أبوظبي",
-   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "rule_id": "Q20",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": [
+    {
+     "variant": "المكتب الأمامي",
+     "approved_for": "Front-office / Back-office"
+    }
+   ]
   },
   {
    "term_en": "Back office",
@@ -5518,7 +6653,17 @@
     "المكتب الخلفي"
    ],
    "scope": "أبوظبي",
-   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "rule_id": "Q21",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": [
+    {
+     "variant": "المكتب الخلفي",
+     "approved_for": "Front-office / Back-office"
+    }
+   ]
   },
   {
    "term_en": "Effortless customer experience",
@@ -5529,7 +6674,12 @@
     "تجربة بدون مجهود"
    ],
    "scope": "أبوظبي",
-   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "rule_id": "Q22",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Plain language",
@@ -5539,7 +6689,12 @@
     "اللغة السهلة"
    ],
    "scope": "",
-   "reference": "دليل تطوير الخدمات الحكومية 2.0"
+   "reference": "دليل تطوير الخدمات الحكومية 2.0",
+   "rule_id": "Q23",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Government Excellence Model (GEM)",
@@ -5549,7 +6704,12 @@
     "نموذج التميز الحكومي"
    ],
    "scope": "اتحادي",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q24",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Achieving the Vision",
@@ -5559,7 +6719,12 @@
     "إنجاز الرؤية"
    ],
    "scope": "اتحادي",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q25",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Distinctive Value",
@@ -5570,7 +6735,12 @@
     "القيمة المتميزة"
    ],
    "scope": "اتحادي",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q26",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Enablers",
@@ -5580,7 +6750,12 @@
     "العوامل التمكينية"
    ],
    "scope": "",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q27",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Stakeholders",
@@ -5591,7 +6766,12 @@
     "الشركاء المعنيون"
    ],
    "scope": "منظومة أبوظبي «أصحاب المصلحة» (Stakeholder)؛ والمنظومة الاتحادية «المعنيون»",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q28",
+   "market": "all",
+   "market_basis": "ambiguous",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Quality of life",
@@ -5601,7 +6781,12 @@
     "نوعية الحياة"
    ],
    "scope": "",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q29",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Future readiness",
@@ -5612,7 +6797,12 @@
     "التأهب المستقبلي"
    ],
    "scope": "",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q30",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Talent",
@@ -5622,7 +6812,12 @@
     "الكفاءات النادرة"
    ],
    "scope": "",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q31",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Smart enablement",
@@ -5632,7 +6827,12 @@
     "التفعيل الذكي"
    ],
    "scope": "اتحادي",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q32",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Government communication",
@@ -5642,7 +6842,14 @@
     "التواصل الحكومي"
    ],
    "scope": "",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q33",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [
+    "التواصل الحكومي"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Data and knowledge management",
@@ -5652,7 +6859,12 @@
     "حوكمة البيانات والمعارف"
    ],
    "scope": "",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q34",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Partnership and integration",
@@ -5662,7 +6874,12 @@
     "الشراكات والاندماج"
    ],
    "scope": "",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q35",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Future Foresight",
@@ -5673,7 +6890,12 @@
     "البصيرة الاستراتيجية"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q36",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Benchmarking",
@@ -5685,7 +6907,12 @@
     "المعايرة"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q37",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Accountability",
@@ -5696,7 +6923,14 @@
     "المحاسبة"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q38",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [
+    "المحاسبة"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Continual Improvement",
@@ -5706,7 +6940,12 @@
     "التطوير المتواصل"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q39",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Adaptability",
@@ -5717,7 +6956,14 @@
     "القابلية للتأقلم"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q40",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [
+    "المرونة"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Alignment",
@@ -5728,7 +6974,14 @@
     "التوافق"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q41",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [
+    "التوافق"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Effectiveness",
@@ -5738,7 +6991,14 @@
     "الفاعلية (في الوثيقة نفسها مع الفعالية)"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q42",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [
+    "الفاعلية"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Efficiency",
@@ -5748,7 +7008,12 @@
     "النجاعة"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q43",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Impact",
@@ -5758,7 +7023,14 @@
     "التأثير (في سياق التقييم)"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q44",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [
+    "التأثير"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Public value",
@@ -5768,7 +7040,12 @@
     "القيمة العمومية"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q45",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Human-Centric",
@@ -5779,7 +7056,12 @@
     "الإنسان أولاً"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q46",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Digital inclusion",
@@ -5790,7 +7072,12 @@
     "الاحتواء الرقمي"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q47",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Ecosystem",
@@ -5801,7 +7088,12 @@
     "الإيكوسيستم"
    ],
    "scope": "«النظام البيئي» صحيح في السياق البيئي فقط",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q48",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Scorecard",
@@ -5812,7 +7104,12 @@
     "لوحة النقاط"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q49",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Assessor",
@@ -5823,7 +7120,14 @@
     "المدقق"
    ],
    "scope": "",
-   "reference": "مصطلح معتمد في جوائز التميز الحكومي (أكّده المالك)"
+   "reference": "مصطلح معتمد في جوائز التميز الحكومي (أكّده المالك)",
+   "rule_id": "Q50",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [
+    "المدقق"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Site visit",
@@ -5833,7 +7137,12 @@
     "زيارة الموقع"
    ],
    "scope": "",
-   "reference": "نظام النجوم العالمي لتصنيف الخدمات 2021"
+   "reference": "نظام النجوم العالمي لتصنيف الخدمات 2021",
+   "rule_id": "Q51",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Baseline",
@@ -5844,7 +7153,12 @@
     "القيمة المرجعية"
    ],
    "scope": "",
-   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "rule_id": "Q52",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Target",
@@ -5854,7 +7168,12 @@
     "الهدف الرقمي"
    ],
    "scope": "",
-   "reference": "دليل تطوير الخدمات الحكومية 2.0"
+   "reference": "دليل تطوير الخدمات الحكومية 2.0",
+   "rule_id": "Q53",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Key Performance Indicator (KPI)",
@@ -5865,7 +7184,12 @@
     "مؤشر الأداء الأساسي"
    ],
    "scope": "",
-   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "rule_id": "Q54",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Outcome / Output",
@@ -5876,7 +7200,12 @@
     "المحصلة"
    ],
    "scope": "",
-   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "rule_id": "Q55",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Lead entity / Partner entities",
@@ -5886,7 +7215,12 @@
     "الجهة القائدة"
    ],
    "scope": "",
-   "reference": "دليل إعداد السياسات العامة 2024"
+   "reference": "دليل إعداد السياسات العامة 2024",
+   "rule_id": "Q56",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Lessons learned",
@@ -5896,7 +7230,12 @@
     "الدروس المتعلمة"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q57",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Public policy / Policy memo",
@@ -5906,7 +7245,12 @@
     "المذكرة السياساتية"
    ],
    "scope": "اتحادي",
-   "reference": "دليل إعداد السياسات العامة 2024"
+   "reference": "دليل إعداد السياسات العامة 2024",
+   "rule_id": "Q58",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Human capital",
@@ -5914,7 +7258,12 @@
    "preferred_sa": "رأس المال البشري",
    "avoid": [],
    "scope": "في السعودية اسم معيار في النموذج الوطني",
-   "reference": "النموذج الوطني للتميز المؤسسي 2026"
+   "reference": "النموذج الوطني للتميز المؤسسي 2026",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Drivers / Accelerators / Outcomes",
@@ -5924,7 +7273,20 @@
     "المحفزات / المعجلات / المخرجات"
    ],
    "scope": "أبوظبي",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q59",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [
+    "المحفزات",
+    "المعجلات"
+   ],
+   "unmatched": [
+    {
+     "variant": "المخرجات",
+     "approved_for": "Outcome / Output"
+    }
+   ]
   },
   {
    "term_en": "Vision Realisation / Operational Excellence",
@@ -5934,7 +7296,15 @@
     "إدراك الرؤية / الامتياز التشغيلي"
    ],
    "scope": "أبوظبي",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q60",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [
+    "إدراك الرؤية",
+    "الامتياز التشغيلي"
+   ],
+   "unmatched": []
   },
   {
    "term_en": "Effortless Services",
@@ -5945,7 +7315,12 @@
     "خدمات سلسة"
    ],
    "scope": "أبوظبي",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q61",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Impact Creation",
@@ -5956,7 +7331,12 @@
     "خلق الأثر"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q62",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Inflection Point",
@@ -5966,7 +7346,12 @@
     "نقطة الانعطاف"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q63",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Ground-Breaking Innovation",
@@ -5977,7 +7362,12 @@
     "الابتكار الثوري"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q64",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Tacit Knowledge",
@@ -5988,7 +7378,12 @@
     "المعرفة الكامنة"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q65",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Trustworthy Data",
@@ -5998,7 +7393,12 @@
     "البيانات الجديرة بالثقة"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q66",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Merit-Based",
@@ -6008,7 +7408,12 @@
     "على أساس الاستحقاق"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q67",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Return",
@@ -6018,7 +7423,12 @@
     "المردود"
    ],
    "scope": "",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "rule_id": "Q68",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Scorecard levels: None / Some / Many / Most / All",
@@ -6026,7 +7436,12 @@
    "preferred_sa": null,
    "avoid": [],
    "scope": "أبوظبي",
-   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "market": "ae",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Risk",
@@ -6034,7 +7449,12 @@
    "preferred_sa": "الخطر / المخاطر",
    "avoid": [],
    "scope": "سياق المواصفات القياسية، ISO 31000: أثر عدم اليقين على الأهداف",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Risk appetite",
@@ -6045,7 +7465,12 @@
     "شهية المخاطرة"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q69",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Risk tolerance",
@@ -6055,7 +7480,12 @@
     "القدرة على تحمل المخاطرة"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q70",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Risk owner",
@@ -6066,7 +7496,12 @@
     "مالك المخاطرة"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q71",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Risk register",
@@ -6076,7 +7511,12 @@
     "سجل المخاطرة"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q72",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Residual risk",
@@ -6087,7 +7527,12 @@
     "الخطر المتخلف"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q73",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Emerging risk",
@@ -6097,7 +7542,12 @@
     "الخطر الصاعد"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q74",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Key Risk Indicator (KRI)",
@@ -6107,7 +7557,12 @@
     "مؤشر المخاطر المفتاحي"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q75",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Likelihood / Probability",
@@ -6117,7 +7572,12 @@
     "الأرجحية"
    ],
    "scope": "سياق المواصفات القياسية؛ الاحتمالية للقيمة الرياضية بين 0 و1 فقط",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q76",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Consequence",
@@ -6127,7 +7587,12 @@
     "التبعة"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q77",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Control (risk)",
@@ -6135,7 +7600,12 @@
    "preferred_sa": "الضابط",
    "avoid": [],
    "scope": "سياق المواصفات القياسية، إجراء يحافظ على الخطر أو يعدّله",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Risk treatment",
@@ -6145,7 +7615,12 @@
     "علاج المخاطر"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q78",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Interested party",
@@ -6153,7 +7628,12 @@
    "preferred_sa": "الطرف المعني",
    "avoid": [],
    "scope": "سياق المواصفات القياسية؛ في المنظومات الحكومية يُتبع مصطلح المنظومة (المعنيون أو أصحاب المصلحة)",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Top management",
@@ -6161,7 +7641,12 @@
    "preferred_sa": "الإدارة العليا",
    "avoid": [],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Documented information",
@@ -6171,7 +7656,12 @@
     "المعلومات المدونة"
    ],
    "scope": "سياق المواصفات القياسية، تجمع الوثائق والسجلات",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q79",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Nonconformity",
@@ -6182,7 +7672,12 @@
     "اللامطابقة"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q80",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Correction / Corrective action",
@@ -6190,7 +7685,12 @@
    "preferred_sa": "التصحيح / الإجراء التصحيحي",
    "avoid": [],
    "scope": "سياق المواصفات القياسية؛ التصحيح يعالج الأثر، والإجراء التصحيحي يعالج السبب",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Risk-based thinking",
@@ -6200,7 +7700,12 @@
     "التفكير المبني على المخاطر"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q81",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Process approach",
@@ -6211,7 +7716,12 @@
     "المقاربة بالعمليات"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q82",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "External provider",
@@ -6221,7 +7731,12 @@
     "المورّد الخارجي"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q83",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Management review",
@@ -6231,7 +7746,12 @@
     "المراجعة الإدارية"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q84",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Complaints handling / Complainant",
@@ -6242,7 +7762,12 @@
     "الشاكي"
    ],
    "scope": "سياق المواصفات القياسية",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "rule_id": "Q85",
+   "market": "all",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Weak signal / Early warning",
@@ -6250,7 +7775,12 @@
    "preferred_sa": "الإشارة الضعيفة / الإنذار المبكر",
    "avoid": [],
    "scope": "سياق المواصفات القياسية، ISO/TS 31050",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Compliance",
@@ -6258,7 +7788,12 @@
    "preferred_sa": "الامتثال",
    "avoid": [],
    "scope": "",
-   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Pilgrims / Umrah performers",
@@ -6266,7 +7801,12 @@
    "preferred_sa": "ضيوف الرحمن",
    "avoid": [],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "all",
+   "market_basis": "ambiguous",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Hajj and Umrah campaigns",
@@ -6274,7 +7814,12 @@
    "preferred_sa": "شركات ومؤسسات حجاج الداخل",
    "avoid": [],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "all",
+   "market_basis": "ambiguous",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Hajj Package",
@@ -6284,7 +7829,12 @@
     "حزمة الحج"
    ],
    "scope": "شؤون الحج والأوقاف (الإمارات)؛ «الباقة» هي المقابل المعتمد لـ service bundle في الإمارات",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "rule_id": "Q86",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "UAE Pilgrims Affairs Office",
@@ -6294,7 +7844,12 @@
     "مكتب الحجاج الإماراتي"
    ],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "rule_id": "Q87",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Pilgrims' Forum",
@@ -6304,7 +7859,12 @@
     "منتدى الحجاج"
    ],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "rule_id": "Q88",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Approval certificate",
@@ -6312,7 +7872,12 @@
    "preferred_sa": null,
    "avoid": [],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "ae",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Endowment (Waqf) / Endowments (Awqaf)",
@@ -6320,7 +7885,12 @@
    "preferred_sa": "الوقف / الأوقاف",
    "avoid": [],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "all",
+   "market_basis": "ambiguous",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Mosque care",
@@ -6330,7 +7900,12 @@
     "العناية بالمساجد"
    ],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "rule_id": "Q89",
+   "market": "ae",
+   "market_basis": "columns",
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Religious awareness",
@@ -6338,7 +7913,12 @@
    "preferred_sa": null,
    "avoid": [],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "ae",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Seasonal deployment (mission)",
@@ -6346,7 +7926,12 @@
    "preferred_sa": null,
    "avoid": [],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "ae",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Sovereign partner",
@@ -6354,7 +7939,12 @@
    "preferred_sa": null,
    "avoid": [],
    "scope": "شؤون الحج والأوقاف (الإمارات)",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "ae",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Star Rating (campaigns)",
@@ -6362,7 +7952,12 @@
    "preferred_sa": null,
    "avoid": [],
    "scope": "شؤون الحج والأوقاف (الإمارات)؛ «نظام النجوم العالمي لتصنيف الخدمات» عند الحديث عن البرنامج الاتحادي",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "ae",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Front-office / Back-office",
@@ -6370,7 +7965,12 @@
    "preferred_sa": null,
    "avoid": [],
    "scope": "في أبوظبي: الصف الأمامي / الصف الخلفي",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "ae",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   },
   {
    "term_en": "Stage gates",
@@ -6378,7 +7978,12 @@
    "preferred_sa": "بوابات المراحل",
    "avoid": [],
    "scope": "إدارة المشاريع",
-   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "market": "all",
+   "market_basis": "columns",
+   "rule_id": null,
+   "patterns": [],
+   "unmatched": []
   }
  ]
 }

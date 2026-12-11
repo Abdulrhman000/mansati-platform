@@ -5,7 +5,11 @@
 - ``style-pack-v3.json``: مولّد من حزمة الأسلوب (D04) بـ ``scripts/ci/style_pack.py``.
 - ``absolute-claims.yaml``: الادعاءات المطلقة (CLAUDE.md §3.2، C7) بالبنية نفسها.
 
-والمسرد الموحد يُحمَّل خرائطَ مصطلح مفضل: مقابل واحد معتمد لكل مصطلح ولكل سوق، بلا مرادفات.
+والمسرد الموحد كاملاً (109 مصطلحات، Q-234): مقابل واحد معتمد لكل مصطلح ولكل سوق، بلا مرادفات،
+ومفاتيح لمقابلاته المتجنبة التي لا يغطيها بند Q.
+
+**السوق (Q-230):** كل بند ومصطلح موسوم ``ae`` أو ``sa`` أو ``all`` في المحوّل؛ ``for_market``
+يُبقي ما يخص سوق المستأجر وما يعم السوقين، فلا يُطبَّق بند سعودي على مستأجر إماراتي ولا العكس.
 """
 
 from __future__ import annotations
@@ -21,12 +25,16 @@ import yaml
 CONFIG_DIR = Path(__file__).resolve().parents[3] / "config" / "text_gate"
 PACK_PATH = CONFIG_DIR / "style-pack-v3.json"
 CLAIMS_PATH = CONFIG_DIR / "absolute-claims.yaml"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # ملف الحزمة؛ ملف الادعاءات المطلقة بقي على 1
+CLAIMS_FORMAT_VERSION = 1
 ORTHOGRAPHIC_CATEGORIES = frozenset({"N"})  # الكتابة الرسمية: لا تطبيع للهمزة والتاء
 
 Status = Literal["banned", "conditional"]
-Market = Literal["ae", "sa"]
+Market = Literal["ae", "sa"]  # سوق المستأجر
+Scope = Literal["ae", "sa", "all"]  # سوق البند أو المصطلح
+MARKETS: tuple[Market, ...] = ("ae", "sa")
 _STATUSES = frozenset({"banned", "conditional"})
+_SCOPES = frozenset({"ae", "sa", "all"})
 
 
 class RulesetError(ValueError):
@@ -42,6 +50,8 @@ class Rule:
     alternative: str
     reason: str
     patterns: tuple[str, ...]
+    market: Scope = "all"
+    glossary_term: str | None = None  # بند Q: المصطلح الإنجليزي في المسرد
 
     @property
     def orthographic(self) -> bool:
@@ -59,6 +69,14 @@ class GlossaryTerm:
     preferred_ae: str
     preferred_sa: str | None
     avoid: tuple[str, ...]
+    market: Scope = "ae"
+    rule_id: str | None = None  # بند Q الذي يرصد مقابلاته المتجنبة
+    patterns: tuple[str, ...] = ()  # مقابلات متجنبة لا يغطيها بند Q
+
+    def preferred(self, market: Market) -> str | None:
+        if not applies(self.market, market):
+            return None
+        return self.preferred_ae if market == "ae" else self.preferred_sa
 
 
 @dataclass(frozen=True)
@@ -68,13 +86,33 @@ class Ruleset:
     rules: tuple[Rule, ...]
     glossary: tuple[GlossaryTerm, ...]
 
-    def preferred_term(self, term_en: str, market: Market = "ae") -> str | None:
-        """المقابل المعتمد الواحد للمصطلح الإنجليزي في السوق؛ ``None`` إن لم يُعرَّف."""
+    def preferred_term(self, term_en: str, market: Market) -> str | None:
+        """المقابل المعتمد الواحد للمصطلح الإنجليزي في السوق؛ ``None`` إن لم يُعرَّف له."""
+        term = self.term(term_en)
+        return term.preferred(market) if term else None
+
+    def term(self, term_en: str) -> GlossaryTerm | None:
         wanted = term_en.strip().casefold()
-        for term in self.glossary:
-            if term.term_en.casefold() == wanted:
-                return term.preferred_ae if market == "ae" else term.preferred_sa
-        return None
+        return next((t for t in self.glossary if t.term_en.casefold() == wanted), None)
+
+    def for_market(self, market: Market) -> Ruleset:
+        """البنود والمصطلحات التي تخص السوق أو تعم السوقين."""
+        if market not in MARKETS:
+            raise ValueError(f"سوق غير معروف: {market}")
+        rules = tuple(r for r in self.rules if applies(r.market, market))
+        glossary = tuple(t for t in self.glossary if applies(t.market, market))
+        return Ruleset(self.version, self.categories, rules, glossary)
+
+
+def applies(scope: Scope, market: Market) -> bool:
+    return scope in ("all", market)
+
+
+def _scope(entry: dict[str, Any], owner: str, default: Scope | None) -> Scope:
+    value = entry.get("market", default)
+    if value not in _SCOPES:
+        raise RulesetError(f"سوق غير صالح في {owner}")
+    return value  # type: ignore[no-any-return]  # تحقق أعلاه
 
 
 def _text(entry: dict[str, Any], key: str, owner: str) -> str:
@@ -84,7 +122,14 @@ def _text(entry: dict[str, Any], key: str, owner: str) -> str:
     return value
 
 
-def _rule(entry: Any, categories: set[str], seen: set[str]) -> Rule:
+def _optional_text(entry: dict[str, Any], key: str, owner: str) -> str | None:
+    value = entry.get(key)
+    if not (value is None or isinstance(value, str)):
+        raise RulesetError(f"الحقل {key} في {owner} ليس نصاً")
+    return value
+
+
+def _rule(entry: Any, categories: set[str], seen: set[str], market: Scope | None) -> Rule:
     if not isinstance(entry, dict):
         raise RulesetError("قاعدة ليست كائناً")
     rule_id = _text(entry, "id", "قاعدة")
@@ -105,6 +150,8 @@ def _rule(entry: Any, categories: set[str], seen: set[str]) -> Rule:
         alternative=_text(entry, "alternative", rule_id),
         reason=_text(entry, "reason", rule_id),
         patterns=tuple(patterns),
+        market=_scope(entry, rule_id, market),
+        glossary_term=_optional_text(entry, "glossary_term", rule_id),
     )
 
 
@@ -113,31 +160,45 @@ def _term(entry: Any) -> GlossaryTerm:
         raise RulesetError("مدخل مسرد ليس كائناً")
     term = _text(entry, "term_en", "المسرد")
     preferred = _text(entry, "preferred_ae", term)
-    saudi = entry.get("preferred_sa")
-    avoid = entry.get("avoid")
-    if not preferred.strip() or "،" in preferred or not (saudi is None or isinstance(saudi, str)):
+    saudi = _optional_text(entry, "preferred_sa", term)
+    if not preferred.strip() or "،" in preferred:
         raise RulesetError(f"مدخل مسرد بلا مقابل معتمد واحد: {term}")
-    if not isinstance(avoid, list) or not all(isinstance(a, str) for a in avoid):
-        raise RulesetError(f"مقابلات تُتجنب غير صالحة: {term}")
-    return GlossaryTerm(term, preferred, saudi, tuple(avoid))
+    lists: dict[str, list[str]] = {}
+    for key in ("avoid", "patterns"):
+        value = entry.get(key)
+        if not isinstance(value, list) or not all(isinstance(a, str) and a.strip() for a in value):
+            raise RulesetError(f"مقابلات تُتجنب غير صالحة: {term}")
+        lists[key] = value
+    return GlossaryTerm(
+        term, preferred, saudi, tuple(lists["avoid"]), _scope(entry, term, None),
+        _optional_text(entry, "rule_id", term), tuple(lists["patterns"]),
+    )  # fmt: skip
 
 
 def parse_ruleset(pack: Any, claims: Any) -> Ruleset:
     """يتحقق من وثيقتي القواعد ويجمعهما. أي انحراف ← ``RulesetError``."""
     if not isinstance(pack, dict) or pack.get("format_version") != FORMAT_VERSION:
         raise RulesetError("صيغة ملف الحزمة غير مدعومة")
-    if not isinstance(claims, dict) or claims.get("format_version") != FORMAT_VERSION:
+    if not isinstance(claims, dict) or claims.get("format_version") != CLAIMS_FORMAT_VERSION:
         raise RulesetError("صيغة ملف الادعاءات المطلقة غير مدعومة")
     try:
         categories = [c["id"] for c in pack["categories"]] + [claims["category"]]
-        entries = list(pack["rules"]) + list(claims["rules"])
+        defaults: tuple[Scope | None, Scope] = (None, "all")  # بنود الحزمة توسم سوقها حتماً
+        entries = [(e, defaults[0]) for e in pack["rules"]]
+        entries += [(e, defaults[1]) for e in claims["rules"]]
         terms = list(pack["glossary"])
         version = f"style-pack-v{pack['pack']['version']}+claims-v{claims['version']}"
     except (KeyError, TypeError) as exc:
         raise RulesetError(f"ملف قواعد ناقص: {exc}") from None
     seen: set[str] = set()
-    rules = tuple(_rule(e, set(categories), seen) for e in entries)
-    return Ruleset(version, tuple(categories), rules, tuple(_term(t) for t in terms))
+    rules = tuple(_rule(e, set(categories), seen, market) for e, market in entries)
+    glossary = tuple(_term(t) for t in terms)
+    known = {t.term_en for t in glossary}
+    if len(known) != len(glossary) or any(
+        r.glossary_term is not None and r.glossary_term not in known for r in rules
+    ):
+        raise RulesetError("مسرد بمصطلح مكرر أو بند مرتبط بمصطلح غير موجود")
+    return Ruleset(version, tuple(categories), rules, glossary)
 
 
 def _unique_pairs(pairs: list[tuple[Any, Any]]) -> dict[Any, Any]:

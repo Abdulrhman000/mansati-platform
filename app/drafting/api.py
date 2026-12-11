@@ -7,10 +7,16 @@ DS-05.R002، DS-05.R003، DS-01.R004، DS-10.R018. يستدعيها خط الص�
 (``gate_failed`` أو ``provenance_failed`` أو ``awaiting_review``) والملاحظات والإسنادات بشكل عقد
 ``draft-section``. حدث التدقيق يكتبه المستدعي مع انتقال الحالة. لا ``approved`` من هنا أبداً:
 أفضل حالة ``awaiting_review``، والاعتماد قرار بشري (CLAUDE.md §3.4).
+
+**T-109-cont:** الملاحظات بحقول ``draft-section`` 1.1.0 (``pack_rule_id`` و ``category`` و
+``end_offset`` و ``alternative_ar`` و ``needs_review``، و ``review_rule_ids`` في أعلى المسودة)
+بدل حشوها في ``message_ar``. و**سوق المستأجر** (``ae`` أو ``sa``) مُدخل صريح للبوابة (Q-230):
+لا مصدر له بعد في إعدادات المستأجر ولا الرخصة، فيمرره المستدعي إلى أن يُعتمد عقده.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
@@ -24,6 +30,7 @@ from app.drafting.text_gate.provenance import (
     NumericAuditor,
     ProvenanceReport,
 )
+from app.drafting.text_gate.ruleset import MARKETS, Market
 from app.shared.config import Setting
 
 __all__ = [
@@ -31,6 +38,8 @@ __all__ = [
     "EvidenceLookup",
     "GateOutcome",
     "GateReport",
+    "MARKETS",
+    "Market",
     "ProvenanceReport",
     "check_text",
     "run_gates",
@@ -39,6 +48,18 @@ __all__ = [
 NextState = Literal["gate_failed", "provenance_failed", "awaiting_review"]
 TG_REVIEW_RULES = "TG-005"
 _MESSAGE_MAX = 500
+_PACK_RULE = re.compile(r"[A-R]\d{2}")  # بنود الحزمة في العقد؛ ABS والبنية ليست منها
+_PACK_CATEGORY = re.compile(r"[A-R]")
+_TG_MESSAGES = {
+    "TG-001": "عبارة محظورة في حزمة الأسلوب",
+    "TG-002": "عبارة تُراجع في سياقها وفق حزمة الأسلوب",
+    "TG-003": "مطابقة جزئية لعبارة في حزمة الأسلوب: تُراجع",
+    "TG-004": "عبارة من حزمة الأسلوب داخل اقتباس: يؤكد المراجع أنه اقتباس حرفي",
+    "TG-006": "مقابل يُتجنب في المسرد الموحد",
+    "TG-010": "ادعاء مطلق",
+    "TG-020": "قوس بلا نظير",
+    "TG-021": "محرف تحكم في الاتجاه داخل النص",
+}
 _PC_MESSAGES = {
     "PC-001": "رقم بلا وسم إسناد إلى دليل معتمد",
     "PC-002": "وسم إسناد بمعرّف دليل غير صالح",
@@ -54,8 +75,23 @@ def _cut(message: str) -> str:
 
 
 def _gate_message(finding: Finding) -> str:
-    return _cut(f"{finding.rule_id} ({finding.category}): «{finding.text}». "
-                f"البديل المقترح: {finding.alternative or 'يُراجع في سياقه'}")  # fmt: skip
+    term = f" ({finding.term_en})" if finding.term_en else ""
+    return _cut(f"{_TG_MESSAGES[finding.code]}{term}: «{finding.text}»")
+
+
+def _pack(value: str, pattern: re.Pattern[str] = _PACK_RULE) -> str | None:
+    return value if pattern.fullmatch(value) else None
+
+
+def _gate_item(finding: Finding) -> dict[str, Any]:
+    return {
+        "rule_id": finding.code, "severity": finding.severity,
+        "message_ar": _gate_message(finding), "offset": finding.start,
+        "end_offset": finding.end, "pack_rule_id": _pack(finding.rule_id),
+        "category": _pack(finding.category, _PACK_CATEGORY),
+        "alternative_ar": _cut(finding.alternative) if finding.alternative else None,
+        "needs_review": finding.needs_review,
+    }  # fmt: skip
 
 
 def _number_message(finding: NumberFinding) -> str:
@@ -77,22 +113,26 @@ class GateOutcome:
 
     def gate_findings(self) -> list[dict[str, Any]]:
         """``draft-section.gate_findings``: ملاحظات البوابة ثم المدقق، ثم قواعد الحكم البشري."""
-        items: list[dict[str, Any]] = [
-            {"rule_id": f.code, "severity": f.severity, "message_ar": _gate_message(f),
-             "offset": f.start} for f in self.text.findings
-        ]  # fmt: skip
+        items = [_gate_item(f) for f in self.text.findings]
         items += [
             {"rule_id": f.code, "severity": f.severity, "message_ar": _number_message(f),
-             "offset": f.start} for f in self.provenance.findings
+             "offset": f.start, "end_offset": f.end, "pack_rule_id": None, "category": None,
+             "alternative_ar": None, "needs_review": f.needs_review}
+            for f in self.provenance.findings
         ]  # fmt: skip
         if self.text.review_rules:
-            ids = "، ".join(self.text.review_rules)
-            message = f"قواعد في الحزمة تحتاج حكماً بشرياً ({len(self.text.review_rules)}): {ids}"
+            message = (f"{len(self.text.review_rules)} بنداً في حزمة الأسلوب بلا مفتاح بحث تحتاج "
+                       "حكماً بشرياً في كل تقرير؛ رموزها في review_rule_ids")  # fmt: skip
             items.append(
-                {"rule_id": TG_REVIEW_RULES, "severity": "warn",
-                 "message_ar": _cut(message), "offset": None}
+                {"rule_id": TG_REVIEW_RULES, "severity": "warn", "message_ar": message,
+                 "offset": None, "end_offset": None, "pack_rule_id": None, "category": None,
+                 "alternative_ar": None, "needs_review": True}
             )  # fmt: skip
         return items
+
+    def review_rule_ids(self) -> list[str]:
+        """``draft-section.review_rule_ids``: بنود الحزمة بلا مفتاح بحث في سوق المستأجر."""
+        return list(self.text.review_rules)
 
     def citations(self) -> list[dict[str, Any]]:
         """``draft-section.citations``: لكل رقم ودليل مُسنَد إليه، ونتيجة المدقق."""
@@ -103,17 +143,20 @@ class GateOutcome:
         ]  # fmt: skip
 
 
-def check_text(text: str) -> GateReport:
-    """البوابة الحتمية وحدها (عبارات الحزمة، والادعاءات المطلقة، والبنية)."""
-    return default_gate().check(text)
+def check_text(text: str, market: Market) -> GateReport:
+    """البوابة الحتمية وحدها لسوق المستأجر (عبارات الحزمة والمسرد، والادعاءات المطلقة، والبنية)."""
+    return default_gate(market).check(text)
 
 
 def run_gates(
     tenant_id: UUID,
     text: str,
     lookup: EvidenceLookup,
+    *,
+    market: Market,
     settings: dict[str, Setting] | None = None,
 ) -> GateOutcome:
-    """البوابة الحتمية ثم المدقق الرقمي على النص نفسه، بأدلة المستأجر وحده."""
+    """البوابة الحتمية ثم المدقق الرقمي على النص نفسه، بأدلة المستأجر وحده وسوقه."""
+    report = check_text(text, market)
     auditor = NumericAuditor.from_defaults(lookup, settings)
-    return GateOutcome(check_text(text), auditor.audit(tenant_id, text))
+    return GateOutcome(report, auditor.audit(tenant_id, text))
