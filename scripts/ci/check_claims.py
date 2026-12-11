@@ -65,13 +65,13 @@ def scan_files(root: Path, paths: Iterable[str]) -> list[str]:
 
 def tracked_files(root: Path) -> list[str]:
     result = subprocess.run(  # noqa: S603 - أمر ثابت
-        ["git", "ls-files"],  # noqa: S607 - git من PATH في CI
+        ["git", "ls-files", "-z"],  # noqa: S607 - git من PATH في CI
         cwd=root,
         check=True,
         capture_output=True,
-        text=True,  # noqa: S607
     )
-    return result.stdout.splitlines()
+    # -z: المسار خام بلا اقتباس، فأسماء الملفات العربية لا تُحوَّل إلى "\330\252..." فتفلت من الاستثناءات
+    return [p for p in result.stdout.decode("utf-8").split("\0") if p]
 
 
 def main() -> int:
