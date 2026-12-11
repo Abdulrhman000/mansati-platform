@@ -208,7 +208,7 @@ RULE = {
 @pytest.mark.parametrize(
     ("pack", "claims"),
     [
-        ({**PACK, "format_version": 2}, _claims([])),
+        ({**PACK, "format_version": 1}, _claims([])),
         (PACK, {"format_version": 2}),
         ({**PACK, "pack": None}, _claims([])),
         ({**PACK, "rules": [RULE, RULE]}, _claims([])),
@@ -240,10 +240,11 @@ def test_duplicate_keys_are_rejected(tmp_path):
 
 def test_glossary_gives_one_preferred_term_per_market():
     ruleset = rs.load_ruleset()
-    assert ruleset.preferred_term("customer") == "المتعامل"
+    assert ruleset.preferred_term("customer", "ae") == "المتعامل"
     assert ruleset.preferred_term("Customer", "sa") == "المستفيد"
-    assert ruleset.preferred_term("Service bundle", "sa") is None
-    assert ruleset.preferred_term("Unknown") is None
+    assert ruleset.preferred_term("Service bundle", "ae") == "باقة الخدمات"
+    assert ruleset.preferred_term("Service bundle", "sa") is None  # مصطلح إماراتي
+    assert ruleset.preferred_term("Unknown", "ae") is None
     assert ruleset.version == "style-pack-v3+claims-v1"
 
 
