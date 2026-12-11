@@ -47,6 +47,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/org/units/{unit_id}",
         "/org/sops",
         "/org/sops/{sop_id}",
+        "/org/mandates",
+        "/org/sops/{sop_id}/raci",
     }
 
 

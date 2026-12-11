@@ -31,12 +31,13 @@ from urllib.parse import unquote
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Header, HTTPException, Query, Request, status
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.identity.api import ConnDep, SubjectDep, client_ip
 from app.integration.api import ConnectorRefused, FileRejected
 from app.organization.graph import Entity
 from app.organization.record import OrgNotFound
-from app.organization.service import OrgImportInvalid, OrgService
+from app.organization.service import OrgImportInvalid, OrgService, OrgWriteInvalid
 from app.policy.api import PermissionDenied, denial_detail
 
 router = APIRouter(prefix="/org", tags=["organization"])
@@ -59,6 +60,10 @@ def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "لا عقدة بهذا المعرّف") from exc
     except OrgImportInvalid as exc:
         detail = {"code": "invalid_rows", "message": exc.message, "total": exc.total,
+                  "errors": exc.errors}  # fmt: skip
+        raise HTTPException(_422, detail) from exc
+    except OrgWriteInvalid as exc:
+        detail = {"code": "invalid_request", "message": exc.message, "total": exc.total,
                   "errors": exc.errors}  # fmt: skip
         raise HTTPException(_422, detail) from exc
     except FileRejected as exc:
@@ -129,3 +134,73 @@ def list_sops(
 def get_sop(sop_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
     sop: dict[str, Any] = _call(_service(request).sop, conn, subject, sop_id)
     return sop
+
+
+# --- الكتابة (Q-248): الحقول نصوص، وفحصها (الرمز والطول والقيم العربية) فحص الاستيراد نفسه ---
+
+_Text = Annotated[str, Field(max_length=2000)]
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class MandateBody(_Body):
+    code: _Text
+    unit_code: _Text
+    text_ar: _Text
+
+
+class RaciBody(_Body):
+    role: _Text
+    position_code: _Text
+
+
+class StepBody(_Body):
+    step_no: int
+    title_ar: _Text
+    mandate_code: _Text
+    task_class: _Text
+    raci: list[RaciBody] | None = Field(default=None, max_length=200)
+
+
+class SopBody(_Body):
+    code: _Text
+    title_ar: _Text
+    unit_code: _Text
+    owner_position_code: _Text | None = None
+    steps: list[StepBody] | None = Field(default=None, max_length=999)
+
+
+class StepRaci(_Body):
+    step_no: int
+    raci: list[RaciBody] = Field(min_length=1, max_length=200)
+
+
+class RaciRequest(_Body):
+    steps: list[StepRaci] = Field(min_length=1, max_length=999)
+
+
+@router.post("/mandates")
+def save_mandate(
+    body: MandateBody, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    result: dict[str, Any] = _call(_service(request).save_mandate, conn, subject,
+                                   body.model_dump(), client_ip(request))  # fmt: skip
+    return result
+
+
+@router.post("/sops")
+def save_sop(body: SopBody, request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    result: dict[str, Any] = _call(_service(request).save_sop, conn, subject, body.model_dump(),
+                                   client_ip(request))  # fmt: skip
+    return result
+
+
+@router.post("/sops/{sop_id}/raci")
+def save_raci(
+    sop_id: UUID, body: RaciRequest, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    result: dict[str, Any] = _call(_service(request).save_raci, conn, subject, sop_id,
+                                   body.model_dump(), client_ip(request))  # fmt: skip
+    return result

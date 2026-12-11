@@ -31,7 +31,7 @@ RACI التي تغيّرت تحتها عقدة، ثم حدث ``org.graph_changed
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -39,7 +39,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from app.audit.api import Actor, append, publish_event
-from app.integration.api import FileImport, FileRejected, read_tables
+from app.integration.api import FileImport, FileRejected, Table, read_tables
 from app.organization import record
 from app.organization.duties import drop_steps, merge_duties, review_marks
 from app.organization.events import GRAPH_CHANGED, Counts, GraphChanged
@@ -54,6 +54,9 @@ IMPORTED_ACTION = "org.imported"
 PERSONAL_READ = "org.personal.read"
 PERSONAL_READ_ACTION = "org.personal_read"
 POSITION = "organization-position"
+MANDATE_SAVED = "org.mandate_saved"
+SOP_SAVED = "org.sop_saved"
+RACI_SAVED = "org.raci_saved"
 MASK = "***"
 REJECTED_ACTION = "org.import_rejected"
 RESOURCE = "org_graph"
@@ -89,6 +92,51 @@ class OrgImportInvalid(Exception):  # noqa: N818 - رفض بقرار لا خطأ
         self.errors = [i.as_dict() for i in issues[:limit]]
         self.message = f"الملف مرفوض كاملاً ولم يُكتب منه شيء: {self.total} خطأ"
         super().__init__(self.message)
+
+
+class OrgWriteInvalid(Exception):  # noqa: N818 - رفض بقرار لا خطأ
+    """طلب كتابة مرفوض كاملاً (Q-248): الأخطاء نفسها التي يرفض بها الاستيراد، والعنصر رقمه في
+    الطلب (1 = أول عنصر من نوعه) بدل سطر الملف."""
+
+    def __init__(self, issues: list[Issue], limit: int) -> None:
+        self.total = len(issues)
+        self.errors = [{"entity": i.sheet, "item": i.line - 1, "code": i.code,
+                        "message": f"{i.sheet}، العنصر {i.line - 1}: {i.message}"}
+                       for i in issues[:limit]]  # fmt: skip
+        self.message = f"الطلب مرفوض ولم يُكتب منه شيء: {self.total} خطأ"
+        super().__init__(self.message)
+
+
+@dataclass(frozen=True)
+class _Plan:
+    """طلب كتابة مقروءاً على الرسم المحفوظ: صفوفه وأخطاؤها، والتدقيق، والخطوات المحذوفة."""
+
+    parsed: Parsed
+    issues: list[Issue]
+    audit: tuple[str, str | None, Mapping[str, object]]
+    removed: frozenset[tuple[str, int]] = frozenset()
+
+
+# أعمدة الجداول التي يُبنى منها طلب الكتابة، فيمر بقراءة الملف وفحصه نفسيهما (Q-248).
+_HEADERS: Mapping[str, tuple[str, ...]] = {
+    "mandates": ("code", "unit_code", "text_ar"),
+    "sops": ("code", "title_ar", "unit_code", "owner_position_code"),
+    "steps": ("sop_code", "step_no", "title_ar", "mandate_code", "task_class"),
+    "raci": ("sop_code", "step_no", "role", "position_code"),
+}
+
+
+def _table(entity: str, items: Sequence[Mapping[str, Any]]) -> Table:
+    header = _HEADERS[entity]
+    rows = tuple(tuple("" if item.get(c) is None else str(item[c]) for c in header)
+                 for item in items)  # fmt: skip
+    return Table(entity, (header, *rows))
+
+
+def _raci_table(sop_code: str, steps: Sequence[Mapping[str, Any]]) -> list[Table]:
+    rows = [{**a, "sop_code": sop_code, "step_no": st["step_no"]}
+            for st in steps for a in st.get("raci") or ()]  # fmt: skip
+    return [_table("raci", rows)] if rows else []
 
 
 def utcnow() -> datetime:
@@ -166,6 +214,88 @@ class OrgService:
                           aggregate=("org_graph", str(subject.tenant_id)), actor=actor,
                           now=now)  # fmt: skip
         return counts, marked
+
+    # --- الكتابة عبر الواجهة (Q-248؛ DS-02.R001) ---
+
+    def save_mandate(
+        self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
+    ) -> dict[str, Any]:
+        """ينشئ اختصاصاً أو يحدّثه برمزه. ``org.manage`` على وحدته (والوحدة السابقة إن نُقل)."""
+        code = str(body["code"])
+
+        def plan(before: Snapshot) -> _Plan:
+            parsed, issues = parse([_table("mandates", [body])])
+            return _Plan(parsed, issues, (MANDATE_SAVED, code, {"code": code}))
+
+        snap, counts, marked = self._write(conn, subject, ip, lambda b: {
+            _unit(b, body["unit_code"]), _field_of(b.mandates, code, "unit_id")}, plan)  # fmt: skip
+        mandate = snap.mandates[code]
+        return {"id": str(mandate.id), "code": code, "unit_id": str(mandate.fields["unit_id"]),
+                "text_ar": mandate.fields["text_ar"], "counts": counts,
+                "raci_marked": marked}  # fmt: skip
+
+    def save_sop(
+        self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
+    ) -> dict[str, Any]:
+        """ينشئ إجراءً أو يحدّثه برقمه. ``steps`` إن وُجدت تستبدل خطوات الإجراء: الغائبة تُحذف
+        بمصفوفاتها وتوسَم بقية الخطوات (``step_removed``، Q-249)، ومصفوفة كل خطوة تُستبدل إن
+        وُجدت. الفحص فحص الاستيراد نفسه، ومنه رفض RACI الناقص."""
+        code, steps = str(body["code"]), body.get("steps")
+        head = {k: body.get(k) for k in ("code", "title_ar", "unit_code", "owner_position_code")}
+
+        def plan(before: Snapshot) -> _Plan:
+            tables = [_table("sops", [head])]
+            removed: frozenset[tuple[str, int]] = frozenset()
+            if steps is not None:
+                kept = {int(st["step_no"]) for st in steps}
+                removed = frozenset(k for k in before.steps if k[0] == code and k[1] not in kept)
+                tables.append(_table("steps", [{**st, "sop_code": code} for st in steps]))
+                tables += _raci_table(code, steps)
+            parsed, issues = parse(tables)
+            return _Plan(parsed, issues, (SOP_SAVED, code, {"code": code}), removed)
+
+        snap, counts, marked = self._write(conn, subject, ip, lambda b: {
+            _unit(b, body["unit_code"]), _field_of(b.sops, code, "unit_id")}, plan)  # fmt: skip
+        return {"sop": _sop_doc(snap, snap.sops[code].id), "counts": counts, "raci_marked": marked}
+
+    def save_raci(
+        self, conn: Connection, subject: Subject, sop_id: UUID, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """يستبدل مصفوفة RACI لكل خطوة مذكورة من الإجراء ``sop_id``، بفحص الاكتمال نفسه."""
+
+        def plan(before: Snapshot) -> _Plan:
+            row = _by_id(before.sops).get(sop_id)
+            if row is None:
+                raise OrgNotFound("لا إجراء بهذا المعرّف")
+            parsed, issues = parse(_raci_table(row.code, body["steps"]))
+            return _Plan(parsed, issues, (RACI_SAVED, str(sop_id), {"code": row.code}))
+
+        snap, counts, marked = self._write(
+            conn, subject, ip, lambda b: {_field(b.sops, sop_id, "unit_id")}, plan)  # fmt: skip
+        return {"sop": _sop_doc(snap, sop_id), "counts": counts, "raci_marked": marked}
+
+    def _write(
+        self, conn: Connection, subject: Subject, ip: str | None,
+        homes: Callable[[Snapshot], set[UUID | None]], plan: Callable[[Snapshot], _Plan],
+    ) -> tuple[Snapshot, dict[str, dict[str, int]], int]:  # fmt: skip
+        """تحت قفل الاستيراد نفسه: ``org.manage`` على كل وحدة يمسها الطلب (مسارها لنطاق الإدارة؛
+        وحدة غير موجودة لا تغطيها إلا منحة المستأجر)، ثم الفحص، ثم ``_commit`` بلا ملف."""
+        tenant_id, now = subject.tenant_id, self._clock()
+        with tenant_scope(conn, tenant_id):
+            conn.execute(record.LOCK, (str(tenant_id),))
+            before = record.load(conn, tenant_id)
+            targets: set[UUID | None] = {u for u in homes(before) if u is not None}
+            for unit in sorted(targets or {None}, key=str):
+                require(subject, "org.manage", Resource(RESOURCE, tenant_id,
+                                                        unit_path=_path(before, unit)))  # fmt: skip
+            step = plan(before)
+            old, after, issues = _merged(before, step.parsed, step.issues, step.removed)
+            if issues:
+                raise OrgWriteInvalid(issues, self.settings.max_reported_errors)
+            counts, marked = self._commit(conn, subject, ip, (before, old, after), step.parsed,
+                                          now, None, step.audit, step.removed)  # fmt: skip
+            return record.load(conn, tenant_id), counts, marked
 
     def _rejected(
         self, conn: Connection, subject: Subject, ip: str | None, code: str, total: int,
@@ -368,6 +498,16 @@ def _touched(old: Mapping[str, Any], new: Mapping[str, Any], rows: Mapping[str, 
 
 def _by_id(rows: Mapping[Any, Row]) -> dict[UUID, Row]:
     return {r.id: r for r in rows.values()}
+
+
+def _unit(snap: Snapshot, code: object) -> UUID | None:
+    row = snap.units.get(str(code))
+    return None if row is None else row.id
+
+
+def _field_of(rows: Mapping[str, Row], code: str, name: str) -> UUID | None:
+    row = rows.get(code)
+    return None if row is None else row.fields[name]
 
 
 def _known(rows: Mapping[Any, Row], node: UUID | None) -> UUID | None:
