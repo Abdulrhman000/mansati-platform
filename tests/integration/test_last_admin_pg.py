@@ -53,7 +53,7 @@ def _pending(database, org, *grants) -> uuid.UUID:
     return user.id
 
 
-def _link_sso(database, org, user_id) -> None:
+def _link_sso(database, org, user_id, *, accepted: bool = True) -> None:
     """هوية SSO مربوطة بمستخدم لم يضبط كلمة مرور (كما يربطها ``sso._link`` عند أول دخول)."""
     with database.app_scope(org.id) as conn:
         provider = sso_providers.create(
@@ -66,6 +66,12 @@ def _link_sso(database, org, user_id) -> None:
             "VALUES (%s, %s, %s, %s)",
             (org.id, provider.id, f"sub-{user_id}", user_id),
         )
+        if accepted:  # الدخول الناجح يبطل الدعوة المفتوحة (sso_login)
+            conn.execute(
+                "UPDATE identity.invitations SET revoked_at = now() "
+                "WHERE user_id = %s AND used_at IS NULL AND revoked_at IS NULL",
+                (user_id,),
+            )
         password = conn.execute(
             "SELECT password_hash FROM identity.users WHERE id = %s", (user_id,)
         ).fetchone()[0]
@@ -256,3 +262,24 @@ def test_an_sso_only_admin_counts(database):
     with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
         users.revoke_role(conn, _subject(org, sso_admin), sso_admin, ADMIN)
     assert _admins(database, org) == {sso_admin}
+
+
+def test_an_sso_link_whose_login_was_refused_does_not_count(database):
+    """Q-223: ``sso._link`` يربط الهوية ثم يُرفض الدخول (بلا MFA) فتبقى الدعوة مفتوحة: ليس مديراً
+    مقبولاً بعد، فلا يُعدّ «المدير الآخر»."""
+    org = _org(database, "last-sso-refused")
+    linked = _pending(database, org, ADMIN)
+    _link_sso(database, org, linked, accepted=False)
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.revoke_role(conn, org.admin(), org.admin_id, ADMIN)
+    assert _admins(database, org) == {org.admin_id, linked}
+
+
+def test_reissuing_the_last_admins_invitation_is_refused(database):
+    """Q-224: إعادة الإصدار تمحو كلمة المرور فتُسقط المدير من العدّ: تُحرس كالسحب والتعطيل."""
+    org = _org(database, "last-reissue")
+    second, _ = _member(database, org, ADMIN)
+    with database.app_scope(org.id) as conn:  # بقي مدير آخر مقبول: تمر
+        users.reissue_invitation(conn, _subject(org, second), org.admin_id)
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.reissue_invitation(conn, org.admin(), second)
