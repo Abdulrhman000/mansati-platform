@@ -70,7 +70,7 @@ def tracked_files(root: Path) -> list[str]:
         check=True,
         capture_output=True,
     )
-    # -z: المسار خام بلا اقتباس، فأسماء الملفات العربية لا تُحوَّل إلى "\330\252..." فتفلت من الاستثناءات
+    # -z: المسار خام بلا اقتباس، فالأسماء العربية لا تصير "\330\252..." فتفلت من الاستثناءات
     return [p for p in result.stdout.decode("utf-8").split("\0") if p]
 
 
