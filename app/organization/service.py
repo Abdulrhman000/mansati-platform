@@ -168,14 +168,26 @@ class OrgService:
 
     # --- القراءة ---
 
-    def _read(self, conn: Connection, subject: Subject, resource_id: UUID | None) -> Snapshot:
-        require(subject, "org.read", Resource(RESOURCE, subject.tenant_id, _str(resource_id)))
+    def _read(
+        self, conn: Connection, subject: Subject, resource_id: UUID | None = None,
+        unit_of: Callable[[Snapshot], UUID | None] | None = None,
+    ) -> Snapshot:  # fmt: skip
+        """الرسم المحفوظ بعد ``org.read``. ``unit_of`` وحدة المورد في الرسم، فمسارها حتى القطاع
+        يُمرَّر للقرار: منحة نطاق الإدارة تغطي الوحدة وما تحتها (Q-180؛ T-102e). مورد بلا وحدة (الرسم
+        كله، أو معرّف غير موجود) لا تغطيه إلا منحة المستأجر."""
         with tenant_scope(conn, subject.tenant_id):
-            return record.load(conn, subject.tenant_id)
+            snap = record.load(conn, subject.tenant_id)
+        unit = None if unit_of is None else unit_of(snap)
+        path = None
+        if unit is not None:
+            path = tuple(str(u.id) for u in _chain(_by_id(snap.units), unit, "parent_id"))
+        resource = Resource(RESOURCE, subject.tenant_id, _str(resource_id), unit_path=path)
+        require(subject, "org.read", resource)
+        return snap
 
     def graph(self, conn: Connection, subject: Subject, root: UUID | None = None) -> dict[str, Any]:
         """الرسم كله، أو شجرة ``root`` (الوحدة وما تحتها، ووظائفها وأشخاصها، وعلاقاتها البينية)."""
-        snap = self._read(conn, subject, root)
+        snap = self._read(conn, subject, root, lambda s: _known(s.units, root))
         units = list(snap.units.values())
         if root is not None:
             keep = _subtree(units, root)
@@ -197,7 +209,7 @@ class OrgService:
 
     def unit_chain(self, conn: Connection, subject: Subject, unit_id: UUID) -> list[dict[str, Any]]:
         """الوحدة ثم آباؤها حتى القطاع."""
-        snap = self._read(conn, subject, unit_id)
+        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
         rows = _chain({u.id: u for u in snap.units.values()}, unit_id, "parent_id")
         return [snap.unit_doc(u) for u in rows]
 
@@ -205,15 +217,92 @@ class OrgService:
         self, conn: Connection, subject: Subject, position_id: UUID
     ) -> list[dict[str, Any]]:
         """الوظيفة ثم من ترفع إليه حتى أعلى الخط."""
-        snap = self._read(conn, subject, position_id)
+        snap = self._read(conn, subject, position_id,
+                          lambda s: _field(s.positions, position_id, "unit_id"))  # fmt: skip
         by_id = {p.id: p for p in snap.positions.values()}
         return [_doc(p) for p in _chain(by_id, position_id, "reports_to_id")]
+
+    # --- الاختصاصات و SOP و RACI (T-102e؛ DS-02.R001) ---
+
+    def unit(self, conn: Connection, subject: Subject, unit_id: UUID) -> dict[str, Any]:
+        """وثيقة ``organization-unit`` مع اختصاصاتها (``mandates``) وأرقام إجراءاتها
+        (``sop_refs``)."""
+        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
+        row = _by_id(snap.units).get(unit_id)
+        if row is None:
+            raise OrgNotFound("لا وحدة بهذا المعرّف")
+        mandates = [
+            {"code": m.code, "text_ar": m.fields["text_ar"]}
+            for m in _sorted(list(snap.mandates.values()))
+            if m.fields["unit_id"] == unit_id
+        ]
+        sops = [s.code for s in _sorted(list(snap.sops.values())) if s.fields["unit_id"] == unit_id]
+        return snap.unit_doc(row, mandates, sops)  # fmt: skip
+
+    def sops(
+        self, conn: Connection, subject: Subject, unit_id: UUID | None = None
+    ) -> list[dict[str, Any]]:
+        """الإجراءات (أو إجراءات شجرة ``unit_id``)، ولكل إجراء عدد صفوف RACI التي تنتظر المراجعة."""
+        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
+        keep = None if unit_id is None else _subtree(list(snap.units.values()), unit_id)
+        flagged = _flagged(snap)
+        return [{**_doc(s), "needs_review": flagged.get(s.id, 0)}
+                for s in _sorted(list(snap.sops.values()))
+                if keep is None or s.fields["unit_id"] in keep]  # fmt: skip
+
+    def sop(self, conn: Connection, subject: Subject, sop_id: UUID) -> dict[str, Any]:
+        """الإجراء بخطواته، ولكل خطوة ``task_class`` واختصاصها ومصفوفة RACI بعلامات المراجعة."""
+        snap = self._read(conn, subject, sop_id, lambda s: _field(s.sops, sop_id, "unit_id"))
+        row = _by_id(snap.sops).get(sop_id)
+        if row is None:
+            raise OrgNotFound("لا إجراء بهذا المعرّف")
+        mandate, position = snap.codes("mandates"), snap.codes("positions")
+        steps = []
+        for (_, number), st in sorted(snap.steps.items()):
+            if st.fields["sop_id"] != sop_id:
+                continue
+            raci = [{"role": role, "position_id": str(p), "position_code": position[p],
+                     "needs_review": r.needs_review, "review_reason": r.reason}
+                    for (step, role, p), r in sorted(snap.raci.items(), key=_raci_order(position))
+                    if step == st.id]  # fmt: skip
+            steps.append({"id": str(st.id), "step_no": number, "title_ar": st.fields["title_ar"],
+                          "mandate_code": mandate[st.fields["mandate_id"]],
+                          "task_class": st.fields["task_class"], "raci": raci})  # fmt: skip
+        return {**_doc(row), "steps": steps}
 
 
 def _touched(old: Mapping[str, Any], new: Mapping[str, Any], rows: Mapping[str, Row]) -> list[str]:
     """معرّفات المُنشأ والمُحدَّث بترتيب ثابت."""
     created, updated = changed(old, new)
     return sorted(str(rows[c].id) for c in created + updated)
+
+
+def _by_id(rows: Mapping[Any, Row]) -> dict[UUID, Row]:
+    return {r.id: r for r in rows.values()}
+
+
+def _known(rows: Mapping[Any, Row], node: UUID | None) -> UUID | None:
+    """المعرّف إن كان عقدة محفوظة، وإلا ``None`` (مورد بلا وحدة)."""
+    return node if node is not None and node in _by_id(rows) else None
+
+
+def _field(rows: Mapping[Any, Row], node: UUID, name: str) -> UUID | None:
+    row = _by_id(rows).get(node)
+    return None if row is None else row.fields[name]
+
+
+def _flagged(snap: Snapshot) -> dict[UUID, int]:
+    """الإجراء ← عدد صفوف RACI المعلَّمة للمراجعة."""
+    sop_of = {st.id: st.fields["sop_id"] for st in snap.steps.values()}
+    found: dict[UUID, int] = {}
+    for (step, _, _), review in snap.raci.items():
+        if review.needs_review:
+            found[sop_of[step]] = found.get(sop_of[step], 0) + 1
+    return found
+
+
+def _raci_order(position: Mapping[UUID, str]) -> Callable[[Any], tuple[int, str]]:
+    return lambda item: ("RACI".index(item[0][1]), position[item[0][2]])
 
 
 def _str(value: UUID | None) -> str | None:

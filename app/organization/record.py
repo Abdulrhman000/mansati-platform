@@ -178,12 +178,21 @@ class Snapshot:
             raci=frozenset(Assignment(*steps[s], role, position[p]) for s, role, p in self.raci),
         )  # fmt: skip
 
-    def unit_doc(self, row: Row) -> dict[str, Any]:
-        """وثيقة ``organization-unit`` متحقق منها."""
-        doc = {"id": str(row.id), "tenant_id": str(self.tenant_id), "code": row.code,
-               "name_ar": row.fields["name_ar"], "name_en": row.fields["name_en"],
-               "level": row.fields["level"], "created_at": format_timestamp(row.created_at),
-               "parent_id": _str(row.fields["parent_id"])}  # fmt: skip
+    def unit_doc(
+        self, row: Row, mandates: list[dict[str, str]] | None = None,
+        sop_refs: list[str] | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """وثيقة ``organization-unit`` متحقق منها، وبالاختصاصات وأرقام الإجراءات إن مُرِّرت
+        (T-102e)."""
+        doc: dict[str, Any] = {
+            "id": str(row.id), "tenant_id": str(self.tenant_id), "code": row.code,
+            "name_ar": row.fields["name_ar"], "name_en": row.fields["name_en"],
+            "level": row.fields["level"], "created_at": format_timestamp(row.created_at),
+            "parent_id": _str(row.fields["parent_id"])}  # fmt: skip
+        if mandates is not None:
+            doc["mandates"] = mandates
+        if sop_refs is not None:
+            doc["sop_refs"] = sop_refs
         validate("organization-unit", doc)
         return doc
 
