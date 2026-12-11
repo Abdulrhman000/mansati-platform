@@ -659,7 +659,7 @@
 | `ops.one_click` | V1.1 | التنفيذ بنقرة (تحديث SOP و RACI) والتراجع باللقطة | E-10، K-14 | S5، S6 | راجع C30 |
 | `bpr.squad` | V1.1 | حزمة BPR بمراحلها الست | B-01 | S2، S3 | راجع C25 |
 | `skills.synthesis` | V1.1 | توليف المهارات كاقتراحات | K-30 | S2 | — |
-| `observability.otel` + `model.routing` + `audit.siem` | V1.1 | OTel، والتوجيه حسب التكلفة، وتصدير SIEM | K-25، K-18، C-15 | S5، S8 | — |
+| `observability.otel` + `model.routing` + SOAR | V1.1 | OTel، والتوجيه حسب التكلفة، و SOAR (تصدير SIEM انتقل إلى V1.0 β بـ CR-003: `audit.siem`، C10) | K-25، K-18، C-15 | S5، S8 | — |
 | C33 `simulation` | V1.2 | SimPy و PM4Py، والتوأم الرقمي، و "ماذا لو" الزمني، وتوافق BPMN، وماسح فرص الوكلاء | A-06، B-02، B-08، B-09 | S4، S11 | [DS-06.R001](deep-specs/DS-06-framework-packs.md#ds-06r001)، [DS-13.R004](deep-specs/DS-13-front-office.md#ds-13r004) |
 | `cockpit.3d` | V1.2 | العرض ثلاثي الأبعاد | E-06 | S6 | راجع C30 |
 | `connectors.live` | V1.2 | ERP، و DB، و SOAP، و MCP بوكيل تدقيق، و SFTP | I-01، K-16 | S11 | راجع C19 |
