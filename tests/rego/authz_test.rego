@@ -168,3 +168,24 @@ test_department_scope_keeps_tenant_and_licence_checks if {
 	decide(in_unit(req("org.import", [reader_dept], "active", null), [dept])).code == "no_grant"
 	decide(in_unit(req("org.read", [reader_dept], null, null), [dept])).license_state == "unknown"
 }
+
+# T-101-cont (الحزمة 1.8.0): org.manage لواجهات الكتابة (Q-248) بنطاق الإدارة على وحدة المورد،
+# و org.personal.read لكشف أسماء الأشخاص (Q-235) لمدير النظام وحده.
+test_org_manage_follows_the_department_scope if {
+	base := req("org.manage", [reader_dept], "active", null)
+	decide(in_unit(base, ["22222222-2222-2222-2222-222222222222", dept])).granted == "criterion_owner:department"
+	decide(in_unit(base, ["22222222-2222-2222-2222-222222222222"])).code == "no_grant"
+	decide(base).code == "no_grant"
+	decide(req("org.manage", [admin], "active", null)).granted == "system_admin:tenant"
+	decide(req("org.manage", [owner], "active", null)).granted == "criterion_owner:tenant"
+	decide(in_unit(req("org.manage", [reader_dept], "expired", null), [dept])).license_state == "expired"
+}
+
+test_org_personal_read_is_admin_only if {
+	decide(req("org.personal.read", [admin], "active", null)).granted == "system_admin:tenant"
+	decide(req("org.personal.read", [admin], "expired", null)).granted == "system_admin:tenant"
+	decide(req("org.personal.read", [owner], "active", null)).code == "no_grant"
+	decide(in_unit(req("org.personal.read", [reader_dept], "active", null), [dept])).code == "no_grant"
+	r := {"role": "reviewer", "scope": {"kind": "tenant", "id": ""}}
+	decide(req("org.personal.read", [r], "active", null)).code == "no_grant"
+}

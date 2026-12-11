@@ -81,6 +81,8 @@
     "license.manage": "license_renew",
     "model.generate": "task_start",
     "org.import": "write",
+    "org.manage": "write",
+    "org.personal.read": "read",
     "org.read": "read",
     "settings.manage": "write",
     "settings.read": "read",
@@ -101,6 +103,7 @@
       "draft.request",
       "evidence.link",
       "evidence.read",
+      "org.manage",
       "org.read"
     ],
     "evidence_contributor": [
@@ -135,6 +138,8 @@
       "event.stream.read",
       "license.manage",
       "org.import",
+      "org.manage",
+      "org.personal.read",
       "org.read",
       "settings.manage",
       "settings.read",
@@ -149,7 +154,7 @@
       "user.update"
     ]
   },
-  "revision": "1.7.0",
+  "revision": "1.8.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"
