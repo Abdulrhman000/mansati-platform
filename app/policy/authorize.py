@@ -144,9 +144,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         }
     ),
     Role.CRITERION_OWNER: frozenset(
-        {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
-         "org.read"}
-    ),  # fmt: skip
+        {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
+        | {"org.read"}
+    ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read"}
     ),
