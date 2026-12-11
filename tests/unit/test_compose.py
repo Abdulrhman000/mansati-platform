@@ -212,7 +212,9 @@ def test_bootstrap_runs_only_on_demand_after_migrate_without_admin_password():
     assert bootstrap["restart"] == "no"
     assert bootstrap["entrypoint"] == ["python", "-m", "app.identity.bootstrap"]
     assert bootstrap["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
-    assert set(bootstrap["environment"]) == set(SERVICES["api"]["environment"])
+    # مخزن الملفات لـ api وحده (Q-239): التهيئة لا تستورد ملفات.
+    assert set(bootstrap["environment"]) == set(SERVICES["api"]["environment"]) - {
+        "MANSATI_FILES_DIR"}  # fmt: skip
 
 
 def test_backend_subnet_matches_the_trusted_proxies():
@@ -307,3 +309,18 @@ def test_runtime_image_drops_the_installers_after_install():
     assert run.index("pip install") < run.index("pip uninstall")
     after = dockerfile[dockerfile.index("COPY app") :]
     assert "pip" not in after  # لا تثبيت بعد الإزالة
+
+
+def test_api_mounts_the_imported_files_store_for_org():
+    """Q-239 (T-101-cont): /org يعمل في النشر لأن مخزن الملفات مجلد مسمّى مركّب في مسار
+    MANSATI_FILES_DIR، والصورة تهيئ المسار بملكية مستخدم التشغيل."""
+    api = SERVICES["api"]
+    path = api["environment"]["MANSATI_FILES_DIR"]
+    assert path == "/srv/files"
+    assert api["volumes"] == [f"files:{path}"]
+    assert api["read_only"] is True  # الجذر للقراءة فقط، والكتابة في المجلد المركّب وحده
+    assert "files" in COMPOSE["volumes"]
+    dockerfile = (ROOT / "docker/python.Dockerfile").read_text(encoding="utf-8")
+    prepare = dockerfile.index(f"mkdir -p {path} && chown 10001 {path}")
+    assert prepare < dockerfile.rindex("USER 10001")
+    assert "MANSATI_FILES_DIR" not in str(SERVICES["worker"].get("environment"))  # api وحده يستورد

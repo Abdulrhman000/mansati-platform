@@ -134,9 +134,9 @@ def test_other_tenant_sees_no_sop_and_cannot_read_by_id(http, orgs):  # noqa: F8
     assert http.get(f"/org/units/{units['S1.D1']}").status_code == 403
 
 
-def test_department_grant_is_stored_and_checked_by_the_database(database, orgs):  # noqa: F811
+def test_department_grant_is_stored_and_checked_by_the_database(database, http, orgs):  # noqa: F811
     a, _ = orgs
-    unit = str(uuid.uuid4())
+    unit = seeded(http, a)[0]["S1.D1"]  # وحدة موجودة (Q-250)
     with database.app_scope(a.id) as conn:
         users.assign_role(conn, a.admin(), a.admin_id,
                           Grant(Role.REVIEWER, Scope(ScopeKind.DEPARTMENT, unit)))  # fmt: skip
