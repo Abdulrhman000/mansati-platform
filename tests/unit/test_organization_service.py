@@ -49,8 +49,8 @@ def test_settings_from_defaults_and_validation():
         OrgSettings(1, 0)
 
 
-def test_rejected_action_is_not_in_contract_yet():
-    assert audit_wired("org.imported") and not audit_wired(REJECTED_ACTION)
+def test_rejected_action_is_wired_by_audit_event_1_16():
+    assert audit_wired("org.imported") and audit_wired(REJECTED_ACTION)
 
 
 @pytest.fixture

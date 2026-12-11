@@ -22,6 +22,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | الملف | الكيان | النطاق |
 |---|---|---|
 | [organization-unit.schema.json](organization-unit.schema.json) | وحدة تنظيمية | Organization Model |
+| [organization-position.schema.json](organization-position.schema.json) | وظيفة في وحدة بخط رفعها | Organization |
+| [person-profile.schema.json](person-profile.schema.json) | شخص بوظيفته ومستواه القيادي (الاسم شخصي) | Organization |
 | [framework-criterion.schema.json](framework-criterion.schema.json) | معيار أو معيار فرعي | Framework Catalog |
 | [evidence-item.schema.json](evidence-item.schema.json) | دليل | Evidence Ledger |
 | [kpi-series.schema.json](kpi-series.schema.json) | سلسلة مؤشر بقيمها | Evidence Ledger |
@@ -63,6 +65,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.14.0 | `audit.exported` (T-020): المدى والعدد وآخر بصمة وبصمة الأسطر ورأس السلسلة ومعرّف المفتاح | MINOR: توسيع enum |
 | `audit-event` | 1.15.0 | `audit.personal_read` (T-026a، Q-198): العدد والمدى وأسماء الفلاتر فقط، بلا قيمها | MINOR: توسيع enum |
 | `draft-section` | 1.1.0 | حقول بوابة النص الاختيارية: `pack_rule_id` و `category` و `end_offset` و `alternative_ar` و `needs_review`، و `review_rule_ids` (T-109) | MINOR: حقول اختيارية |
+| `audit-event` | 1.16.0 | `org.import_rejected` (T-101): الرمز وعدد الأخطاء والبصمة، بلا اسم ملف ولا محتوى | MINOR: توسيع enum |
+| `organization-position` | 1.0.0 | جديد (T-101) | — |
+| `person-profile` | 1.0.0 | جديد (T-101) | — |
 | `policy-decision` | 1.0.0 (جديد) | سجل قرارات السياسة (C21، T-018-cont): معرّفات ورموز وبصمة المدخل فقط | عقد جديد |
 | `evidence-item` | 1.2.0 | PPTX في `media_type`؛ شكلا `document` و `table` في `extracted_metadata` (T-016) | MINOR: توسيع enum و oneOf |
 | `evidence-item` | 1.3.0 | اختيارية: `has_body` و `attachments_not_extracted` في `email`، و `encoding` في `table` (T-016-cont) | MINOR: حقول اختيارية |

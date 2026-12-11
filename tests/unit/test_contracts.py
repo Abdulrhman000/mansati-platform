@@ -25,6 +25,8 @@ SEMVER = re.compile(r"^(?P<major>0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 # سبب الرفض المتوقع لكل مثال غير صالح: (الكلمة المفتاحية، نص يظهر في المسار أو الرسالة).
 INVALID_EXPECTED = {
+    "organization-position/missing-unit": ("required", "unit_id"),
+    "person-profile/bad-leadership-level": ("enum", "leadership_level"),
     "policy-decision/bad-input-hash": ("pattern", "input_hash"),
     "license-claims/bad-environment": ("enum", "environment"),
     "domain-event/zero-seq": ("minimum", "seq"),
@@ -69,8 +71,8 @@ def _key(path):
 # --- المخططات نفسها ---
 
 
-def test_sixteen_contracts_are_discovered():
-    assert len(NAMES) == 16
+def test_eighteen_contracts_are_discovered():
+    assert len(NAMES) == 18
 
 
 @pytest.mark.parametrize("name", NAMES)

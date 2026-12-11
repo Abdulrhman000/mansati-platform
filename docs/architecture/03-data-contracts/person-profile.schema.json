@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:person-profile:v1",
+  "x-version": "1.0.0",
+  "title": "PersonProfile",
+  "description": "شخص في الهيكل التنظيمي بوظيفته ومستواه القيادي (T-101، DS-02.R008). الاسم بيانات شخصية.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "code",
+    "name_ar",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,40}$",
+      "description": "رمز فريد داخل المستأجر",
+      "x-sensitivity": "internal"
+    },
+    "name_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "x-sensitivity": "personal"
+    },
+    "name_en": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200,
+      "x-sensitivity": "personal"
+    },
+    "position_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "leadership_level": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "top_leadership",
+        "department_head",
+        "executive_staff",
+        null
+      ],
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    }
+  }
+}
