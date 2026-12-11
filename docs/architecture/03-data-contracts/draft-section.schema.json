@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:draft-section:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "title": "DraftSection",
   "description": "مسودة نص لمعيار فرعي. كل رقم في النص له إسناد إلى دليل approved. لا تصل إلى approved دون قرار مراجعة بشري.",
   "type": "object",
@@ -41,9 +41,21 @@
           "rule_id": { "type": "string", "pattern": "^(TG|PC)-\\d{3}$", "description": "TG بوابة النص، PC المدقق الرقمي" },
           "severity": { "type": "string", "enum": ["block", "warn"] },
           "message_ar": { "type": "string", "maxLength": 500 },
-          "offset": { "type": ["integer", "null"], "minimum": 0 }
+          "offset": { "type": ["integer", "null"], "minimum": 0 },
+          "end_offset": { "type": ["integer", "null"], "minimum": 0 },
+          "pack_rule_id": { "type": ["string", "null"], "pattern": "^[A-R]\\d{2}$", "description": "بند حزمة الأسلوب (مثل Q89)" },
+          "category": { "type": ["string", "null"], "pattern": "^[A-R]$", "description": "فئة الحزمة A–R" },
+          "alternative_ar": { "type": ["string", "null"], "maxLength": 500, "description": "بديل مقترح؛ لا يُطبَّق آلياً" },
+          "needs_review": { "type": "boolean", "description": "يحتاج حكماً بشرياً ولا يحجب" }
         }
       }
+    },
+    "review_rule_ids": {
+      "type": "array",
+      "x-sensitivity": "internal",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-R]\\d{2}$" },
+      "description": "بنود الحزمة بلا مفتاح بحث، تُراجع بشرياً في كل تقرير (TG-005)"
     },
     "model_invocation_id": { "type": ["string", "null"], "format": "uuid", "x-sensitivity": "internal" },
     "requested_by": { "type": "string", "format": "uuid", "x-sensitivity": "personal" },
