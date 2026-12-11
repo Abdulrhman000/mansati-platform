@@ -1,5 +1,8 @@
 """T-028 (Q-212) على PostgreSQL حقيقي: لا سحب لـ ``system_admin`` ولا تعطيل يترك المستأجر بلا مدير
-نظام نشط، من الخادم لا من الواجهة وحدها، وتحت التزامن (قفل استشاري لكل مستأجر في المعاملة)."""
+نظام نشط، من الخادم لا من الواجهة وحدها، وتحت التزامن (قفل استشاري لكل مستأجر في المعاملة).
+
+T-029 (Q-219): «النشط» يشترط قبول الدعوة (كلمة مرور مضبوطة أو هوية SSO مربوطة)؛ الدعوة المعلقة لا
+تُعدّ. لذا يقبل مدير المستأجر الأول دعوته في ``_org`` هنا."""
 
 from __future__ import annotations
 
@@ -10,10 +13,11 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app.identity import routes, users
+from app.identity import routes, sso_providers, users
 from app.main import create_app
 from app.policy.api import Grant, Role, Subject
-from tests.integration.test_auth_pg import ACTIVE, _member, _org
+from tests.fake_idp import CLIENT_ID, CLIENT_SECRET
+from tests.integration.test_auth_pg import ACTIVE, Org, _member, accept
 from tests.licensing_helpers import StaticLicence
 
 ADMIN = Grant(Role.SYSTEM_ADMIN)
@@ -25,6 +29,53 @@ def http(database):
     app.state.db_settings = database.app
     app.state.licensing = StaticLicence()
     return TestClient(app, base_url="https://testserver")
+
+
+def _org(database, label) -> Org:
+    """مستأجر قَبِل مديره الأول دعوة التأسيس (كلمة المرور و MFA مسجّلان)."""
+    slug = f"{label}-{uuid.uuid4().hex[:8]}"
+    email = f"admin@{slug}.test"
+    with database.app_conn() as conn:
+        created = users.create_tenant(
+            conn, slug=slug, name=label, admin_email=email, admin_name="مدير"
+        )
+    accept(database, created.invitation.token)
+    return Org(created.tenant_id, slug, created.admin_id, email)
+
+
+def _pending(database, org, *grants) -> uuid.UUID:
+    """مستخدم مدعو لم يقبل دعوته: لا كلمة مرور ولا هوية SSO."""
+    email = f"p-{uuid.uuid4().hex[:8]}@{org.slug}.test"
+    with database.app_scope(org.id) as conn:
+        user, _ = users.create_user(conn, org.admin(), email=email, display_name="مدعو")
+        for grant in grants:
+            users.assign_role(conn, org.admin(), user.id, grant)
+    return user.id
+
+
+def _link_sso(database, org, user_id, *, accepted: bool = True) -> None:
+    """هوية SSO مربوطة بمستخدم لم يضبط كلمة مرور (كما يربطها ``sso._link`` عند أول دخول)."""
+    with database.app_scope(org.id) as conn:
+        provider = sso_providers.create(
+            conn, org.admin(), name="IdP", issuer="https://idp.test", client_id=CLIENT_ID,
+            client_secret=CLIENT_SECRET, redirect_uri="https://mansati.test/sso/callback",
+            allowed_domains=[f"{org.slug}.test"],
+        )  # fmt: skip
+        conn.execute(
+            "INSERT INTO identity.sso_identities (tenant_id, provider_id, subject, user_id) "
+            "VALUES (%s, %s, %s, %s)",
+            (org.id, provider.id, f"sub-{user_id}", user_id),
+        )
+        if accepted:  # الدخول الناجح يبطل الدعوة المفتوحة (sso_login)
+            conn.execute(
+                "UPDATE identity.invitations SET revoked_at = now() "
+                "WHERE user_id = %s AND used_at IS NULL AND revoked_at IS NULL",
+                (user_id,),
+            )
+        password = conn.execute(
+            "SELECT password_hash FROM identity.users WHERE id = %s", (user_id,)
+        ).fetchone()[0]
+    assert password is None
 
 
 def _subject(org, user_id) -> Subject:
@@ -158,3 +209,77 @@ def test_api_answers_409_with_an_arabic_message(database, http):
     assert disable.status_code == 409 and disable.json()["detail"] == users.LastSystemAdmin.message
     http.app.dependency_overrides.clear()
     assert _admins(database, org) == {second}
+
+
+def test_a_pending_invite_admin_is_not_the_other_admin(database):
+    """Q-219: دعوة معلقة بمنحة ``system_admin`` لا تُبقي المستأجر مُداراً: يُرفض سحب الدور من آخر
+    مدير مقبول وتعطيله، ولو بقيت الدعوة."""
+    org = _org(database, "last-pending")
+    pending = _pending(database, org, ADMIN)
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.revoke_role(conn, org.admin(), org.admin_id, ADMIN)
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.update_user(conn, _subject(org, pending), org.admin_id, status="disabled")
+    assert _admins(database, org) == {org.admin_id, pending}
+    with database.app_scope(org.id) as conn:  # المدعو ليس مديراً معدوداً: سحب دوره لا يُحرس
+        assert users.revoke_role(conn, org.admin(), pending, ADMIN) is True
+    assert _admins(database, org) == {org.admin_id}
+
+
+def test_a_pending_admin_counts_once_the_invitation_is_accepted(database):
+    org = _org(database, "last-accepted")
+    email = f"p-{uuid.uuid4().hex[:8]}@{org.slug}.test"
+    with database.app_scope(org.id) as conn:
+        user, invitation = users.create_user(conn, org.admin(), email=email, display_name="مدعو")
+        users.assign_role(conn, org.admin(), user.id, ADMIN)
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.revoke_role(conn, org.admin(), org.admin_id, ADMIN)
+    accept(database, invitation.token)
+    with database.app_scope(org.id) as conn:
+        assert users.revoke_role(conn, org.admin(), org.admin_id, ADMIN) is True
+    assert _admins(database, org) == {user.id}
+
+
+def test_a_password_admin_counts(database):
+    org = _org(database, "last-password")
+    second, _ = _member(database, org, ADMIN)
+    with database.app_scope(org.id) as conn:
+        assert users.revoke_role(conn, _subject(org, second), org.admin_id, ADMIN) is True
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.revoke_role(conn, _subject(org, second), second, ADMIN)
+    assert _admins(database, org) == {second}
+
+
+def test_an_sso_only_admin_counts(database):
+    """مدير بهوية SSO مربوطة بلا كلمة مرور مقبولٌ: يُعدّ «المدير الآخر»، ويُحرس هو كآخر مدير."""
+    org = _org(database, "last-sso")
+    sso_admin = _pending(database, org, ADMIN)
+    _link_sso(database, org, sso_admin)
+    with database.app_scope(org.id) as conn:
+        assert users.revoke_role(conn, org.admin(), org.admin_id, ADMIN) is True
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.update_user(conn, org.admin(), sso_admin, status="disabled")
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.revoke_role(conn, _subject(org, sso_admin), sso_admin, ADMIN)
+    assert _admins(database, org) == {sso_admin}
+
+
+def test_an_sso_link_whose_login_was_refused_does_not_count(database):
+    """Q-223: ``sso._link`` يربط الهوية ثم يُرفض الدخول (بلا MFA) فتبقى الدعوة مفتوحة: ليس مديراً
+    مقبولاً بعد، فلا يُعدّ «المدير الآخر»."""
+    org = _org(database, "last-sso-refused")
+    linked = _pending(database, org, ADMIN)
+    _link_sso(database, org, linked, accepted=False)
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.revoke_role(conn, org.admin(), org.admin_id, ADMIN)
+    assert _admins(database, org) == {org.admin_id, linked}
+
+
+def test_reissuing_the_last_admins_invitation_is_refused(database):
+    """Q-224: إعادة الإصدار تمحو كلمة المرور فتُسقط المدير من العدّ: تُحرس كالسحب والتعطيل."""
+    org = _org(database, "last-reissue")
+    second, _ = _member(database, org, ADMIN)
+    with database.app_scope(org.id) as conn:  # بقي مدير آخر مقبول: تمر
+        users.reissue_invitation(conn, _subject(org, second), org.admin_id)
+    with pytest.raises(users.LastSystemAdmin), database.app_scope(org.id) as conn:
+        users.reissue_invitation(conn, org.admin(), second)
