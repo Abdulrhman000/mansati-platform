@@ -1,0 +1,222 @@
+"""خدمة الرسم المؤسسي: الاستيراد والقراءة والسلاسل (C2، S6، T-101c؛ DS-02.R008، DS-02.R001).
+
+كل عملية خلف ``authorize()`` بحالة الرخصة، وفي ``tenant_scope`` الفاعل على اتصاله:
+
+- **``import_file``** (``org.import``): ``read_tables`` من منفذ الموصلات (T-016: الحجم والنوع من
+  المحتوى والامتداد والماكرو وحدود الجداول)، ثم ``parse`` و ``merge`` (``graph.py``) على الرسم
+  المحفوظ تحت قفل استشاري لكل مستأجر (لا استيرادان متزامنان يصنعان دورة). أي خطأ ← لا كتابة،
+  و ``OrgImportInvalid`` بالأخطاء العربية وأرقام أسطرها. النجاح: الملف نفسه يُحفظ بالموصل
+  (``connector.import`` بفاعل النظام، مشفراً، ومعه تدقيقه) مرجعاً لمنشأ الصفوف، ثم الفرق في معاملة
+  واحدة مع حدث ``org.imported``.
+- **``graph``** و **``unit_chain``** و **``reporting_chain``** (``org.read``): الرسم كله أو شجرة
+  وحدة، وسلسلة الوحدات حتى القطاع، وخط الرفع حتى أعلاه.
+
+**التدقيق:** ``org.imported`` في العقد فيُكتب مع التغيير. ``org.import_rejected`` (الرفض) ليس في
+العقد بعد: يُكتب فقط حين يضمه (``audit_wired``؛ المقترح في وصف الـ PR)، في معاملة مستقلة بعد
+التراجع، بلا محتوى الملف ولا اسمه.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from app.audit.api import Actor, append
+from app.integration.api import FileImport, FileRejected, read_tables
+from app.organization import record
+from app.organization.graph import Entity, Issue, merge, parse
+from app.organization.record import OrgNotFound, Row, Snapshot
+from app.policy.api import Resource, Subject, require
+from app.shared.config import Setting, load_defaults
+from app.shared.contracts import load_schema
+from app.shared.tenancy import Connection, tenant_scope
+
+IMPORTED_ACTION = "org.imported"
+REJECTED_ACTION = "org.import_rejected"
+RESOURCE = "org_graph"
+Outcome = Literal["success", "failure"]
+
+
+def audit_wired(action: str) -> bool:
+    """هل يضم عقد ``audit-event`` الإجراء؟ لا كتابة لإجراء خارج العقد."""
+    return action in load_schema("audit-event")["properties"]["action"]["enum"]
+
+
+@dataclass(frozen=True)
+class OrgSettings:
+    max_seconds: float
+    max_reported_errors: int
+
+    def __post_init__(self) -> None:
+        if self.max_seconds <= 0 or self.max_reported_errors < 1:
+            raise ValueError("إعدادات الهيكل organization.import.* يجب أن تكون موجبة")
+
+    @classmethod
+    def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> OrgSettings:
+        settings = load_defaults() if settings is None else settings
+        return cls(float(settings["organization.import.max_seconds"].value),
+                   int(settings["organization.import.max_reported_errors"].value))  # fmt: skip
+
+
+class OrgImportInvalid(Exception):  # noqa: N818 - رفض بقرار لا خطأ
+    """الملف مرفوض كاملاً: ``errors`` أول ``max_reported_errors`` خطأ، و ``total`` عددها كلها."""
+
+    def __init__(self, issues: list[Issue], limit: int) -> None:
+        self.total = len(issues)
+        self.errors = [i.as_dict() for i in issues[:limit]]
+        self.message = f"الملف مرفوض كاملاً ولم يُكتب منه شيء: {self.total} خطأ"
+        super().__init__(self.message)
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class OrgService:
+    def __init__(
+        self, files: FileImport, settings: OrgSettings, *, clock: Callable[[], datetime] = utcnow
+    ) -> None:
+        self.files, self.settings, self._clock = files, settings, clock
+
+    # --- الاستيراد ---
+
+    def import_file(
+        self, conn: Connection, subject: Subject, data: bytes, name: str,
+        entity: Entity = "units", ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        tenant_id = subject.tenant_id
+        require(subject, "org.import", Resource(RESOURCE, tenant_id))
+        digest = hashlib.sha256(data).hexdigest()
+        try:
+            parsed, issues = parse(read_tables(data, name, self.files.limits), entity)
+        except FileRejected as exc:
+            self._rejected(conn, subject, ip, exc.code, 0, digest)
+            raise
+        now = self._clock()
+        try:
+            with tenant_scope(conn, tenant_id):
+                conn.execute(record.LOCK, (str(tenant_id),))
+                before = record.load(conn, tenant_id)
+                if not issues:
+                    after, issues = merge(before.graph(), parsed)
+                if issues:
+                    raise OrgImportInvalid(issues, self.settings.max_reported_errors)
+                system = Subject.for_system(tenant_id, subject.license_state)
+                stored = self.files.import_file(conn, system, data, name).file
+                written = record.write(conn, before, after, stored.id, now)
+                counts = {entity: w.as_dict() for entity, w in written.items()}
+                details = {"file_id": str(stored.id), "sha256": stored.sha256, **counts}
+                self._audit(conn, subject, ip, IMPORTED_ACTION, str(stored.id), details, now)
+        except OrgImportInvalid as exc:
+            self._rejected(conn, subject, ip, "invalid_rows", exc.total, digest)
+            raise
+        return {"file_id": str(stored.id), **counts, "ignored_sheets": list(parsed.ignored_sheets)}
+
+    def _rejected(
+        self, conn: Connection, subject: Subject, ip: str | None, code: str, total: int,
+        digest: str,
+    ) -> None:  # fmt: skip
+        if not audit_wired(REJECTED_ACTION):
+            return
+        details = {"code": code, "errors": total, "sha256": digest}
+        with tenant_scope(conn, subject.tenant_id):
+            self._audit(conn, subject, ip, REJECTED_ACTION, None, details, self._clock(),
+                        "failure")  # fmt: skip
+
+    def _audit(
+        self, conn: Connection, subject: Subject, ip: str | None, action: str,
+        resource_id: str | None, details: Mapping[str, object], now: datetime,
+        outcome: Outcome = "success",
+    ) -> None:  # fmt: skip
+        if not audit_wired(action):
+            return
+        actor = Actor(type="user", id=str(subject.user_id), ip=ip)
+        append(conn, tenant_id=subject.tenant_id, actor=actor, action=action,
+               resource_type=RESOURCE, resource_id=resource_id, details=details,
+               outcome=outcome, now=now)  # fmt: skip
+
+    # --- القراءة ---
+
+    def _read(self, conn: Connection, subject: Subject, resource_id: UUID | None) -> Snapshot:
+        require(subject, "org.read", Resource(RESOURCE, subject.tenant_id, _str(resource_id)))
+        with tenant_scope(conn, subject.tenant_id):
+            return record.load(conn, subject.tenant_id)
+
+    def graph(self, conn: Connection, subject: Subject, root: UUID | None = None) -> dict[str, Any]:
+        """الرسم كله، أو شجرة ``root`` (الوحدة وما تحتها، ووظائفها وأشخاصها، وعلاقاتها البينية)."""
+        snap = self._read(conn, subject, root)
+        units = list(snap.units.values())
+        if root is not None:
+            keep = _subtree(units, root)
+            units = [u for u in units if u.id in keep]
+        unit_ids = {u.id for u in units}
+        positions = [p for p in snap.positions.values() if p.fields["unit_id"] in unit_ids]
+        position_ids = {p.id for p in positions}
+        people = [p for p in snap.people.values() if p.fields["position_id"] in position_ids
+                  or (root is None and p.fields["position_id"] is None)]  # fmt: skip
+        links = [{"from_unit_id": str(a), "kind": k, "to_unit_id": str(b)}
+                 for a, k, b in sorted(snap.links, key=str)
+                 if a in unit_ids and b in unit_ids]  # fmt: skip
+        return {
+            "units": [snap.unit_doc(u) for u in _sorted(units)],
+            "positions": [_doc(p) for p in _sorted(positions)],
+            "people": [_doc(p) for p in _sorted(people)],
+            "links": links,
+        }
+
+    def unit_chain(self, conn: Connection, subject: Subject, unit_id: UUID) -> list[dict[str, Any]]:
+        """الوحدة ثم آباؤها حتى القطاع."""
+        snap = self._read(conn, subject, unit_id)
+        rows = _chain({u.id: u for u in snap.units.values()}, unit_id, "parent_id")
+        return [snap.unit_doc(u) for u in rows]
+
+    def reporting_chain(
+        self, conn: Connection, subject: Subject, position_id: UUID
+    ) -> list[dict[str, Any]]:
+        """الوظيفة ثم من ترفع إليه حتى أعلى الخط."""
+        snap = self._read(conn, subject, position_id)
+        by_id = {p.id: p for p in snap.positions.values()}
+        return [_doc(p) for p in _chain(by_id, position_id, "reports_to_id")]
+
+
+def _str(value: UUID | None) -> str | None:
+    return None if value is None else str(value)
+
+
+def _sorted(rows: list[Row]) -> list[Row]:
+    return sorted(rows, key=lambda r: r.code)
+
+
+def _doc(row: Row) -> dict[str, Any]:
+    fields = {k: str(v) if isinstance(v, UUID) else v for k, v in row.fields.items()}
+    return {"id": str(row.id), "code": row.code, **fields}
+
+
+def _subtree(units: list[Row], root: UUID) -> set[UUID]:
+    children: dict[UUID, list[UUID]] = {}
+    for u in units:
+        if u.fields["parent_id"] is not None:
+            children.setdefault(u.fields["parent_id"], []).append(u.id)
+    if root not in {u.id for u in units}:
+        raise OrgNotFound("لا وحدة بهذا المعرّف")
+    keep, stack = set(), [root]
+    while stack:
+        node = stack.pop()
+        keep.add(node)
+        stack.extend(children.get(node, ()))
+    return keep
+
+
+def _chain(by_id: Mapping[UUID, Row], start: UUID, parent: str) -> list[Row]:
+    if start not in by_id:
+        raise OrgNotFound("لا عقدة بهذا المعرّف")
+    chain: list[Row] = []
+    node: UUID | None = start
+    while node is not None and len(chain) <= len(by_id):  # الحد حارس ضد دورة لا تُفترض
+        chain.append(by_id[node])
+        node = by_id[node].fields[parent]
+    return chain

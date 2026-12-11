@@ -628,3 +628,17 @@ value = 40
 unit = "chars"
 status = "تقدير"
 source = "docs/architecture/03-data-contracts/draft-section.schema.json (text_ar: وسم بعد كل رقم)؛ T-109"
+
+# --- الرسم المؤسسي (C2، T-101؛ DS-02.R008) ---
+
+[organization.import.max_seconds]
+value = 10
+unit = "seconds"
+status = "تقدير"
+source = "02 C2 القبول: استيراد 500 وحدة في < 10 ثوانٍ [تقدير]؛ يقيسه اختبار الأداء على PostgreSQL"
+
+[organization.import.max_reported_errors]
+value = 200
+unit = "errors"
+status = "تقدير"
+source = "02 C2: أخطاء الاستيراد بالعربية بأرقام الأسطر؛ سقف ما يُعاد في الاستجابة الواحدة، والعدد الكلي يُذكر معه [تقدير]"

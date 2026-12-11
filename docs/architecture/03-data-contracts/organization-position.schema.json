@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:organization-position:v1",
+  "x-version": "1.0.0",
+  "title": "OrganizationPosition",
+  "description": "وظيفة في وحدة تنظيمية، بخط رفعها (T-101، DS-02.R008).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "code",
+    "title_ar",
+    "unit_id",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,40}$",
+      "description": "رمز فريد داخل المستأجر",
+      "x-sensitivity": "internal"
+    },
+    "title_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "x-sensitivity": "internal"
+    },
+    "title_en": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200,
+      "x-sensitivity": "internal"
+    },
+    "unit_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "reports_to_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "الوظيفة التي ترفع إليها",
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    }
+  }
+}
