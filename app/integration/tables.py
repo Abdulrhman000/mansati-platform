@@ -149,6 +149,17 @@ def xlsx_tables(archive: Archive, limits: ImportLimits) -> list[Table]:
     return tables
 
 
+_WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+
+def docx_text(archive: Archive, limits: ImportLimits) -> str:
+    """نص فقرات DOCX (``w:p`` ← سطر) كما هو، للاستخراج من وثيقة (T-104)؛ بلا تنسيق ولا كائنات."""
+    body = parse_xml(archive.read("word/document.xml"), limits)
+    lines = ("".join(t.text or "" for t in p.iter(f"{{{_WORD}}}t")).strip()
+             for p in body.iter(f"{{{_WORD}}}p"))  # fmt: skip
+    return "\n".join(line for line in lines if line)
+
+
 def _decode(data: bytes) -> tuple[str, str]:
     """النص واسم الترميز كما في ``evidence-item`` 1.3.0 (``utf-8`` أو ``windows-1256``)."""
     try:

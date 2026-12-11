@@ -38,7 +38,18 @@ from app.integration.port import (
     FileRejected,
     ImportLimits,
 )
-from app.integration.sniff import CSV, EML, JPEG, PDF, PNG, WEBP, XLSX, check_extension, detect
+from app.integration.sniff import (
+    CSV,
+    DOCX,
+    EML,
+    JPEG,
+    PDF,
+    PNG,
+    WEBP,
+    XLSX,
+    check_extension,
+    detect,
+)
 from app.integration.store import FileStore, ImportedFile, insert, load
 from app.policy.api import CapabilityDecision, Resource, Subject, require
 from app.shared.contracts import load_schema
@@ -130,6 +141,17 @@ def read_tables(data: bytes, original_name: str, limits: ImportLimits) -> list[t
     if detected.media_type == XLSX and detected.archive is not None:
         tables.ooxml(XLSX, detected.archive, limits)  # يرفض الماكرو قبل قراءة الصفوف
         return tables.xlsx_tables(detected.archive, limits)
+    raise FileRejected("unsupported_type")
+
+
+def read_text(data: bytes, original_name: str, limits: ImportLimits) -> str:
+    """نص فقرات وثيقة DOCX بعد الفحص نفسه، لمستورد الأطر من وثيقة (T-104). غير DOCX مرفوض."""
+    _size(data, limits)
+    detected = detect(data, limits)
+    check_extension(detected.media_type, original_name)
+    if detected.media_type == DOCX and detected.archive is not None:
+        tables.ooxml(DOCX, detected.archive, limits)  # يرفض الماكرو قبل القراءة
+        return tables.docx_text(detected.archive, limits)
     raise FileRejected("unsupported_type")
 
 

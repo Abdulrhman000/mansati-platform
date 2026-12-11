@@ -11,6 +11,7 @@ from app.integration.file_import import (
     RejectedAttachment,
     inspect,
     read_tables,
+    read_text,
 )
 from app.integration.port import (
     MESSAGES,
@@ -44,4 +45,5 @@ __all__ = [
     "Table",
     "inspect",
     "read_tables",
+    "read_text",
 ]
