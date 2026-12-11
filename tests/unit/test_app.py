@@ -49,6 +49,19 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/org/sops/{sop_id}",
         "/org/mandates",
         "/org/sops/{sop_id}/raci",
+        "/frameworks",
+        "/frameworks/import",
+        "/frameworks/{framework_id}",
+        "/frameworks/{framework_id}/versions",
+        "/frameworks/{framework_id}/versions/{version_no}",
+        "/frameworks/{framework_id}/versions/{version_no}/criteria/{code}",
+        "/frameworks/{framework_id}/diff",
+        "/frameworks/{framework_id}/criteria",
+        "/frameworks/{framework_id}/rubric",
+        "/frameworks/{framework_id}/publish",
+        "/frameworks/{framework_id}/import/document",
+        "/criteria/{node_id}",
+        "/criteria/{node_id}/review",
     }
 
 

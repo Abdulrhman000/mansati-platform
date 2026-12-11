@@ -3,7 +3,8 @@
 كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10). T-006a: ``/users``؛ T-006b: ``/auth``؛
 T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabilities``؛
 T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``؛ T-101: ``/org``
-(خدمته تُنشأ حين يُضبط مخزن الملفات ``MANSATI_FILES_DIR``، وإلا 503).
+(خدمته تُنشأ حين يُضبط مخزن الملفات ``MANSATI_FILES_DIR``، وإلا 503)؛ T-104: ``/frameworks`` (مثله؛
+والاستخراج من وثيقة بلا مستخرج حتى يضم عقد ``model-invocation`` نوع مهمته).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
 الرخصة (C11، T-007): الإقلاع يتحقق منها (``lifespan``)، ورخصة غير صالحة ← لا إقلاع. وكتالوج الباقات
@@ -26,6 +27,8 @@ from app.agents.routes import router as agents_router
 from app.audit.routes import router as audit_router
 from app.commercial.licensing.routes import router as license_router
 from app.commercial.licensing.service import LicenseService
+from app.framework.api import FrameworkService, FrameworkSettings
+from app.framework.routes import router as framework_router
 from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
@@ -62,6 +65,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.agents = AgentRegistry(SkillCatalog.load(), app.state.capabilities, settings)
     if getattr(app.state, "org", None) is None:
         app.state.org = _org_service(app)
+    if getattr(app.state, "frameworks", None) is None and app.state.org is not None:
+        app.state.frameworks = FrameworkService(app.state.org.files,
+                                                FrameworkSettings.from_defaults())  # fmt: skip
     writer = _decision_writer(app)
     try:
         yield
@@ -115,4 +121,5 @@ def create_app() -> FastAPI:
     app.include_router(agents_router)
     app.include_router(audit_router)
     app.include_router(org_router)
+    app.include_router(framework_router)
     return app

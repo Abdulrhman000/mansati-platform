@@ -73,6 +73,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `organization-unit` | 1.3.0 | `status` اختياري (`active`/`inactive`) للوحدة المنحلة (Q-237، T-101-cont) | MINOR: حقل اختياري |
 | `organization-sop` | 1.0.0 | جديد: شكل `GET /org/sops/{id}` (Q-253، T-101-cont) | — |
 | `audit-event` | 1.17.0 | `org.personal_read`، و `org.mandate_saved`، و `org.sop_saved`، و `org.raci_saved` (T-101-cont) | MINOR: توسيع enum |
+| `framework-criterion` | 1.3.0 | `kind` يشمل المحور والمتطلب والمسرّع والنتيجة؛ حقول `title_en` و `parent_code` و `ordinal` و `llm_assisted` و `review_status` و `rubric` (T-104) | MINOR: توسيع enum وحقول اختيارية |
+| `audit-event` | 1.18.0 | `framework.created`، و `framework.version_created`، و `framework.draft_updated`، و `framework.imported`، و `framework.import_rejected`، و `framework.extracted`، و `framework.node_reviewed` (T-104) | MINOR: توسيع enum |
 | `policy-decision` | 1.0.0 (جديد) | سجل قرارات السياسة (C21، T-018-cont): معرّفات ورموز وبصمة المدخل فقط | عقد جديد |
 | `evidence-item` | 1.2.0 | PPTX في `media_type`؛ شكلا `document` و `table` في `extracted_metadata` (T-016) | MINOR: توسيع enum و oneOf |
 | `evidence-item` | 1.3.0 | اختيارية: `has_body` و `attachments_not_extracted` في `email`، و `encoding` في `table` (T-016-cont) | MINOR: حقول اختيارية |

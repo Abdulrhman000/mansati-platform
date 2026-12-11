@@ -1,0 +1,638 @@
+"""خدمة محرك الأطر (C3، S3؛ DS-03.R027، DS-06.R002، DS-06.R003، DS-06.R004، DS-06.R005).
+
+كل عملية خلف ``authorize()`` بحالة الرخصة وفي ``tenant_scope`` الفاعل:
+- **القراءة** (``framework.read``): الأطر ونسخها وعقدها بصيغة ``framework-criterion``، والفروق.
+  قراءة بند واحد تحمل رمز معياره فتكفيها منحة نطاق ذلك المعيار.
+- **التحرير** (``framework.manage``): إنشاء إطار بمسودته الأولى، ونسخة جديدة من آخر منشورة، وإضافة
+  بند وتعديله وحذفه وضبط المسطرة **في المسودة وحدها**، وقبول البند المقترح من نموذج بنداً ببند.
+- **الاستيراد** (``framework.manage``): ملف XLSX بالقالب عبر منفذ الموصلات (T-016)، كله أو لا شيء:
+  ينشئ الإطار أو يستبدل مسودته أو يفتح نسخة جديدة، ولا ينشر.
+- **الاستخراج** (``framework.extract``): وثيقة DOCX ← نص ← ``Extractor`` (بوابة النماذج) ← مسودة
+  عقدها ``llm_assisted`` بحالة ``pending``. لا ينشر، ولا يمسك معاملة أثناء استدعاء النموذج.
+- **النشر** (``framework.publish``): فعل بشري صريح برقم النسخة التي راجعها؛ يفحص البنية والأوزان
+  (= 100 لكل مستوى) والمسطرة والمراجعة، ثم يختم المحتوى بـ SHA-256 ويقفله (محفزات 0032)، ويُدقَّق
+  ``framework.published``. فاعل النظام لا يملك الإجراء، فلا نشر آلي.
+
+**التدقيق:** ``framework.published`` في العقد فيُكتب مع النشر. البقية (``framework.created`` و
+``framework.version_created`` و ``framework.draft_updated`` و ``framework.imported`` و
+``framework.import_rejected`` و ``framework.extracted`` و ``framework.node_reviewed``) ليست في العقد
+بعد: تُكتب حين يضمها (``audit_wired``؛ مقترح ``audit-event`` 1.17.0 في وصف الـ PR)، بلا نص المحتوى.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from typing import Any, Literal
+from uuid import UUID
+
+import psycopg
+
+from app.audit.api import Actor, append
+from app.framework import record
+from app.framework.extract import Extractor, parse_proposal
+from app.framework.issues import Issue
+from app.framework.model import (
+    FRAMEWORK_CODE,
+    FRAMEWORK_TYPES,
+    Draft,
+    Node,
+    check,
+    check_structure,
+    dec,
+    diff,
+    review_pending,
+)
+from app.framework.record import FrameworkNotFound, Stored, Version
+from app.framework.rubric import Rubric
+from app.framework.xlsx import node_of, parse, read_row
+from app.integration.api import FileImport, FileRejected, read_tables, read_text
+from app.policy.api import Resource, Subject, require
+from app.shared.config import Setting, load_defaults
+from app.shared.contracts import load_schema
+from app.shared.tenancy import Connection, tenant_scope
+
+RESOURCE = "framework"
+PUBLISHED = "framework.published"
+CLASSIFICATIONS = ("public", "internal", "confidential", "secret")
+Outcome = Literal["success", "failure"]
+
+
+def audit_wired(action: str) -> bool:
+    """هل يضم عقد ``audit-event`` الإجراء؟ لا كتابة لإجراء خارج العقد."""
+    return action in load_schema("audit-event")["properties"]["action"]["enum"]
+
+
+@dataclass(frozen=True)
+class FrameworkSettings:
+    max_depth: int
+    max_reported_errors: int
+    max_document_chars: int
+    max_tokens: int
+
+    def __post_init__(self) -> None:
+        if min(self.max_depth, self.max_reported_errors, self.max_document_chars,
+               self.max_tokens) < 1:  # fmt: skip
+            raise ValueError("إعدادات الأطر framework.* يجب أن تكون موجبة")
+
+    @classmethod
+    def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> FrameworkSettings:
+        s = load_defaults() if settings is None else settings
+        return cls(int(s["framework.structure.max_depth"].value),
+                   int(s["framework.import.max_reported_errors"].value),
+                   int(s["framework.document.max_chars"].value),
+                   int(s["framework.document.max_tokens"].value))  # fmt: skip
+
+
+class FrameworkInvalid(Exception):  # noqa: N818 - رفض بقرار لا خطأ
+    """رُفض الطلب كاملاً: ``errors`` أول ``limit`` خطأ، و ``total`` عددها."""
+
+    def __init__(self, issues: Sequence[Issue], limit: int, message: str | None = None) -> None:
+        self.total = len(issues)
+        self.errors = [i.as_dict() for i in issues[:limit]]
+        self.message = message or f"رُفض الطلب كاملاً ولم يُكتب منه شيء: {self.total} خطأ"
+        super().__init__(self.message)
+
+
+class FrameworkConflict(Exception):  # noqa: N818
+    """الحالة لا تسمح: نسخة منشورة مقفلة، أو مسودة قائمة، أو لا مسودة، أو رمز مستعمل."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+class ExtractionUnavailable(Exception):  # noqa: N818
+    """لا مستخرج مهيأ (بوابة النماذج أو نوع المهمة غير موصول)."""
+
+
+class ExtractionPending(Exception):  # noqa: N818
+    """تعذّر كل محول الآن (A8): الرسالة للمستخدم وموعد الإعادة."""
+
+    def __init__(self, message: str, retry_after: datetime | None) -> None:
+        super().__init__(message)
+        self.message, self.retry_after = message, retry_after
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+_IMMUTABLE = FrameworkConflict("published_immutable", "النسخة المنشورة مقفلة؛ التغيير نسخة جديدة")
+
+
+@contextmanager
+def _guarded(conn: Connection, tenant_id: UUID) -> Iterator[Connection]:
+    """``tenant_scope`` يترجم رفض محفز القاعدة لنسخة منشورة إلى تعارض."""
+    try:
+        with tenant_scope(conn, tenant_id):
+            yield conn
+    except psycopg.errors.RestrictViolation as exc:
+        raise _IMMUTABLE from exc
+
+
+class FrameworkService:
+    def __init__(
+        self, files: FileImport, settings: FrameworkSettings, extractor: Extractor | None = None,
+        *, clock: Callable[[], datetime] = utcnow,
+    ) -> None:  # fmt: skip
+        self.files, self.settings, self.extractor, self._clock = files, settings, extractor, clock
+
+    # --- القراءة ---
+
+    def frameworks(self, conn: Connection, subject: Subject) -> list[dict[str, Any]]:
+        require(subject, "framework.read", Resource(RESOURCE, subject.tenant_id))
+        with tenant_scope(conn, subject.tenant_id):
+            return [self._summary(conn, f) for f in record.frameworks(conn)]
+
+    def get(self, conn: Connection, subject: Subject, framework_id: UUID) -> dict[str, Any]:
+        require(subject, "framework.read", self._resource(subject, framework_id))
+        with tenant_scope(conn, subject.tenant_id):
+            return self._summary(conn, record.framework(conn, framework_id))
+
+    def version(
+        self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int
+    ) -> dict[str, Any]:
+        """النسخة بعقدها (``framework-criterion``) ومسطرتها، وما يمنع نشرها إن كانت مسودة."""
+        require(subject, "framework.read", self._resource(subject, framework_id))
+        with tenant_scope(conn, subject.tenant_id):
+            fw = record.framework(conn, framework_id)
+            ver = record.version(conn, framework_id, version_no)
+            stored = record.nodes(conn, ver.id)
+        docs = _docs(fw, ver, stored)
+        issues = [] if ver.status == "published" else self._publish_issues(fw, ver, stored)
+        return {"framework": _fw(fw), "version": ver.summary(), "rubric": _rubric(ver.rubric),
+                "nodes": docs, "review_pending": sum(n.node.review_status == "pending"
+                                                     for n in stored),
+                "publish_issues": [i.as_dict() for i in issues]}  # fmt: skip
+
+    def criterion(
+        self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int, code: str
+    ) -> dict[str, Any]:
+        """بند وفروعه. المورد يحمل رمز المعيار (أقرب أصل من نوع ``criterion``)، فتكفيه منحة
+        معياره."""
+        with tenant_scope(conn, subject.tenant_id):
+            fw = record.framework(conn, framework_id)
+            ver = record.version(conn, framework_id, version_no)
+            stored = record.nodes(conn, ver.id)
+        by_code = {s.node.code: s for s in stored}
+        target = by_code.get(code)
+        criterion = None if target is None else _criterion_of(by_code, code)
+        resource = Resource(RESOURCE, subject.tenant_id, str(framework_id), criterion_id=criterion)
+        require(subject, "framework.read", resource)
+        if target is None:
+            raise FrameworkNotFound("لا بند بهذا الرمز في النسخة")
+        keep = _subtree(stored, code)
+        return {"criterion": criterion,
+                "nodes": [d for d in _docs(fw, ver, stored) if d["code"] in keep]}  # fmt: skip
+
+    def diff(
+        self, conn: Connection, subject: Subject, framework_id: UUID, old: int, new: int
+    ) -> dict[str, Any]:
+        require(subject, "framework.read", self._resource(subject, framework_id))
+        with tenant_scope(conn, subject.tenant_id):
+            a, b = (record.version(conn, framework_id, n) for n in (old, new))
+            drafts = [_draft(v, record.nodes(conn, v.id)) for v in (a, b)]
+        return {"framework_id": str(framework_id), "from": old, "to": new,
+                **diff(drafts[0], drafts[1])}  # fmt: skip
+
+    # --- التحرير ---
+
+    def create(
+        self, conn: Connection, subject: Subject, code: str, framework_type: str, name_ar: str,
+        name_en: str | None = None, ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        require(subject, "framework.manage", Resource(RESOURCE, subject.tenant_id))
+        issues = _meta_issues(code, framework_type, name_ar, name_en)
+        if issues:
+            raise FrameworkInvalid(issues, self.settings.max_reported_errors)
+        now = self._clock()
+        with tenant_scope(conn, subject.tenant_id):
+            conn.execute(record.LOCK, (str(subject.tenant_id),))
+            if record.framework_by_code(conn, code) is not None:
+                raise FrameworkConflict("code_taken", f"الرمز {code} مستعمل لإطار آخر")
+            fw = record.insert_framework(conn, subject.tenant_id, code, framework_type,
+                                         subject.user_id, now)  # fmt: skip
+            ver = record.insert_version(conn, subject.tenant_id, fw.id, Draft(name_ar, (),
+                                        name_en), "manual", subject.user_id, now)  # fmt: skip
+            self._audit(conn, subject, ip, "framework.created", fw.id,
+                        {"code": code, "framework_type": framework_type}, now)  # fmt: skip
+        return {"framework": _fw(fw), "version": ver.summary()}
+
+    def new_version(
+        self, conn: Connection, subject: Subject, framework_id: UUID, ip: str | None = None
+    ) -> dict[str, Any]:
+        """مسودة جديدة نسخةً من آخر نسخة منشورة (التغيير بعد النشر نسخة جديدة)."""
+        require(subject, "framework.manage", self._resource(subject, framework_id))
+        now = self._clock()
+        with tenant_scope(conn, subject.tenant_id):
+            conn.execute(record.LOCK, (str(subject.tenant_id),))
+            record.framework(conn, framework_id)
+            if record.draft_of(conn, framework_id) is not None:
+                raise FrameworkConflict("draft_exists", "للإطار مسودة قائمة؛ حرّرها أو انشرها")
+            published = [v for v in record.versions(conn, framework_id) if v.status == "published"]
+            base = published[-1]  # لا مسودة ولا منشورة مستحيل: الإنشاء يفتح مسودة
+            nodes = [replace(s.node, llm_assisted=False, review_status="not_required")
+                     for s in record.nodes(conn, base.id)]  # fmt: skip
+            ver = record.insert_version(
+                conn, subject.tenant_id, framework_id,
+                Draft(base.name_ar, tuple(nodes), base.name_en, base.rubric), "copy",
+                subject.user_id, now,
+            )  # fmt: skip
+            self._audit(conn, subject, ip, "framework.version_created", framework_id,
+                        {"version_no": ver.version_no, "from": base.version_no}, now)  # fmt: skip
+        return ver.summary()
+
+    def add_node(
+        self, conn: Connection, subject: Subject, framework_id: UUID, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        require(subject, "framework.manage", self._resource(subject, framework_id))
+        node = self._node(body, None)
+        now = self._clock()
+        with _guarded(conn, subject.tenant_id):
+            fw = record.framework(conn, framework_id)
+            ver = self._draft(conn, framework_id)
+            stored = record.nodes(conn, ver.id)
+            self._structure([s.node for s in stored] + [node])
+            record.write_nodes(conn, subject.tenant_id, ver.id, [node], now)
+            self._audit(conn, subject, ip, "framework.draft_updated", framework_id,
+                        {"version_no": ver.version_no, "op": "add", "code": node.code},
+                        now)  # fmt: skip
+            stored = record.nodes(conn, ver.id)
+        return next(d for d in _docs(fw, ver, stored) if d["code"] == node.code)
+
+    def update_node(
+        self, conn: Connection, subject: Subject, node_id: UUID, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        now = self._clock()
+        with _guarded(conn, subject.tenant_id):
+            current, ver, fw = self._locate(conn, subject, node_id)
+            merged = {**_body(current.node), **body, "code": current.node.code}
+            node = replace(self._node(merged, current.node), llm_assisted=current.node.llm_assisted,
+                           review_status=current.node.review_status)  # fmt: skip
+            stored = record.nodes(conn, ver.id)
+            self._structure([node if s.id == node_id else s.node for s in stored])
+            record.update_node(conn, current, node, now)
+            self._audit(conn, subject, ip, "framework.draft_updated", fw.id,
+                        {"version_no": ver.version_no, "op": "update", "code": node.code},
+                        now)  # fmt: skip
+            stored = record.nodes(conn, ver.id)
+        return next(d for d in _docs(fw, ver, stored) if d["id"] == str(node_id))
+
+    def delete_node(
+        self, conn: Connection, subject: Subject, node_id: UUID, ip: str | None = None
+    ) -> None:
+        now = self._clock()
+        with _guarded(conn, subject.tenant_id):
+            current, ver, fw = self._locate(conn, subject, node_id)
+            stored = record.nodes(conn, ver.id)
+            if any(s.node.parent_code == current.node.code for s in stored):
+                raise FrameworkConflict("has_children", "للبند فروع؛ احذفها أو انقلها أولاً")
+            record.delete_node(conn, node_id)
+            self._audit(conn, subject, ip, "framework.draft_updated", fw.id,
+                        {"version_no": ver.version_no, "op": "delete",
+                         "code": current.node.code}, now)  # fmt: skip
+
+    def review_node(
+        self, conn: Connection, subject: Subject, node_id: UUID, ip: str | None = None
+    ) -> dict[str, Any]:
+        """قبول إنسان لبند اقترحه نموذج (بعد تعديله إن لزم)؛ لا قبول آلي."""
+        now = self._clock()
+        with _guarded(conn, subject.tenant_id):
+            current, ver, fw = self._locate(conn, subject, node_id)
+            if current.node.review_status != "pending":
+                raise FrameworkConflict("not_pending", "البند لا ينتظر مراجعة")
+            record.accept_node(conn, node_id, subject.user_id, now)
+            self._audit(conn, subject, ip, "framework.node_reviewed", fw.id,
+                        {"version_no": ver.version_no, "code": current.node.code}, now)  # fmt: skip
+            stored = record.nodes(conn, ver.id)
+        return next(d for d in _docs(fw, ver, stored) if d["id"] == str(node_id))
+
+    def set_rubric(
+        self, conn: Connection, subject: Subject, framework_id: UUID, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any] | None:  # fmt: skip
+        require(subject, "framework.manage", self._resource(subject, framework_id))
+        try:
+            rubric = Rubric.from_dict(body)
+        except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+            issue = Issue("المسطرة", 0, "invalid_rubric", "المسطرة لا تطابق الصيغة المتوقعة")
+            raise FrameworkInvalid([issue], self.settings.max_reported_errors) from exc
+        now = self._clock()
+        with _guarded(conn, subject.tenant_id):
+            fw = record.framework(conn, framework_id)
+            ver = self._draft(conn, framework_id)
+            issues = check(fw.framework_type, Draft(ver.name_ar, rubric=rubric), 1, weights=False)
+            if issues:
+                raise FrameworkInvalid(issues, self.settings.max_reported_errors)
+            record.set_rubric(conn, ver.id, rubric, now)
+            self._audit(conn, subject, ip, "framework.draft_updated", framework_id,
+                        {"version_no": ver.version_no, "op": "rubric"}, now)  # fmt: skip
+        return _rubric(None if rubric.empty else rubric)
+
+    # --- النشر ---
+
+    def publish(
+        self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int,
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """فعل بشري صريح لنسخة بعينها: لا نشر إلا لمسودة صالحة كلها مراجعة."""
+        require(subject, "framework.publish", self._resource(subject, framework_id))
+        now = self._clock()
+        with _guarded(conn, subject.tenant_id):
+            fw = record.framework(conn, framework_id)
+            ver = record.version(conn, framework_id, version_no, lock=True)
+            if ver.status != "draft":
+                raise _IMMUTABLE
+            stored = record.nodes(conn, ver.id)
+            issues = self._publish_issues(fw, ver, stored)
+            if issues:
+                raise FrameworkInvalid(issues, self.settings.max_reported_errors,
+                                       f"النسخة غير قابلة للنشر: {len(issues)} خطأ")  # fmt: skip
+            digest = _draft(ver, stored).digest(fw.framework_type)
+            record.publish(conn, ver.id, subject.user_id, digest, now)
+            self._audit(conn, subject, ip, PUBLISHED, framework_id,
+                        {"version_no": version_no, "content_sha256": digest,
+                         "nodes": len(stored)}, now)  # fmt: skip
+            published = record.version(conn, framework_id, version_no)
+        return published.summary()
+
+    # --- الاستيراد ---
+
+    def import_xlsx(
+        self, conn: Connection, subject: Subject, data: bytes, name: str, ip: str | None = None
+    ) -> dict[str, Any]:
+        require(subject, "framework.manage", Resource(RESOURCE, subject.tenant_id))
+        digest = hashlib.sha256(data).hexdigest()
+        try:
+            parsed = parse(read_tables(data, name, self.files.limits), self.settings.max_depth)
+        except FileRejected as exc:
+            self._rejected(conn, subject, ip, exc.code, 0, digest)
+            raise
+        if parsed.issues:
+            self._rejected(conn, subject, ip, "invalid_rows", len(parsed.issues), digest)
+            raise FrameworkInvalid(parsed.issues, self.settings.max_reported_errors)
+        assert parsed.draft is not None and parsed.code and parsed.framework_type  # noqa: S101
+        now = self._clock()
+        try:
+            with _guarded(conn, subject.tenant_id):
+                conn.execute(record.LOCK, (str(subject.tenant_id),))
+                fw = record.framework_by_code(conn, parsed.code)
+                if fw is not None and fw.framework_type != parsed.framework_type:
+                    issue = Issue("الإطار", 2, "type_mismatch",
+                                  f"الإطار {fw.code} قائم بنوع {fw.framework_type}؛ "
+                                  "النوع لا يتغير بين النسخ")  # fmt: skip
+                    raise FrameworkInvalid([issue], self.settings.max_reported_errors)
+                system = Subject.for_system(subject.tenant_id, subject.license_state)
+                stored = self.files.import_file(conn, system, data, name).file
+                ver = self._write(conn, subject, fw, parsed.code, parsed.framework_type,
+                                  parsed.draft, "xlsx", stored.id, now)  # fmt: skip
+                details = {"file_id": str(stored.id), "sha256": stored.sha256,
+                           "version_no": ver.version_no,
+                           "nodes": len(parsed.draft.nodes)}  # fmt: skip
+                self._audit(conn, subject, ip, "framework.imported", ver.framework_id, details,
+                            now)  # fmt: skip
+        except FrameworkInvalid as exc:
+            self._rejected(conn, subject, ip, "invalid_rows", exc.total, digest)
+            raise
+        return {"framework_id": str(ver.framework_id), "version": ver.summary(),
+                "nodes": len(parsed.draft.nodes),
+                "ignored_sheets": list(parsed.ignored_sheets)}  # fmt: skip
+
+    def extract_document(
+        self, conn: Connection, subject: Subject, framework_id: UUID, data: bytes, name: str,
+        classification: str = "internal", ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """مقترح مسودة من وثيقة عبر بوابة النماذج: عقد ``llm_assisted`` تنتظر مراجعة بشرية."""
+        require(subject, "framework.extract", self._resource(subject, framework_id))
+        if self.extractor is None:
+            raise ExtractionUnavailable("استخراج الإطار من وثيقة غير مهيأ في هذا النشر")
+        limit = self.settings.max_reported_errors
+        if classification not in CLASSIFICATIONS:
+            issue = Issue("الطلب", 0, "invalid_classification",
+                          "التصنيف واحد من public و internal و confidential و secret")  # fmt: skip
+            raise FrameworkInvalid([issue], limit)
+        text = read_text(data, name, self.files.limits)
+        if len(text) > self.settings.max_document_chars:
+            issue = Issue("الوثيقة", 0, "document_too_long",
+                          f"نص الوثيقة {len(text)} حرفاً، والحد {self.settings.max_document_chars}؛ "
+                          "قسّمها أو استورد القالب XLSX")  # fmt: skip
+            raise FrameworkInvalid([issue], limit)
+        with tenant_scope(conn, subject.tenant_id):
+            fw = record.framework(conn, framework_id)
+            self._replaceable(conn, framework_id)
+        proposal = self.extractor.propose(text, fw.framework_type, classification,
+                                          subject.tenant_id)  # fmt: skip
+        if proposal.status != "generated" or proposal.text is None:
+            raise ExtractionPending(
+                proposal.message or "الاستخراج معلق مؤقتاً", proposal.retry_after
+            )
+        nodes, issues = parse_proposal(proposal.text, self.settings.max_depth)
+        if issues:
+            raise FrameworkInvalid(issues, limit, "مقترح النموذج غير صالح بنيةً؛ لم يُكتب شيء")
+        now = self._clock()
+        with _guarded(conn, subject.tenant_id):
+            conn.execute(record.LOCK, (str(subject.tenant_id),))
+            current = self._replaceable(conn, framework_id)
+            system = Subject.for_system(subject.tenant_id, subject.license_state)
+            stored = self.files.import_file(conn, system, data, name).file
+            name_ar = (
+                current.name_ar if current else record.versions(conn, framework_id)[-1].name_ar
+            )
+            draft = Draft(name_ar, tuple(nodes), rubric=None if current is None else current.rubric)
+            ver = self._write(conn, subject, fw, fw.code, fw.framework_type, draft, "document",
+                              stored.id, now, llm=True, current=current)  # fmt: skip
+            details = {"file_id": str(stored.id), "version_no": ver.version_no, "nodes": len(nodes),
+                       "invocation_id": None if proposal.invocation_id is None
+                       else str(proposal.invocation_id)}  # fmt: skip
+            self._audit(conn, subject, ip, "framework.extracted", framework_id, details, now)
+        return {"framework_id": str(framework_id), "version": ver.summary(), "llm_assisted": True,
+                "nodes": len(nodes), "review_pending": len(nodes)}  # fmt: skip
+
+    # --- داخلي ---
+
+    def _write(
+        self, conn: Connection, subject: Subject, fw: record.Framework | None, code: str,
+        framework_type: str, draft: Draft, origin: str, file_id: UUID, now: datetime, *,
+        llm: bool = False, current: Version | None = None,
+    ) -> Version:  # fmt: skip
+        tenant = subject.tenant_id
+        if fw is None:
+            fw = record.insert_framework(conn, tenant, code, framework_type, subject.user_id, now)
+            self._audit(conn, subject, None, "framework.created", fw.id,
+                        {"code": code, "framework_type": framework_type}, now)  # fmt: skip
+        current = current or record.draft_of(conn, fw.id)
+        if current is None:
+            return record.insert_version(conn, tenant, fw.id, draft, origin, subject.user_id, now,
+                                         llm_assisted=llm, source_file_id=file_id)  # fmt: skip
+        record.update_version(conn, tenant, current, draft, origin, now, llm_assisted=llm,
+                              source_file_id=file_id)  # fmt: skip
+        return record.version(conn, fw.id, current.version_no)
+
+    def _replaceable(self, conn: Connection, framework_id: UUID) -> Version | None:
+        """الاستخراج يكتب مسودة جديدة، أو يستبدل مسودة فارغة؛ لا يمحو تحريراً بشرياً."""
+        current = record.draft_of(conn, framework_id)
+        if current is not None and record.nodes(conn, current.id):
+            raise FrameworkConflict("draft_not_empty",
+                                    "للإطار مسودة فيها بنود؛ انشرها أو احذف بنودها قبل "
+                                    "الاستخراج")  # fmt: skip
+        return current
+
+    def _draft(self, conn: Connection, framework_id: UUID) -> Version:
+        ver = record.draft_of(conn, framework_id)
+        if ver is None:
+            raise FrameworkConflict("no_draft", "لا مسودة للإطار؛ افتح نسخة جديدة أولاً")
+        return ver
+
+    def _locate(
+        self, conn: Connection, subject: Subject, node_id: UUID
+    ) -> tuple[Stored, Version, record.Framework]:
+        current = record.node(conn, node_id)
+        ver = record.version_by_id(conn, current.version_id, lock=True)
+        require(subject, "framework.manage", self._resource(subject, ver.framework_id))
+        if ver.status != "draft":
+            raise _IMMUTABLE
+        return current, ver, record.framework(conn, ver.framework_id)
+
+    def _node(self, body: Mapping[str, Any], current: Node | None) -> Node:
+        issues: list[Issue] = []
+        texts = {k: None if body.get(k) is None else str(body[k])
+                 for k in ("code", "title_ar", "title_en", "kind", "parent_code", "weight",
+                           "ordinal", "clause_ref")}  # fmt: skip
+        periods = body.get("results_periods")
+        texts["results_periods"] = ",".join(map(str, periods)) if periods else None
+        row = read_row("nodes", texts, 0, issues, "الطلب")
+        if row is None:
+            raise FrameworkInvalid(issues, self.settings.max_reported_errors)
+        evidence = current.evidence if current is not None else ()
+        return replace(node_of(row, 0), evidence=evidence,
+                       rubric=None if current is None else current.rubric)  # fmt: skip
+
+    def _structure(self, nodes: Sequence[Node]) -> None:
+        issues = check_structure(nodes, self.settings.max_depth)
+        if issues:
+            raise FrameworkInvalid(issues, self.settings.max_reported_errors)
+
+    def _publish_issues(
+        self, fw: record.Framework, ver: Version, stored: Sequence[Stored]
+    ) -> list[Issue]:
+        draft = _draft(ver, stored)
+        issues = [] if draft.nodes else [Issue("البنود", 0, "empty", "النسخة بلا بنود")]
+        issues += check(fw.framework_type, draft, self.settings.max_depth)
+        return issues + review_pending(draft.nodes)
+
+    def _summary(self, conn: Connection, fw: record.Framework) -> dict[str, Any]:
+        return {**_fw(fw), "versions": [v.summary() for v in record.versions(conn, fw.id)]}
+
+    @staticmethod
+    def _resource(subject: Subject, framework_id: UUID) -> Resource:
+        return Resource(RESOURCE, subject.tenant_id, str(framework_id))
+
+    def _rejected(
+        self, conn: Connection, subject: Subject, ip: str | None, code: str, total: int,
+        digest: str,
+    ) -> None:  # fmt: skip
+        if audit_wired("framework.import_rejected"):
+            with tenant_scope(conn, subject.tenant_id):
+                self._audit(conn, subject, ip, "framework.import_rejected", None,
+                            {"code": code, "errors": total, "sha256": digest}, self._clock(),
+                            "failure")  # fmt: skip
+
+    def _audit(
+        self, conn: Connection, subject: Subject, ip: str | None, action: str,
+        resource_id: UUID | None, details: Mapping[str, object], now: datetime,
+        outcome: Outcome = "success",
+    ) -> None:  # fmt: skip
+        if not audit_wired(action):
+            return
+        actor = Actor(type="user", id=str(subject.user_id), ip=ip)
+        append(conn, tenant_id=subject.tenant_id, actor=actor, action=action,
+               resource_type=RESOURCE,
+               resource_id=None if resource_id is None else str(resource_id),
+               details=details, outcome=outcome, now=now)  # fmt: skip
+
+
+def _meta_issues(code: str, framework_type: str, name_ar: str, name_en: str | None) -> list[Issue]:
+    issues = []
+    if not FRAMEWORK_CODE.match(code):
+        issues.append(Issue("الطلب", 0, "invalid_fcode",
+                            "رمز الإطار حروف لاتينية وأرقام و . _ - بطول 1 إلى 40"))  # fmt: skip
+    if framework_type not in FRAMEWORK_TYPES:
+        issues.append(Issue("الطلب", 0, "invalid_type", "نوع الإطار غير معروف"))
+    if not 1 <= len(name_ar.strip()) <= 300 or (name_en is not None and len(name_en) > 300):
+        issues.append(Issue("الطلب", 0, "invalid_name", "اسم الإطار من 1 إلى 300 حرف"))
+    return issues
+
+
+def _body(node: Node) -> dict[str, Any]:
+    return {"code": node.code, "title_ar": node.title_ar, "title_en": node.title_en,
+            "kind": node.kind, "parent_code": node.parent_code, "weight": str(node.weight),
+            "ordinal": node.ordinal, "clause_ref": node.clause_ref,
+            "results_periods": list(node.results_periods)}  # fmt: skip
+
+
+def _draft(ver: Version, stored: Sequence[Stored]) -> Draft:
+    return Draft(ver.name_ar, tuple(s.node for s in stored), ver.name_en, ver.rubric)
+
+
+def _fw(fw: record.Framework) -> dict[str, Any]:
+    return {"id": str(fw.id), "code": fw.code, "framework_type": fw.framework_type}
+
+
+def _rubric(rubric: Rubric | None) -> dict[str, Any] | None:
+    return None if rubric is None else rubric.as_dict()
+
+
+def _criterion_of(by_code: Mapping[str, Stored], code: str) -> str | None:
+    current: str | None = code
+    for _ in range(len(by_code)):
+        if current is None:
+            return None
+        if by_code[current].node.kind == "criterion":
+            return current
+        current = by_code[current].node.parent_code
+    return None
+
+
+def _subtree(stored: Sequence[Stored], code: str) -> set[str]:
+    children: dict[str | None, list[str]] = {}
+    for s in stored:
+        children.setdefault(s.node.parent_code, []).append(s.node.code)
+    keep, stack = set(), [code]
+    while stack:
+        current = stack.pop()
+        keep.add(current)
+        stack.extend(children.get(current, ()))
+    return keep
+
+
+def _docs(fw: record.Framework, ver: Version, stored: Sequence[Stored]) -> list[dict[str, Any]]:
+    """عقد النسخة بصيغة ``framework-criterion`` (1.2.1) وحقول مقترحة لـ 1.3.0 (``kind`` الموسع،
+    و ``title_en`` و ``ordinal`` و ``parent_code`` و ``llm_assisted`` و ``review_status`` و
+    ``rubric``)."""
+    ids = {s.node.code: str(s.id) for s in stored}
+    scale = None if ver.rubric is None else ver.rubric.star_scale()
+    out = []
+    for s in sorted(stored, key=lambda s: (s.node.ordinal, s.node.code)):
+        n = s.node
+        evidence = [{"id": str(i), **e.as_dict()} for i, e in zip(s.evidence_ids, n.evidence,
+                                                                 strict=True)]  # fmt: skip
+        node_scale = None if n.rubric is None else n.rubric.star_scale()
+        out.append({
+            "id": str(s.id), "framework_version_id": str(ver.id), "code": n.code,
+            "title_ar": n.title_ar, "kind": n.kind,
+            "parent_id": None if n.parent_code is None else ids.get(n.parent_code),
+            "weight": dec(n.weight), "results_periods_required": list(n.results_periods),
+            "evidence_requirements": evidence, "framework_type": fw.framework_type,
+            "clause_ref": n.clause_ref,
+            "star_scale": node_scale or (scale if fw.framework_type == "star_rating" else None),
+            "title_en": n.title_en, "ordinal": n.ordinal, "parent_code": n.parent_code,
+            "llm_assisted": n.llm_assisted, "review_status": n.review_status,
+            "rubric": _rubric(n.rubric),
+        })  # fmt: skip
+    return out
