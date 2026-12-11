@@ -1,0 +1,36 @@
+# الادعاءات المطلقة لبوابة النص (C7 «الادعاءات المطلقة»، CLAUDE.md §3.2، T-109؛ DS-05.R003).
+# بالبنية نفسها لقواعد حزمة الأسلوب (config/text_gate/style-pack-v3.json)، فئة مستقلة ABS.
+# القائمة تعكس عبارات scripts/ci/check_claims.py مع صيغها العربية؛ لا تعدّل وقت التشغيل.
+# سطور العبارات معلّمة بـ claims-check: allow لأنها قائمة الفحص نفسها.
+format_version: 1
+version: 1
+category: ABS
+rules:
+  - id: ABS01
+    category: ABS
+    phrase: نسبة الكمال  # claims-check: allow
+    status: banned
+    alternative: النسبة المقيسة بمصدرها وفترتها
+    reason: لا نسبة كمال في مخرج المنصة؛ القياس يُذكر بقيمته ومصدره (CLAUDE.md §3.2).
+    patterns: ["100%", "100 %", "100٪", "١٠٠٪", "١٠٠%"]  # claims-check: allow
+  - id: ABS02
+    category: ABS
+    phrase: نفي الهلوسة  # claims-check: allow
+    status: banned
+    alternative: وصف آلية التحقق ونتيجتها المقيسة
+    reason: الصياغة احتمالية وتمر بمراجعة بشرية (CLAUDE.md §3.2).
+    patterns: ["صفر هلوسة", "zero hallucination", "zero-hallucination"]  # claims-check: allow
+  - id: ABS03
+    category: ABS
+    phrase: دعوى التوافق التام  # claims-check: allow
+    status: banned
+    alternative: المتطلبات المغطاة بأسمائها ونتيجة فحصها
+    reason: لا دعوى توافق بلا تقييم مستقل (CLAUDE.md §3.2).
+    patterns: ["متوافق", "متوافقة", "متوافقون", "fully compliant"]  # claims-check: allow
+  - id: ABS04
+    category: ABS
+    phrase: دعوى الضمان  # claims-check: allow
+    status: banned
+    alternative: الشرط والقياس الذي يُتحقق به
+    reason: لا ضمان لنتيجة احتمالية (CLAUDE.md §3.2).
+    patterns: ["مضمون", "مضمونة", "guarantee", "guaranteed", "guarantees"]  # claims-check: allow
