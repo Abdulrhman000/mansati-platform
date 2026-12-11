@@ -193,28 +193,44 @@ def _rows(entity: str, table: Table, issues: list[Issue]) -> list[tuple[int, Row
     found: list[tuple[int, Row]] = []
     for line, cells in enumerate(table.rows[1:], start=2):
         texts = {c.field: _cell(cells[i]) if i < len(cells) else None for i, c in index.items()}
-        if not any(texts.values()):
-            continue
-        row: Row = {}
-        ok = True
-        for column in columns:
-            text = texts.get(column.field)
-            if text is None:
-                if column.required:
-                    issues.append(Issue(sheet, line, "required",
-                                        f"الحقل {column.names[0]} إلزامي"))  # fmt: skip
-                    ok = False
-                row[column.field] = None
-                continue
-            value, error = _value(column, text)
-            if error is not None:
-                issues.append(Issue(sheet, line, f"invalid_{column.kind}",
-                                    f"{column.names[0]} «{text[:40]}»: {error}"))  # fmt: skip
-                ok = False
-            row[column.field] = value
-        if ok:
-            found.append((line, row))
+        if any(texts.values()):
+            row = read_row(entity, texts, line, issues)
+            if row is not None:
+                found.append((line, row))
     return found
+
+
+def read_row(
+    entity: str, texts: Mapping[str, str | None], line: int, issues: list[Issue],
+    sheet: str | None = None,
+) -> Row | None:  # fmt: skip
+    """سطر واحد بفحوصه، من الملف أو من جسم طلب أو مقترح نموذج (الرسائل نفسها)."""
+    name, _, columns = SHEETS[entity]
+    sheet = sheet or name
+    row: Row = {}
+    ok = True
+    for column in columns:
+        text = texts.get(column.field)
+        text = None if text is None else _cell(text)
+        if text is None:
+            if column.required:
+                issues.append(Issue(sheet, line, "required", f"الحقل {column.names[0]} إلزامي"))
+                ok = False
+            row[column.field] = None
+            continue
+        value, error = _value(column, text)
+        if error is not None:
+            issues.append(Issue(sheet, line, f"invalid_{column.kind}",
+                                f"{column.names[0]} «{text[:40]}»: {error}"))  # fmt: skip
+            ok = False
+        row[column.field] = value
+    return row if ok else None
+
+
+def node_of(row: Row, ordinal: int, evidence: Sequence[EvidenceRequirement] = ()) -> Node:
+    return Node(row["code"], row["title_ar"], row["kind"], row["parent_code"], row["weight"],
+                ordinal if row["ordinal"] is None else row["ordinal"], row["title_en"],
+                row["clause_ref"], row["results_periods"] or (), tuple(evidence))  # fmt: skip
 
 
 def parse(tables: Sequence[Table], max_depth: int) -> Parsed:
@@ -263,12 +279,7 @@ def _nodes(
         evidence.setdefault(r["node_code"], []).append(EvidenceRequirement(
             r["description_ar"], r["weight"], r["type"] or "document",
             bool(r["requires_baseline"])))  # fmt: skip
-    nodes = [
-        Node(r["code"], r["title_ar"], r["kind"], r["parent_code"], r["weight"],
-             line if r["ordinal"] is None else r["ordinal"], r["title_en"], r["clause_ref"],
-             r["results_periods"] or (), tuple(evidence.get(r["code"], ())))
-        for line, r in rows["nodes"]
-    ]  # fmt: skip
+    nodes = [node_of(r, line, evidence.get(r["code"], ())) for line, r in rows["nodes"]]
     return nodes, lines
 
 
