@@ -221,6 +221,7 @@
 | `P-18` | [DS-10.R032](DS-10-technical-kernel.md#ds-10r032) |
 | `P-19` | [DS-14.R038](DS-14-delivery-governance.md#ds-14r038) |
 | `P-20` | [DS-14.R039](DS-14-delivery-governance.md#ds-14r039) |
+| `P-21` | [DS-14.R040](DS-14-delivery-governance.md#ds-14r040) |
 | `X-01` | [DS-07.R003](DS-07-measurement-roi-evidence.md#ds-07r003)، [DS-06.R002](DS-06-framework-packs.md#ds-06r002) |
 | `X-02` | [DS-06.R007](DS-06-framework-packs.md#ds-06r007) |
 | `X-03` | [DS-06.R003](DS-06-framework-packs.md#ds-06r003) |
@@ -247,7 +248,7 @@
 
 | المكون | المتطلبات |
 |---|---|
-| `ALL` | [DS-01.R001](DS-01-identity-principles.md#ds-01r001)، [DS-01.R002](DS-01-identity-principles.md#ds-01r002)، [DS-14.R004](DS-14-delivery-governance.md#ds-14r004)، [DS-01.R003](DS-01-identity-principles.md#ds-01r003)، [DS-01.R010](DS-01-identity-principles.md#ds-01r010)، [DS-01.R011](DS-01-identity-principles.md#ds-01r011)، [DS-14.R035](DS-14-delivery-governance.md#ds-14r035)، [DS-14.R038](DS-14-delivery-governance.md#ds-14r038)، [DS-14.R039](DS-14-delivery-governance.md#ds-14r039) |
+| `ALL` | [DS-01.R001](DS-01-identity-principles.md#ds-01r001)، [DS-01.R002](DS-01-identity-principles.md#ds-01r002)، [DS-14.R004](DS-14-delivery-governance.md#ds-14r004)، [DS-01.R003](DS-01-identity-principles.md#ds-01r003)، [DS-01.R010](DS-01-identity-principles.md#ds-01r010)، [DS-01.R011](DS-01-identity-principles.md#ds-01r011)، [DS-14.R035](DS-14-delivery-governance.md#ds-14r035)، [DS-14.R038](DS-14-delivery-governance.md#ds-14r038)، [DS-14.R039](DS-14-delivery-governance.md#ds-14r039)، [DS-14.R040](DS-14-delivery-governance.md#ds-14r040) |
 | `C0` | [DS-10.R008](DS-10-technical-kernel.md#ds-10r008)، [DS-10.R012](DS-10-technical-kernel.md#ds-10r012)، [DS-11.R005](DS-11-cyber-compliance.md#ds-11r005)، [DS-12.R003](DS-12-commercial-marketplace.md#ds-12r003)، [DS-11.R007](DS-11-cyber-compliance.md#ds-11r007)، [DS-11.R008](DS-11-cyber-compliance.md#ds-11r008)، [DS-11.R009](DS-11-cyber-compliance.md#ds-11r009)، [DS-11.R011](DS-11-cyber-compliance.md#ds-11r011)، [DS-11.R012](DS-11-cyber-compliance.md#ds-11r012)، [DS-11.R014](DS-11-cyber-compliance.md#ds-11r014)، [DS-11.R015](DS-11-cyber-compliance.md#ds-11r015)، [DS-11.R016](DS-11-cyber-compliance.md#ds-11r016)، [DS-12.R011](DS-12-commercial-marketplace.md#ds-12r011)، [DS-11.R018](DS-11-cyber-compliance.md#ds-11r018) |
 | `C1` | [DS-11.R001](DS-11-cyber-compliance.md#ds-11r001)، [DS-11.R003](DS-11-cyber-compliance.md#ds-11r003)، [DS-11.R004](DS-11-cyber-compliance.md#ds-11r004)، [DS-12.R004](DS-12-commercial-marketplace.md#ds-12r004)، [DS-11.R009](DS-11-cyber-compliance.md#ds-11r009)، [DS-11.R010](DS-11-cyber-compliance.md#ds-11r010) |
 | `C2` | [DS-05.R001](DS-05-arabic-humanization-reports.md#ds-05r001)، [DS-02.R001](DS-02-org-consciousness.md#ds-02r001)، [DS-02.R002](DS-02-org-consciousness.md#ds-02r002)، [DS-06.R009](DS-06-framework-packs.md#ds-06r009)، [DS-02.R004](DS-02-org-consciousness.md#ds-02r004)، [DS-02.R005](DS-02-org-consciousness.md#ds-02r005)، [DS-05.R005](DS-05-arabic-humanization-reports.md#ds-05r005)، [DS-08.R004](DS-08-cockpit-ui.md#ds-08r004)، [DS-02.R006](DS-02-org-consciousness.md#ds-02r006)، [DS-09.R007](DS-09-governance-maturity.md#ds-09r007)، [DS-02.R007](DS-02-org-consciousness.md#ds-02r007)، [DS-02.R008](DS-02-org-consciousness.md#ds-02r008) |

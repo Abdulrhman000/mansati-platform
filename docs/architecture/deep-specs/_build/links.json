@@ -876,6 +876,9 @@
   ],
   "P-20": [
    "DS-14.R039"
+  ],
+  "P-21": [
+   "DS-14.R040"
   ]
  },
  "components": {
@@ -888,7 +891,8 @@
    "DS-01.R011",
    "DS-14.R035",
    "DS-14.R038",
-   "DS-14.R039"
+   "DS-14.R039",
+   "DS-14.R040"
   ],
   "C16": [
    "DS-10.R001",
@@ -1584,19 +1588,20 @@
   "DS-07.R011": "DS-07-measurement-roi-evidence.md#ds-07r011",
   "DS-10.R032": "DS-10-technical-kernel.md#ds-10r032",
   "DS-14.R038": "DS-14-delivery-governance.md#ds-14r038",
-  "DS-14.R039": "DS-14-delivery-governance.md#ds-14r039"
+  "DS-14.R039": "DS-14-delivery-governance.md#ds-14r039",
+  "DS-14.R040": "DS-14-delivery-governance.md#ds-14r040"
  },
  "missing_ledger": [],
  "totals": {
-  "lines": 2590,
-  "REQ": 2565,
+  "lines": 2607,
+  "REQ": 2582,
   "DUP": 0,
   "EXCL": 25,
   "NONE": 0,
-  "reqs": 221
+  "reqs": 222
  },
  "versions": {
-  "V1.0": 165,
+  "V1.0": 166,
   "منجز": 29,
   "V1.2": 3,
   "V1.1": 6,
@@ -1618,6 +1623,6 @@
   "DS-11": 18,
   "DS-12": 18,
   "DS-13": 12,
-  "DS-14": 39
+  "DS-14": 40
  }
 }
