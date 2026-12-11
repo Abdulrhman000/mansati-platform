@@ -54,8 +54,9 @@ def legacy_authorize(
     context = context or {}
     if action in az.SEPARATION_OF_DUTIES and context.get("submitted_by") == subject.user_id:
         return Decision(False, "فصل المهام: من رفع الدليل لا يبتّ فيه")
-    if subject.system:
-        granted = "system" if action in az.SYSTEM_ACTIONS else None
+    if subject.system:  # SYSTEM_SAFETY_ACTIONS من Q-210 (T-028)، لا من النص قبل OPA
+        held = az.SYSTEM_ACTIONS | az.SYSTEM_SAFETY_ACTIONS
+        granted = "system" if action in held else None
     else:
         granted = next(
             (f"{g.role}:{g.scope.kind}" for g in subject.grants
@@ -68,10 +69,12 @@ def legacy_authorize(
 
 
 def _licensed(state: LicenseState | None, action: str) -> Decision | None:
+    if action in az.LICENCE_EXEMPT:
+        return None  # الاستثناء من Q-165 و Q-209 (T-026a، T-028)، لا من النص قبل OPA
     if state is None:
         return Decision(False, az.LICENSE_MESSAGES["unknown"], "unknown")
-    if az.ACTION_OPERATIONS[action] in ENFORCEMENT[state] or action in az.LICENCE_EXEMPT:
-        return None  # الاستثناء من Q-165 (T-026a)، لا من النص قبل OPA
+    if az.ACTION_OPERATIONS[action] in ENFORCEMENT[state]:
+        return None
     return Decision(False, az.LICENSE_MESSAGES.get(state.value, state.value), state.value)
 
 
@@ -188,12 +191,11 @@ class ReferenceEngine:
         if granted is None:
             return {"allowed": False, "code": "no_grant"}
         state = subject["license_state"]
+        if action in az.LICENCE_EXEMPT:  # Q-165 و Q-209: أي حالة، ومنها المجهولة
+            return {"allowed": True, "code": "granted", "granted": granted}
         if state is None:
             return {"allowed": False, "code": "license", "license_state": "unknown"}
-        if (
-            az.ACTION_OPERATIONS[action] not in ENFORCEMENT[LicenseState(state)]
-            and action not in az.LICENCE_EXEMPT
-        ):
+        if az.ACTION_OPERATIONS[action] not in ENFORCEMENT[LicenseState(state)]:
             return {"allowed": False, "code": "license", "license_state": state}
         return {"allowed": True, "code": "granted", "granted": granted}
 
@@ -202,7 +204,8 @@ class ReferenceEngine:
         action: str, subject: Mapping[str, Any], resource: Mapping[str, Any]
     ) -> str | None:
         if subject["system"]:
-            return "system" if action in az.SYSTEM_ACTIONS else None
+            held = az.SYSTEM_ACTIONS | az.SYSTEM_SAFETY_ACTIONS
+            return "system" if action in held else None
         for grant in subject["grants"]:
             scope = grant["scope"]
             covers = scope["kind"] == "tenant" or (

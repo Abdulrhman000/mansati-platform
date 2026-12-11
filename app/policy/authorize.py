@@ -17,12 +17,13 @@
   ويُقبل فقط إن سمحت بها حالة رخصة مستأجر الفاعل (``ENFORCEMENT``): في ``expired`` و
   ``clock_rollback`` القراءة والتدقيق والتصدير وتجديد الرخصة (ومهام الاحتفاظ) وحدها، وفي ``invalid``
   تجديد الرخصة وحده. حالة غير معروفة (``Subject.license_state = None``) ← رفض (فشل مغلق).
-  ``LICENCE_EXEMPT`` (إيقاف الوكيل، Q-165) لا تحجبه حالة معروفة.
+  ``LICENCE_EXEMPT`` (إيقاف الوكيل) لا تحجبه أي حالة، معروفة (Q-165) أو مجهولة (Q-209).
   الحالة يملؤها ``identity.web.licensed_subject`` لكل طلب، والبوابة والعامل لفاعلهما النظامي.
 - **سجل القرارات (C21؛ T-018f):** كل قرار، وكل تعذّر، يُلحق بسجل القرارات في الذاكرة (لا اتصال
   قاعدة هنا؛ ``app/policy/decision_log.py``). قرار لا يتسع له السجل رفض ``policy_log_full``.
 - **فاعل النظام** (``Subject.for_system``): مكوّن لا مستخدم (البوابة، والعامل)، بلا منح؛ يملك
-  ``SYSTEM_ACTIONS`` وحدها، ولا يملكها مستخدم.
+  ``SYSTEM_ACTIONS`` وحدها، ولا يملكها مستخدم، ومعها ``SYSTEM_SAFETY_ACTIONS`` (إيقاف الوكيل) التي
+  يملكها مدير النظام أيضاً (Q-210).
 """
 
 from __future__ import annotations
@@ -161,6 +162,9 @@ SYSTEM_ACTIONS = frozenset(
     {"model.generate", "job.run.read", "job.run.export", "job.run.retention", "job.run.other",
      "engine.run", "decision_record.read", "connector.import", "imported_file.read"}
 )  # fmt: skip
+# إجراءات أمان يملكها فاعل النظام **أيضاً** إلى جانب أدوار المستخدمين (Q-210): الإيقاف الآلي لوكلاء
+# مشرف معطّل يجري بهوية النظام، فلا يتراجع تعطيل يملكه المدير لأنه لا يملك ``agent.suspend``.
+SYSTEM_SAFETY_ACTIONS = frozenset({"agent.suspend"})
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS
 SEPARATION_OF_DUTIES = frozenset({"evidence.approve", "evidence.reject"})
 
@@ -187,10 +191,11 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,
     "audit.verify": Operation.AUDIT, "audit.export": Operation.EXPORT,
 }  # fmt: skip
-# إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة (Q-165): إيقاف وكيل منشور يبقى متاحاً في
-# ``expired`` و ``clock_rollback`` و ``invalid``. الحالة غير المعروفة ترفضها كغيرها (فشل مغلق).
+# إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة: إيقاف وكيل منشور يبقى متاحاً في ``expired``
+# و ``clock_rollback`` و ``invalid`` (Q-165)، وفي الحالة غير المعروفة (Q-209): تعطّل خدمة الرخص لا
+# يمنع إيقاف وكيل. كل إجراء غيرها يبقى فشلاً مغلقاً في الحالة غير المعروفة.
 LICENCE_EXEMPT = frozenset({"agent.suspend"})
-_COMPLETE = set(ACTION_OPERATIONS) == ACTIONS and LICENCE_EXEMPT <= ACTIONS
+_COMPLETE = set(ACTION_OPERATIONS) == ACTIONS and LICENCE_EXEMPT | SYSTEM_SAFETY_ACTIONS <= ACTIONS
 if not _COMPLETE:  # pragma: no cover - يكسر الاستيراد لا التشغيل
     raise RuntimeError("لكل إجراء فئة عملية واحدة في ACTION_OPERATIONS")
 

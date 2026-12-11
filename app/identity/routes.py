@@ -111,12 +111,15 @@ def _errors(exc: Exception) -> HTTPException:
         return HTTPException(status.HTTP_404_NOT_FOUND, "المستخدم غير موجود")
     if isinstance(exc, users.DuplicateEmail):
         return HTTPException(status.HTTP_409_CONFLICT, "البريد مستخدم في هذا المستأجر")
+    if isinstance(exc, users.LastSystemAdmin):
+        return HTTPException(status.HTTP_409_CONFLICT, exc.message)
     if isinstance(exc, PasswordPolicyError | ValueError):
         return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
     raise exc  # pragma: no cover - أخطاء غير متوقعة تبقى 500
 
 
-_HANDLED = (PermissionDenied, users.UserNotFound, users.DuplicateEmail, ValueError)
+_HANDLED = (PermissionDenied, users.UserNotFound, users.DuplicateEmail, users.LastSystemAdmin,
+            ValueError)  # fmt: skip
 
 
 @router.get("", response_model=list[UserOut])

@@ -12,8 +12,9 @@ DS-09.R001، DS-12.R005، DS-12.R014).
   (الاستحقاق قد تغيّر)، ثم حصة ``active_agents`` من الاستحقاق الفعلي (15 / 50 / غير محدود): الوكيل
   فوق الحد ← ``quota_exceeded`` مع أقرب باقة تسعه. قفل استشاري لكل مستأجر يمنع سباق التفعيل.
 - **``suspend``** (``agent.suspend``، إجراء أمان لا تحجبه حالة الرخصة، Q-165) من ``deployed``، و
-  **``suspend_supervised``** (Q-164): تعطيل المشرف يوقف وكلاءه المنشورين في معاملة التعطيل نفسها
-  بتدقيق ``agent.suspended`` (``reason = supervisor_disabled``)، و **``retire``** من أي حالة غير
+  **``suspend_supervised``** (Q-164، Q-210): تعطيل المشرف يوقف وكلاءه المنشورين في معاملة التعطيل
+  نفسها **بهوية النظام** بتدقيق ``agent.suspended`` (``reason = supervisor_disabled`` ومعرّف المدير
+  المعطِّل)، و **``retire``** من أي حالة غير
   ``retired`` (نهائية، لا حذف).
 - **``assign_supervisor``** (``agent.supervisor.assign``): مشرف نشط من المستأجر، والإصدار +1.
 - **``load_skills``** (``agent.read``): فريق وكيل منشور (``Team``) للمنسق: ``resolve_stage`` و
@@ -256,10 +257,10 @@ class AgentRegistry:
                                 limit=decision.limit)  # fmt: skip
 
     def suspend_supervised(
-        self, conn: Connection, subject: Subject, supervisor_id: UUID, ip: str | None = None
+        self, conn: Connection, subject: Subject, supervisor_id: UUID
     ) -> list[UUID]:
-        """Q-164: على اتصال المستدعي ومعاملته (داخل ``tenant_scope``)."""
-        return suspend_supervised(conn, subject, supervisor_id, ip, now=self._clock())
+        """Q-164، Q-210: على اتصال المستدعي ومعاملته (داخل ``tenant_scope``)، بهوية النظام."""
+        return suspend_supervised(conn, subject, supervisor_id, now=self._clock())
 
     def _audit(
         self, conn: Connection, subject: Subject, ip: str | None, action: str,
@@ -274,24 +275,33 @@ class AgentRegistry:
                outcome=outcome, now=self._clock())  # fmt: skip
 
 
+SUPERVISOR_GUARD = "agents.supervisor_guard"
+"""اسم مكوّن فاعل النظام في تدقيق الإيقاف الآلي (Q-210)."""
+
+
 def suspend_supervised(
-    conn: Connection, subject: Subject, supervisor_id: UUID, ip: str | None = None,
-    *, now: datetime | None = None,
-) -> list[UUID]:  # fmt: skip
+    conn: Connection, subject: Subject, supervisor_id: UUID, *, now: datetime | None = None
+) -> list[UUID]:
     """يوقف الوكلاء المنشورين تحت إشراف ``supervisor_id`` (Q-164) في معاملة المستدعي (داخل
-    ``tenant_scope``)؛ كل وكيل خلف ``agent.suspend`` ويُدقَّق ``agent.suspended``. رفض أي منها يرفع
-    ``PermissionDenied`` فيتراجع التعطيل كله: لا وكيل منشور بمشرف معطّل."""
+    ``tenant_scope``)، **بهوية النظام** (Q-210): ``subject`` هو المدير المعطِّل، ويكفيه
+    ``user.update``؛ فلا يتراجع التعطيل لأنه لا يملك ``agent.suspend``. كل وكيل خلف
+    ``authorize(Subject.for_system, "agent.suspend")`` ويُدقَّق ``agent.suspended`` بفاعل النظام، و
+    ``disabled_by`` معرّف المدير. تعذّر القرار نفسه (فشل مغلق) يرفع ``PermissionDenied`` فيتراجع
+    التعطيل كله: لا وكيل منشور بمشرف معطّل."""
     moment = now or utcnow()
+    system = Subject.for_system(subject.tenant_id, subject.license_state)
+    actor = Actor(type="system", id=SUPERVISOR_GUARD)
+    details: dict[str, object] = {"from": "deployed", "to": "suspended",
+                                  "reason": "supervisor_disabled",
+                                  "disabled_by": str(subject.user_id)}  # fmt: skip
     suspended = []
     for agent in record.deployed_supervised_by(conn, supervisor_id):
-        require(subject, "agent.suspend", Resource("agent", subject.tenant_id, str(agent.id)))
+        require(system, "agent.suspend", Resource("agent", subject.tenant_id, str(agent.id)))
         changed = agent.changed(moment, status="suspended")
         record.update(conn, changed)
         if audit_wired("agent.suspended"):
-            actor = Actor(type="user", id=str(subject.user_id), ip=ip)
             append(conn, tenant_id=subject.tenant_id, actor=actor, action="agent.suspended",
-                   resource_type="agent", resource_id=str(agent.id),
-                   details={"from": "deployed", "to": "suspended",
-                            "reason": "supervisor_disabled"}, now=moment)  # fmt: skip
+                   resource_type="agent", resource_id=str(agent.id), details=details,
+                   now=moment)  # fmt: skip
         suspended.append(agent.id)
     return suspended

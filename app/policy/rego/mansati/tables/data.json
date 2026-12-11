@@ -142,7 +142,7 @@
       "user.update"
     ]
   },
-  "revision": "1.4.0",
+  "revision": "1.5.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"
@@ -157,6 +157,9 @@
     "job.run.read",
     "job.run.retention",
     "model.generate"
+  ],
+  "system_safety_actions": [
+    "agent.suspend"
   ],
   "triggers": {
     "lean": [

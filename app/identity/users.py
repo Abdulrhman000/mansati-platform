@@ -40,6 +40,36 @@ class DuplicateEmail(ValueError):
     """البريد مستخدم في المستأجر نفسه."""
 
 
+class LastSystemAdmin(Exception):  # noqa: N818 - رفض بقاعدة لا خطأ
+    """سحب ``system_admin`` أو تعطيل صاحبه يترك المستأجر بلا مدير نظام نشط (Q-212) ← 409."""
+
+    message = ("لا يمكن سحب دور مدير النظام من آخر مدير نشط في الجهة أو تعطيله؛ "
+               "امنح الدور لمستخدم آخر أولاً")  # fmt: skip
+
+    def __init__(self) -> None:
+        super().__init__(self.message)
+
+
+# قفل استشاري لكل مستأجر يأخذه كل سحب لـ system_admin وكل تعطيل، في معاملة المستدعي: العمليتان
+# المتزامنتان تتسلسلان، والثانية ترى ما ثبّتته الأولى (READ COMMITTED: لكل استعلام لقطة جديدة).
+_ADMIN_LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('identity.system_admin:' || %s, 0))"
+_ADMINS = (
+    "SELECT count(*) FILTER (WHERE u.id <> %(id)s), coalesce(bool_or(u.id = %(id)s), false) "
+    "FROM identity.users u JOIN identity.role_assignments r ON r.user_id = u.id "
+    "WHERE u.status = 'active' AND r.role = 'system_admin' AND r.scope_kind = 'tenant'"
+)
+
+
+def _keep_an_admin(conn: Connection, tenant_id: UUID, user_id: UUID) -> None:
+    """Q-212: يرفض إن كان ``user_id`` مدير نظام نشطاً ولا مدير نشط غيره. يُستدعى قبل التغيير، تحت
+    القفل، فلا يمر سحبان أو تعطيلان متزامنان لآخر مديرَين معاً."""
+    conn.execute(_ADMIN_LOCK, (str(tenant_id),))
+    row = conn.execute(_ADMINS, {"id": user_id}).fetchone()
+    others, counted = row if row is not None else (0, False)
+    if counted and others == 0:
+        raise LastSystemAdmin
+
+
 @dataclass(frozen=True)
 class User:
     id: UUID
@@ -226,9 +256,12 @@ def assign_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant)
 
 
 def revoke_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant) -> bool:
-    """يسحب الدور بنطاقه. يعيد ``False`` إن لم يكن ممنوحاً."""
+    """يسحب الدور بنطاقه. يعيد ``False`` إن لم يكن ممنوحاً. سحب ``system_admin`` من آخر مدير نشط
+    يُرفض (``LastSystemAdmin``، Q-212)."""
     require(subject, "user.role.revoke", _user_resource(subject, user_id))
     _require_user_exists(conn, user_id)
+    if grant.role is Role.SYSTEM_ADMIN:
+        _keep_an_admin(conn, subject.tenant_id, user_id)
     cur = conn.execute(
         "DELETE FROM identity.role_assignments "
         "WHERE user_id = %s AND role = %s AND scope_kind = %s AND scope_id = %s",
@@ -333,7 +366,9 @@ def update_user(
     status: str | None = None,
 ) -> User:
     """تعديل الاسم أو الحالة. التعطيل يبطل الجلسات (``user.disabled``) ويوقف الوكلاء المنشورين تحت
-    إشرافه في المعاملة نفسها (Q-164، ``agent.suspended``)؛ لا يعطّل المدير نفسه."""
+    إشرافه في المعاملة نفسها بهوية النظام (Q-164، Q-210، ``agent.suspended``)؛ لا يعطّل المدير
+    نفسه، ولا يُعطَّل آخر مدير نظام نشط (``LastSystemAdmin``، Q-212). إعادة التمكين لا تعيد نشر
+    الوكلاء الموقوفين: إعادة النشر قرار بشري صريح (``agent.manage``)."""
     require(subject, "user.update", _user_resource(subject, user_id))
     current = get_user(conn, subject, user_id)
     if status == "disabled" and user_id == subject.user_id:
@@ -345,6 +380,8 @@ def update_user(
     }
     if not changes:
         return current
+    if changes.get("status") == "disabled":
+        _keep_an_admin(conn, subject.tenant_id, user_id)
     conn.execute(
         "UPDATE identity.users SET display_name = coalesce(%s, display_name), "
         "status = coalesce(%s, status) WHERE id = %s",
