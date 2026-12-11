@@ -35,7 +35,11 @@ export const ERRORS = {
 
 const ARABIC = /[\u0600-\u06FF]/;
 
-/** رسالة عربية لأي خطأ. لا يُعرض نص الخادم إلا إن كان عربياً (رسائل سياسة كلمة المرور مثلاً). */
+const arabicDetail = (error: ApiError): string | null =>
+  error.detail && ARABIC.test(error.detail) ? error.detail : null;
+
+/** رسالة عربية لأي خطأ. لا يُعرض نص الخادم إلا إن كان عربياً (رسائل سياسة كلمة المرور، ورفض سحب
+ * آخر مدير نظام أو تعطيله بـ 409، Q-212). */
 export function errorMessage(error: unknown, unauthorized: string = ERRORS.auth): string {
   if (!(error instanceof ApiError)) return ERRORS.unknown;
   switch (error.status) {
@@ -48,9 +52,9 @@ export function errorMessage(error: unknown, unauthorized: string = ERRORS.auth)
     case 404:
       return ERRORS.notFound;
     case 409:
-      return ERRORS.conflict;
+      return arabicDetail(error) ?? ERRORS.conflict;
     case 422:
-      return error.detail && ARABIC.test(error.detail) ? error.detail : ERRORS.invalid;
+      return arabicDetail(error) ?? ERRORS.invalid;
     case 429:
       return ERRORS.tooMany;
     default:

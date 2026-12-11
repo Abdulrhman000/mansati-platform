@@ -24,7 +24,7 @@ from app.agents.api import (
 from app.commercial.api import LicenseState
 from app.identity import routes, users
 from app.main import create_app
-from app.policy.api import CapabilityService, Grant, Role, Subject
+from app.policy.api import CapabilityService, Grant, PermissionDenied, Role, Subject
 from app.policy.capability.catalog import load_catalog
 from tests.agent_helpers import agent_template, team_catalog
 from tests.capability_helpers import FakeLicensing, licence_status, tier_entitlement
@@ -375,6 +375,68 @@ def test_disabling_a_supervisor_suspends_their_deployed_agents(database, registr
         statuses = {x: record.load(conn, x).status for x in (mine.id, validated.id, other.id)}
     assert statuses == {mine.id: "suspended", validated.id: "validated", other.id: "deployed"}
     audits = _audits(database, a, mine.id, "agent.suspended")
-    assert [d for _, d in audits] == [{"from": "deployed", "to": "suspended",
-                                       "reason": "supervisor_disabled"}]  # fmt: skip
+    assert [d for _, d in audits] == ([{"from": "deployed", "to": "suspended",
+                                        "reason": "supervisor_disabled",
+                                        "disabled_by": str(a.admin_id)}]
+                                      if audit_wired("agent.suspended") else [])  # fmt: skip
     assert not _audits(database, a, other.id, "agent.suspended")
+    if audit_wired("agent.suspended"):  # Q-210: بهوية النظام لا بهوية المدير
+        with database.app_scope(a.id) as conn:
+            actor = conn.execute(
+                "SELECT actor FROM audit.events WHERE action = 'agent.suspended' "
+                "AND resource->>'id' = %s", (str(mine.id),)).fetchone()[0]  # fmt: skip
+        assert actor == {"type": "system", "id": "agents.supervisor_guard"}
+
+
+@pytest.mark.skipif(os.environ.get("MANSATI_TEST_POLICY_ENGINE") == "opa",
+                    reason="يعدّل جدول الصلاحيات في الذاكرة؛ حزمة OPA ثابتة")  # fmt: skip
+def test_disable_succeeds_and_suspends_even_if_the_admin_cannot_suspend(
+    database, registry, orgs, monkeypatch
+):
+    """Q-210: مدير يملك ``user.update`` ولا يملك ``agent.suspend``: التعطيل لا يتراجع، والإيقاف
+    الآلي يجري بهوية النظام."""
+    from app.policy import authorize as az
+
+    a, _ = orgs
+    supervisor, _ = _member(database, a)
+    mine = _deployed(database, registry, a, supervisor_user_id=str(supervisor))
+    monkeypatch.setitem(az.PERMISSIONS, Role.SYSTEM_ADMIN,
+                        az.PERMISSIONS[Role.SYSTEM_ADMIN] - {"agent.suspend"})  # fmt: skip
+    with database.app_conn() as conn, pytest.raises(PermissionDenied):
+        registry.suspend(conn, a.admin(), mine.id)
+    with database.app_scope(a.id) as conn:
+        disabled = users.update_user(conn, a.admin(), supervisor, status="disabled")
+    assert disabled.status == "disabled"
+    with database.app_scope(a.id) as conn:
+        assert record.load(conn, mine.id).status == "suspended"
+
+
+def test_re_enabling_the_supervisor_does_not_redeploy(database, registry, orgs):
+    """Q-210: إعادة التمكين لا تعيد النشر؛ إعادة النشر قرار بشري صريح (``agent.manage``)."""
+    a, _ = orgs
+    supervisor, _ = _member(database, a)
+    mine = _deployed(database, registry, a, supervisor_user_id=str(supervisor))
+    with database.app_scope(a.id) as conn:
+        users.update_user(conn, a.admin(), supervisor, status="disabled")
+    with database.app_scope(a.id) as conn:
+        assert users.update_user(conn, a.admin(), supervisor, status="active").status == "active"
+    with database.app_scope(a.id) as conn:
+        assert record.load(conn, mine.id).status == "suspended"
+    deployed = _audits(database, a, mine.id, "agent.deployed")
+    assert len(deployed) == int(audit_wired("agent.deployed"))
+    with database.app_conn() as conn:  # النشر الصريح يعمل بعد إعادة التمكين
+        assert registry.deploy(conn, a.admin(), mine.id).status == "deployed"
+
+
+def test_suspend_is_allowed_when_the_licence_state_is_unknown(database, registry, orgs):
+    """Q-209: تعطل خدمة الرخص لا يمنع إيقاف وكيل؛ وكل تغيير آخر يبقى فشلاً مغلقاً."""
+    a, _ = orgs
+    agent = _deployed(database, registry, a)
+    unknown = replace(a.admin(), license_state=None)
+    with database.app_conn() as conn, pytest.raises(PermissionDenied) as info:
+        registry.retire(conn, unknown, agent.id)
+    assert info.value.decision.license_state == "unknown"
+    with database.app_conn() as conn:
+        assert registry.suspend(conn, unknown, agent.id).status == "suspended"
+    with database.app_conn() as conn, pytest.raises(PermissionDenied):
+        registry.deploy(conn, unknown, agent.id)

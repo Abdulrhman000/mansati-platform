@@ -204,11 +204,27 @@ def test_agent_autonomy_above_its_maturity_is_rejected():
 
 
 def test_skill_autonomy_is_capped_by_agent_maturity_not_rejected():
-    """Q-161: الاستقلالية الفعلية = min(autonomy_max للمهارة، نضج الوكيل)؛ لا رفض."""
+    """Q-161: سقف المهارة ونضج الوكيل كلاهما حد أعلى؛ لا رفض."""
     catalog = SkillCatalog([skill("iso.draft", autonomy_max="L2")])
     assert load(catalog, ["iso.draft"]).effective_autonomy("iso.draft") == "L0"
-    assert load(catalog, ["iso.draft"], maturity_level="L1").autonomy == {"iso.draft": "L1"}
-    assert load(catalog, ["iso.draft"], maturity_level="L3").autonomy == {"iso.draft": "L2"}
+    at = lambda m, a: load(catalog, ["iso.draft"], maturity_level=m, autonomy_level=a).autonomy  # noqa: E731
+    assert at("L1", "L1") == {"iso.draft": "L1"}
+    assert at("L3", "L3") == {"iso.draft": "L2"}
+
+
+@pytest.mark.parametrize(
+    ("autonomy_max", "maturity", "autonomy", "effective"),
+    [("L4", "L4", "L1", "L1"), ("L2", "L4", "L3", "L2"), ("L4", "L1", "L1", "L1"),
+     ("L3", "L3", "L0", "L0"), ("L1", "L2", "L2", "L1"), ("L4", "L4", "L4", "L4")],
+)  # fmt: skip
+def test_effective_autonomy_is_the_minimum_of_the_three(
+    autonomy_max, maturity, autonomy, effective
+):
+    """Q-211: الفعلية = min(autonomy_max، النضج، autonomy_level): الوكيل لا يعمل فوق استقلاليته
+    المعلنة وإن سمح نضجه وسقف المهارة."""
+    catalog = SkillCatalog([skill("iso.draft", autonomy_max=autonomy_max)])
+    team = load(catalog, ["iso.draft"], maturity_level=maturity, autonomy_level=autonomy)
+    assert team.effective_autonomy("iso.draft") == effective
 
 
 def test_unentitled_capability_is_rejected_with_the_upgrade_tier():

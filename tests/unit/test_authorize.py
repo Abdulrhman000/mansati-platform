@@ -14,6 +14,7 @@ from app.policy.authorize import (
     LICENCE_EXEMPT,
     PERMISSIONS,
     SYSTEM_ACTIONS,
+    SYSTEM_SAFETY_ACTIONS,
     TENANT_SCOPE,
     Grant,
     PermissionDenied,
@@ -162,7 +163,7 @@ def test_expired_keeps_only_read_audit_export_renew_and_retention():
 
 def test_unknown_licence_state_denies_everything_even_reads():
     admin = _subject(Grant(Role.SYSTEM_ADMIN), state=None)
-    for action in ("user.read", "license.manage", "user.create"):
+    for action in ("user.read", "license.manage", "user.create", "agent.manage", "user.update"):
         decision = authorize(admin, action, Resource("user", TENANT))
         assert not decision.allowed and decision.license_state == "unknown"
         assert denial_detail(decision)["code"] == "license_unknown"
@@ -193,8 +194,8 @@ def test_no_user_role_holds_a_system_action(action):
     assert not authorize(_subject(*ALL_GRANTS), action, Resource("job", TENANT)).allowed
 
 
-def test_agent_suspend_is_a_safety_action_exempt_from_every_known_licence_state():
-    """Q-165: إيقاف وكيل منشور يقلّص القدرة، فلا تحجبه الرخصة؛ والحالة غير المعروفة ترفضه."""
+def test_agent_suspend_is_a_safety_action_exempt_from_every_licence_state():
+    """Q-165، Q-209: إيقاف وكيل منشور يقلّص القدرة، فلا تحجبه الرخصة ولا تعطّل خدمتها."""
     assert LICENCE_EXEMPT == {"agent.suspend"}
     admin = Grant(Role.SYSTEM_ADMIN)
     for state in LicenseState:
@@ -205,7 +206,36 @@ def test_agent_suspend_is_a_safety_action_exempt_from_every_known_licence_state(
                        Resource("agent", TENANT, "a"))  # fmt: skip
     assert not manage.allowed and manage.license_state == "expired"
     unknown = authorize(_subject(admin, state=None), "agent.suspend", Resource("agent", TENANT))
-    assert not unknown.allowed and unknown.license_state == "unknown"
+    assert unknown.allowed and unknown.reason == "system_admin:tenant"
     stranger = authorize(_subject(Grant(Role.REVIEWER), state=LicenseState.EXPIRED),
                          "agent.suspend", Resource("agent", TENANT))  # fmt: skip
     assert not stranger.allowed and stranger.license_state is None
+    unknown_stranger = authorize(_subject(Grant(Role.REVIEWER), state=None), "agent.suspend",
+                                 Resource("agent", TENANT))  # fmt: skip
+    assert not unknown_stranger.allowed and unknown_stranger.license_state is None
+
+
+@pytest.mark.parametrize("action", sorted(ACTIONS - LICENCE_EXEMPT))
+def test_unknown_licence_state_still_denies_every_other_action(action):
+    """Q-209: الاستثناء لإيقاف الوكيل وحده؛ كل إجراء آخر فشل مغلق في الحالة المجهولة، للمستخدم
+    ولفاعل النظام."""
+    for subject in (_subject(*ALL_GRANTS, state=None), Subject.for_system(TENANT, None)):
+        decision = authorize(subject, action, Resource("thing", TENANT, "r", "1.2"))
+        assert not decision.allowed, (subject.system, action)
+        assert decision.license_state in {"unknown", None}
+        if decision.license_state is None:  # لا منحة: لا يعرف شيئاً عن الرخصة (Q-141)
+            assert decision.reason == "لا منحة تغطي الإجراء في هذا النطاق"
+
+
+@pytest.mark.parametrize("state", [*LicenseState, None])
+def test_system_subject_holds_agent_suspend_in_every_licence_state(state):
+    """Q-210: الإيقاف الآلي عند تعطيل المشرف بهوية النظام؛ إجراء أمان يملكه المدير أيضاً، ولا
+    يمتد إلى غيره من إجراءات الوكلاء أو المستخدمين."""
+    assert SYSTEM_SAFETY_ACTIONS == {"agent.suspend"} and not SYSTEM_SAFETY_ACTIONS & SYSTEM_ACTIONS
+    assert "agent.suspend" in PERMISSIONS[Role.SYSTEM_ADMIN]
+    system = Subject.for_system(TENANT, state)
+    decision = authorize(system, "agent.suspend", Resource("agent", TENANT, "a"))
+    assert decision.allowed and decision.reason == "system"
+    assert not authorize(system, "agent.suspend", Resource("agent", OTHER_TENANT, "a")).allowed
+    for other in ("agent.manage", "agent.register", "user.update", "user.role.revoke"):
+        assert not authorize(system, other, Resource("agent", TENANT, "a")).allowed, other

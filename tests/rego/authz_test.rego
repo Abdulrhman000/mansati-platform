@@ -111,11 +111,30 @@ test_without_tables_the_result_is_undefined if {
 	not authz.result with input as req("user.read", [admin], "active", null) with data.mansati.tables as {}
 }
 
-# Q-165 (T-026a): إيقاف الوكيل إجراء أمان لا تحجبه حالة رخصة معروفة؛ والمجهولة ترفضه.
+# Q-165 (T-026a) و Q-209 (T-028): إيقاف الوكيل إجراء أمان لا تحجبه أي حالة رخصة، ولا المجهولة.
 test_agent_suspend_is_licence_exempt if {
 	decide(req("agent.suspend", [admin], "expired", null)).allowed == true
 	decide(req("agent.suspend", [admin], "clock_rollback", null)).allowed == true
 	decide(req("agent.suspend", [admin], "invalid", null)).allowed == true
 	decide(req("agent.manage", [admin], "expired", null)).license_state == "expired"
-	decide(req("agent.suspend", [admin], null, null)).license_state == "unknown"
+	decide(req("agent.suspend", [admin], null, null)).allowed == true
+}
+
+# Q-209: الاستثناء لإيقاف الوكيل وحده؛ كل إجراء آخر يبقى فشلاً مغلقاً في الحالة المجهولة.
+test_unknown_licence_denies_every_other_action if {
+	every action in object.keys(data.mansati.tables.operations) - {"agent.suspend"} {
+		decide(req(action, [admin, owner, reviewer_c12], null, "1.2")).allowed == false
+	}
+	decide(req("agent.manage", [admin], null, null)).license_state == "unknown"
+	decide(req("agent.suspend", [owner], null, null)).code == "no_grant"
+}
+
+# Q-210: فاعل النظام يملك إيقاف الوكيل (الإيقاف الآلي عند تعطيل المشرف) في كل حالة رخصة، ولا يملك
+# غيره من إجراءات الوكلاء.
+test_system_subject_holds_agent_suspend if {
+	every state in ["active", "grace", "expired", "clock_rollback", "invalid", null] {
+		decide(sys_req("agent.suspend", state)).granted == "system"
+	}
+	decide(sys_req("agent.manage", "active")).code == "no_grant"
+	decide(sys_req("agent.register", "active")).code == "no_grant"
 }

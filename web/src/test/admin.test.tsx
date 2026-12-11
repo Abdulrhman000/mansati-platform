@@ -213,4 +213,23 @@ describe("منح الأدوار وسحبها (Q-112)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("ليست لديك صلاحية");
     expect(within(screen.getByRole("table", { name: "مستخدمو الجهة" })).getByText("مراجع")).toBeInTheDocument();
   });
+
+  it("سحب آخر مدير نظام أو تعطيله (409، Q-212): رسالة الخادم العربية ولا تغيير محلي", async () => {
+    const last = "لا يمكن سحب دور مدير النظام من آخر مدير نشط في الجهة أو تعطيله؛ امنح الدور لمستخدم آخر أولاً";
+    adminApi({
+      [`POST /users/${USER.id}/roles/revoke`]: { status: 409, json: { detail: last } },
+      [`PATCH /users/${USER.id}`]: { status: 409, json: { detail: last } },
+    });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    renderAt("/users");
+    await user.click(await screen.findByRole("button", { name: `أدوار ${USER.display_name}` }));
+    await user.click(screen.getByRole("button", { name: "سحب مراجع" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(last);
+    const table = screen.getByRole("table", { name: "مستخدمو الجهة" });
+    expect(within(table).getByText("مراجع")).toBeInTheDocument();
+    await user.click(within(table).getByRole("button", { name: `تعطيل ${USER.display_name}` }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(last);
+    expect(within(table).getByRole("button", { name: `تعطيل ${USER.display_name}` })).toBeInTheDocument();
+  });
 });
