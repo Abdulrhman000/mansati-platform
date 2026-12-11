@@ -43,11 +43,11 @@ EXPECTED = {
         "agent.read", "agent.register", "agent.manage", "agent.suspend", "agent.supervisor.assign",
         "event.stream.read", "event.stream.manage",
         "audit.read", "audit.personal.read", "audit.verify", "audit.export",
-        "org.read", "org.import",
+        "org.read", "org.import", "org.manage", "org.personal.read",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
-        "org.read",
+        "org.read", "org.manage",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read"},
     Role.REVIEWER: {

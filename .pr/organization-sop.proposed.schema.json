@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:organization-sop:v1",
+  "x-version": "1.0.0",
+  "title": "OrganizationSop",
+  "description": "دليل إجراء تشغيلي (SOP) لوحدة، بخطواته وتصنيف كل خطوة (task_class) واختصاصها ومصفوفة RACI بعلامات المراجعة؛ شكل GET /org/sops/{id} (T-102، T-101-cont، DS-02.R001). في القائمة GET /org/sops يغيب steps ويحضر needs_review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "code",
+    "title_ar",
+    "unit_id",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,40}$",
+      "description": "رقم الإجراء، فريد داخل المستأجر",
+      "x-sensitivity": "internal"
+    },
+    "title_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "x-sensitivity": "internal"
+    },
+    "unit_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "الوحدة المالكة للإجراء",
+      "x-sensitivity": "internal"
+    },
+    "owner_position_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "الوظيفة المالكة، اختيارية",
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "needs_review": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "في القائمة فقط: عدد صفوف RACI المعلَّمة للمراجعة بعد تغيّر بنيوي (Q-249)",
+      "x-sensitivity": "internal"
+    },
+    "steps": {
+      "type": "array",
+      "maxItems": 999,
+      "description": "في GET /org/sops/{id} فقط، مرتبة برقم الخطوة",
+      "x-sensitivity": "internal",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "step_no",
+          "title_ar",
+          "mandate_code",
+          "task_class",
+          "raci"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "step_no": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "title_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "mandate_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,40}$",
+            "description": "الاختصاص الساري الذي تقوم عليه الخطوة (DS-02.R001 البند 4)"
+          },
+          "task_class": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "approval_gated"
+            ]
+          },
+          "raci": {
+            "type": "array",
+            "description": "R واحد بالضبط و A واحد على الأقل (02 C2، Q-247)؛ ولا وظيفة R و A معاً، يفحصه المستورد لا المخطط",
+            "contains": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "const": "R"
+                }
+              }
+            },
+            "minContains": 1,
+            "maxContains": 1,
+            "allOf": [
+              {
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "const": "A"
+                    }
+                  }
+                },
+                "minContains": 1
+              }
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "position_id",
+                "position_code",
+                "needs_review",
+                "review_reason"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "R",
+                    "A",
+                    "C",
+                    "I"
+                  ]
+                },
+                "position_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "position_code": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._-]{1,40}$"
+                },
+                "needs_review": {
+                  "type": "boolean"
+                },
+                "review_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "unit_inactive",
+                    "position_changed",
+                    "unit_changed",
+                    "step_changed",
+                    "sop_changed",
+                    "mandate_changed",
+                    "step_removed",
+                    null
+                  ],
+                  "description": "سبب العلامة البنيوي (Q-249)؛ null إن لم يُعلَّم الصف"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+"""العقود المقترحة في T-101-cont، خلف مثبّت اختبار (لا تعديل لـ docs/architecture/03-data-contracts).
+
+``proposed`` ينسخ العقود إلى مجلد مؤقت ويضيف إليه المقترح، ويوجّه ``app.shared.contracts`` إليه طوال
+الاختبار ثم يعيده:
+- ``organization-unit`` 1.3.0: ``status`` (``active`` أو ``inactive``، Q-237).
+- ``audit-event``: الإجراءات ``org.mandate_saved`` و ``org.sop_saved`` و ``org.raci_saved`` (Q-248)
+  و ``org.personal_read`` (Q-235).
+- ``organization-sop`` 1.0.0 (جديد) من ``.pr/organization-sop.proposed.schema.json`` (Q-253).
+
+حين يضم المعماري المقترح إلى العقود عند الدمج، يصير المثبّت بلا أثر ويبقى الاختبار صحيحاً.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from app.organization import service
+from app.shared import contracts
+
+ROOT = Path(__file__).resolve().parents[1]
+SOP_SCHEMA = ROOT / ".pr" / "organization-sop.proposed.schema.json"
+SOP_FIXTURES = ROOT / ".pr" / "organization-sop.fixtures"
+AUDIT_ACTIONS = ("org.mandate_saved", "org.sop_saved", "org.raci_saved", "org.personal_read")
+UNIT_STATUS = {"type": "string", "enum": ["active", "inactive"],
+               "description": "inactive للوحدة المنحلة؛ لا حذف (Q-237، T-101-cont)",
+               "x-sensitivity": "internal"}  # fmt: skip
+
+
+def _clear() -> None:
+    for cached in (contracts.load_schema, contracts._registry, contracts._validator,
+                   service._personal_fields):  # fmt: skip
+        cached.cache_clear()
+
+
+def _edit(folder: Path, name: str, change) -> None:  # type: ignore[no-untyped-def]
+    path = folder / f"{name}.schema.json"
+    schema = json.loads(path.read_text(encoding="utf-8"))
+    change(schema)
+    path.write_text(json.dumps(schema, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _unit(schema: dict) -> None:  # type: ignore[type-arg]
+    schema["x-version"] = "1.3.0"
+    schema["properties"]["status"] = UNIT_STATUS
+
+
+def _audit(schema: dict) -> None:  # type: ignore[type-arg]
+    enum = schema["properties"]["action"]["enum"]
+    enum.extend(a for a in AUDIT_ACTIONS if a not in enum)
+
+
+@pytest.fixture
+def proposed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = tmp_path / "contracts"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    _edit(folder, "organization-unit", _unit)
+    _edit(folder, "audit-event", _audit)
+    shutil.copyfile(SOP_SCHEMA, folder / "organization-sop.schema.json")
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

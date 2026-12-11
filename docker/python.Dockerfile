@@ -25,5 +25,8 @@ COPY docs/architecture/03-data-contracts ./docs/architecture/03-data-contracts
 # هجرات SQL المرقّمة (T-005): تطبّقها خدمة migrate عبر app/shared/migrate.py.
 COPY migrations ./migrations
 
-RUN adduser -S -D -H -u 10001 mansati
+RUN adduser -S -D -H -u 10001 mansati \
+    && mkdir -p /srv/files && chown 10001 /srv/files && chmod 700 /srv/files
+# /srv/files: نقطة تركيب مجلد files في compose.yaml (Q-239). Docker ينسخ ملكيته إلى المجلد المسمّى عند
+# أول إنشاء، فيكتب فيه المستخدم 10001 والجذر للقراءة فقط.
 USER 10001

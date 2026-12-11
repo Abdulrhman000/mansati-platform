@@ -127,6 +127,11 @@ services:
     command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "${API_PORT:?}", "--no-server-header"]
     environment:
       <<: [*db-app-env, *keys-env, *policy-env]
+      # مخزن الملفات المستوردة (C19، T-016) الذي يقوم عليه /org (C2، Q-239): مجلد مسمّى مركّب في
+      # مسار ثابت داخل الصورة، والجذر للقراءة فقط. المحتوى مشفر بمفتاح المستأجر (app/integration/store.py).
+      MANSATI_FILES_DIR: /srv/files
+    volumes:
+      - files:/srv/files
     secrets: [local_master]
     read_only: true
     cap_drop: [ALL]
@@ -233,6 +238,7 @@ networks:
 
 volumes:
   pgdata: {}
+  files: {}
 
 secrets:
   local_master:
