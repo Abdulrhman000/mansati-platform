@@ -10,15 +10,15 @@
 
 **الاستبدال:** صفوف RACI لخطوة في الملف تحل محل مصفوفتها المحفوظة كاملة؛ وغيرها يبقى.
 
-**المراجعة (DS-02.R001 البند 4، Q-240):** ``review_marks`` يعيد صفوف RACI الباقية التي تغيّرت تحتها
-عقدة: وظيفتها، أو وحدة الوظيفة أو الإجراء أو الاختصاص، أو الخطوة، أو الإجراء، أو الاختصاص. الصف
-المعاد استيراده مراجَع بذاته فلا يُعلَّم. لا حذف لعقدة في V1.0 بعد (حالة ``inactive`` في T-101-cont،
-Q-237)، فالتغيّر هنا تحديث فقط.
+**المراجعة (DS-02.R001 البند 4، Q-240، Q-249):** ``review_marks`` يعيد صفوف RACI الباقية التي تغيّر
+تحتها البناء وحده (الأصل والمستوى والتعطيل، ووحدة الوظيفة وخط رفعها، والاختصاص المرتبط، وحذف خطوة)؛
+إعادة التسمية لا توسم. الصف المعاد استيراده مراجَع بذاته فلا يُعلَّم. لا حذف لوحدة: المنحلة
+``inactive`` (Q-237، T-101-cont).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 
 from app.organization.graph import (
@@ -30,7 +30,6 @@ from app.organization.graph import (
     Issue,
     Parsed,
     Step,
-    changed,
     entity_of,
 )
 
@@ -57,12 +56,16 @@ def merge_duties(existing: Graph, structure: Graph, parsed: Parsed) -> tuple[Gra
     resupplied = {a.step for _, a in parsed.raci}
     raci = {a for a in existing.raci if a.step not in resupplied} | {a for _, a in parsed.raci}
     units, positions = structure.units, structure.positions
-    for line, m in parsed.mandates:
-        if m.unit_code not in units:
-            add("mandates", line, "unknown_unit", f"الوحدة «{m.unit_code}» غير موجودة")
+    homes: list[tuple[Entity, int, str]] = [
+        ("mandates", line, m.unit_code) for line, m in parsed.mandates
+    ]
+    homes += [("sops", line, s.unit_code) for line, s in parsed.sops]
+    for sheet, line, unit in homes:
+        if unit not in units:
+            add(sheet, line, "unknown_unit", f"الوحدة «{unit}» غير موجودة")
+        elif units[unit].status == "inactive":
+            add(sheet, line, "inactive_unit", f"الوحدة «{unit}» غير نشطة")
     for line, s in parsed.sops:
-        if s.unit_code not in units:
-            add("sops", line, "unknown_unit", f"الوحدة «{s.unit_code}» غير موجودة")
         if s.owner_position_code is not None and s.owner_position_code not in positions:
             add("sops", line, "unknown_position",
                 f"الوظيفة «{s.owner_position_code}» غير موجودة")  # fmt: skip
@@ -115,13 +118,26 @@ def incomplete(step: Step, rows: list[Assignment]) -> list[tuple[str, str]]:
     return found
 
 
-def review_marks(old: Graph, new: Graph, resupplied: set[tuple[str, int]]) -> dict[Assignment, str]:
-    """صفوف RACI الباقية التي تغيّرت تحتها عقدة ← رمز السبب (أول سبب بترتيب ثابت)."""
-    units = set(changed(old.units, new.units)[1])
-    positions = set(changed(old.positions, new.positions)[1])
-    steps = set(changed(old.steps, new.steps)[1])
-    sops = set(changed(old.sops, new.sops)[1])
-    mandates = set(changed(old.mandates, new.mandates)[1])
+_DISSOLVED = ("active", "inactive")
+
+
+def review_marks(
+    old: Graph, new: Graph, resupplied: set[tuple[str, int]],
+    removed: frozenset[tuple[str, int]] = frozenset(),
+) -> dict[Assignment, str]:  # fmt: skip
+    """صفوف RACI الباقية التي تغيّر تحتها **البناء** ← رمز السبب (أول سبب بترتيب ثابت؛ Q-249).
+
+    البنيوي وحده يوسم: أصل الوحدة أو مستواها، أو تعطيلها (``unit_inactive``)؛ ووحدة الوظيفة أو خط
+    رفعها؛ والاختصاص المرتبط بالخطوة، أو وحدة الاختصاص أو الإجراء؛ وحذف خطوة من الإجراء
+    (``removed``: تُوسم بقية خطواته). إعادة التسمية وتعديل النص لا توسم."""
+    units = _moved(old.units, new.units, lambda u: (u.parent_code, u.level))
+    both = set(old.units) & set(new.units)
+    inactive = {c for c in both if (old.units[c].status, new.units[c].status) == _DISSOLVED}
+    positions = _moved(old.positions, new.positions, lambda p: (p.unit_code, p.reports_to_code))
+    steps = _moved(old.steps, new.steps, lambda s: s.mandate_code)
+    sops = _moved(old.sops, new.sops, lambda s: s.unit_code)
+    mandates = _moved(old.mandates, new.mandates, lambda m: m.unit_code)
+    shrunk = {sop for sop, _ in removed}
     marks: dict[Assignment, str] = {}
     for a in sorted(new.raci & old.raci, key=_order):
         if a.step in resupplied:
@@ -130,11 +146,13 @@ def review_marks(old: Graph, new: Graph, resupplied: set[tuple[str, int]]) -> di
         sop, mandate = new.sops[step.sop_code], new.mandates[step.mandate_code]
         homes = {new.positions[a.position_code].unit_code, sop.unit_code, mandate.unit_code}
         reasons: Mapping[str, bool] = {
+            "unit_inactive": bool(homes & inactive),
             "position_changed": a.position_code in positions,
             "unit_changed": bool(homes & units),
             "step_changed": a.step in steps,
             "sop_changed": sop.code in sops,
             "mandate_changed": mandate.code in mandates,
+            "step_removed": a.sop_code in shrunk,
         }
         reason = next((r for r, hit in reasons.items() if hit), None)
         if reason is not None:
@@ -142,5 +160,21 @@ def review_marks(old: Graph, new: Graph, resupplied: set[tuple[str, int]]) -> di
     return marks
 
 
+def _moved[K, T](
+    before: Mapping[K, T], after: Mapping[K, T], shape: Callable[[T], object]
+) -> set[K]:
+    """المفاتيح الباقية التي تغيّر شكلها البنيوي (``shape``)."""
+    return {k for k in set(before) & set(after) if shape(before[k]) != shape(after[k])}
+
+
 def _order(a: Assignment) -> tuple[str, int, str, str]:
     return (a.sop_code, a.step_no, a.role, a.position_code)
+
+
+def drop_steps(graph: Graph, removed: frozenset[tuple[str, int]]) -> Graph:
+    """الرسم بلا خطوات ``removed`` ولا صفوف RACI الخاصة بها (استبدال خطوات الإجراء، Q-248)."""
+    if not removed:
+        return graph
+    steps = {k: s for k, s in graph.steps.items() if k not in removed}
+    raci = frozenset(a for a in graph.raci if a.step not in removed)
+    return replace(graph, steps=steps, raci=raci)

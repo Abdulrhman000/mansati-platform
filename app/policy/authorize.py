@@ -127,6 +127,9 @@ class Decision:
 # المراجع يقرأ السجل محجوباً بمنحة نطاق المستأجر فقط (المورد بلا معيار) [افتراض، سؤال في وصف PR].
 # الرسم المؤسسي (C2، T-101؛ DS-02.R008): "رسم يقرؤه كل وكيل"، فـ ``org.read`` لكل الأدوار بمنحة نطاق
 # المستأجر (المورد بلا معيار)، و ``org.import`` لمدير النظام وحده [افتراض، سؤال في وصف PR].
+# T-101-cont: ``org.personal.read`` يكشف أسماء الأشخاص في الرسم (Q-235، كـ ``audit.personal.read``)
+# لمدير النظام وحده، و ``org.manage`` لواجهات الكتابة (Q-248) لمدير النظام ولمالك المعيار، وهذا
+# بنطاق الإدارة على وحدة المورد وما تحتها [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -157,11 +160,13 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.export",
             "org.read",
             "org.import",
+            "org.manage",
+            "org.personal.read",
         }
     ),
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
-        | {"org.read"}
+        | {"org.read", "org.manage"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read"}
@@ -210,7 +215,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "model.generate": Operation.TASK_START,
     "engine.run": Operation.TASK_START, "decision_record.read": _R,
     "connector.import": _W, "imported_file.read": _R,
-    "org.read": _R, "org.import": _W,
+    "org.read": _R, "org.import": _W, "org.manage": _W, "org.personal.read": _R,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,

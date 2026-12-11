@@ -201,7 +201,7 @@ def test_only_system_admin_imports(database, svc, orgs, role):
     with pytest.raises(PermissionDenied):
         do_import(database, svc, member(a, role), o.org_xlsx())
     assert read(database, svc, member(a, role)) == {
-        "units": [], "positions": [], "people": [], "links": []}  # fmt: skip
+        "units": [], "positions": [], "people": [], "links": [], "masked": True}  # fmt: skip
 
 
 def test_expired_licence_blocks_import_not_read(database, svc, orgs):

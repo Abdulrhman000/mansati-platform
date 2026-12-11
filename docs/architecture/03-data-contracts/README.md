@@ -24,6 +24,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [organization-unit.schema.json](organization-unit.schema.json) | وحدة تنظيمية | Organization Model |
 | [organization-position.schema.json](organization-position.schema.json) | وظيفة في وحدة بخط رفعها | Organization |
 | [person-profile.schema.json](person-profile.schema.json) | شخص بوظيفته ومستواه القيادي (الاسم شخصي) | Organization |
+| [organization-sop.schema.json](organization-sop.schema.json) | دليل إجراء بخطواته وتصنيفها و RACI (R واحد، A واحد على الأقل) وعلامات المراجعة | Organization |
 | [framework-criterion.schema.json](framework-criterion.schema.json) | معيار أو معيار فرعي | Framework Catalog |
 | [evidence-item.schema.json](evidence-item.schema.json) | دليل | Evidence Ledger |
 | [kpi-series.schema.json](kpi-series.schema.json) | سلسلة مؤشر بقيمها | Evidence Ledger |
@@ -69,6 +70,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `organization-position` | 1.0.0 | جديد (T-101) | — |
 | `person-profile` | 1.0.0 | جديد (T-101) | — |
 | `organization-unit` | 1.2.0 | وصف `mandates` و `sop_refs`: V1.0 لا V1.1 (DS-02.R001، T-102) | PATCH: وصف فقط |
+| `organization-unit` | 1.3.0 | `status` اختياري (`active`/`inactive`) للوحدة المنحلة (Q-237، T-101-cont) | MINOR: حقل اختياري |
+| `organization-sop` | 1.0.0 | جديد: شكل `GET /org/sops/{id}` (Q-253، T-101-cont) | — |
+| `audit-event` | 1.17.0 | `org.personal_read`، و `org.mandate_saved`، و `org.sop_saved`، و `org.raci_saved` (T-101-cont) | MINOR: توسيع enum |
 | `policy-decision` | 1.0.0 (جديد) | سجل قرارات السياسة (C21، T-018-cont): معرّفات ورموز وبصمة المدخل فقط | عقد جديد |
 | `evidence-item` | 1.2.0 | PPTX في `media_type`؛ شكلا `document` و `table` في `extracted_metadata` (T-016) | MINOR: توسيع enum و oneOf |
 | `evidence-item` | 1.3.0 | اختيارية: `has_body` و `attachments_not_extracted` في `email`، و `encoding` في `table` (T-016-cont) | MINOR: حقول اختيارية |
@@ -84,7 +88,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 
 | النوع | النسخة | المُصدِر | الحمولة |
 |---|---|---|---|
-| `org.graph_changed` | 1 | C2 (T-102)، عند أي تغيير فعلي في الهيكل أو الاختصاصات أو الإجراءات أو RACI | معرّفات العقد المتغيرة وأعدادها، و `raci_marked` |
+| `org.graph_changed` | 1 | C2 (T-102، T-101-cont)، عند أي تغيير فعلي في الهيكل أو الاختصاصات أو الإجراءات أو RACI، باستيراد أو بواجهة كتابة | معرّفات العقد المتغيرة وأعدادها (ومنها `counts.<الكيان>.removed` اختيارياً)، و `raci_marked`، و `file_id` (فارغ لواجهات الكتابة) |
 
 ## عقود الإصدارات اللاحقة
 العقود أعلاه تحمل حقولاً اختيارية للإصدارات اللاحقة. مثال ذلك: `mandates` في الوحدة التنظيمية، و `framework_type` في البند، و `perimeter` في المهارة. إضافة هذه الحقول تغيير MINOR لا يكسر V1.0. الكيانات الجديدة في V1.1 فما بعد (RACI، الموصل، حدث القناة، سجل العائد، جلسة المتعامل) تُكتب مخططاتها في أول PR من إصدارها، وتشير إلى المنفذ الذي تدخل منه حسب [سجل المساءلة](../00-scope-accountability-ledger.md) §3.

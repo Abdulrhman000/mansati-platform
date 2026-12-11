@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from app.integration.api import Table
-from app.organization.duties import incomplete, merge_duties, review_marks
+from app.organization.duties import drop_steps, incomplete, merge_duties, review_marks
 from app.organization.graph import Assignment, Graph, Step, merge, parse
 from tests import org_samples as o
 
@@ -139,28 +139,59 @@ def _moved(sheet, index, column, value):
     return sheets
 
 
-def test_review_marks_follow_changed_nodes():
-    def marks(sheets):
-        parsed, _ = parse(tables(sheets))
-        new, issues = run(sheets, BASE)
-        assert issues == []
-        return {
-            (a.step_no, a.role, a.position_code): r
-            for a, r in review_marks(BASE, new, {a.step for _, a in parsed.raci}).items()
-        }
+def _marks(sheets, removed=frozenset()):
+    parsed, _ = parse(tables(sheets))
+    new, issues = run(sheets, BASE)
+    assert issues == []
+    new = drop_steps(new, removed)
+    marked = review_marks(BASE, new, {a.step for _, a in parsed.raci}, removed)
+    return {(a.step_no, a.role, a.position_code): r for a, r in marked.items()}
 
-    assert marks(o.full_rows()) == {}  # الملف نفسه: لا تغيّر ولا علامة
-    position = marks(_moved("الوظائف", 3, 3, "P-S1.D2"))  # P-S1.D1.C1 يرفع إلى غير مديره
+
+def test_review_marks_follow_structural_changes_only():
+    """Q-249: الأصل والمستوى، ووحدة الوظيفة وخط رفعها، والاختصاص المرتبط، ووحدة الاختصاص أو
+    الإجراء، وحذف الخطوة، وتعطيل الوحدة؛ إعادة التسمية وتعديل النص لا توسم."""
+    assert _marks(o.full_rows()) == {}  # الملف نفسه: لا تغيّر ولا علامة
+    for renamed in (_moved("الوحدات", 2, 1, "الإدارة الأولى"), _moved("الوحدات", 2, 2, "Dept"),
+                    _moved("الوظائف", 3, 1, "مسمى جديد"),
+                    _moved("خطوات الإجراءات", 2, 2, "عنوان جديد"),
+                    _moved("خطوات الإجراءات", 2, 4, "مجدولة"),
+                    _moved("الإجراءات", 1, 1, "عنوان جديد"),
+                    _moved("الاختصاصات", 1, 2, "نص معدل")):  # fmt: skip
+        assert _marks(renamed) == {}
+    position = _marks(_moved("الوظائف", 3, 3, "P-S1.D2"))  # P-S1.D1.C1 يرفع إلى غير مديره
     assert position == {(1, "R", "P-S1.D1.C1"): "position_changed",
                         (2, "R", "P-S1.D1.C1"): "position_changed"}  # fmt: skip
-    unit = marks(_moved("الوحدات", 2, 1, "الإدارة الأولى"))  # S1.D1 بُدّل اسمها
-    assert set(unit.values()) == {"unit_changed"} and (1, "A", "P-S1.D1") in unit
-    assert (1, "I", "P-S1") in unit  # الاختصاص M1 للإدارة S1.D1
-    step = marks(_moved("خطوات الإجراءات", 2, 4, "مجدولة"))
+    moved = _marks(_moved("الوظائف", 3, 2, "S1.D1"))  # وحدة الوظيفة
+    assert set(moved.values()) == {"position_changed"}
+    level = _marks(_moved("الوحدات", 3, 3, "إدارة"))  # S1.D1.C1 قسم ← إدارة (Q-236)
+    assert set(level.values()) == {"unit_changed"} and len(level) == 6
+    assert set(_marks(_moved("الإجراءات", 1, 2, "S1.D1")).values()) == {"sop_changed"}
+    assert set(_marks(_moved("الاختصاصات", 1, 1, "S1")).values()) == {"mandate_changed"}
+    linked = _moved("الاختصاصات", 1, 0, "M3")  # اختصاص جديد للإدارة نفسها، والخطوة 2 تنتقل إليه
+    linked["الاختصاصات"].insert(1, ["M1", "S1.D1", "إعداد خطة الإدارة ومتابعتها"])
+    linked["خطوات الإجراءات"] = [o.STEPS_HEADER, ["SOP-1", "2", "اعتماد الرد", "M3",
+                                                  "تتطلب اعتماداً"]]  # fmt: skip
+    step = _marks(linked)
     assert set(step) == {(2, "R", "P-S1.D1.C1"), (2, "A", "P-S1.D1"), (2, "C", "P-S1.D2")}
     assert set(step.values()) == {"step_changed"}
-    assert set(marks(_moved("الإجراءات", 1, 1, "عنوان جديد")).values()) == {"sop_changed"}
-    assert set(marks(_moved("الاختصاصات", 1, 2, "نص معدل")).values()) == {"mandate_changed"}
+
+
+def test_removed_step_marks_the_rest_of_its_sop():
+    removed = _marks({"الإجراءات": o.full_rows()["الإجراءات"]}, frozenset({("SOP-1", 2)}))
+    assert removed == {(1, "R", "P-S1.D1.C1"): "step_removed", (1, "A", "P-S1.D1"): "step_removed",
+                       (1, "I", "P-S1"): "step_removed"}  # fmt: skip
+    graph = drop_steps(BASE, frozenset({("SOP-1", 2)}))
+    assert set(graph.steps) == {("SOP-1", 1)} and {a.step_no for a in graph.raci} == {1}
+    assert drop_steps(BASE, frozenset()) is BASE
+
+
+def test_dissolving_a_unit_marks_its_rows_as_unit_inactive():
+    rows = [[*r, "الحالة" if i == 0 else ""] for i, r in enumerate(o.full_rows()["الوحدات"])]
+    rows[4][-1] = rows[5][-1] = "غير نشطة"  # S1.D2 وقسمها
+    assert _marks({"الوحدات": rows}) == {(2, "C", "P-S1.D2"): "unit_inactive"}
+    rows[4][-1] = rows[5][-1] = "نشطة"
+    assert _marks({"الوحدات": rows}) == {}
 
 
 def test_resupplied_steps_are_not_marked():

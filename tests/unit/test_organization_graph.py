@@ -75,7 +75,8 @@ def test_unknown_sheets_are_reported_not_read_and_blank_rows_skipped():
         table("الوحدات", ["", ""], UNITS, ["A", "أ", "", "قطاع", ""], ["", "", "", "", ""]),
     )
     assert issues == [] and parsed.ignored_sheets == ("تعليمات",)
-    assert parsed.units == ((3, Unit("A", "أ", "sector")),)  # رقم السطر الحقيقي في الملف
+    # رقم السطر الحقيقي في الملف، والحالة غير المذكورة None (يبقى المحفوظ، Q-237)
+    assert parsed.units == ((3, Unit("A", "أ", "sector", status=None)),)
 
 
 def test_no_known_sheet_and_empty_file():
