@@ -43,9 +43,17 @@ ADMIN = Subject(USER, TENANT, frozenset({Grant(Role.SYSTEM_ADMIN)}), LicenseStat
 USERS = Resource("user", TENANT)
 PARITY = "package mansati_parity\n\nresults := [r | some c in input.cases; r := data.mansati.authz.result with input as c]\n"  # noqa: E501
 CRITERION = Scope(ScopeKind.CRITERION, "1.2")
-GRANT_SETS = [frozenset()] + [
-    frozenset({Grant(r, s)}) for r in Role for s in (TENANT_SCOPE, CRITERION)
+DEPT = "11111111-1111-1111-1111-111111111111"
+DEPARTMENT = Scope(ScopeKind.DEPARTMENT, DEPT)  # Q-180 (T-102a)
+PARENT, ELSEWHERE = "22222222-2222-2222-2222-222222222222", "33333333-3333-3333-3333-333333333333"
+# المعيار والمسار: كل معيار بلا مسار، ثم كل مسار بلا معيار (المصفوفة تبقى بحجم معقول).
+PLACES = [(c, None) for c in (None, "1.2", "9.9")] + [
+    (None, p) for p in ((DEPT,), (PARENT, DEPT), (ELSEWHERE,))
 ]
+GRANT_SETS = [frozenset()] + [
+    frozenset({Grant(r, s)}) for r in Role for s in (TENANT_SCOPE, CRITERION, DEPARTMENT)
+]
+GRANT_SETS.append(frozenset({Grant(Role.REVIEWER, DEPARTMENT), Grant(Role.CRITERION_OWNER)}))
 GRANT_SETS.append(frozenset({Grant(Role.REVIEWER, CRITERION), Grant(Role.CRITERION_OWNER)}))
 GRANT_SETS.append(frozenset(Grant(r) for r in Role))
 
@@ -87,9 +95,10 @@ def test_rego_equals_the_python_decision_over_the_full_matrix(loaded, grants, st
     cases = []
     for subject in (Subject(USER, TENANT, grants, state), Subject.for_system(TENANT, state)):
         for action in [*sorted(ACTIONS), "user.delete_everything"]:
-            for tenant, criterion in itertools.product((TENANT, OTHER), (None, "1.2", "9.9")):
+            for tenant, (criterion, path) in itertools.product((TENANT, OTHER), PLACES):
                 for context in (None, {"submitted_by": USER}, {"submitted_by": uuid.uuid4()}):
-                    cases.append((subject, action, Resource("r", tenant, "1", criterion), context))
+                    resource = Resource("r", tenant, "1", criterion, path)
+                    cases.append((subject, action, resource, context))
     inputs = [az._input(s, a, r, c or {}) for s, a, r, c in cases]
     results = _http("POST", "/v1/data/mansati_parity/results", {"input": {"cases": inputs}})
     assert len(results["result"]) == len(cases)

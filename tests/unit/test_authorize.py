@@ -241,3 +241,25 @@ def test_system_subject_holds_agent_suspend_in_every_licence_state(state):
     assert not authorize(system, "agent.suspend", Resource("agent", OTHER_TENANT, "a")).allowed
     for other in ("agent.manage", "agent.register", "user.update", "user.role.revoke"):
         assert not authorize(system, other, Resource("agent", TENANT, "a")).allowed, other
+
+
+# --- نطاق الإدارة (Q-180، Q-240؛ DS-02.R001؛ T-102a) ---
+
+
+def test_department_scope_needs_a_canonical_unit_id():
+    unit = str(uuid.uuid4())
+    assert Scope(ScopeKind.DEPARTMENT, unit).id == unit
+    for bad in ("", "S1.D1", unit.upper(), unit.replace("-", "")):
+        with pytest.raises(ValueError, match="الإدارة"):
+            Scope(ScopeKind.DEPARTMENT, bad)
+
+
+def test_department_scope_covers_the_unit_and_its_descendants_only():
+    unit, parent, other = (str(uuid.uuid4()) for _ in range(3))
+    subject = Subject(uuid.uuid4(), TENANT, frozenset({Grant(Role.CRITERION_OWNER,
+                      Scope(ScopeKind.DEPARTMENT, unit))}), LicenseState.ACTIVE)  # fmt: skip
+    assert authorize(subject, "org.read", Resource("u", TENANT, unit_path=(unit,))).allowed
+    child = Resource("u", TENANT, unit_path=(str(uuid.uuid4()), unit, parent))
+    assert authorize(subject, "org.read", child).reason == "criterion_owner:department"
+    for path in (None, (), (parent,), (other, parent)):
+        assert not authorize(subject, "org.read", Resource("u", TENANT, unit_path=path)).allowed
