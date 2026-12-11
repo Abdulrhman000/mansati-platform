@@ -447,11 +447,13 @@
 - **الكيانات:** `procedure`، و `procedure_step` (النوع، والزمن، والمستندات، والموافقات، والتكرار، والبيانات المطلوبة، ومصدرها، ووسم الثقة)، و `triage_decision`، و `agent_spec_draft`، و `zb_ruleset`.
 - **الخطوات:**
   1. **التفكيك:** من نموذج، أو XLSX، أو مراقب ظلي بمدة قابلة للضبط (B-06). وعند غياب البيانات تقدير بالوكالة بوسم ثقة (B-05).
-  2. **القواعد الحتمية لكل خطوة:** `zb_ruleset` (بيانات) تقترح المسار. المسارات الست:
+  2. **القواعد الحتمية لكل خطوة:** `zb_ruleset` (بيانات) تقترح المسار. المسارات الثمانية (T-200، بترتيب سلّم العلاج):
      - `eliminate`: الحذف.
-     - `replace`: الاستبدال.
      - `merge`: الدمج.
      - `simplify`: التبسيط.
+     - `replace`: الاستبدال.
+     - `zero_input`: الإدخال الصفري (البيان من مصدره عبر وسيط الأدلة؛ داخلي في V1.0، والربط الحي في V1.2).
+     - `proactive`: الخدمة الاستباقية (حدث حياة، بسند قانوني مسجل ومالك مسمى).
      - `automate_deterministic`: الأتمتة الحتمية.
      - `agentic_handoff`: التحويل لوكيل.
   3. **الترتيب:** `triage.mcda` بأوزان قابلة للضبط (الأثر، والجهد، والمخاطر، والاعتمادية التنظيمية). الناتج مصفوفة الأولويات ومخطط التحول (B-07).
@@ -467,7 +469,7 @@
   - الحذف والدمج لا يُطبقان بلا اعتماد A في RACI.
   - الأثر المتوقع يُسجل في C31 كخط أساس.
 - **القبول:**
-  - إجراء اختبار بخطوات تغطي المسارات الست.
+  - إجراء اختبار بخطوات تغطي المسارات الثمانية.
   - استيراد ملف Excel نموذجي بلا فقد قواعد.
   - مواصفة وكيل صالحة تعبر فحوص C22.
 - **المتطلبات العميقة:** [DS-04.R001](deep-specs/DS-04-zero-bureaucracy.md#ds-04r001)، [DS-04.R002](deep-specs/DS-04-zero-bureaucracy.md#ds-04r002)، [DS-04.R003](deep-specs/DS-04-zero-bureaucracy.md#ds-04r003)، [DS-04.R004](deep-specs/DS-04-zero-bureaucracy.md#ds-04r004)، [DS-04.R005](deep-specs/DS-04-zero-bureaucracy.md#ds-04r005)، [DS-09.R004](deep-specs/DS-09-governance-maturity.md#ds-09r004)، [DS-06.R001](deep-specs/DS-06-framework-packs.md#ds-06r001)، [DS-05.R004](deep-specs/DS-05-arabic-humanization-reports.md#ds-05r004)، [DS-13.R003](deep-specs/DS-13-front-office.md#ds-13r003)، [DS-13.R012](deep-specs/DS-13-front-office.md#ds-13r012)، [DS-04.R006](deep-specs/DS-04-zero-bureaucracy.md#ds-04r006)
