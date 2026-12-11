@@ -1,0 +1,276 @@
+"""الإطار كبيانات (C3، S3؛ DS-03.R027، DS-06.R002، DS-06.R003، DS-06.R005): صافٍ بلا قاعدة ولا شبكة.
+
+- **الأنواع** (``FRAMEWORK_TYPES``): كل أنواع C3 بيانات بلا كود لكل نوع، ومنها ``zero_bureaucracy``
+  (Q-225..Q-228: قيم الأداة بيانات في نسخة).
+- **البنية:** شجرة بعمق غير محدد في الكود (السقف إعداد ``framework.structure.max_depth``)، لكل
+  عقدة رمز ونوع (``KINDS``) وأصل وترتيب ووزن. ``accelerator`` و ``outcome`` نوعان مستقلان (منظومة
+  أبوظبي: المحركات والمسرّع والنتيجة). عقد ``framework-criterion`` 1.2.1 يعرف ``criterion`` و
+  ``subcriterion`` وحدهما؛ البقية مقترح 1.3.0 في وصف الـ PR.
+- **المسطرة** (``rubric.py``): خصائص ونطاقات تغطية وسقوف ونجوم ومستويات، للإطار أو لعقدة.
+- **النصوص** تُحفظ كما أدخلها المالك (CLAUDE.md §5) بعد قص الفراغ المحيط فقط.
+
+الأوزان ``Decimal`` لا ``float``: مجموع أوزان الإخوة = 100 بالضبط (02 C3، حتمي).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
+from typing import Any
+
+from app.framework.issues import Issue
+from app.framework.rubric import PART_AR, Rubric, check_rubric
+
+FRAMEWORK_TYPES = ("award", "internal_award", "star_rating", "zero_bureaucracy", "iso_standard",
+                   "methodology", "custom")  # fmt: skip
+KINDS = ("dimension", "criterion", "subcriterion", "requirement", "accelerator", "outcome")
+CONTRACT_KINDS = frozenset({"criterion", "subcriterion"})
+"""ما يعرفه ``framework-criterion`` 1.2.1 من ``kind``."""
+EVIDENCE_TYPES = ("document", "kpi_series")
+REVIEW_STATES = ("not_required", "pending", "accepted")
+CODE = re.compile(r"^[0-9A-Za-z.]{1,20}$")  # framework-criterion.code
+FRAMEWORK_CODE = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
+WEIGHT = re.compile(r"^\d{1,3}(\.\d{1,4})?$")  # framework-criterion.weight
+PERIOD = re.compile(r"^\d{4}(-Q[1-4]|-H[12])?$")  # framework-criterion.results_periods_required
+HUNDRED = Decimal(100)
+MAX_TITLE = 300
+MAX_DESCRIPTION = 1000
+MAX_CLAUSE = 40
+
+
+@dataclass(frozen=True)
+class EvidenceRequirement:
+    description_ar: str
+    weight: Decimal
+    type: str = "document"
+    requires_baseline: bool = False
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"description_ar": self.description_ar, "weight": dec(self.weight),
+                "type": self.type, "requires_baseline": self.requires_baseline}  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Node:
+    code: str
+    title_ar: str
+    kind: str
+    parent_code: str | None = None
+    weight: Decimal = Decimal(0)
+    ordinal: int = 0
+    title_en: str | None = None
+    clause_ref: str | None = None
+    results_periods: tuple[str, ...] = ()
+    evidence: tuple[EvidenceRequirement, ...] = ()
+    rubric: Rubric | None = None
+    llm_assisted: bool = False
+    review_status: str = "not_required"
+    """``pending`` لعقدة اقترحها نموذج (``llm_assisted``) حتى يقبلها إنسان؛ لا نشر قبل ذلك."""
+
+    def content(self) -> dict[str, Any]:
+        """المحتوى الذي يُقارن في الفروق ويدخل بصمة النسخة (بلا حالة المراجعة)."""
+        return {
+            "code": self.code, "title_ar": self.title_ar, "title_en": self.title_en,
+            "kind": self.kind, "parent_code": self.parent_code, "weight": dec(self.weight),
+            "ordinal": self.ordinal, "clause_ref": self.clause_ref,
+            "results_periods": list(self.results_periods),
+            "evidence": [e.as_dict() for e in self.evidence],
+            "rubric": None if self.rubric is None else self.rubric.as_dict(),
+        }  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Draft:
+    """محتوى نسخة: الاسم والمسطرة العامة والعقد."""
+
+    name_ar: str
+    nodes: tuple[Node, ...] = ()
+    name_en: str | None = None
+    rubric: Rubric | None = None
+    lines: Mapping[str, int] = field(default_factory=dict, compare=False)
+    """رمز العقدة ← سطرها في الملف، لرسائل الفحص."""
+
+    def content(self, framework_type: str) -> dict[str, Any]:
+        return {"framework_type": framework_type, "name_ar": self.name_ar,
+                "name_en": self.name_en,
+                "rubric": None if self.rubric is None else self.rubric.as_dict(),
+                "nodes": [n.content() for n in ordered(self.nodes)]}  # fmt: skip
+
+    def digest(self, framework_type: str) -> str:
+        """SHA-256 للمحتوى بصيغة JSON قانونية (مفاتيح مرتبة، UTF-8): ختم النسخة المنشورة."""
+        text = json.dumps(self.content(framework_type), ensure_ascii=False, sort_keys=True,
+                          separators=(",", ":"))  # fmt: skip
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def dec(value: Decimal) -> str:
+    """عشري بلا أصفار زائدة ولا أس: 20.0000 ← 20، و 16.5000 ← 16.5."""
+    return format(value.normalize(), "f")
+
+
+def ordered(nodes: Iterable[Node]) -> list[Node]:
+    """ترتيب ثابت: الترتيب المعلن ثم الرمز."""
+    return sorted(nodes, key=lambda n: (n.ordinal, n.code))
+
+
+# --- الفحص ---
+
+SHEET_NODES = "البنود"
+SHEET_EVIDENCE = "متطلبات الأدلة"
+KIND_AR = {"dimension": "محور", "criterion": "معيار", "subcriterion": "معيار فرعي",
+           "requirement": "متطلب", "accelerator": "مسرّع", "outcome": "نتيجة"}  # fmt: skip
+
+
+def check(
+    framework_type: str, draft: Draft, max_depth: int, *, weights: bool = True,
+    rubric_at: Callable[[str | None, str, int], tuple[str, int]] | None = None,
+) -> list[Issue]:  # fmt: skip
+    """فحص النسخة كاملة: البنية ثم الأوزان (إن طُلبت) ثم المسطرة. القائمة الفارغة = صالحة.
+
+    ``rubric_at(node_code, part, index)`` يعيد (الورقة، السطر) لعنصر مسطرة، من الملف؛ وبلا ملف
+    يُذكر الجزء وحده."""
+    lines = draft.lines
+    issues = check_structure(draft.nodes, max_depth, lines)
+    if weights and not issues:
+        issues += check_weights(draft.nodes, lines)
+    at = rubric_at or _no_line
+    if draft.rubric is not None:
+        issues += check_rubric(draft.rubric, framework_type, lambda p, i: at(None, p, i))
+    elif framework_type == "star_rating":
+        issues.append(
+            Issue(
+                "المسطرة",
+                0,
+                "star_scale_required",
+                "إطار تصنيف النجوم يتطلب مسطرة نجوم (النجوم وأدنى درجة لكل مستوى)",
+            )
+        )
+    for node in ordered(draft.nodes):
+        if node.rubric is not None:
+            issues += check_rubric(node.rubric, None, _bind(at, node.code))
+    return issues
+
+
+def _bind(
+    at: Callable[[str | None, str, int], tuple[str, int]], code: str
+) -> Callable[[str, int], tuple[str, int]]:
+    return lambda part, index: at(code, part, index)
+
+
+def _no_line(node_code: str | None, part: str, index: int) -> tuple[str, int]:
+    where = PART_AR[part] if node_code is None else f"{PART_AR[part]} للبند {node_code}"
+    return where, 0
+
+
+def check_structure(
+    nodes: Sequence[Node], max_depth: int, lines: Mapping[str, int] | None = None
+) -> list[Issue]:
+    """رموز فريدة، وأصل موجود، والمعيار الفرعي بأصل، ولا دورة، والعمق ضمن السقف."""
+    lines = lines or {}
+    issues: list[Issue] = []
+    by_code: dict[str, Node] = {}
+    for node in nodes:
+        if node.code in by_code:
+            issues.append(_issue(lines, node, "duplicate_code", f"الرمز {node.code} مكرر"))
+        by_code[node.code] = node
+    for node in ordered(nodes):
+        parent = node.parent_code
+        if parent is not None and parent not in by_code:
+            issues.append(_issue(lines, node, "unknown_parent", f"رمز الأصل {parent} غير موجود"))
+        elif parent is None and node.kind == "subcriterion":
+            issues.append(_issue(lines, node, "parent_required", "المعيار الفرعي يتطلب رمز أصل"))
+        elif parent == node.code:
+            issues.append(_issue(lines, node, "cycle", "البند لا يكون أصلاً لنفسه"))
+    if issues:
+        return issues
+    for node in ordered(nodes):
+        depth, seen, current = 1, {node.code}, node.parent_code
+        while current is not None:
+            if current in seen:
+                issues.append(_issue(lines, node, "cycle", "تسلسل الأصول يعود إلى البند نفسه"))
+                break
+            seen.add(current)
+            depth += 1
+            current = by_code[current].parent_code
+        else:
+            if depth > max_depth:
+                issues.append(_issue(lines, node, "too_deep",
+                                     f"عمق البند {depth} أكبر من السقف {max_depth}"))  # fmt: skip
+    return issues
+
+
+def check_weights(nodes: Sequence[Node], lines: Mapping[str, int] | None = None) -> list[Issue]:
+    """مجموع أوزان الإخوة = 100 لكل مستوى، ومجموع أوزان متطلبات أدلة البند = 100 إن وُجدت."""
+    lines = lines or {}
+    groups: dict[str | None, list[Node]] = {}
+    for node in nodes:
+        groups.setdefault(node.parent_code, []).append(node)
+    issues: list[Issue] = []
+    for parent, members in sorted(groups.items(), key=lambda kv: kv[0] or ""):
+        total = sum((n.weight for n in members), Decimal(0))
+        if total != HUNDRED:
+            first = ordered(members)[0]
+            level = "المستوى الأعلى" if parent is None else f"أبناء البند {parent}"
+            issues.append(_issue(lines, first, "weights_sum",
+                                 f"مجموع أوزان {level} {dec(total)} لا 100"))  # fmt: skip
+    for node in ordered(nodes):
+        total = sum((e.weight for e in node.evidence), Decimal(0))
+        if node.evidence and total != HUNDRED:
+            issues.append(
+                Issue(
+                    SHEET_EVIDENCE,
+                    0,
+                    "evidence_weights_sum",
+                    f"مجموع أوزان متطلبات أدلة البند {node.code} {dec(total)} لا 100",
+                )
+            )
+    return issues
+
+
+def review_pending(nodes: Iterable[Node]) -> list[Issue]:
+    """عقد اقترحها نموذج ولم يقبلها إنسان بعد (CLAUDE.md §3.2)."""
+    return [Issue(SHEET_NODES, 0, "review_pending",
+                  f"البند {n.code} مقترح بمساعدة نموذج (llm_assisted) ولم يُراجَع بعد")
+            for n in ordered(nodes) if n.review_status == "pending"]  # fmt: skip
+
+
+def _issue(lines: Mapping[str, int], node: Node, code: str, message: str) -> Issue:
+    return Issue(SHEET_NODES, lines.get(node.code, 0), code, message)
+
+
+# --- الفروق (02 C3: ``GET /frameworks/{id}/diff``، تغذي C24) ---
+
+
+def diff(old: Draft, new: Draft) -> dict[str, Any]:
+    """فرق حتمي بين نسختين بالرمز: المضاف والمحذوف والمتغير (بحقوله)، وتغيرات الأوزان، والمسطرة."""
+    before = {n.code: n.content() for n in old.nodes}
+    after = {n.code: n.content() for n in new.nodes}
+    changed, weights = [], []
+    for code in sorted(before.keys() & after.keys()):
+        fields = sorted(k for k in after[code] if before[code][k] != after[code][k])
+        if fields:
+            changed.append({"code": code, "fields": fields,
+                            "from": {k: before[code][k] for k in fields},
+                            "to": {k: after[code][k] for k in fields}})  # fmt: skip
+        if "weight" in fields:
+            weights.append({"code": code, "from": before[code]["weight"],
+                            "to": after[code]["weight"]})  # fmt: skip
+    old_rubric = None if old.rubric is None else old.rubric.as_dict()
+    new_rubric = None if new.rubric is None else new.rubric.as_dict()
+    names = {"name_ar": (old.name_ar, new.name_ar), "name_en": (old.name_en, new.name_en)}
+    return {
+        "added": [after[c] for c in sorted(after.keys() - before.keys())],
+        "removed": [before[c] for c in sorted(before.keys() - after.keys())],
+        "changed": changed,
+        "weight_changes": weights,
+        "rubric_changed": old_rubric != new_rubric,
+        "renamed": {k: {"from": a, "to": b} for k, (a, b) in names.items() if a != b},
+    }
+
+
+def with_review(nodes: Iterable[Node], status: str) -> tuple[Node, ...]:
+    return tuple(replace(n, review_status=status) for n in nodes)
