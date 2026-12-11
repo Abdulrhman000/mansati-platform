@@ -159,7 +159,8 @@ def _draft(outcome, text):
         "id": str(uuid4()), "tenant_id": str(TENANT), "subcriterion_id": str(uuid4()),
         "status": outcome.next_state, "kind": "llm_assisted", "text_ar": text,
         "evidence_item_ids": [str(KPI)], "citations": outcome.citations(),
-        "gate_findings": outcome.gate_findings(), "requested_by": str(uuid4()),
+        "gate_findings": outcome.gate_findings(), "review_rule_ids": outcome.review_rule_ids(),
+        "requested_by": str(uuid4()),
         "created_at": datetime.now(UTC).isoformat(),
     }  # fmt: skip
 
@@ -173,7 +174,7 @@ def _draft(outcome, text):
     ],
 )
 def test_run_gates_gives_the_next_state_in_contract_shape(text, state):
-    outcome = api.run_gates(TENANT, text, Ledger())
+    outcome = api.run_gates(TENANT, text, Ledger(), market="ae")
     assert outcome.next_state == state
     validate("draft-section", _draft(outcome, text))
     review = [f for f in outcome.gate_findings() if f["rule_id"] == "TG-005"]
@@ -182,16 +183,16 @@ def test_run_gates_gives_the_next_state_in_contract_shape(text, state):
 
 def test_messages_are_arabic_and_bounded():
     text = "مما لا شك فيه أن " + "ـ" * 600 + " 86"
-    outcome = api.run_gates(TENANT, text, Ledger())
+    outcome = api.run_gates(TENANT, text, Ledger(), market="ae")
     messages = [f["message_ar"] for f in outcome.gate_findings()]
     assert all(len(m) <= 500 for m in messages)
-    assert any(m.startswith("A04 (A)") for m in messages)
+    assert "عبارة محظورة في حزمة الأسلوب: «مما لا شك فيه أن»" in messages
     assert any(m.startswith("رقم بلا وسم إسناد") for m in messages)
 
 
 def test_check_text_is_the_gate_alone():
-    assert api.check_text("بالتأكيد! 86").blocked
-    assert api.check_text("ارتفع الرضا 86").findings == ()
+    assert api.check_text("بالتأكيد! 86", "ae").blocked
+    assert api.check_text("ارتفع الرضا 86", "sa").findings == ()
 
 
 def test_no_review_item_when_every_rule_is_deterministic():
@@ -200,5 +201,5 @@ def test_no_review_item_when_every_rule_is_deterministic():
 
     full = load_ruleset()
     ruleset = type(full)(full.version, full.categories, full.rules[:1], full.glossary)
-    outcome = api.GateOutcome(TextGate(ruleset).check("نص"), audit("نص"))
+    outcome = api.GateOutcome(TextGate(ruleset, "ae").check("نص"), audit("نص"))
     assert outcome.gate_findings() == [] and outcome.next_state == "awaiting_review"

@@ -52,6 +52,50 @@ def test_glossary_has_one_preferred_term_per_entry():
     assert customer["preferred_sa"] == "المستفيد"
     assert customer["avoid"] == ["العميل", "الزبون"]
     assert all("،" not in g["preferred_ae"] for g in glossary)
+    assert sum(bool(g["rule_id"]) for g in glossary) == 89  # بند Q لكل مصطلح له ما يُتجنب
+    assert customer["rule_id"] == "Q01" and customer["patterns"] == ["العميل"]
+
+
+def _by_id(items, key="id"):
+    return {item[key]: item for item in items}
+
+
+@pytest.mark.parametrize(
+    ("rule_id", "market", "basis"),
+    [
+        ("M01", "ae", "phrase"),  # «في جهة حكومية إماراتية»
+        ("M02", "sa", "phrase"),  # «في جهة حكومية سعودية»
+        ("M24", "sa", "phrase"),
+        ("M03", "all", "alternative"),  # «المتعامل (الإمارات) / المستفيد (السعودية)»
+        ("N02", "ae", "category"),  # «قواعد الكتابة الرسمية في الإمارات»
+        ("M05", "ae", "reference"),  # كود الإمارات
+        ("M25", "all", "ambiguous"),  # فئة M بمرجع لا يسمي سوقاً
+        ("Q01", "all", "glossary"),  # Customer: مقابل لكل سوق
+        ("Q89", "ae", "glossary"),  # Mosque care: عمود السعودية فارغ
+        ("A04", "all", "default"),
+    ],
+)
+def test_every_rule_carries_a_derived_market(rule_id, market, basis):
+    rule = _by_id(_document()["rules"])[rule_id]
+    assert (rule["market"], rule["market_basis"]) == (market, basis)
+
+
+def test_market_counts():
+    doc = _document()
+    rules = [(r["market"], r["market_basis"]) for r in doc["rules"]]
+    terms = [(t["market"], t["market_basis"]) for t in doc["glossary"]]
+    assert [sum(m == x for m, _ in rules) for x in ("ae", "sa", "all")] == [105, 3, 233]
+    assert [r["id"] for r in doc["rules"] if r["market_basis"] == "ambiguous"] == ["M25", "M26"]
+    assert [sum(m == x for m, _ in terms) for x in ("ae", "sa", "all")] == [63, 0, 46]
+    assert sum(b == "ambiguous" for _, b in terms) == 4
+
+
+def test_variant_approved_elsewhere_is_listed_not_matched():
+    terms = _by_id(_document()["glossary"], "term_en")
+    drivers = terms["Drivers / Accelerators / Outcomes"]
+    assert drivers["patterns"] == ["المحفزات", "المعجلات"]
+    assert drivers["unmatched"] == [{"variant": "المخرجات", "approved_for": "Outcome / Output"}]
+    assert terms["Effectiveness"]["patterns"] == ["الفاعلية"]  # بلا ملاحظة القوسين
 
 
 def test_check_reports_drift(tmp_path, capsys):
@@ -77,6 +121,9 @@ LISTS = [
 ]
 RULE = ["A01", "A", "عبارة", "AR", "محظور", "احذف", "سبب", "", "", "مرجع", "مفتاح", "", "0", ""]
 TERM = ["Customer", "المتعامل", "العميل، الزبون", "", "", "مرجع"]
+LISTS_Q = [*LISTS[:2], ["Q", "مقابلات", "وصف"], *LISTS[2:]]
+Q_RULE = ["Q01", "Q", "الزبون", "AR", "محظور", "المتعامل", "مقابل «Customer» المعتمد.", "", "",
+          "مرجع", "الزبون", "", "0", ""]  # fmt: skip
 
 
 def _book(lists=None, rules=None, glossary=None, drop=None) -> bytes:
@@ -93,7 +140,25 @@ def _book(lists=None, rules=None, glossary=None, drop=None) -> bytes:
 def test_minimal_workbook_converts():
     doc = style_pack.convert(_book(rules=[RULE, [""]], glossary=[TERM, [""]]))
     assert doc["rules"][0]["patterns"] == ["مفتاح"]
+    assert (doc["rules"][0]["market"], doc["rules"][0]["market_basis"]) == ("all", "default")
     assert doc["glossary"][0]["preferred_sa"] is None
+    assert doc["glossary"][0]["market"] == "ae"
+    assert doc["glossary"][0]["patterns"] == ["العميل", "الزبون"]
+
+
+def test_glossary_rule_takes_its_term_market():
+    saudi = ["Customer", "المتعامل", "العميل، الزبون", "المستفيد", "", "مرجع"]
+    doc = style_pack.convert(_book(lists=LISTS_Q, rules=[Q_RULE], glossary=[saudi]))
+    assert doc["rules"][0]["glossary_term"] == "Customer"
+    assert (doc["rules"][0]["market"], doc["rules"][0]["market_basis"]) == ("all", "glossary")
+    assert doc["glossary"][0]["rule_id"] == "Q01"
+    assert doc["glossary"][0]["patterns"] == ["العميل"]  # «الزبون» يرصده البند
+
+
+def test_mentioned_but_unresolved_market_is_ambiguous():
+    mentioned = [*RULE[:6], "كما في السعودية.", *RULE[7:]]
+    doc = style_pack.convert(_book(rules=[mentioned]))
+    assert (doc["rules"][0]["market"], doc["rules"][0]["market_basis"]) == ("all", "ambiguous")
 
 
 @pytest.mark.parametrize(
@@ -108,6 +173,9 @@ def test_minimal_workbook_converts():
         _book(glossary=[TERM, TERM]),
         _book(lists=LISTS[:3]),
         _book(lists=[*LISTS, ["مقبول", "؟"]]),
+        _book(lists=LISTS_Q, rules=[[*Q_RULE[:6], "بلا ربط", *Q_RULE[7:]]]),
+        _book(lists=LISTS_Q, rules=[[*Q_RULE[:6], "مقابل «Other» المعتمد.", *Q_RULE[7:]]]),
+        _book(lists=LISTS_Q, rules=[Q_RULE, ["Q02", *Q_RULE[1:]]]),
         xlsx(
             {
                 style_pack.RULES_SHEET: [["رأس آخر"]],

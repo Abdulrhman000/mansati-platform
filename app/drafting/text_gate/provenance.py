@@ -13,7 +13,10 @@ CLAUDE.md §3.1، DS-01.R004 (الرقم غير الناتج عن محرك يُ�
 - ``PC-005`` الدليل معتمد بلا قيم مهيكلة (ملف)، فالقيمة لا تُطابَق آلياً: مراجعة بشرية.
 - ``PC-006`` قيمة الرقم لا تطابق قيم الدليل بعد التطبيع.
 
-وسم ``[[DR:…]]`` لا يكفي لإسناد رقم: القاعدة الصلبة تطلب دليلاً معتمداً.
+وسم ``[[DR:…]]`` لا يكفي لإسناد رقم: القاعدة الصلبة تطلب دليلاً معتمداً (Q-232).
+**الأسماء ذات الأرقام (Q-231):** رقم يقع كله داخل اسم من ``config/text_gate/numeric-names.yaml``
+(«رؤية 2030»، «ISO 9001») لا يطلب إسناداً ويُعاد في ``exempted`` ليراه المراجع؛ ويبقى حداً
+لما قبله، فوسم بعد الاسم لا يُسند رقماً قبله.
 **قراءة الأدلة منفذ:** سجل الأدلة (C4، T-106) يقدّم ``EvidenceLookup``؛ لا SQL هنا.
 """
 
@@ -26,6 +29,7 @@ from typing import Literal, Protocol
 from uuid import UUID
 
 from app.drafting.text_gate.numbers import MARKER, NumberToken, find_numbers
+from app.drafting.text_gate.numeric_names import NumericNames, load_names
 from app.shared.config import Setting, load_defaults
 
 PC_UNCITED = "PC-001"
@@ -77,6 +81,7 @@ class ProvenanceReport:
     numbers: tuple[NumberToken, ...]
     citations: tuple[Citation, ...]
     findings: tuple[NumberFinding, ...]
+    exempted: tuple[NumberToken, ...] = ()  # أرقام داخل اسم مستثنى (Q-231)
 
     @property
     def blocked(self) -> bool:
@@ -90,18 +95,21 @@ def _finding(code: str, token: NumberToken, evidence: UUID | None = None) -> Num
 
 
 class NumericAuditor:
-    def __init__(self, lookup: EvidenceLookup, max_gap_chars: int) -> None:
+    def __init__(
+        self, lookup: EvidenceLookup, max_gap_chars: int, names: NumericNames | None = None
+    ) -> None:
         if max_gap_chars < 0:
             raise ValueError("حد المسافة بين الرقم ووسمه سالب")
         self._lookup = lookup
         self._max_gap = max_gap_chars
+        self._names = names
 
     @classmethod
     def from_defaults(
         cls, lookup: EvidenceLookup, settings: dict[str, Setting] | None = None
     ) -> NumericAuditor:
         settings = load_defaults() if settings is None else settings
-        return cls(lookup, int(settings[GAP_SETTING].value))
+        return cls(lookup, int(settings[GAP_SETTING].value), load_names())
 
     def _markers(self, text: str, token: NumberToken, limit: int) -> list[re.Match[str]]:
         """وسوم الرقم: تبدأ بعده، قبل الرقم التالي ونهاية الجملة، وفي حدود المسافة."""
@@ -120,8 +128,12 @@ class NumericAuditor:
 
     def audit(self, tenant_id: UUID, text: str) -> ProvenanceReport:
         tokens = [t for t in find_numbers(text) if t.kind != "list_marker"]
+        spans = self._names.spans(text) if self._names else []
+        exempted = [t for t in tokens if any(s <= t.start and t.end <= e for s, e in spans)]
         bound: list[tuple[NumberToken, list[str]]] = []
         for index, token in enumerate(tokens):
+            if token in exempted:
+                continue
             limit = tokens[index + 1].start if index + 1 < len(tokens) else len(text)
             bound.append((token, [m.group(2) for m in self._markers(text, token, limit)]))
         wanted = {UUID(raw) for _, raws in bound for raw in raws if _is_uuid(raw)}
@@ -141,7 +153,7 @@ class NumericAuditor:
                     findings.append(_finding(code, token, evidence))
                 verified = code in (None, PC_VALUE_UNVERIFIED)
                 citations.append(Citation(token.text, token.start, evidence, verified))
-        return ProvenanceReport(tuple(tokens), tuple(citations), tuple(findings))
+        return ProvenanceReport(tuple(tokens), tuple(citations), tuple(findings), tuple(exempted))
 
 
 def _is_uuid(raw: str) -> bool:

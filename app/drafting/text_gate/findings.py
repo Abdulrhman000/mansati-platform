@@ -21,3 +21,4 @@ class Finding:
     severity: Severity
     needs_review: bool
     match: MatchKind
+    term_en: str | None = None  # مصطلح المسرد إن كانت الملاحظة عن مقابل غير معتمد
