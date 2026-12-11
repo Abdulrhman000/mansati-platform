@@ -73,3 +73,11 @@ def test_main_exit_code(monkeypatch):
     assert check_claims.main() == 0
     monkeypatch.setattr(check_claims, "scan_files", lambda root, paths: ["x:1: ادعاء"])
     assert check_claims.main() == 1
+
+
+def test_tracked_files_returns_unquoted_unicode_paths():
+    """git يقتبس المسارات العربية افتراضياً ("\\330..."): القائمة الخام تُبقيها قابلة للاستثناء."""
+    paths = check_claims.tracked_files(check_claims.ROOT)
+    assert not any(p.startswith('"') for p in paths)
+    arabic = [p for p in paths if any("\u0600" <= ch <= "\u06ff" for ch in p)]
+    assert arabic and all(not check_claims.in_scope(p) for p in arabic if p.startswith("docs/"))
