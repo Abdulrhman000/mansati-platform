@@ -43,3 +43,30 @@ def org_xlsx(sheets: dict[str, list[list[str]]] | None = None) -> bytes:
 
 def units_csv(rows: list[list[str]]) -> bytes:
     return s.csv_file([UNITS_HEADER, *rows])
+
+
+# --- الاختصاصات و SOP و RACI (T-102) على هيكل org_rows(1, 2, 1) ---
+
+MANDATES_HEADER = ["الرمز", "رمز الوحدة", "النص"]
+SOPS_HEADER = ["رقم الإجراء", "العنوان", "رمز الوحدة", "الوظيفة المالكة"]
+STEPS_HEADER = ["رقم الإجراء", "رقم الخطوة", "الخطوة", "رمز الاختصاص", "نوع المهمة"]
+RACI_HEADER = ["رقم الإجراء", "رقم الخطوة", "الدور", "رمز الوظيفة"]
+
+
+def duty_rows() -> dict[str, list[list[str]]]:
+    """اختصاص للإدارة S1.D1، وإجراء لقسمها بخطوتين (مجدولة وتتطلب اعتماداً) ومصفوفة مكتملة."""
+    return {
+        "الاختصاصات": [MANDATES_HEADER, ["M1", "S1.D1", "إعداد خطة الإدارة ومتابعتها"],
+                       ["M2", "S1.D2", "خدمة المتعاملين"]],
+        "الإجراءات": [SOPS_HEADER, ["SOP-1", "إجراء الرد على الطلبات", "S1.D1.C1", "P-S1.D1.C1"]],
+        "خطوات الإجراءات": [STEPS_HEADER, ["SOP-1", "1", "استلام الطلب", "M1", "مجدولة"],
+                             ["SOP-1", "2", "اعتماد الرد", "M1", "تتطلب اعتماداً"]],
+        "مصفوفة RACI": [RACI_HEADER, ["SOP-1", "1", "R", "P-S1.D1.C1"],
+                        ["SOP-1", "1", "A", "P-S1.D1"], ["SOP-1", "1", "I", "P-S1"],
+                        ["SOP-1", "2", "منفذ", "P-S1.D1.C1"], ["SOP-1", "2", "معتمد", "P-S1.D1"],
+                        ["SOP-1", "2", "C", "P-S1.D2"]],
+    }  # fmt: skip
+
+
+def full_rows() -> dict[str, list[list[str]]]:
+    return {**org_rows(1, 2, 1), **duty_rows()}

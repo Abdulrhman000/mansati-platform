@@ -44,6 +44,9 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/org/graph",
         "/org/units/{unit_id}/chain",
         "/org/positions/{position_id}/chain",
+        "/org/units/{unit_id}",
+        "/org/sops",
+        "/org/sops/{sop_id}",
     }
 
 

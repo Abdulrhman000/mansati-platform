@@ -37,7 +37,7 @@ def tenants(database):
 def save(database, tenant, graph, now=T0):
     with database.app_scope(tenant) as conn:
         before = record.load(conn, tenant)
-        return record.write(conn, before, graph, uuid.uuid4(), now)
+        return record.write(conn, before, graph, uuid.uuid4(), now)[0]
 
 
 def snapshot(database, tenant):
@@ -45,12 +45,16 @@ def snapshot(database, tenant):
         return record.load(conn, tenant)
 
 
+DUTIES = ("mandates", "sops", "steps", "raci")  # T-102: لا اختصاصات في هذا الرسم
+
+
 def test_round_trip_and_unit_contract(database, tenants):
     a, _ = tenants
     written = save(database, a, GRAPH)
     assert {k: w.as_dict() for k, w in written.items()} == {
         "units": {"created": 2, "updated": 0}, "positions": {"created": 2, "updated": 0},
-        "people": {"created": 2, "updated": 0}, "links": {"created": 1, "updated": 0}}  # fmt: skip
+        "people": {"created": 2, "updated": 0}, "links": {"created": 1, "updated": 0},
+        **dict.fromkeys(DUTIES, {"created": 0, "updated": 0})}  # fmt: skip
     snap = snapshot(database, a)
     assert snap.graph() == GRAPH
     for row in snap.units.values():

@@ -13,6 +13,9 @@
    تسلسل الوحدات ولا في خطوط الرفع.
 
 الملف كله أو لا شيء (02 C2): أي خطأ ← لا كتابة. الحتمية: الملف نفسه مع الرسم نفسه ← النتيجة نفسها.
+
+**الاختصاصات و SOP و RACI (T-102b؛ DS-02.R001):** أوراق الاختصاصات والإجراءات وخطواتها ومصفوفة RACI
+تُقرأ هنا بالمرحلة الأولى نفسها، وفحصها المرجعي واكتمال RACI في ``duties.py`` على الرسم المدمج.
 """
 
 from __future__ import annotations
@@ -24,14 +27,19 @@ from typing import Literal
 
 from app.integration.api import Table
 
-Entity = Literal["units", "positions", "people", "links"]
-ENTITIES: tuple[Entity, ...] = ("units", "positions", "people", "links")
+Entity = Literal["units", "positions", "people", "links", "mandates", "sops", "steps", "raci"]
+ENTITIES: tuple[Entity, ...] = ("units", "positions", "people", "links", "mandates", "sops",
+                                "steps", "raci")  # fmt: skip
 SHEETS: Mapping[str, Entity] = {
     "units": "units", "الوحدات": "units", "positions": "positions", "الوظائف": "positions",
     "people": "people", "الأشخاص": "people", "links": "links", "العلاقات": "links",
+    "mandates": "mandates", "الاختصاصات": "mandates", "sops": "sops", "الإجراءات": "sops",
+    "steps": "steps", "خطوات الإجراءات": "steps", "raci": "raci", "مصفوفة raci": "raci",
 }  # fmt: skip
 ENTITY_AR: Mapping[Entity, str] = {
     "units": "الوحدات", "positions": "الوظائف", "people": "الأشخاص", "links": "العلاقات",
+    "mandates": "الاختصاصات", "sops": "الإجراءات", "steps": "خطوات الإجراءات",
+    "raci": "مصفوفة RACI",
 }  # fmt: skip
 # العمود ← (الحقل، الاسم العربي للرسائل). الإلزامي في REQUIRED.
 COLUMNS: Mapping[Entity, Mapping[str, str]] = {
@@ -48,16 +56,35 @@ COLUMNS: Mapping[Entity, Mapping[str, str]] = {
                "leadership_level": "leadership_level", "المستوى القيادي": "leadership_level"},
     "links": {"from_code": "from_code", "من": "from_code", "kind": "kind", "العلاقة": "kind",
               "to_code": "to_code", "إلى": "to_code"},
+    "mandates": {"code": "code", "الرمز": "code", "unit_code": "unit_code",
+                 "رمز الوحدة": "unit_code", "text_ar": "text_ar", "النص": "text_ar"},
+    "sops": {"code": "code", "رقم الإجراء": "code", "title_ar": "title_ar", "العنوان": "title_ar",
+             "unit_code": "unit_code", "رمز الوحدة": "unit_code",
+             "owner_position_code": "owner_position_code",
+             "الوظيفة المالكة": "owner_position_code"},
+    "steps": {"sop_code": "sop_code", "رقم الإجراء": "sop_code", "step_no": "step_no",
+              "رقم الخطوة": "step_no", "title_ar": "title_ar", "الخطوة": "title_ar",
+              "mandate_code": "mandate_code", "رمز الاختصاص": "mandate_code",
+              "task_class": "task_class", "نوع المهمة": "task_class"},
+    "raci": {"sop_code": "sop_code", "رقم الإجراء": "sop_code", "step_no": "step_no",
+             "رقم الخطوة": "step_no", "role": "role", "الدور": "role",
+             "position_code": "position_code", "رمز الوظيفة": "position_code"},
 }  # fmt: skip
 REQUIRED: Mapping[Entity, tuple[str, ...]] = {
     "units": ("code", "name_ar", "level"), "positions": ("code", "title_ar", "unit_code"),
     "people": ("code", "name_ar"), "links": ("from_code", "kind", "to_code"),
+    "mandates": ("code", "unit_code", "text_ar"), "sops": ("code", "title_ar", "unit_code"),
+    "steps": ("sop_code", "step_no", "title_ar", "mandate_code", "task_class"),
+    "raci": ("sop_code", "step_no", "role", "position_code"),
 }  # fmt: skip
 FIELD_AR = {
     "code": "الرمز", "name_ar": "الاسم", "name_en": "الاسم بالإنجليزية", "level": "المستوى",
     "parent_code": "رمز الوحدة الأم", "title_ar": "المسمى", "title_en": "المسمى بالإنجليزية",
     "unit_code": "رمز الوحدة", "reports_to_code": "يرفع إلى", "position_code": "رمز الوظيفة",
     "leadership_level": "المستوى القيادي", "from_code": "من", "kind": "العلاقة", "to_code": "إلى",
+    "text_ar": "النص", "owner_position_code": "الوظيفة المالكة", "sop_code": "رقم الإجراء",
+    "step_no": "رقم الخطوة", "mandate_code": "رمز الاختصاص", "task_class": "نوع المهمة",
+    "role": "الدور",
 }  # fmt: skip
 LEVELS = {"sector": "sector", "قطاع": "sector", "department": "department", "إدارة": "department",
           "ادارة": "department", "section": "section", "قسم": "section"}  # fmt: skip
@@ -68,10 +95,18 @@ LEADERSHIP = {"top_leadership": "top_leadership", "قيادة عليا": "top_le
               "executive_staff": "executive_staff", "موظف تنفيذي": "executive_staff"}  # fmt: skip
 KINDS = {"depends_on": "depends_on", "يعتمد على": "depends_on", "provides_to": "provides_to",
          "يقدم إلى": "provides_to", "يزود": "provides_to"}  # fmt: skip
+# task_class (02 C2): الروتيني يبدأ ذاتياً، والاستثنائي أو الحساس ينتظر اعتماد صاحب A (DS-02.R001).
+TASK_CLASSES = {"scheduled": "scheduled", "مجدولة": "scheduled", "دورية": "scheduled",
+                "approval_gated": "approval_gated", "تتطلب اعتماداً": "approval_gated",
+                "تتطلب اعتماد": "approval_gated", "بعد الاعتماد": "approval_gated"}  # fmt: skip
+RACI_ROLES = {"r": "R", "منفذ": "R", "a": "A", "مساءل": "A", "معتمد": "A", "c": "C",
+              "مستشار": "C", "i": "I", "مبلغ": "I", "مُبلَّغ": "I"}  # fmt: skip
 CODE = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 MAX_NAME = 200
+MAX_LENGTH = {"text_ar": 2000}  # organization-unit.mandates[].text_ar
+MAX_STEP = 999
 _CODES = ("code", "parent_code", "unit_code", "reports_to_code", "position_code", "from_code",
-          "to_code")  # fmt: skip
+          "to_code", "owner_position_code", "sop_code", "mandate_code")  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -108,7 +143,47 @@ class Link:
     to_code: str
 
 
-Record = Unit | Position | Person | Link
+@dataclass(frozen=True)
+class Mandate:
+    code: str
+    unit_code: str
+    text_ar: str
+
+
+@dataclass(frozen=True)
+class Sop:
+    code: str
+    title_ar: str
+    unit_code: str
+    owner_position_code: str | None = None
+
+
+@dataclass(frozen=True)
+class Step:
+    sop_code: str
+    step_no: int
+    title_ar: str
+    mandate_code: str
+    task_class: str
+
+    @property
+    def key(self) -> tuple[str, int]:
+        return (self.sop_code, self.step_no)
+
+
+@dataclass(frozen=True)
+class Assignment:
+    sop_code: str
+    step_no: int
+    role: str
+    position_code: str
+
+    @property
+    def step(self) -> tuple[str, int]:
+        return (self.sop_code, self.step_no)
+
+
+Record = Unit | Position | Person | Link | Mandate | Sop | Step | Assignment
 
 
 @dataclass(frozen=True)
@@ -127,12 +202,17 @@ class Issue:
 
 @dataclass(frozen=True)
 class Graph:
-    """الرسم بالرموز: كل كيان ← قاموس رمز ← سجل، والعلاقات مجموعة."""
+    """الرسم بالرموز: كل كيان ← قاموس رمز ← سجل، والعلاقات مجموعة. الخطوات بمفتاح (الإجراء، الرقم)،
+    و RACI مجموعة تعيينات (T-102)."""
 
     units: Mapping[str, Unit] = field(default_factory=dict)
     positions: Mapping[str, Position] = field(default_factory=dict)
     people: Mapping[str, Person] = field(default_factory=dict)
     links: frozenset[Link] = frozenset()
+    mandates: Mapping[str, Mandate] = field(default_factory=dict)
+    sops: Mapping[str, Sop] = field(default_factory=dict)
+    steps: Mapping[tuple[str, int], Step] = field(default_factory=dict)
+    raci: frozenset[Assignment] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -144,10 +224,14 @@ class Parsed:
     people: tuple[tuple[int, Person], ...] = ()
     links: tuple[tuple[int, Link], ...] = ()
     ignored_sheets: tuple[str, ...] = ()
+    mandates: tuple[tuple[int, Mandate], ...] = ()
+    sops: tuple[tuple[int, Sop], ...] = ()
+    steps: tuple[tuple[int, Step], ...] = ()
+    raci: tuple[tuple[int, Assignment], ...] = ()
 
     @property
     def empty(self) -> bool:
-        return not (self.units or self.positions or self.people or self.links)
+        return not any(getattr(self, e) for e in ENTITIES)
 
 
 def _cell(value: str) -> str | None:
@@ -189,14 +273,20 @@ class _Sheet:
                 self.issue(line, "invalid_code", f"{FIELD_AR[name]} «{value[:40]}» يجب أن يكون "
                            "من حروف لاتينية وأرقام و . _ - بطول 1 إلى 40")  # fmt: skip
                 ok = False
-            elif name not in _CODES and len(value) > MAX_NAME:
-                self.issue(line, "too_long", f"{FIELD_AR[name]} أطول من {MAX_NAME} حرف")
+            elif name not in _CODES and len(value) > (limit := MAX_LENGTH.get(name, MAX_NAME)):
+                self.issue(line, "too_long", f"{FIELD_AR[name]} أطول من {limit} حرف")
+                ok = False
+            elif name == "step_no" and not (value.isascii() and value.isdigit()
+                                            and 1 <= int(value) <= MAX_STEP):  # fmt: skip
+                self.issue(line, "invalid_step_no", f"رقم الخطوة عدد صحيح من 1 إلى {MAX_STEP}")
                 ok = False
         for name, table, code, hint in (
             ("level", LEVELS, "invalid_level", "قطاع أو إدارة أو قسم"),
             ("leadership_level", LEADERSHIP, "invalid_leadership",
              "قيادة عليا أو مدير إدارة أو موظف تنفيذي"),
             ("kind", KINDS, "invalid_kind", "يعتمد على أو يقدم إلى"),
+            ("task_class", TASK_CLASSES, "invalid_task_class", "مجدولة أو تتطلب اعتماداً"),
+            ("role", RACI_ROLES, "invalid_role", "R أو A أو C أو I"),
         ):  # fmt: skip
             value = values.get(name)
             if value is not None:
@@ -223,7 +313,27 @@ def _build(entity: Entity, v: dict[str, str | None]) -> Record:
     if entity == "people":
         return Person(get("code"), get("name_ar"), v.get("name_en"), v.get("position_code"),
                       v.get("leadership_level"))  # fmt: skip
+    if entity == "mandates":
+        return Mandate(get("code"), get("unit_code"), get("text_ar"))
+    if entity == "sops":
+        return Sop(get("code"), get("title_ar"), get("unit_code"), v.get("owner_position_code"))
+    if entity == "steps":
+        return Step(get("sop_code"), int(get("step_no")), get("title_ar"), get("mandate_code"),
+                    get("task_class"))  # fmt: skip
+    if entity == "raci":
+        return Assignment(get("sop_code"), int(get("step_no")), get("role"), get("position_code"))
     return Link(get("from_code"), get("kind"), get("to_code"))
+
+
+def _key(record: Record) -> str:
+    """مفتاح التكرار داخل الورقة."""
+    if isinstance(record, Link):
+        return f"{record.from_code}|{record.kind}|{record.to_code}"
+    if isinstance(record, Step):
+        return f"{record.sop_code}|{record.step_no}"
+    if isinstance(record, Assignment):
+        return f"{record.sop_code}|{record.step_no}|{record.role}|{record.position_code}"
+    return record.code
 
 
 def parse(tables: Iterable[Table], csv_entity: Entity = "units") -> tuple[Parsed, list[Issue]]:
@@ -253,15 +363,15 @@ def parse(tables: Iterable[Table], csv_entity: Entity = "units") -> tuple[Parsed
             if checked is None:
                 continue
             record = _build(entity, checked)
-            key = (f"{record.from_code}|{record.kind}|{record.to_code}"
-                   if isinstance(record, Link) else record.code)  # fmt: skip
+            key = _key(record)
             if key in codes:
                 sheet.issue(line, "duplicate", f"السجل مكرر في الملف (سبق في السطر {codes[key]})")
                 continue
             codes[key] = line
             rows[entity].append((line, record))
     if not seen:
-        message = "لا ورقة معروفة: الوحدات أو الوظائف أو الأشخاص أو العلاقات"
+        message = ("لا ورقة معروفة: الوحدات أو الوظائف أو الأشخاص أو العلاقات أو الاختصاصات أو "
+                   "الإجراءات أو خطوات الإجراءات أو مصفوفة RACI")  # fmt: skip
         issues.append(Issue("الملف", 1, "no_known_sheet", message))
     parsed = Parsed(
         tuple((n, r) for n, r in rows["units"] if isinstance(r, Unit)),
@@ -269,6 +379,10 @@ def parse(tables: Iterable[Table], csv_entity: Entity = "units") -> tuple[Parsed
         tuple((n, r) for n, r in rows["people"] if isinstance(r, Person)),
         tuple((n, r) for n, r in rows["links"] if isinstance(r, Link)),
         tuple(ignored),
+        tuple((n, r) for n, r in rows["mandates"] if isinstance(r, Mandate)),
+        tuple((n, r) for n, r in rows["sops"] if isinstance(r, Sop)),
+        tuple((n, r) for n, r in rows["steps"] if isinstance(r, Step)),
+        tuple((n, r) for n, r in rows["raci"] if isinstance(r, Assignment)),
     )
     if not issues and parsed.empty:
         issues.append(Issue("الملف", 1, "empty", "الملف بلا صفوف بيانات"))
@@ -345,15 +459,19 @@ def merge(existing: Graph, parsed: Parsed) -> tuple[Graph, list[Issue]]:
             add("links", line, "unknown_unit", f"الوحدة «{missing[0]}» غير موجودة")
         elif link.from_code == link.to_code:
             add("links", line, "self_link", "العلاقة بين الوحدة ونفسها غير مسموحة")
-    issues.sort(key=lambda i: (ENTITIES.index(_entity(i.sheet)), i.line, i.code))
-    return Graph(units, positions, people, frozenset(links)), issues
+    issues.sort(key=lambda i: (ENTITIES.index(entity_of(i.sheet)), i.line, i.code))
+    graph = Graph(units, positions, people, frozenset(links), existing.mandates, existing.sops,
+                  existing.steps, existing.raci)  # fmt: skip
+    return graph, issues
 
 
-def _entity(sheet: str) -> Entity:
+def entity_of(sheet: str) -> Entity:
     return next(e for e, name in ENTITY_AR.items() if name == sheet)
 
 
-def changed[T](before: Mapping[str, T], after: Mapping[str, T]) -> tuple[list[str], list[str]]:
+def changed[K: (str, tuple[str, int]), T](
+    before: Mapping[K, T], after: Mapping[K, T]
+) -> tuple[list[K], list[K]]:
     """رموز المُنشأ والمُحدَّث بين نسختين، بترتيب ثابت."""
     created = sorted(set(after) - set(before))
     updated = sorted(c for c in set(after) & set(before) if after[c] != before[c])

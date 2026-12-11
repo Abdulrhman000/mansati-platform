@@ -11,6 +11,10 @@
 - **``graph``** و **``unit_chain``** و **``reporting_chain``** (``org.read``): الرسم كله أو شجرة
   وحدة، وسلسلة الوحدات حتى القطاع، وخط الرفع حتى أعلاه.
 
+**T-102d (DS-02.R001):** الملف نفسه يحمل الاختصاصات والإجراءات وخطواتها و RACI؛ فحصها بعد الهيكل
+(``duties.merge_duties``، ورفض RACI الناقص)، وكتابتها في المعاملة نفسها مع علامات المراجعة على صفوف
+RACI التي تغيّرت تحتها عقدة، ثم حدث ``org.graph_changed`` إن تغيّر شيء (``events.py``، Q-240).
+
 **التدقيق:** ``org.imported`` في العقد فيُكتب مع التغيير. ``org.import_rejected`` (الرفض) ليس في
 العقد بعد: يُكتب فقط حين يضمه (``audit_wired``؛ المقترح في وصف الـ PR)، في معاملة مستقلة بعد
 التراجع، بلا محتوى الملف ولا اسمه.
@@ -25,10 +29,12 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from app.audit.api import Actor, append
+from app.audit.api import Actor, append, publish_event
 from app.integration.api import FileImport, FileRejected, read_tables
 from app.organization import record
-from app.organization.graph import Entity, Issue, merge, parse
+from app.organization.duties import merge_duties, review_marks
+from app.organization.events import GRAPH_CHANGED, Counts, GraphChanged
+from app.organization.graph import Entity, Issue, changed, merge, parse
 from app.organization.record import OrgNotFound, Row, Snapshot
 from app.policy.api import Resource, Subject, require
 from app.shared.config import Setting, load_defaults
@@ -101,20 +107,41 @@ class OrgService:
             with tenant_scope(conn, tenant_id):
                 conn.execute(record.LOCK, (str(tenant_id),))
                 before = record.load(conn, tenant_id)
+                old = before.graph()
                 if not issues:
-                    after, issues = merge(before.graph(), parsed)
+                    structure, issues = merge(old, parsed)
+                if not issues:
+                    after, issues = merge_duties(old, structure, parsed)
                 if issues:
                     raise OrgImportInvalid(issues, self.settings.max_reported_errors)
                 system = Subject.for_system(tenant_id, subject.license_state)
                 stored = self.files.import_file(conn, system, data, name).file
-                written = record.write(conn, before, after, stored.id, now)
+                resupplied = frozenset(a.step for _, a in parsed.raci)
+                marks = review_marks(old, after, set(resupplied))
+                written, marked = record.write(
+                    conn, before, after, stored.id, now, resupplied, marks
+                )
                 counts = {entity: w.as_dict() for entity, w in written.items()}
-                details = {"file_id": str(stored.id), "sha256": stored.sha256, **counts}
+                details = {"file_id": str(stored.id), "sha256": stored.sha256, **counts,
+                           "raci_marked": marked}  # fmt: skip
                 self._audit(conn, subject, ip, IMPORTED_ACTION, str(stored.id), details, now)
+                if marked or any(w.created or w.updated for w in written.values()):
+                    after_snap = record.load(conn, tenant_id)
+                    payload = GraphChanged(
+                        file_id=str(stored.id), counts={k: Counts(**v) for k, v in counts.items()},
+                        units=_touched(old.units, after.units, after_snap.units),
+                        positions=_touched(old.positions, after.positions, after_snap.positions),
+                        raci_marked=marked,
+                    )  # fmt: skip
+                    actor = Actor(type="user", id=str(subject.user_id))
+                    publish_event(conn, tenant_id, GRAPH_CHANGED, payload,
+                                  aggregate=("org_graph", str(tenant_id)), actor=actor,
+                                  now=now)  # fmt: skip
         except OrgImportInvalid as exc:
             self._rejected(conn, subject, ip, "invalid_rows", exc.total, digest)
             raise
-        return {"file_id": str(stored.id), **counts, "ignored_sheets": list(parsed.ignored_sheets)}
+        return {"file_id": str(stored.id), **counts, "raci_marked": marked,
+                "ignored_sheets": list(parsed.ignored_sheets)}  # fmt: skip
 
     def _rejected(
         self, conn: Connection, subject: Subject, ip: str | None, code: str, total: int,
@@ -141,14 +168,26 @@ class OrgService:
 
     # --- القراءة ---
 
-    def _read(self, conn: Connection, subject: Subject, resource_id: UUID | None) -> Snapshot:
-        require(subject, "org.read", Resource(RESOURCE, subject.tenant_id, _str(resource_id)))
+    def _read(
+        self, conn: Connection, subject: Subject, resource_id: UUID | None = None,
+        unit_of: Callable[[Snapshot], UUID | None] | None = None,
+    ) -> Snapshot:  # fmt: skip
+        """الرسم المحفوظ بعد ``org.read``. ``unit_of`` وحدة المورد في الرسم، فمسارها حتى القطاع
+        يُمرَّر للقرار: منحة نطاق الإدارة تغطي الوحدة وما تحتها (Q-180؛ T-102e). مورد بلا وحدة (الرسم
+        كله، أو معرّف غير موجود) لا تغطيه إلا منحة المستأجر."""
         with tenant_scope(conn, subject.tenant_id):
-            return record.load(conn, subject.tenant_id)
+            snap = record.load(conn, subject.tenant_id)
+        unit = None if unit_of is None else unit_of(snap)
+        path = None
+        if unit is not None:
+            path = tuple(str(u.id) for u in _chain(_by_id(snap.units), unit, "parent_id"))
+        resource = Resource(RESOURCE, subject.tenant_id, _str(resource_id), unit_path=path)
+        require(subject, "org.read", resource)
+        return snap
 
     def graph(self, conn: Connection, subject: Subject, root: UUID | None = None) -> dict[str, Any]:
         """الرسم كله، أو شجرة ``root`` (الوحدة وما تحتها، ووظائفها وأشخاصها، وعلاقاتها البينية)."""
-        snap = self._read(conn, subject, root)
+        snap = self._read(conn, subject, root, lambda s: _known(s.units, root))
         units = list(snap.units.values())
         if root is not None:
             keep = _subtree(units, root)
@@ -170,7 +209,7 @@ class OrgService:
 
     def unit_chain(self, conn: Connection, subject: Subject, unit_id: UUID) -> list[dict[str, Any]]:
         """الوحدة ثم آباؤها حتى القطاع."""
-        snap = self._read(conn, subject, unit_id)
+        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
         rows = _chain({u.id: u for u in snap.units.values()}, unit_id, "parent_id")
         return [snap.unit_doc(u) for u in rows]
 
@@ -178,9 +217,92 @@ class OrgService:
         self, conn: Connection, subject: Subject, position_id: UUID
     ) -> list[dict[str, Any]]:
         """الوظيفة ثم من ترفع إليه حتى أعلى الخط."""
-        snap = self._read(conn, subject, position_id)
+        snap = self._read(conn, subject, position_id,
+                          lambda s: _field(s.positions, position_id, "unit_id"))  # fmt: skip
         by_id = {p.id: p for p in snap.positions.values()}
         return [_doc(p) for p in _chain(by_id, position_id, "reports_to_id")]
+
+    # --- الاختصاصات و SOP و RACI (T-102e؛ DS-02.R001) ---
+
+    def unit(self, conn: Connection, subject: Subject, unit_id: UUID) -> dict[str, Any]:
+        """وثيقة ``organization-unit`` مع اختصاصاتها (``mandates``) وأرقام إجراءاتها
+        (``sop_refs``)."""
+        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
+        row = _by_id(snap.units).get(unit_id)
+        if row is None:
+            raise OrgNotFound("لا وحدة بهذا المعرّف")
+        mandates = [
+            {"code": m.code, "text_ar": m.fields["text_ar"]}
+            for m in _sorted(list(snap.mandates.values()))
+            if m.fields["unit_id"] == unit_id
+        ]
+        sops = [s.code for s in _sorted(list(snap.sops.values())) if s.fields["unit_id"] == unit_id]
+        return snap.unit_doc(row, mandates, sops)  # fmt: skip
+
+    def sops(
+        self, conn: Connection, subject: Subject, unit_id: UUID | None = None
+    ) -> list[dict[str, Any]]:
+        """الإجراءات (أو إجراءات شجرة ``unit_id``)، ولكل إجراء عدد صفوف RACI التي تنتظر المراجعة."""
+        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
+        keep = None if unit_id is None else _subtree(list(snap.units.values()), unit_id)
+        flagged = _flagged(snap)
+        return [{**_doc(s), "needs_review": flagged.get(s.id, 0)}
+                for s in _sorted(list(snap.sops.values()))
+                if keep is None or s.fields["unit_id"] in keep]  # fmt: skip
+
+    def sop(self, conn: Connection, subject: Subject, sop_id: UUID) -> dict[str, Any]:
+        """الإجراء بخطواته، ولكل خطوة ``task_class`` واختصاصها ومصفوفة RACI بعلامات المراجعة."""
+        snap = self._read(conn, subject, sop_id, lambda s: _field(s.sops, sop_id, "unit_id"))
+        row = _by_id(snap.sops).get(sop_id)
+        if row is None:
+            raise OrgNotFound("لا إجراء بهذا المعرّف")
+        mandate, position = snap.codes("mandates"), snap.codes("positions")
+        steps = []
+        for (_, number), st in sorted(snap.steps.items()):
+            if st.fields["sop_id"] != sop_id:
+                continue
+            raci = [{"role": role, "position_id": str(p), "position_code": position[p],
+                     "needs_review": r.needs_review, "review_reason": r.reason}
+                    for (step, role, p), r in sorted(snap.raci.items(), key=_raci_order(position))
+                    if step == st.id]  # fmt: skip
+            steps.append({"id": str(st.id), "step_no": number, "title_ar": st.fields["title_ar"],
+                          "mandate_code": mandate[st.fields["mandate_id"]],
+                          "task_class": st.fields["task_class"], "raci": raci})  # fmt: skip
+        return {**_doc(row), "steps": steps}
+
+
+def _touched(old: Mapping[str, Any], new: Mapping[str, Any], rows: Mapping[str, Row]) -> list[str]:
+    """معرّفات المُنشأ والمُحدَّث بترتيب ثابت."""
+    created, updated = changed(old, new)
+    return sorted(str(rows[c].id) for c in created + updated)
+
+
+def _by_id(rows: Mapping[Any, Row]) -> dict[UUID, Row]:
+    return {r.id: r for r in rows.values()}
+
+
+def _known(rows: Mapping[Any, Row], node: UUID | None) -> UUID | None:
+    """المعرّف إن كان عقدة محفوظة، وإلا ``None`` (مورد بلا وحدة)."""
+    return node if node is not None and node in _by_id(rows) else None
+
+
+def _field(rows: Mapping[Any, Row], node: UUID, name: str) -> UUID | None:
+    row = _by_id(rows).get(node)
+    return None if row is None else row.fields[name]
+
+
+def _flagged(snap: Snapshot) -> dict[UUID, int]:
+    """الإجراء ← عدد صفوف RACI المعلَّمة للمراجعة."""
+    sop_of = {st.id: st.fields["sop_id"] for st in snap.steps.values()}
+    found: dict[UUID, int] = {}
+    for (step, _, _), review in snap.raci.items():
+        if review.needs_review:
+            found[sop_of[step]] = found.get(sop_of[step], 0) + 1
+    return found
+
+
+def _raci_order(position: Mapping[UUID, str]) -> Callable[[Any], tuple[int, str]]:
+    return lambda item: ("RACI".index(item[0][1]), position[item[0][2]])
 
 
 def _str(value: UUID | None) -> str | None:

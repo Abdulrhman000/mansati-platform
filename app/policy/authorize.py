@@ -11,7 +11,9 @@
 - لا عبور بين مستأجرين: ``resource.tenant_id`` يساوي ``subject.tenant_id``
   (طبقة فوق عزل RLS في القاعدة).
 - الصلاحية = الدور × النطاق: منحة بنطاق المستأجر تغطي كل موارده،
-  ومنحة بنطاق معيار تغطي موارد ذلك المعيار فقط.
+  ومنحة بنطاق معيار تغطي موارد ذلك المعيار فقط، ومنحة بنطاق إدارة (وحدة تنظيمية) تغطي موارد الوحدة
+  وما تحتها فقط (Q-180، Q-240؛ DS-02.R001 البندان 1 و 4): المستدعي يمرر ``Resource.unit_path``
+  (وحدة المورد ثم آباؤها حتى القطاع) من الرسم المحفوظ وقت الطلب، فتغيّر الهيكل يسري على القرار فوراً.
 - فصل المهام: من رفع الدليل لا يعتمده ولا يرفضه (``context["submitted_by"]``).
 - **حالة الرخصة (C11، Q-59، Q-80، Q-71؛ T-014-cont):** لكل إجراء فئة عملية (``ACTION_OPERATIONS``)،
   ويُقبل فقط إن سمحت بها حالة رخصة مستأجر الفاعل (``ENFORCEMENT``): في ``expired`` و
@@ -53,6 +55,8 @@ class Role(StrEnum):
 class ScopeKind(StrEnum):
     TENANT = "tenant"
     CRITERION = "criterion"
+    DEPARTMENT = "department"
+    """وحدة تنظيمية وما تحتها (C2)؛ المعرّف معرّف الوحدة (UUID بصيغته القياسية)."""
 
 
 @dataclass(frozen=True)
@@ -62,7 +66,16 @@ class Scope:
 
     def __post_init__(self) -> None:
         if (self.kind is ScopeKind.TENANT) != (self.id == ""):
-            raise ValueError("نطاق المستأجر بلا معرّف، ونطاق المعيار بمعرّف إلزاماً")
+            raise ValueError("نطاق المستأجر بلا معرّف، ونطاق المعيار والإدارة بمعرّف إلزاماً")
+        if self.kind is ScopeKind.DEPARTMENT and not _canonical_uuid(self.id):
+            raise ValueError("معرّف نطاق الإدارة معرّف وحدة (UUID بصيغته القياسية)")
+
+
+def _canonical_uuid(value: str) -> bool:
+    try:
+        return str(UUID(value)) == value
+    except ValueError:
+        return False
 
 
 TENANT_SCOPE = Scope(ScopeKind.TENANT)
@@ -95,6 +108,9 @@ class Resource:
     id: str | None = None
     criterion_id: str | None = None
     """المعيار الذي ينتمي إليه المورد، إن وُجد؛ به تُطابق منح نطاق المعيار."""
+    unit_path: tuple[str, ...] | None = None
+    """وحدة المورد ثم آباؤها حتى القطاع (معرّفات)، إن كان للمورد وحدة؛ بها تُطابق منح نطاق الإدارة.
+    ``None``: مورد على مستوى المستأجر، لا تغطيه منحة إدارة."""
 
 
 @dataclass(frozen=True)
@@ -328,7 +344,8 @@ def _input(
                        for g in subject.grants],
         },
         "resource": {"type": resource.type, "tenant_id": str(resource.tenant_id),
-                     "id": resource.id, "criterion_id": resource.criterion_id},
+                     "id": resource.id, "criterion_id": resource.criterion_id,
+                     "unit_path": None if resource.unit_path is None else list(resource.unit_path)},
         "context": {"submitted_by": str(submitted_by) if isinstance(submitted_by, UUID) else None},
     }  # fmt: skip
 

@@ -19,4 +19,5 @@ def test_org_service_needs_the_files_dir(monkeypatch, tmp_path):
 def test_org_routes_are_mounted():
     paths = set(create_app().openapi()["paths"])
     assert {"/org/import", "/org/graph", "/org/units/{unit_id}/chain",
-            "/org/positions/{position_id}/chain"} <= paths  # fmt: skip
+            "/org/positions/{position_id}/chain", "/org/units/{unit_id}", "/org/sops",
+            "/org/sops/{sop_id}"} <= paths  # fmt: skip
