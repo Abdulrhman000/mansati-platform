@@ -5,7 +5,10 @@
 - ``organization-unit`` 1.3.0: ``status`` (``active`` أو ``inactive``، Q-237).
 - ``audit-event``: الإجراءات ``org.mandate_saved`` و ``org.sop_saved`` و ``org.raci_saved`` (Q-248)
   و ``org.personal_read`` (Q-235).
-- ``organization-sop`` 1.0.0 (جديد) من ``.pr/organization-sop.proposed.schema.json`` (Q-253).
+- ``organization-sop`` 1.0.0 (جديد) (Q-253).
+
+ضُمّت كلها إلى العقود عند الدمج (audit-event 1.17.0، و organization-unit 1.3.0، و organization-sop 1.0.0)،
+فصار المثبّت بلا أثر.
 
 حين يضم المعماري المقترح إلى العقود عند الدمج، يصير المثبّت بلا أثر ويبقى الاختبار صحيحاً.
 """
@@ -23,8 +26,8 @@ from app.organization import service
 from app.shared import contracts
 
 ROOT = Path(__file__).resolve().parents[1]
-SOP_SCHEMA = ROOT / ".pr" / "organization-sop.proposed.schema.json"
-SOP_FIXTURES = ROOT / ".pr" / "organization-sop.fixtures"
+SOP_SCHEMA = ROOT / "docs" / "architecture" / "03-data-contracts" / "organization-sop.schema.json"
+SOP_FIXTURES = ROOT / "tests" / "fixtures" / "contracts" / "organization-sop"
 AUDIT_ACTIONS = ("org.mandate_saved", "org.sop_saved", "org.raci_saved", "org.personal_read")
 UNIT_STATUS = {"type": "string", "enum": ["active", "inactive"],
                "description": "inactive للوحدة المنحلة؛ لا حذف (Q-237، T-101-cont)",

@@ -27,6 +27,11 @@ SEMVER = re.compile(r"^(?P<major>0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 INVALID_EXPECTED = {
     "organization-position/missing-unit": ("required", "unit_id"),
     "person-profile/bad-leadership-level": ("enum", "leadership_level"),
+    "organization-sop/extra-field": ("additionalProperties", "name_en"),
+    "organization-sop/no-accountable": ("contains", "raci"),
+    "organization-sop/rename-is-not-a-reason": ("enum", "review_reason"),
+    "organization-sop/two-responsible": ("maxContains", "raci"),
+    "organization-sop/unknown-task-class": ("enum", "task_class"),
     "policy-decision/bad-input-hash": ("pattern", "input_hash"),
     "license-claims/bad-environment": ("enum", "environment"),
     "domain-event/zero-seq": ("minimum", "seq"),
@@ -71,8 +76,8 @@ def _key(path):
 # --- المخططات نفسها ---
 
 
-def test_eighteen_contracts_are_discovered():
-    assert len(NAMES) == 18
+def test_nineteen_contracts_are_discovered():
+    assert len(NAMES) == 19
 
 
 @pytest.mark.parametrize("name", NAMES)
