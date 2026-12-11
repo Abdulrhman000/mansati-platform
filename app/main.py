@@ -2,7 +2,8 @@
 
 كل مسار يُضاف مع سياقه وخلف ``authorize()`` (S10). T-006a: ``/users``؛ T-006b: ``/auth``؛
 T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabilities``؛
-T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``.
+T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``؛ T-101: ``/org``
+(خدمته تُنشأ حين يُضبط مخزن الملفات ``MANSATI_FILES_DIR``، وإلا 503).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
 الرخصة (C11، T-007): الإقلاع يتحقق منها (``lifespan``)، ورخصة غير صالحة ← لا إقلاع. وكتالوج الباقات
@@ -29,6 +30,9 @@ from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
 from app.identity.tenant_routes import router as tenant_router
+from app.integration.api import ConnectorError, FileImport, FileStore, ImportLimits
+from app.organization.api import OrgService, OrgSettings
+from app.organization.routes import router as org_router
 from app.policy import decision_log
 from app.policy.api import CapabilityService
 from app.policy.capability.routes import router as capabilities_router
@@ -56,12 +60,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "agents", None) is None:  # Manifest مخالف ← LoadRejected فلا إقلاع
         settings = LoaderSettings.from_defaults()
         app.state.agents = AgentRegistry(SkillCatalog.load(), app.state.capabilities, settings)
+    if getattr(app.state, "org", None) is None:
+        app.state.org = _org_service(app)
     writer = _decision_writer(app)
     try:
         yield
     finally:
         if writer is not None:
             writer.stop()  # يفرّغ ما بقي قبل الإيقاف
+
+
+def _org_service(app: FastAPI) -> OrgService | None:
+    """خدمة الهيكل (C2، T-101) على مخزن الملفات المستوردة؛ بلا ``MANSATI_FILES_DIR`` لا خدمة
+    فـ ``/org`` يعيد 503، ولا يمنع ذلك الإقلاع."""
+    try:
+        store = FileStore.from_env()
+    except ConnectorError:
+        return None
+    files = FileImport(ImportLimits.from_defaults(), store, app.state.capabilities)
+    return OrgService(files, OrgSettings.from_defaults())
 
 
 def _decision_writer(app: FastAPI) -> decision_log.Writer | None:
@@ -97,4 +114,5 @@ def create_app() -> FastAPI:
     app.include_router(tenant_router)
     app.include_router(agents_router)
     app.include_router(audit_router)
+    app.include_router(org_router)
     return app
