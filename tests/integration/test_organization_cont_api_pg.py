@@ -83,11 +83,13 @@ def test_unmasked_read_is_audited_only_with_the_action(http, orgs, database, pro
     assert len(audits(database, a, "org.personal_read")) == seen
 
 
-def test_unmasked_read_is_not_audited_before_the_contract(http, orgs, database):  # noqa: F811
+def test_unmasked_read_is_audited_by_audit_event_1_17(http, orgs, database):  # noqa: F811
     a, _ = orgs
     seeded(http, a)
+    before = len(audits(database, a, "org.personal_read"))
     assert http.get("/org/graph").json()["masked"] is False
-    assert audits(database, a, "org.personal_read") == []
+    after = audits(database, a, "org.personal_read")
+    assert len(after) == before + 1 and after[-1][2]["type"] == "org_graph"
 
 
 # --- Q-237 ---
@@ -105,7 +107,7 @@ def test_inactive_units_leave_active_reads_and_mark_raci(http, orgs, database): 
     assert graph["links"] == []  # S1.D2 يعتمد على S1.D1: طرفه غير نشط
     full = http.get("/org/graph", params={"include_inactive": "true"}).json()
     assert len(full["units"]) == 5 and len(full["links"]) == 1
-    assert "status" not in full["units"][0]  # الحقل خارج العقد 1.2.0 حتى يُضم
+    assert {u["status"] for u in full["units"]} == {"active", "inactive"}  # organization-unit 1.3.0
     assert (2, "C", "P-S1.D2", True, "unit_inactive") in reviews(database, a)
     assert http.get(f"/org/units/{units['S1.D2']}").status_code == 200  # بالمعرّف: لا يختفي
     step = http.get(f"/org/sops/{sop_id}").json()["steps"][1]
