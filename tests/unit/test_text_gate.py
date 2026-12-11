@@ -15,7 +15,7 @@ PACK = json.loads((ROOT / "config/text_gate/style-pack-v3.json").read_text(encod
 
 
 def _hits(text: str) -> list[tuple[str, str, str]]:
-    return [(f.rule_id, f.code, f.text) for f in default_gate().check(text).findings]
+    return [(f.rule_id, f.code, f.text) for f in default_gate("ae").check(text).findings]
 
 
 # حالة واحدة على الأقل لكل فئة A–R، منقولة من الحزمة (العبارة أو مثال «قبل»)
@@ -47,7 +47,7 @@ def test_every_pack_category_has_a_case():
 
 @pytest.mark.parametrize(("category", "text", "rule_id", "code"), CATEGORY_CASES)
 def test_pack_category_is_detected(category, text, rule_id, code):
-    report = default_gate().check(text)
+    report = default_gate("ae").check(text)
     assert (rule_id, code) in [(f.rule_id, f.code) for f in report.findings]
     finding = next(f for f in report.findings if f.rule_id == rule_id)
     assert finding.category == category
@@ -62,20 +62,21 @@ def test_pack_category_is_detected(category, text, rule_id, code):
     ids=lambda r: r["id"],
 )
 def test_every_search_key_matches_itself_exactly(rule):
-    """كل مفتاح في الحزمة يطابقه المطابق الحتمي مطابقة تامة حين يرد كما هو."""
+    """كل مفتاح في الحزمة يطابقه المطابق الحتمي مطابقة تامة حين يرد كما هو، في سوق البند."""
+    gate = default_gate("sa" if rule["market"] == "sa" else "ae")
     for pattern in rule["patterns"]:
-        findings = default_gate().check(f"أ {pattern} ب").findings
+        findings = gate.check(f"أ {pattern} ب").findings
         assert any(f.rule_id == rule["id"] and f.match == "exact" for f in findings), pattern
 
 
 def test_gate_never_rewrites_the_text():
     text = "مما لا شك فيه أن العمل على تعزيز وتطوير وتحسين الأداء جيد"
-    report = default_gate().check(text)
+    report = default_gate("ae").check(text)
     assert [f.text for f in report.findings] == [text[f.start : f.end] for f in report.findings]
 
 
 def test_conditional_phrase_needs_review_without_blocking():
-    report = default_gate().check("ارتفع الرضا بعبارة أخرى.")
+    report = default_gate("ae").check("ارتفع الرضا بعبارة أخرى.")
     assert [(f.rule_id, f.code, f.severity, f.needs_review) for f in report.findings] == [
         ("B08", "TG-002", "warn", True)
     ]
@@ -112,7 +113,7 @@ def test_orthographic_rules_are_not_normalized_away():
 
 
 def test_quoted_phrase_is_flagged_for_review_not_blocked():
-    report = default_gate().check("قال المدير: «تجدر الإشارة إلى أن المبادرة نجحت»")
+    report = default_gate("ae").check("قال المدير: «تجدر الإشارة إلى أن المبادرة نجحت»")
     assert [(f.code, f.match, f.severity) for f in report.findings] == [
         ("TG-004", "quoted", "warn")
     ]
@@ -129,18 +130,18 @@ def test_quoted_phrase_is_flagged_for_review_not_blocked():
     ],
 )
 def test_absolute_claims_block(text):
-    report = default_gate().check(text)
+    report = default_gate("ae").check(text)
     assert any(f.code == "TG-010" and f.category == "ABS" for f in report.findings)
     assert report.blocked
 
 
 def test_quotes_do_not_exempt_absolute_claims():
-    report = default_gate().check("«نتائج مضمونة»")  # claims-check: allow
+    report = default_gate("ae").check("«نتائج مضمونة»")  # claims-check: allow
     assert [f.code for f in report.findings] == ["TG-010"]
 
 
 def test_content_word_is_only_a_review_item():
-    report = default_gate().check("المضمون واضح")  # claims-check: allow
+    report = default_gate("ae").check("المضمون واضح")  # claims-check: allow
     assert [(f.code, f.severity) for f in report.findings] == [("TG-003", "warn")]
 
 
@@ -157,23 +158,23 @@ def test_content_word_is_only_a_review_item():
     ],
 )
 def test_structural_checks(text, codes):
-    findings = [f for f in default_gate().check(text).findings if f.category == "STRUCT"]
+    findings = [f for f in default_gate("ae").check(text).findings if f.category == "STRUCT"]
     assert [f.code for f in findings] == codes
     assert all(f.severity == "block" for f in findings)
 
 
 def test_rules_without_search_key_are_listed_for_review():
-    gate = default_gate()
-    keyless = [r["id"] for r in PACK["rules"] if not r["patterns"]]
+    gate = default_gate("ae")
+    keyless = [r["id"] for r in PACK["rules"] if not r["patterns"] and r["market"] != "sa"]
     assert gate.review_rules == tuple(keyless)
-    assert len(keyless) == 47
+    assert len(keyless) == 46  # 47 في الحزمة، منها M23 السعودي
     report = gate.check("نص سليم.")
     assert report.findings == () and report.verdict == "needs_review"
 
 
 def test_clear_verdict_when_every_rule_is_deterministic():
     ruleset = rs.parse_ruleset({**PACK, "rules": [PACK["rules"][0]]}, _claims([]))
-    assert TextGate(ruleset).check("نص سليم.").verdict == "clear"
+    assert TextGate(ruleset, "ae").check("نص سليم.").verdict == "clear"
 
 
 def test_quoted_ranges():
