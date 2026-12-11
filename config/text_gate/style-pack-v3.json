@@ -1,0 +1,6384 @@
+{
+ "format_version": 1,
+ "pack": {
+  "version": 3,
+  "source": "docs/inputs/g1/style/قائمة_العبارات_المحظورة_والبدائل_وأداة_الفحص.xlsx",
+  "source_sha256": "5da4afc5402bd9b6d968f7feeba4ca3d9707f811111e140a5bff09095b8b13b1",
+  "generator": "scripts/ci/style_pack.py"
+ },
+ "levels": {
+  "banned": "يُستبدل دائماً بالبديل المعتمد.",
+  "conditional": "يُستبدل إلا إذا حمل معلومة أو استُخدم عن قصد في سياقه الصحيح."
+ },
+ "categories": [
+  {
+   "id": "A",
+   "name_ar": "افتتاحيات وخواتيم فارغة",
+   "description_ar": "جمل تصلح لأي موضوع ولا تحمل معلومة."
+  },
+  {
+   "id": "B",
+   "name_ar": "الإعلان عن الفكرة بدل قولها",
+   "description_ar": "عبارات تمهّد للنقطة ثم تؤخرها."
+  },
+  {
+   "id": "C",
+   "name_ar": "ترجمة حرفية من الإنجليزية",
+   "description_ar": "تعابير إنجليزية بكلمات عربية."
+  },
+  {
+   "id": "D",
+   "name_ar": "النحو الإداري الثقيل",
+   "description_ar": "صيغة يتم/تم والمصادر المتراكمة والمبني للمجهول الذي يخفي المسؤول."
+  },
+  {
+   "id": "E",
+   "name_ar": "المبالغة والتسويق الفارغ",
+   "description_ar": "أوصاف لا يمكن التحقق منها."
+  },
+  {
+   "id": "F",
+   "name_ar": "الحشو الذيلي",
+   "description_ar": "ذيول تُلحق بالجملة لتبدو أثقل."
+  },
+  {
+   "id": "G",
+   "name_ar": "بقايا المحادثة الآلية",
+   "description_ar": "ردود المساعد الآلي التي تتسلل إلى المخرج."
+  },
+  {
+   "id": "H",
+   "name_ar": "العبارات المعلّقة في نماذج الجوائز والمشاريع",
+   "description_ar": "تحوّط يوحي بنقص الدليل أو عدم الاكتمال."
+  },
+  {
+   "id": "I",
+   "name_ar": "لغة سجل التعديلات في نسخة العميل",
+   "description_ar": "كلمات تكشف أن الملف مرّ بنسخ ومراجعات."
+  },
+  {
+   "id": "J",
+   "name_ar": "لغة السكرتير وعدّ الكميات",
+   "description_ar": "وصف الجهد والحجم بدل القيمة."
+  },
+  {
+   "id": "K",
+   "name_ar": "علامات الذكاء الاصطناعي في الإنجليزية",
+   "description_ar": "مفردات وتراكيب شائعة في النصوص المولّدة."
+  },
+  {
+   "id": "L",
+   "name_ar": "العناوين المؤقتة والملاحظات الداخلية",
+   "description_ar": "ما يخص إعداد الملف لا استخدامه."
+  },
+  {
+   "id": "M",
+   "name_ar": "مصطلحات غير معتمدة وبدائلها الرسمية",
+   "description_ar": "كلمات عامة لها مصطلح رسمي في أدلة الدولة المستهدفة."
+  },
+  {
+   "id": "N",
+   "name_ar": "قواعد الكتابة الرسمية في الإمارات",
+   "description_ar": "أخطاء شكلية وإملائية يرصدها القارئ الحكومي الإماراتي من السطر الأول."
+  },
+  {
+   "id": "O",
+   "name_ar": "لغة الاعتذار والتجميل في الفجوات",
+   "description_ar": "عبارات تخفي الفجوة أو تعتذر عنها بدل أن تصفها وتعالجها."
+  },
+  {
+   "id": "P",
+   "name_ar": "الترجمة الحرفية بدل ترجمة السياق",
+   "description_ar": "تراكيب إنجليزية نُقلت كلمة بكلمة فخرجت ثقيلة على اللسان العربي أو بلا معنى."
+  },
+  {
+   "id": "Q",
+   "name_ar": "مقابلات عربية غير معتمدة لمصطلحات إنجليزية",
+   "description_ar": "مرادفات صحيحة لغوياً لكنها ليست المقابل المعتمد في الأدلة الرسمية."
+  },
+  {
+   "id": "R",
+   "name_ar": "بقايا الطلب والحوار مع المستخدم",
+   "description_ar": "عبارات تكشف أن النص كُتب رداً على طلب، أو تخاطب من طلبه لا من سيقرؤه، أو تنقل حالة العمل إلى الملف."
+  }
+ ],
+ "rules": [
+  {
+   "id": "A01",
+   "category": "A",
+   "phrase": "في عالم يتسم بالتطور المتسارع",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، وابدأ بأول حقيقة أو استنتاج",
+   "reason": "اختبار: إن صلحت الجملة لأي موضوع فاحذفها.",
+   "example_before": "في عالم يتسم بالتطور المتسارع، أصبحت الخدمات الرقمية ضرورة.",
+   "example_after": "72% من معاملات الجهة تُنجز اليوم عبر القنوات الرقمية.",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "في عالم يتسم بالتطور المتسارع"
+   ]
+  },
+  {
+   "id": "A02",
+   "category": "A",
+   "phrase": "في ظل التحولات / التطورات المتسارعة التي نشهدها",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، أو اذكر التحول المحدد باسمه",
+   "reason": "سمِّ التحول (قرار، استراتيجية، تقنية) أو احذف الجملة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "في ظل التحولات",
+    "في ظل التطورات"
+   ]
+  },
+  {
+   "id": "A03",
+   "category": "A",
+   "phrase": "في عصرنا الحالي / في وقتنا الراهن",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "الزمن مفهوم من السياق.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "في عصرنا الحالي",
+    "في وقتنا الراهن"
+   ]
+  },
+  {
+   "id": "A04",
+   "category": "A",
+   "phrase": "مما لا شك فيه أن",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف وابدأ بالفكرة",
+   "reason": "اليقين يظهر من الدليل لا من العبارة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "مما لا شك فيه أن"
+   ]
+  },
+  {
+   "id": "A05",
+   "category": "A",
+   "phrase": "لا يخفى على أحد أن",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "لا يخفى على أحد أن"
+   ]
+  },
+  {
+   "id": "A06",
+   "category": "A",
+   "phrase": "هذا ما سنتعرف عليه في السطور القادمة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "هذا ما سنتعرف عليه في السطور القادمة"
+   ]
+  },
+  {
+   "id": "A07",
+   "category": "A",
+   "phrase": "وفي الختام / ختاماً يمكن القول",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اختم بالتوصية أو القرار المطلوب مباشرة",
+   "reason": "الخاتمة المهنية = قرار مطلوب أو خطوة تالية بمالك وتاريخ.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "وفي الختام",
+    "ختاماً يمكن القول"
+   ]
+  },
+  {
+   "id": "A08",
+   "category": "A",
+   "phrase": "نأمل أن يكون هذا التقرير قد حقق الهدف المنشود",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، أو اختم بالخطوة التالية",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "نأمل أن يكون هذا التقرير قد حقق الهدف المنشود"
+   ]
+  },
+  {
+   "id": "A09",
+   "category": "A",
+   "phrase": "يُعد هذا الموضوع من أهم الموضوعات",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "قل لماذا يهم صاحب القرار الآن",
+   "reason": "الأهمية تُثبت بأثر أو مخاطرة، لا تُعلن.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "يُعد هذا الموضوع من أهم الموضوعات"
+   ]
+  },
+  {
+   "id": "A10",
+   "category": "A",
+   "phrase": "تكتسب هذه الدراسة أهمية بالغة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اذكر القرار الذي تخدمه الدراسة",
+   "reason": "",
+   "example_before": "تكتسب هذه الدراسة أهمية بالغة.",
+   "example_after": "تحدد الدراسة الخدمات الخمس الأولى بالتبسيط في الربع القادم.",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (مبادئ اللغة البسيطة) + قواعد الأسلوب",
+   "patterns": [
+    "تكتسب هذه الدراسة أهمية بالغة"
+   ]
+  },
+  {
+   "id": "B01",
+   "category": "B",
+   "phrase": "تجدر الإشارة إلى أن",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف العبارة وأبقِ المعلومة",
+   "reason": "",
+   "example_before": "تجدر الإشارة إلى أن زمن الخدمة انخفض.",
+   "example_after": "انخفض زمن الخدمة من 5 أيام إلى يومين.",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
+   "patterns": [
+    "تجدر الإشارة إلى أن"
+   ]
+  },
+  {
+   "id": "B02",
+   "category": "B",
+   "phrase": "من الجدير بالذكر أن",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف العبارة وأبقِ المعلومة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
+   "patterns": [
+    "من الجدير بالذكر أن"
+   ]
+  },
+  {
+   "id": "B03",
+   "category": "B",
+   "phrase": "لا بد من التنويه إلى أن",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف العبارة وأبقِ المعلومة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
+   "patterns": [
+    "لا بد من التنويه إلى أن"
+   ]
+  },
+  {
+   "id": "B04",
+   "category": "B",
+   "phrase": "كما هو معلوم / كما هو معروف",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
+   "patterns": [
+    "كما هو معلوم",
+    "كما هو معروف"
+   ]
+  },
+  {
+   "id": "B05",
+   "category": "B",
+   "phrase": "وهنا يأتي دور",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اذكر الفاعل وما يفعله مباشرة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
+   "patterns": [
+    "وهنا يأتي دور"
+   ]
+  },
+  {
+   "id": "B06",
+   "category": "B",
+   "phrase": "سنستعرض فيما يلي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، فالعنوان يكفي",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
+   "patterns": [
+    "سنستعرض فيما يلي"
+   ]
+  },
+  {
+   "id": "B07",
+   "category": "B",
+   "phrase": "والسؤال الذي يطرح نفسه هنا",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اطرح السؤال أو أجب عنه مباشرة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
+   "patterns": [
+    "والسؤال الذي يطرح نفسه هنا"
+   ]
+  },
+  {
+   "id": "B08",
+   "category": "B",
+   "phrase": "بعبارة أخرى",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "اكتب الصياغة الأوضح مرة واحدة واحذف الأولى",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (الأسلوب المباشر) + قواعد الأسلوب",
+   "patterns": [
+    "بعبارة أخرى"
+   ]
+  },
+  {
+   "id": "C01",
+   "category": "C",
+   "phrase": "يلعب دوراً هاماً / محورياً",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "يسهم في / يؤثر في / يحدد (مع ذكر الأثر)",
+   "reason": "استبدل الدور بالأثر الفعلي.",
+   "example_before": "تلعب الحوكمة دوراً محورياً في نجاح المبادرة.",
+   "example_after": "الحوكمة تحدد من يعتمد التغيير ومتى، فتمنع تعطل المبادرة.",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "يلعب دوراً",
+    "تلعب دوراً"
+   ]
+  },
+  {
+   "id": "C02",
+   "category": "C",
+   "phrase": "في نهاية المطاف",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، أو: في المحصلة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "في نهاية المطاف"
+   ]
+  },
+  {
+   "id": "C03",
+   "category": "C",
+   "phrase": "على أساس يومي / شهري",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "يومياً / شهرياً",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "على أساس يومي",
+    "على أساس شهري",
+    "على أساس سنوي"
+   ]
+  },
+  {
+   "id": "C04",
+   "category": "C",
+   "phrase": "أخذ بعين الاعتبار",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "يراعي / يشمل",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "أخذ بعين الاعتبار"
+   ]
+  },
+  {
+   "id": "C05",
+   "category": "C",
+   "phrase": "من ناحية أخرى (بلا مقابلة)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "تُستخدم فقط عند مقابلة فعلية بين أمرين.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": []
+  },
+  {
+   "id": "C06",
+   "category": "C",
+   "phrase": "لا يقتصر الأمر على ... بل يمتد ليشمل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اذكر الأمرين مباشرة",
+   "reason": "أقوى علامة على النص المولّد.",
+   "example_before": "لا يقتصر الأثر على خفض التكلفة، بل يمتد ليشمل رضا المتعامل.",
+   "example_after": "خفضت المبادرة التكلفة ورفعت رضا المتعامل.",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "لا يقتصر"
+   ]
+  },
+  {
+   "id": "C07",
+   "category": "C",
+   "phrase": "ليس مجرد ... بل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "صف الشيء بما هو عليه",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "ليس مجرد"
+   ]
+  },
+  {
+   "id": "C08",
+   "category": "C",
+   "phrase": "على حد سواء",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "معاً / كلاهما",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "على حد سواء"
+   ]
+  },
+  {
+   "id": "C09",
+   "category": "C",
+   "phrase": "قصة نجاح ملهمة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "نتيجة موثقة: ما الذي تغير وبكم",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "قصة نجاح ملهمة"
+   ]
+  },
+  {
+   "id": "C10",
+   "category": "C",
+   "phrase": "رحلة التحول",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مراحل التحول / برنامج التحول",
+   "reason": "يُقبل مصطلح «رحلة المتعامل» لأنه مصطلح فني.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": []
+  },
+  {
+   "id": "C11",
+   "category": "C",
+   "phrase": "خارطة طريق شاملة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "خطة تنفيذ بمراحل ومالكين وتواريخ",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "خارطة طريق"
+   ]
+  },
+  {
+   "id": "C12",
+   "category": "C",
+   "phrase": "اتخاذ خطوات جادة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اذكر الخطوات نفسها",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "اتخاذ خطوات جادة"
+   ]
+  },
+  {
+   "id": "C13",
+   "category": "C",
+   "phrase": "أتمنى أن تصلكم رسالتي وأنتم بخير",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تحية مهنية قصيرة ثم الطلب",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "أتمنى أن تصلكم رسالتي وأنتم بخير"
+   ]
+  },
+  {
+   "id": "D01",
+   "category": "D",
+   "phrase": "يتم + مصدر (يتم إعداد / يتم تنفيذ)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "فعل صريح بفاعل: تُعدّ الإدارة / ينفذ الفريق",
+   "reason": "إن لم يُعرف الفاعل فصُغ دونه: «التقرير شهري».",
+   "example_before": "يتم رفع التقرير إلى الإدارة العليا بشكل شهري.",
+   "example_after": "ترفع إدارة الأداء التقرير شهرياً إلى المدير العام.",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": [
+    "يتم "
+   ]
+  },
+  {
+   "id": "D02",
+   "category": "D",
+   "phrase": "تم + مصدر (تم اعتماد / تم تطوير)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "اعتمدت اللجنة / طوّر الفريق",
+   "reason": "يُقبل في محاضر الاجتماعات والسجلات الرسمية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": [
+    " تم "
+   ]
+  },
+  {
+   "id": "D03",
+   "category": "D",
+   "phrase": "العمل على تعزيز وتطوير وتحسين",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "فعل واحد دقيق بمفعول محدد",
+   "reason": "",
+   "example_before": "العمل على تعزيز وتطوير منظومة الأداء.",
+   "example_after": "ربط مؤشرات الإدارات بمستهدفات الخطة الاستراتيجية.",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": [
+    "العمل على تعزيز وتطوير وتحسين"
+   ]
+  },
+  {
+   "id": "D04",
+   "category": "D",
+   "phrase": "تعزيز فعالية كفاءة الأداء المؤسسي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "فكّ المصادر: فعل + مفعول + مقياس",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": []
+  },
+  {
+   "id": "D05",
+   "category": "D",
+   "phrase": "من خلال (تتكرر في كل جملة)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "بـ / عبر / أو أعد بناء الجملة",
+   "reason": "الحد: مرة واحدة في الفقرة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": [
+    "من خلال"
+   ]
+  },
+  {
+   "id": "D06",
+   "category": "D",
+   "phrase": "حيث أن / حيث إن (للتعليل)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "لأن / إذ",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": [
+    "حيث أن",
+    "حيث إن"
+   ]
+  },
+  {
+   "id": "D07",
+   "category": "D",
+   "phrase": "بحيث يتم",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "ليـ + فعل",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": [
+    "بحيث يتم"
+   ]
+  },
+  {
+   "id": "D08",
+   "category": "D",
+   "phrase": "القيام بـ (القيام بإعداد)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الفعل مباشرة: إعداد / نُعدّ",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": [
+    "القيام بـ"
+   ]
+  },
+  {
+   "id": "D09",
+   "category": "D",
+   "phrase": "سلسلة جمل بالواو",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "قسّمها إلى جمل بنقطة",
+   "reason": "أكثر من ثلاث واوات متتالية = جملة جديدة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": []
+  },
+  {
+   "id": "D10",
+   "category": "D",
+   "phrase": "تكرار الافتتاح بـ «يُعد / يمثل / يعتبر»",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "نوّع الافتتاح: الفاعل، رقم، استنتاج",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": []
+  },
+  {
+   "id": "D11",
+   "category": "D",
+   "phrase": "مما أثار تساؤلات / تم اتخاذ قرار",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "سمِّ صاحب التساؤل أو القرار",
+   "reason": "المبني للمجهول يخفي المسؤولية، وهذا يضعف التقارير الرقابية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (جمل قصيرة وأسلوب مباشر) + قواعد الأسلوب",
+   "patterns": [
+    "مما أثار"
+   ]
+  },
+  {
+   "id": "E01",
+   "category": "E",
+   "phrase": "بشكل كبير / بصورة ملحوظة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الرقم أو النسبة، أو احذف",
+   "reason": "",
+   "example_before": "تحسن رضا المتعاملين بشكل ملحوظ.",
+   "example_after": "ارتفع رضا المتعاملين من 78% إلى 86%.",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "بشكل كبير",
+    "بصورة ملحوظة",
+    "بشكل ملحوظ"
+   ]
+  },
+  {
+   "id": "E02",
+   "category": "E",
+   "phrase": "بشكل فعال / على نحو فعّال",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، أو اذكر معيار الفاعلية",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "بشكل فعال",
+    "على نحو فعّال"
+   ]
+  },
+  {
+   "id": "E03",
+   "category": "E",
+   "phrase": "الحل الأمثل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الخيار الأنسب لـ (الهدف) لأن (السبب)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "الحل الأمثل"
+   ]
+  },
+  {
+   "id": "E04",
+   "category": "E",
+   "phrase": "نقلة نوعية",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "ما الذي تغير بالضبط: قبل وبعد",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "نقلة نوعية"
+   ]
+  },
+  {
+   "id": "E05",
+   "category": "E",
+   "phrase": "ثورة حقيقية / غير مسبوق",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، أو قارن بمرجع",
+   "reason": "لا تقل «الأول» إلا بمصدر.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "ثورة حقيقية",
+    "غير مسبوق"
+   ]
+  },
+  {
+   "id": "E06",
+   "category": "E",
+   "phrase": "رائد / ريادي / الأفضل من نوعه",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "يُقبل فقط مع مرجع مقارنة أو جائزة فعلية",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "رائد",
+    "ريادي",
+    "الأفضل من نوعه"
+   ]
+  },
+  {
+   "id": "E07",
+   "category": "E",
+   "phrase": "متكامل وشامل",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "حدد ما يغطيه بالضبط",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "متكامل وشامل"
+   ]
+  },
+  {
+   "id": "E08",
+   "category": "E",
+   "phrase": "لا غنى عنه",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اذكر ما يتعطل بدونه",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "لا غنى عنه"
+   ]
+  },
+  {
+   "id": "E09",
+   "category": "E",
+   "phrase": "أفضل الممارسات العالمية (بلا مصدر)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "سمِّ الممارسة والجهة أو المعيار (ISO، EFQM، نموذج وطني)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "أفضل الممارسات العالمية"
+   ]
+  },
+  {
+   "id": "E10",
+   "category": "E",
+   "phrase": "الجهات الكبرى تعتمد هذه المنهجية",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "سمِّ الجهة والحالة، أو احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "الجهات الكبرى تعتمد هذه المنهجية"
+   ]
+  },
+  {
+   "id": "E11",
+   "category": "E",
+   "phrase": "تشير الدراسات / يؤكد الخبراء",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اذكر الدراسة والجهة والسنة، أو احذف الإسناد",
+   "reason": "الرقم بلا مصدر يُبلَّغ عنه للمستخدم ولا يُترك.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "تشير الدراسات",
+    "يؤكد الخبراء"
+   ]
+  },
+  {
+   "id": "E12",
+   "category": "E",
+   "phrase": "جودة عالية / كفاءة عالية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المؤشر وقيمته",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (بطاقة التقييم: الأداء يُثبت بالقياس والمقارنة)",
+   "patterns": [
+    "جودة عالية"
+   ]
+  },
+  {
+   "id": "F01",
+   "category": "F",
+   "phrase": "مما يسهم في تعزيز ...",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف الذيل، أو اذكر الأثر المقاس في جملة مستقلة",
+   "reason": "",
+   "example_before": "أُطلقت الخدمة الذكية، مما يسهم في تعزيز تجربة المتعامل.",
+   "example_after": "أُطلقت الخدمة الذكية وألغت زيارة المركز في 3 خطوات من 5.",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "مما يسهم في تعزيز"
+   ]
+  },
+  {
+   "id": "F02",
+   "category": "F",
+   "phrase": "الأمر الذي يعكس التزام الجهة بـ",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "الالتزام يظهر بالفعل لا بالوصف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "الأمر الذي يعكس التزام الجهة بـ"
+   ]
+  },
+  {
+   "id": "F03",
+   "category": "F",
+   "phrase": "بما ينسجم مع رؤية ... وتوجهات القيادة الرشيدة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "اذكر المستهدف المحدد الذي يخدمه العمل",
+   "reason": "يُقبل الربط بالرؤية حين يُسمّى الهدف أو المؤشر.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": []
+  },
+  {
+   "id": "F04",
+   "category": "F",
+   "phrase": "وصولاً إلى تحقيق الأهداف المنشودة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "سمِّ الهدف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "وصولاً إلى تحقيق الأهداف المنشودة"
+   ]
+  },
+  {
+   "id": "F05",
+   "category": "F",
+   "phrase": "بما يحقق التميز والريادة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "بما يحقق التميز والريادة"
+   ]
+  },
+  {
+   "id": "F06",
+   "category": "F",
+   "phrase": "وذلك بهدف",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "لـ / بهدف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "وذلك بهدف"
+   ]
+  },
+  {
+   "id": "G01",
+   "category": "G",
+   "phrase": "بالتأكيد! / بكل سرور",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "بالتأكيد",
+    "بكل سرور"
+   ]
+  },
+  {
+   "id": "G02",
+   "category": "G",
+   "phrase": "إليك التقرير / إليك النسخة المحدثة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "إليك التقرير",
+    "إليك النسخة المحدثة"
+   ]
+  },
+  {
+   "id": "G03",
+   "category": "G",
+   "phrase": "آمل أن يكون هذا مفيداً",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "آمل أن يكون هذا مفيداً"
+   ]
+  },
+  {
+   "id": "G04",
+   "category": "G",
+   "phrase": "هل تريد أن أعدّ نسخة أقصر؟",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف من المخرج، والسؤال يُطرح في المحادثة فقط",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "هل تريد أن أعدّ نسخة أقصر؟"
+   ]
+  },
+  {
+   "id": "G05",
+   "category": "G",
+   "phrase": "بصفتي نموذج ذكاء اصطناعي / حسب معلوماتي حتى تاريخ",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "بصفتي نموذج ذكاء اصطناعي",
+    "حسب معلوماتي حتى تاريخ"
+   ]
+  },
+  {
+   "id": "G06",
+   "category": "G",
+   "phrase": "لا تتردد في التواصل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "للاستفسار: (الاسم والقناة)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "لا تتردد في التواصل"
+   ]
+  },
+  {
+   "id": "G07",
+   "category": "G",
+   "phrase": "Certainly! / Of course! / Great question",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "Certainly!",
+    "Of course!",
+    "Great question"
+   ]
+  },
+  {
+   "id": "G08",
+   "category": "G",
+   "phrase": "Here is / Here's the updated version",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "Here's the updated",
+    "Here is the updated"
+   ]
+  },
+  {
+   "id": "G09",
+   "category": "G",
+   "phrase": "I hope this helps / Let me know if",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "I hope this helps",
+    "Let me know if"
+   ]
+  },
+  {
+   "id": "G10",
+   "category": "G",
+   "phrase": "As an AI language model",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "As an AI language model"
+   ]
+  },
+  {
+   "id": "G11",
+   "category": "G",
+   "phrase": "رموز تعبيرية وتنسيق غامق في كل سطر",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "غامق واحد لأهم رقم في الفقرة، بلا رموز تعبيرية",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": []
+  },
+  {
+   "id": "G12",
+   "category": "G",
+   "phrase": "الشرطة الطويلة (—) والقصيرة (–) داخل النص العربي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "، أو : أو جملة جديدة",
+   "reason": "العربية لا تستخدم الشرطات للاعتراض.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "—",
+    "–"
+   ]
+  },
+  {
+   "id": "G13",
+   "category": "G",
+   "phrase": "الفاصلة والاستفهام اللاتينيان داخل الجملة العربية (, ; ?)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "، ؛ ؟",
+   "reason": "تُترك فواصل الآلاف في الأرقام كما هي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": []
+  },
+  {
+   "id": "G14",
+   "category": "G",
+   "phrase": "رموز خفية ومخلفات أدوات (oaicite، contentReference، محارف عرض صفري)",
+   "language": "ar_en",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قواعد الأسلوب العربي",
+   "patterns": [
+    "oaicite"
+   ]
+  },
+  {
+   "id": "H01",
+   "category": "H",
+   "phrase": "Not Captured",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Captured through [system/register] from [date]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "Customer complaints: Not Captured",
+   "example_after": "Customer complaints: Captured through the CRM complaints register from Q1 2025",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "Not Captured"
+   ]
+  },
+  {
+   "id": "H02",
+   "category": "H",
+   "phrase": "To Be Confirmed / TBC / TBD",
+   "language": "en",
+   "status": "banned",
+   "alternative": "State the confirmed value, or the approved decision and its owner",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "To Be Confirmed",
+    "TBC",
+    "TBD"
+   ]
+  },
+  {
+   "id": "H03",
+   "category": "H",
+   "phrase": "Pending",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Scheduled for [date] / In progress under [owner]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "Third-party verification: Pending",
+   "example_after": "Third-party verification: Scheduled with the internal audit office for Q4 2026",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "Pending"
+   ]
+  },
+  {
+   "id": "H04",
+   "category": "H",
+   "phrase": "Not Yet Measured",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Measured through [method] at [frequency]; baseline set on [date]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "Not Yet Measured"
+   ]
+  },
+  {
+   "id": "H05",
+   "category": "H",
+   "phrase": "None",
+   "language": "en",
+   "status": "banned",
+   "alternative": "State the actual position: «No deviations recorded during [period]»",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "None"
+   ]
+  },
+  {
+   "id": "H06",
+   "category": "H",
+   "phrase": "Not Applicable / N/A",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Covered under [section] / Managed through [mechanism]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "Not Applicable",
+    "N/A"
+   ]
+  },
+  {
+   "id": "H07",
+   "category": "H",
+   "phrase": "Subject to Verification",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Verified by [party] on [date] / Verification scheduled with [party]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "Subject to Verification"
+   ]
+  },
+  {
+   "id": "H08",
+   "category": "H",
+   "phrase": "Evidence Required",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Evidence: [document name and reference]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "Evidence Required"
+   ]
+  },
+  {
+   "id": "H09",
+   "category": "H",
+   "phrase": "To Be Assigned",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Owner: [role]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "To Be Assigned"
+   ]
+  },
+  {
+   "id": "H10",
+   "category": "H",
+   "phrase": "No Formal Target",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Target: [value] per [plan/charter] / Tracked against baseline [value]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "No Formal Target"
+   ]
+  },
+  {
+   "id": "H11",
+   "category": "H",
+   "phrase": "Data to be reconciled",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Reconciled against [source] / Figures per [source]",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "Data to be reconciled"
+   ]
+  },
+  {
+   "id": "H12",
+   "category": "H",
+   "phrase": "No validated impact study",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Impact measured through [method] (cite the measurement in the file)",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "No validated impact study"
+   ]
+  },
+  {
+   "id": "H13",
+   "category": "H",
+   "phrase": "غير متوفر / لا يوجد",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اذكر الوضع الفعلي بصيغة إيجابية من المصدر",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "خط الأساس: غير متوفر",
+   "example_after": "خط الأساس: قيمة الربع الأول 2025 المسجلة في نظام الأداء",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "غير متوفر",
+    "لا يوجد"
+   ]
+  },
+  {
+   "id": "H14",
+   "category": "H",
+   "phrase": "قيد التنفيذ / قيد الدراسة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تُنفَّذ بقيادة (الجهة) وتُستكمل في (التاريخ)",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "قيد الدراسة"
+   ]
+  },
+  {
+   "id": "H15",
+   "category": "H",
+   "phrase": "سيتم تحديده لاحقاً / يُحدد لاحقاً",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "القيمة المعتمدة أو الجهة المسؤولة وموعد الاعتماد",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "سيتم تحديده لاحقاً",
+    "يُحدد لاحقاً"
+   ]
+  },
+  {
+   "id": "H16",
+   "category": "H",
+   "phrase": "لم يتم القياس بعد",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "يُقاس عبر (الأسلوب) بشكل (الدورية) بدءاً من (التاريخ)",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "لم يتم القياس بعد"
+   ]
+  },
+  {
+   "id": "H17",
+   "category": "H",
+   "phrase": "بحاجة إلى دليل / الدليل مطلوب",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الدليل: (اسم الوثيقة ومرجعها)",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "بحاجة إلى دليل",
+    "الدليل مطلوب"
+   ]
+  },
+  {
+   "id": "H18",
+   "category": "H",
+   "phrase": "لا ينطبق",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مغطى ضمن (القسم) / يُدار عبر (الآلية)",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "لا ينطبق"
+   ]
+  },
+  {
+   "id": "H19",
+   "category": "H",
+   "phrase": "يخضع للتحقق",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تحقق منه (الجهة) بتاريخ (التاريخ)",
+   "reason": "البديل يُكتب من ملف الترشيح أو المصدر حرفياً، ولا يدّعي ما لا يدعمه المصدر. إن لم يوجد ما يدعم البديل، تُرفع الحالة للمستخدم في المحادثة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": [
+    "يخضع للتحقق"
+   ]
+  },
+  {
+   "id": "H20",
+   "category": "H",
+   "phrase": "تقديري / مبدئي (عن رقم معتمد)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الرقم المعتمد ومصدره",
+   "reason": "يُقبل «تقديري» فقط إن كان الرقم تقديرياً فعلاً في المصدر، مع ذكر أساس التقدير.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنماذج الجوائز والمشاريع (أكتوبر 2026)",
+   "patterns": []
+  },
+  {
+   "id": "I01",
+   "category": "I",
+   "phrase": "النسخة السابقة / الإصدار السابق",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": [
+    "النسخة السابقة",
+    "الإصدار السابق"
+   ]
+  },
+  {
+   "id": "I02",
+   "category": "I",
+   "phrase": "تم حذف / حُذف / أُزيل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": [
+    "تم حذف",
+    "حُذف",
+    "أُزيل"
+   ]
+  },
+  {
+   "id": "I03",
+   "category": "I",
+   "phrase": "تم استبعاد / استُبعد",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، أو صُغ النطاق إيجاباً: «يشمل النطاق ...»",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": [
+    "تم استبعاد",
+    "استُبعد"
+   ]
+  },
+  {
+   "id": "I04",
+   "category": "I",
+   "phrase": "بعد التعديل / بعد التصحيح",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": [
+    "بعد التعديل",
+    "بعد التصحيح"
+   ]
+  },
+  {
+   "id": "I05",
+   "category": "I",
+   "phrase": "(محدّث) / (معدّل) / (جديد) بجانب العناوين",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": [
+    "(محدّث)"
+   ]
+  },
+  {
+   "id": "I06",
+   "category": "I",
+   "phrase": "كان يُسمى سابقاً",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الاسم المعتمد فقط",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": [
+    "كان يُسمى سابقاً"
+   ]
+  },
+  {
+   "id": "I07",
+   "category": "I",
+   "phrase": "تم تصحيح الرقم من ... إلى ...",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الرقم الصحيح فقط",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": [
+    "تم تصحيح"
+   ]
+  },
+  {
+   "id": "I08",
+   "category": "I",
+   "phrase": "v2 / v3 / final / النهائي في اسم الملف أو عنوانه",
+   "language": "ar_en",
+   "status": "banned",
+   "alternative": "اسم وصفي للملف: (الجهة)_(المخرج)_(الشهر والسنة)",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": []
+  },
+  {
+   "id": "I09",
+   "category": "I",
+   "phrase": "Previously / formerly / was removed / updated version",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete",
+   "reason": "نسخة العميل تُقرأ كأنها كُتبت مرة واحدة. أثر التعديل يُذكر في المحادثة أو سجل منفصل، لا في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل (أكتوبر 2026)",
+   "patterns": [
+    "Previously",
+    "formerly",
+    "was removed"
+   ]
+  },
+  {
+   "id": "J01",
+   "category": "J",
+   "phrase": "قمنا بإعداد تقرير من 29 صفحة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "التقرير يحدد ... ويوصي بـ ...",
+   "reason": "القيمة لا الحجم.",
+   "example_before": "أعددنا دليلاً من 40 صفحة يغطي 7 جهات.",
+   "example_after": "يوحّد الدليل طريقة توثيق الإجراءات، فتُراجع أي خدمة بالمعيار نفسه.",
+   "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
+   "patterns": []
+  },
+  {
+   "id": "J02",
+   "category": "J",
+   "phrase": "تم إعداد / تم تجهيز / تم رفع (في وصف الخدمة الاستشارية)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "صف القرار أو التغيير الذي أحدثه العمل",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
+   "patterns": [
+    "تم إعداد"
+   ]
+  },
+  {
+   "id": "J03",
+   "category": "J",
+   "phrase": "مهامي: إعداد العروض وتنسيق الملفات",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "عنوان خدمة واسع + القيمة للجهة",
+   "reason": "اكتب كمستشار تميز لا كسكرتير.",
+   "example_before": "إعداد عروض تقديمية للجائزة.",
+   "example_after": "تجهيز ملف الترشيح للجائزة بحيث يربط كل ممارسة بدليلها ونتيجتها.",
+   "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
+   "patterns": [
+    "مهامي"
+   ]
+  },
+  {
+   "id": "J04",
+   "category": "J",
+   "phrase": "عدد الخدمات / عدد الجهات / عدد الصفحات كعنوان إنجاز",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الأثر أولاً، والعدد فقط إن خدم الفكرة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
+   "patterns": []
+  },
+  {
+   "id": "J05",
+   "category": "J",
+   "phrase": "تنسيق / تفريغ / كتابة (وصفاً لدور المستشار)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تشخيص / تصميم / قيادة / مراجعة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
+   "patterns": []
+  },
+  {
+   "id": "J06",
+   "category": "J",
+   "phrase": "Prepared a 30-slide deck",
+   "language": "en",
+   "status": "banned",
+   "alternative": "State the decision the deck enabled",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "تفضيل المالك في التأطير: مستشار تميز لا سكرتير",
+   "patterns": [
+    "Prepared a 30-slide deck"
+   ]
+  },
+  {
+   "id": "K01",
+   "category": "K",
+   "phrase": "delve / delve into",
+   "language": "en",
+   "status": "banned",
+   "alternative": "examine / look at",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "delve"
+   ]
+  },
+  {
+   "id": "K02",
+   "category": "K",
+   "phrase": "leverage",
+   "language": "en",
+   "status": "banned",
+   "alternative": "use / build on",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "leverage"
+   ]
+  },
+  {
+   "id": "K03",
+   "category": "K",
+   "phrase": "robust",
+   "language": "en",
+   "status": "conditional",
+   "alternative": "reliable / tested (say how)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "robust"
+   ]
+  },
+  {
+   "id": "K04",
+   "category": "K",
+   "phrase": "seamless / seamlessly",
+   "language": "en",
+   "status": "banned",
+   "alternative": "without manual hand-offs (name the step taken out)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "seamless"
+   ]
+  },
+  {
+   "id": "K05",
+   "category": "K",
+   "phrase": "In today's fast-paced / ever-evolving landscape",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete; start with the first fact",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "In today's fast-paced",
+    "ever-evolving landscape"
+   ]
+  },
+  {
+   "id": "K06",
+   "category": "K",
+   "phrase": "It is important to note that / It's worth noting",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete; keep the point",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "important to note",
+    "worth noting"
+   ]
+  },
+  {
+   "id": "K07",
+   "category": "K",
+   "phrase": "pivotal / crucial / vital role",
+   "language": "en",
+   "status": "banned",
+   "alternative": "State the effect",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "pivotal",
+    "crucial",
+    "vital role"
+   ]
+  },
+  {
+   "id": "K08",
+   "category": "K",
+   "phrase": "tapestry / testament to / beacon",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "tapestry",
+    "testament to",
+    "beacon"
+   ]
+  },
+  {
+   "id": "K09",
+   "category": "K",
+   "phrase": "game-changer / cutting-edge / state-of-the-art",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Name the capability and what it changes",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "game-changer",
+    "cutting-edge",
+    "state-of-the-art"
+   ]
+  },
+  {
+   "id": "K10",
+   "category": "K",
+   "phrase": "holistic / synergy / synergies",
+   "language": "en",
+   "status": "conditional",
+   "alternative": "integrated across [named units]",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "synerg"
+   ]
+  },
+  {
+   "id": "K11",
+   "category": "K",
+   "phrase": "unlock / empower / elevate / supercharge",
+   "language": "en",
+   "status": "banned",
+   "alternative": "enable / allow / raise (with the measure)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "unlock",
+    "empower",
+    "supercharge"
+   ]
+  },
+  {
+   "id": "K12",
+   "category": "K",
+   "phrase": "navigate the complexities of",
+   "language": "en",
+   "status": "banned",
+   "alternative": "manage / resolve",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "navigate the complexities of"
+   ]
+  },
+  {
+   "id": "K13",
+   "category": "K",
+   "phrase": "Not only ... but also",
+   "language": "en",
+   "status": "banned",
+   "alternative": "State both plainly",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "Not only"
+   ]
+  },
+  {
+   "id": "K14",
+   "category": "K",
+   "phrase": "a wide range of / a variety of",
+   "language": "en",
+   "status": "conditional",
+   "alternative": "name the items or the count",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "a wide range"
+   ]
+  },
+  {
+   "id": "K15",
+   "category": "K",
+   "phrase": "ensure / ensuring (in every sentence)",
+   "language": "en",
+   "status": "conditional",
+   "alternative": "vary: secure, confirm, keep",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": []
+  },
+  {
+   "id": "K16",
+   "category": "K",
+   "phrase": "Moreover / Furthermore / Additionally (every paragraph)",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Drop the connector; order the ideas so they follow",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "Moreover",
+    "Furthermore",
+    "Additionally"
+   ]
+  },
+  {
+   "id": "K17",
+   "category": "K",
+   "phrase": "In conclusion / To sum up",
+   "language": "en",
+   "status": "banned",
+   "alternative": "End with the decision requested",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "In conclusion",
+    "To sum up"
+   ]
+  },
+  {
+   "id": "K18",
+   "category": "K",
+   "phrase": "I hope this email finds you well",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Dear [name], + the request in the first line",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "I hope this email finds you well"
+   ]
+  },
+  {
+   "id": "K19",
+   "category": "K",
+   "phrase": "world-class / best-in-class",
+   "language": "en",
+   "status": "conditional",
+   "alternative": "Cite the benchmark or award",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "world-class",
+    "best-in-class"
+   ]
+  },
+  {
+   "id": "K20",
+   "category": "K",
+   "phrase": "journey (outside 'customer journey')",
+   "language": "en",
+   "status": "conditional",
+   "alternative": "programme / phases",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": []
+  },
+  {
+   "id": "K21",
+   "category": "K",
+   "phrase": "Em dash (—) used as a pause",
+   "language": "en",
+   "status": "conditional",
+   "alternative": "comma, colon or a new sentence",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "English style rules",
+   "patterns": [
+    "—"
+   ]
+  },
+  {
+   "id": "L01",
+   "category": "L",
+   "phrase": "[اسم الجهة] / [التاريخ] / XX / ###",
+   "language": "ar_en",
+   "status": "banned",
+   "alternative": "لا يُسلَّم الملف بعنوان مؤقت. يُسأل المستخدم في المحادثة.",
+   "reason": "لا يُملأ عنوان مؤقت بالتخمين.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
+   "patterns": [
+    "[اسم",
+    "[التاريخ]",
+    "XX"
+   ]
+  },
+  {
+   "id": "L02",
+   "category": "L",
+   "phrase": "ملاحظة: / ملاحظة للمراجع / تنبيه داخلي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "انقل الملاحظة إلى المحادثة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
+   "patterns": [
+    "ملاحظة:"
+   ]
+  },
+  {
+   "id": "L03",
+   "category": "L",
+   "phrase": "بيانات توضيحية / افتراضية / تجريبية (في نسخة العميل)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "نسخة العميل فارغة للتعبئة، ونسخة العرض تحمل بيانات توضيحية في ملف منفصل",
+   "reason": "يُقبل في نسخة العرض المعلنة كذلك فقط.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
+   "patterns": [
+    "بيانات توضيحية",
+    "افتراضية",
+    "تجريبية"
+   ]
+  },
+  {
+   "id": "L04",
+   "category": "L",
+   "phrase": "تعليمات الأداة داخل خلايا البيانات",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "التعليمات في ورقة «دليل الاستخدام» أو تلميح التحقق من البيانات",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
+   "patterns": []
+  },
+  {
+   "id": "L05",
+   "category": "L",
+   "phrase": "أسماء الأوراق والأعمدة بالإنجليزية في أداة عربية (Sheet1، Column A)",
+   "language": "ar_en",
+   "status": "banned",
+   "alternative": "أسماء عربية وظيفية",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
+   "patterns": [
+    "Sheet1"
+   ]
+  },
+  {
+   "id": "L06",
+   "category": "L",
+   "phrase": "Draft / مسودة (في نسخة نهائية)",
+   "language": "ar_en",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك لنظافة نسخة العميل + معيار أدوات Excel",
+   "patterns": [
+    "مسودة"
+   ]
+  },
+  {
+   "id": "L07",
+   "category": "L",
+   "phrase": "ملاحظات المتحدث في PowerPoint (أسفل الشريحة، مخفية في العرض)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تُفرَّغ ملاحظات كل الشرائح قبل التسليم. ما يحتاجه المقدّم يُسلَّم في ملف مستقل يُطلب صراحة.",
+   "reason": "ملاحظات المتحدث جزء من الملف يراه العميل عند فتحه للتعديل، وكثيراً ما تحمل بقايا الإعداد والتعليمات.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك: لا ملاحظات مستخدم في الملفات (ديسمبر 2026)",
+   "patterns": []
+  },
+  {
+   "id": "L08",
+   "category": "L",
+   "phrase": "تعليقات Word وExcel، والنص المخفي، وخصائص الملف (المؤلف، العنوان، الشركة)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف التعليقات وتتبع التغييرات والنص المخفي، واضبط خصائص الملف على اسم الجهة أو اتركها فارغة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك: لا ملاحظات مستخدم في الملفات (ديسمبر 2026)",
+   "patterns": []
+  },
+  {
+   "id": "M01",
+   "category": "M",
+   "phrase": "العميل / الزبون (في جهة حكومية إماراتية)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المتعامل",
+   "reason": "الكود: «أي فرد أو شركة تتلقى أو تستفيد من خدمة حكومية».",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "الزبون",
+    "تجربة العميل",
+    "رضا العملاء"
+   ]
+  },
+  {
+   "id": "M02",
+   "category": "M",
+   "phrase": "العميل / المتعامل (في جهة حكومية سعودية)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المستفيد",
+   "reason": "النموذج الوطني يسمي المعيار «نتائج المستفيدين».",
+   "example_before": "",
+   "example_after": "",
+   "reference": "النموذج الوطني للتميز المؤسسي، الإصدار الرابع 2026 (جائزة الملك عبدالعزيز للجودة)",
+   "patterns": [
+    "خدمة العملاء",
+    "رضا العميل"
+   ]
+  },
+  {
+   "id": "M03",
+   "category": "M",
+   "phrase": "المواطن (عند الحديث عن متلقي الخدمة عموماً)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المتعامل (الإمارات) / المستفيد (السعودية)",
+   "reason": "«المواطن» فقط حين تخص الخدمة المواطنين وحدهم.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": []
+  },
+  {
+   "id": "M04",
+   "category": "M",
+   "phrase": "القضاء على البيروقراطية / إلغاء الروتين",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تصفير البيروقراطية (الإمارات) / تبسيط الإجراءات (السعودية)",
+   "reason": "تعريف الكود: إلغاء المتطلبات غير الضرورية وتقليل الخطوات والمستندات المطلوبة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "القضاء على البيروقراطية",
+    "إلغاء الروتين"
+   ]
+  },
+  {
+   "id": "M05",
+   "category": "M",
+   "phrase": "مدة الخدمة / وقت المعاملة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مدة الإنجاز",
+   "reason": "تُحسب من استلام الطلب مكتملاً حتى إتمام تقديم الخدمة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "مدة الخدمة",
+    "وقت المعاملة"
+   ]
+  },
+  {
+   "id": "M06",
+   "category": "M",
+   "phrase": "خدمة تلقائية / خدمة دون طلب",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الخدمة الاستباقية",
+   "reason": "خدمة تُقدَّم تلقائياً بناءً على توقع احتياجات المتعامل من بياناته وأحداث حياته.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "خدمة تلقائية",
+    "خدمة دون طلب"
+   ]
+  },
+  {
+   "id": "M07",
+   "category": "M",
+   "phrase": "حزمة خدمات / مجموعة خدمات مدمجة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "باقة الخدمات",
+   "reason": "خدمات مترابطة تُقدَّم بشكل موحد لخدمة حدث حياتي معين.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "حزمة خدمات",
+    "مجموعة خدمات مدمجة"
+   ]
+  },
+  {
+   "id": "M08",
+   "category": "M",
+   "phrase": "خطوات المعاملة / مسار الطلب",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "رحلة الخدمة / رحلة المتعامل",
+   "reason": "رحلة الخدمة: المسار من بداية طلب الخدمة حتى إتمامها.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "خطوات المعاملة",
+    "مسار الطلب"
+   ]
+  },
+  {
+   "id": "M09",
+   "category": "M",
+   "phrase": "استبيان رضا المتعاملين (إشارة إلى الأداة الوطنية)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "نبض المتعامل / مؤشر رضا المتعامل (CSAT)",
+   "reason": "سمِّ الأداة الوطنية عند الإشارة إليها.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "استبيان رضا المتعاملين"
+   ]
+  },
+  {
+   "id": "M10",
+   "category": "M",
+   "phrase": "منافذ الخدمة / طرق التقديم",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "قنوات تقديم الخدمة (الموقع، التطبيق الذكي، مراكز الخدمة، مركز الاتصال)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "منافذ الخدمة",
+    "طرق التقديم"
+   ]
+  },
+  {
+   "id": "M11",
+   "category": "M",
+   "phrase": "خدمة إلكترونية دون موظف",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الخدمة الذاتية / الخدمة الرقمية",
+   "reason": "الخدمة الذاتية: يتمها المتعامل دون تدخل أو مساعدة بشرية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "خدمة إلكترونية دون موظف"
+   ]
+  },
+  {
+   "id": "M12",
+   "category": "M",
+   "phrase": "لجان المتعاملين / ورش المتعاملين",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مجالس المتعاملين",
+   "reason": "آلية منظمة لإشراك ممثلين عن المتعاملين في تصميم الخدمات وتطويرها.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "لجان المتعاملين",
+    "ورش المتعاملين"
+   ]
+  },
+  {
+   "id": "M13",
+   "category": "M",
+   "phrase": "التصنيف المجتمعي للعملاء",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تصنيف المتعاملين (شرائح المتعاملين)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية (المصطلحات الأساسية)",
+   "patterns": [
+    "التصنيف المجتمعي للعملاء"
+   ]
+  },
+  {
+   "id": "M14",
+   "category": "M",
+   "phrase": "المعايير (عن منظومة أبوظبي 2025)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المحركات / المسرعات / النتائج",
+   "reason": "منظومة 2025: 11 محركاً، ومسرّع «التكيف والابتكار»، ونتيجة «استدامة الأداء».",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": []
+  },
+  {
+   "id": "M15",
+   "category": "M",
+   "phrase": "الأفضل / الرائد (في سياق المقارنة)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المقارنة المعيارية مع (الجهة/المستوى المحلي أو الإقليمي أو الدولي)",
+   "reason": "المقارنة المعيارية: المقارنة مع مؤسسات حققت مستوى تميز في مجالات محددة لتحديد أفضل الممارسات.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": []
+  },
+  {
+   "id": "M16",
+   "category": "M",
+   "phrase": "فائدة المشروع / مردود المبادرة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الأثر / القيمة العامة",
+   "reason": "الأثر: النتيجة النهائية التي تعود على أصحاب المصلحة نتيجة لأعمال الجهة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": [
+    "مردود"
+   ]
+  },
+  {
+   "id": "M17",
+   "category": "M",
+   "phrase": "المرونة المؤسسية (بمعنى التأقلم)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "القدرة على التكيف",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": [
+    "المرونة المؤسسية"
+   ]
+  },
+  {
+   "id": "M18",
+   "category": "M",
+   "phrase": "الكفاءة (بمعنى تحقيق الهدف)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الفعالية = مدى تحقيق النتائج المرجوة؛ الكفاءة = تحقيقها بأقل الموارد",
+   "reason": "لا تخلط بين المصطلحين.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": []
+  },
+  {
+   "id": "M19",
+   "category": "M",
+   "phrase": "التركيز على المتعامل (في سياق السياسات)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "التمحور حول الإنسان",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": []
+  },
+  {
+   "id": "M20",
+   "category": "M",
+   "phrase": "خدمات سهلة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "خدمات بلا جهد",
+   "reason": "الخدمات المصممة ليحصل عليها المتعاملون بأقل جهد ممكن.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": [
+    "خدمات سهلة"
+   ]
+  },
+  {
+   "id": "M21",
+   "category": "M",
+   "phrase": "التخطيط للمستقبل / التنبؤ",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "استشراف المستقبل / الجاهزية للمستقبل",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": [
+    "التخطيط للمستقبل",
+    "التنبؤ"
+   ]
+  },
+  {
+   "id": "M22",
+   "category": "M",
+   "phrase": "التوافق مع الاستراتيجية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المواءمة الاستراتيجية",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (المصطلحات)",
+   "patterns": [
+    "التوافق مع الاستراتيجية"
+   ]
+  },
+  {
+   "id": "M23",
+   "category": "M",
+   "phrase": "الموظفون / الموارد البشرية (عن معايير النموذج السعودي)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "رأس المال البشري",
+   "reason": "أسماء المعايير: القيادة المؤسسية، التخطيط الاستراتيجي، رأس المال البشري، الشراكات والموارد، إدارة العمليات والمنتجات والخدمات.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "النموذج الوطني للتميز المؤسسي، الإصدار الرابع 2026 (جائزة الملك عبدالعزيز للجودة)",
+   "patterns": []
+  },
+  {
+   "id": "M24",
+   "category": "M",
+   "phrase": "نتائج العملاء / نتائج الموظفين (في السعودية)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "نتائج المستفيدين / نتائج رأس المال البشري / نتائج الأداء الرئيسية",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "النموذج الوطني للتميز المؤسسي، الإصدار الرابع 2026 (جائزة الملك عبدالعزيز للجودة)",
+   "patterns": [
+    "نتائج العملاء"
+   ]
+  },
+  {
+   "id": "M25",
+   "category": "M",
+   "phrase": "مصطلحات تقنية غير مألوفة في نص موجه للمتعامل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "كلمات بسيطة وشائعة وجمل قصيرة وعناوين واضحة",
+   "reason": "مبدأ «اللغة البسيطة»: تجنب المصطلحات الصعبة واللغة التقنية المربكة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (2023)",
+   "patterns": []
+  },
+  {
+   "id": "M26",
+   "category": "M",
+   "phrase": "التلميح بدل التوجيه («يُفضّل أن تقوموا»)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الأسلوب المباشر: «يجب عليكم» / «أرفق»",
+   "reason": "الدليل يوصي بعبارات مباشرة تبين متى تكون الخطوة مطلوبة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0 (2023)",
+   "patterns": [
+    "يُفضّل أن"
+   ]
+  },
+  {
+   "id": "M27",
+   "category": "M",
+   "phrase": "موظفو الكاونتر / موظفو الاستقبال",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الصف الأمامي (ونجوم تقديم الخدمة)",
+   "reason": "الصف الأمامي: من يقدم الخدمة بالتعامل المباشر ومشرفوهم المباشرون.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
+   "patterns": [
+    "الكاونتر",
+    "موظفو الاستقبال"
+   ]
+  },
+  {
+   "id": "M28",
+   "category": "M",
+   "phrase": "الموظفون خلف الكواليس",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الصف الخلفي",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
+   "patterns": [
+    "خلف الكواليس"
+   ]
+  },
+  {
+   "id": "M29",
+   "category": "M",
+   "phrase": "سهولة الحصول على الخدمة (في أبوظبي)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تجربة متعامل بلا جهد / مقياس جهد المتعامل",
+   "reason": "تقليل حاجة المتعامل إلى التواصل مع الجهة أو زيارتها للحصول على الخدمة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
+   "patterns": []
+  },
+  {
+   "id": "M30",
+   "category": "M",
+   "phrase": "زمن الخدمة الكلي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مقياس سرعة الخدمة",
+   "reason": "من بدء البحث عن الخدمة حتى الحصول التام عليها، ويشمل الانتظار والتقديم والإنجاز والاستكمال.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
+   "patterns": []
+  },
+  {
+   "id": "M31",
+   "category": "M",
+   "phrase": "عدد المعاملات المنجزة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مخرجات الخدمة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
+   "patterns": []
+  },
+  {
+   "id": "M32",
+   "category": "M",
+   "phrase": "الخدمات المهمة (عن خدمات مختارة للتحسين)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الخدمة الاستراتيجية (يختارها مكتب أبوظبي التنفيذي) / الخدمة ذات الأولوية (تختارها الجهة) / الخدمة الرئيسية (عائلة خدمات)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
+   "patterns": []
+  },
+  {
+   "id": "M33",
+   "category": "M",
+   "phrase": "اسم خدمة يصف الإجراء الداخلي («معالجة طلب...»)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "اسم يعبر عن المخرج النهائي للمتعامل («إصدار شهادة...»)",
+   "reason": "أحد معايير سهولة الاستخدام في الدليل: اسم الخدمة واضح ويعبر عن المخرج النهائي منها.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل، برنامج أبوظبي لتجربة متعاملين بلا جهد، 2023 (دائرة التمكين الحكومي)",
+   "patterns": [
+    "معالجة طلب"
+   ]
+  },
+  {
+   "id": "N01",
+   "category": "N",
+   "phrase": "الإمارات العربية / الإمارات المتحدة (اسماً للدولة)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "دولة الإمارات العربية المتحدة / دولة الإمارات",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N02",
+   "category": "N",
+   "phrase": "أبو ظبي / ابوظبي / بوظبي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "أبوظبي (دون مسافة)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "أبو ظبي",
+    "ابوظبي",
+    " بوظبي"
+   ]
+  },
+  {
+   "id": "N03",
+   "category": "N",
+   "phrase": "الشارقه / راس الخيمه / ام القوين / الفجيره",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الشارقة / رأس الخيمة / أم القيوين / الفجيرة",
+   "reason": "ترتيب الإمارات: أبوظبي، دبي، الشارقة، عجمان، أم القيوين، رأس الخيمة، الفجيرة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "الشارقه",
+    "راس الخيمه",
+    "ام القوين"
+   ]
+  },
+  {
+   "id": "N04",
+   "category": "N",
+   "phrase": "الأرقام الهندية (٠ ١ ٢ ٣)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الأرقام العربية: 0 1 2 3",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "٠",
+    "١",
+    "٢"
+   ]
+  },
+  {
+   "id": "N05",
+   "category": "N",
+   "phrase": "30/12/2015 أو 30 ديسمبر 15 أو 2015،12،11",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "30 ديسمبر 2015",
+   "reason": "يوم ثم اسم الشهر ثم السنة كاملة، بلا فواصل. الأشهر الميلادية، والهجرية للمناسبات الإسلامية فقط.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "/202",
+    "/201"
+   ]
+  },
+  {
+   "id": "N06",
+   "category": "N",
+   "phrase": "التوقيت بنظام 24 ساعة أو بالاختصار ص / م",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "11:00 صباحاً / السادسة مساءً",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N07",
+   "category": "N",
+   "phrase": "55000 درهم",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "55,000 درهم إماراتي / د.إ",
+   "reason": "فاصلة الآلاف واسم العملة كاملاً أو اختصاره د.إ.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N08",
+   "category": "N",
+   "phrase": "الشئون",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الشؤون",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "الشئون"
+   ]
+  },
+  {
+   "id": "N09",
+   "category": "N",
+   "phrase": "حتي / علي (حرف الجر) / او / اي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "حتى / على / أو / أي",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "حتي ",
+    "علي ال"
+   ]
+  },
+  {
+   "id": "N10",
+   "category": "N",
+   "phrase": "مبادره / إماره (هاء مكان التاء المربوطة)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مبادرة / إمارة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "مبادره",
+    "إماره"
+   ]
+  },
+  {
+   "id": "N11",
+   "category": "N",
+   "phrase": "إسم / إستخدام / انت / اسماء",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اسم / استخدام / أنت / أسماء",
+   "reason": "همزة الوصل والقطع في موضعها.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "إسم",
+    "إستخدام"
+   ]
+  },
+  {
+   "id": "N12",
+   "category": "N",
+   "phrase": "جوجل / انستجرام",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "غوغل / انستغرام",
+   "reason": "الغين لحرف g غير المعطش في الأسماء الأجنبية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "جوجل",
+    "انستجرام"
+   ]
+  },
+  {
+   "id": "N13",
+   "category": "N",
+   "phrase": "مسافة قبل علامة الترقيم («كيف ؟» «فيما يلي :» «القواعد ، وإنما»)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "العلامة ملاصقة لما قبلها: «كيف؟» «فيما يلي:»",
+   "reason": "ولا مسافة داخل القوسين وعلامتي التنصيص.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    " ؟",
+    " :",
+    " ،"
+   ]
+  },
+  {
+   "id": "N14",
+   "category": "N",
+   "phrase": "نقطة في نهاية كل بند من القائمة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "النقطة بعد آخر بند فقط",
+   "reason": "الرقمية للتسلسل، والنقطية للتعدد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N15",
+   "category": "N",
+   "phrase": "الاقتباس بعلامات < > أو [ ]",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "علامتا التنصيص \" \" أو القوسان ( )",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N16",
+   "category": "N",
+   "phrase": "ذكر قانون أو قرار دون رقمه وسنته",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "القانون الاتحادي رقم ( ) لسنة ( ) في شأن... / قرار مجلس الوزراء رقم ( ) في شأن...",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N17",
+   "category": "N",
+   "phrase": "الاسم المختصر للجهة عند أول ذكر («وزارة الصحة»)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المسمى الرسمي كاملاً أول مرة («وزارة الصحة ووقاية المجتمع»)، ثم «الوزارة» بعد ذلك",
+   "reason": "يُؤخذ المسمى من البوابة الرسمية u.ae أو موقع الجهة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N18",
+   "category": "N",
+   "phrase": "«دائرة الصحة بأبوظبي»",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "«دائرة الصحة - أبوظبي»",
+   "reason": "صيغة المسمى الرسمي للجهات المحلية كما ترد في الدليل.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "بأبوظبي"
+   ]
+  },
+  {
+   "id": "N19",
+   "category": "N",
+   "phrase": "اسم مسؤول دون لقبه الرسمي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "معالي (للوزير ومن في حكمه) / سعادة (للمدير العام ورئيس الهيئة أو الدائرة وعضو المجلس الوطني)",
+   "reason": "اللقب ثم الاسم ثم المنصب دون فاصلة بين الاسم والصفة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N20",
+   "category": "N",
+   "phrase": "ألقاب الحكام وأولياء العهد ناقصة أو بترتيب خاطئ",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "صاحب السمو الشيخ (الاسم) (الصفة) حفظه الله لرئيس الدولة، ورعاه الله لنائبه والحكام؛ سمو الشيخ لأولياء العهد",
+   "reason": "للمؤسسين: «المغفور له الشيخ» لا «صاحب السمو».",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "N21",
+   "category": "N",
+   "phrase": "رقم الهاتف بعلامة + أو بشرطات وأقواس",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "00971501234567",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": [
+    "+971",
+    "+ 971"
+   ]
+  },
+  {
+   "id": "N22",
+   "category": "N",
+   "phrase": "مصطلح أجنبي أو اختصار دون مقابل عربي عند أول ذكر",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المصطلح العربي ثم الاختصار بين قوسين أول مرة: مؤشر رضا المتعامل (CSAT)",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الدليل",
+   "patterns": []
+  },
+  {
+   "id": "N23",
+   "category": "N",
+   "phrase": "تكرار الاختصار الإنجليزي في كل سطر",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المصطلح العربي وحده بعد أول ذكر",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الدليل",
+   "patterns": []
+  },
+  {
+   "id": "N24",
+   "category": "N",
+   "phrase": "التاريخ بالأرقام (2026/12/11 أو 11/12/2026)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "11 ديسمبر 2026 في النص والجداول",
+   "reason": "دليل الكتابة لا يرمز للشهر بالأعداد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل الكتابة باللغة العربية، الإصدار 3.0، 2022 (هيئة تنظيم الاتصالات والحكومة الرقمية)",
+   "patterns": []
+  },
+  {
+   "id": "O01",
+   "category": "O",
+   "phrase": "للأسف / نأسف",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "صف الفجوة برقمها مباشرة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
+   "patterns": [
+    "للأسف",
+    "نأسف"
+   ]
+  },
+  {
+   "id": "O02",
+   "category": "O",
+   "phrase": "رغم الجهود المبذولة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، واذكر ما نُفذ ونتيجته",
+   "reason": "",
+   "example_before": "رغم الجهود المبذولة لم يتحقق المستهدف.",
+   "example_after": "بلغ المؤشر 72% مقابل مستهدف 85%.",
+   "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
+   "patterns": [
+    "رغم الجهود المبذولة"
+   ]
+  },
+  {
+   "id": "O03",
+   "category": "O",
+   "phrase": "واجهت الجهة بعض التحديات / بعض الصعوبات",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الفجوة بالرقم + السبب الجذري",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
+   "patterns": [
+    "بعض التحديات",
+    "بعض الصعوبات"
+   ]
+  },
+  {
+   "id": "O04",
+   "category": "O",
+   "phrase": "ظروف خارجة عن الإرادة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "السبب الجذري المحدد ومصدره",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
+   "patterns": [
+    "ظروف خارجة عن الإرادة"
+   ]
+  },
+  {
+   "id": "O05",
+   "category": "O",
+   "phrase": "يجري العمل على معالجة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الإجراء التصحيحي المعتمد ومالكه وتاريخ إغلاقه",
+   "reason": "",
+   "example_before": "يجري العمل على معالجة التأخير.",
+   "example_after": "تعيد إدارة المشتريات جدولة العقود الثلاثة المتأخرة، وتُغلق الفجوة في 31 مارس 2027.",
+   "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
+   "patterns": [
+    "يجري العمل على معالجة"
+   ]
+  },
+  {
+   "id": "O06",
+   "category": "O",
+   "phrase": "مستوى مقبول / أداء جيد نسبياً",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "القيمة مقابل المستهدف والمقارنة المرجعية",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
+   "patterns": [
+    "مستوى مقبول",
+    "جيد نسبياً"
+   ]
+  },
+  {
+   "id": "O07",
+   "category": "O",
+   "phrase": "سيتم العمل على التحسين مستقبلاً",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "إجراء ومالك وتاريخ",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
+   "patterns": [
+    "سيتم العمل على التحسين مستقبلاً"
+   ]
+  },
+  {
+   "id": "O08",
+   "category": "O",
+   "phrase": "Despite our best efforts / some challenges were faced",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Gap in figures + root cause + approved action, owner and closing date",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "صيغة الفجوة المعتمدة في الدليل (القسم 11)",
+   "patterns": [
+    "Despite our best efforts",
+    "some challenges"
+   ]
+  },
+  {
+   "id": "P01",
+   "category": "P",
+   "phrase": "أنا ألعب، لا أنت",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "أنا من يلعب، لا أنت / اللاعب أنا لا أنت",
+   "reason": "أصلها: I'm playing, not you. التوكيد في العربية بتقديم المؤكَّد أو بـ«مَن» و«الذي»، لا بترتيب الكلمات الإنجليزي.",
+   "example_before": "أنا أقود المشروع، لا الإدارة.",
+   "example_after": "أنا من يقود المشروع، لا الإدارة.",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "أنا ألعب"
+   ]
+  },
+  {
+   "id": "P02",
+   "category": "P",
+   "phrase": "كيف الطريق؟",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "حسب المقصود: ما حال الطريق؟ / كيف أصل إلى...؟",
+   "reason": "أصلها: How is the road? / How's the way?. الجملة الإنجليزية الواحدة لها أكثر من معنى، والسياق يحدد الترجمة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "كيف الطريق"
+   ]
+  },
+  {
+   "id": "P03",
+   "category": "P",
+   "phrase": "كيف هو / كيف هي (عن الحال)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "ما حال... / ما وضع...",
+   "reason": "أصلها: How is the....",
+   "example_before": "كيف هو أداء الإدارة؟",
+   "example_after": "ما وضع أداء الإدارة؟",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "كيف هو ",
+    "كيف هي "
+   ]
+  },
+  {
+   "id": "P04",
+   "category": "P",
+   "phrase": "الضمير «هو/هي» رابطاً بين المبتدأ والخبر",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف الضمير: «المؤشر مهم»",
+   "reason": "أصلها: X is Y. يُبقى الضمير فقط لمنع اللبس بين الصفة والخبر.",
+   "example_before": "المؤشر هو مهم للجهة.",
+   "example_after": "المؤشر مهم للجهة.",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": []
+  },
+  {
+   "id": "P05",
+   "category": "P",
+   "phrase": "ابتداء الجملة بالاسم ثم «قامت/قام بـ»",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الجملة الفعلية: «أطلقت الجهة»",
+   "reason": "أصلها: The entity launched....",
+   "example_before": "الجهة قامت بإطلاق المنصة.",
+   "example_after": "أطلقت الجهة المنصة.",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "قامت بإطلاق",
+    "قام بإطلاق"
+   ]
+  },
+  {
+   "id": "P06",
+   "category": "P",
+   "phrase": "بواسطة / من قِبل (فاعلاً بعد المبني للمجهول)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الفعل المبني للمعلوم: «اعتمدته اللجنة»",
+   "reason": "أصلها: was approved by.",
+   "example_before": "تم اعتماد الخطة من قبل اللجنة.",
+   "example_after": "اعتمدت اللجنة الخطة.",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "بواسطة",
+    "من قِبل"
+   ]
+  },
+  {
+   "id": "P07",
+   "category": "P",
+   "phrase": "الـ... الخاص بـ (بدل الإضافة)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الإضافة: «تقرير الأداء»",
+   "reason": "أصلها: the report of / the X for.",
+   "example_before": "التقرير الخاص بالأداء.",
+   "example_after": "تقرير الأداء.",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "الخاص بال",
+    "الخاصة بال"
+   ]
+  },
+  {
+   "id": "P08",
+   "category": "P",
+   "phrase": "كـ (بمعنى as قبل الوظيفة أو الصفة)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الحال: «يعمل مديراً» / «بصفته»",
+   "reason": "أصلها: works as a manager.",
+   "example_before": "يعمل كمدير للمشروع.",
+   "example_after": "يعمل مديراً للمشروع.",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "يعمل كمدير",
+    "كمدير "
+   ]
+  },
+  {
+   "id": "P09",
+   "category": "P",
+   "phrase": "واحد من أكثر / واحدة من أهم",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "من أكثر / من أهم",
+   "reason": "أصلها: one of the most.",
+   "example_before": "واحدة من أهم المبادرات.",
+   "example_after": "من أهم المبادرات.",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "واحد من أكثر",
+    "واحدة من أهم",
+    "واحد من أهم"
+   ]
+  },
+  {
+   "id": "P10",
+   "category": "P",
+   "phrase": "حقيقة أن / على الرغم من حقيقة أن",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "أنّ / مع أنّ",
+   "reason": "أصلها: the fact that / despite the fact that.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "حقيقة أن"
+   ]
+  },
+  {
+   "id": "P11",
+   "category": "P",
+   "phrase": "إنه من المهم أن",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "من المهم / ينبغي",
+   "reason": "أصلها: It is important to.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "إنه من المهم"
+   ]
+  },
+  {
+   "id": "P12",
+   "category": "P",
+   "phrase": "دعونا / دعنا",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "لنبدأ بـ... أو احذف",
+   "reason": "أصلها: Let us.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "دعونا",
+    "دعنا "
+   ]
+  },
+  {
+   "id": "P13",
+   "category": "P",
+   "phrase": "أن يكون قادراً على",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "أن يستطيع / أن يتمكن من",
+   "reason": "أصلها: to be able to.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "قادراً على",
+    "قادرة على"
+   ]
+  },
+  {
+   "id": "P14",
+   "category": "P",
+   "phrase": "يأخذ مكاناً",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "يُعقد / يجري",
+   "reason": "أصلها: take place.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "يأخذ مكاناً",
+    "تأخذ مكاناً"
+   ]
+  },
+  {
+   "id": "P15",
+   "category": "P",
+   "phrase": "يأخذ خطوة / يأخذ قراراً",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "يتخذ خطوة / يتخذ قراراً",
+   "reason": "أصلها: take a step / take a decision.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "يأخذ خطوة",
+    "يأخذ قرار",
+    "تأخذ قرار"
+   ]
+  },
+  {
+   "id": "P16",
+   "category": "P",
+   "phrase": "في حين أن (بمعنى while في كل جملة)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "و / بينما، أو جملتان",
+   "reason": "أصلها: while.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "في حين أن"
+   ]
+  },
+  {
+   "id": "P17",
+   "category": "P",
+   "phrase": "فيما يتعلق بـ / من حيث (في كل فقرة)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "أعد بناء الجملة: «عن»، «في»",
+   "reason": "أصلها: with regard to / in terms of.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "فيما يتعلق ب",
+    "من حيث"
+   ]
+  },
+  {
+   "id": "P18",
+   "category": "P",
+   "phrase": "بالإضافة إلى ذلك (افتتاحاً لكل فقرة)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "رتّب الأفكار فتتصل دون رابط، أو «كما»",
+   "reason": "أصلها: Additionally.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "بالإضافة إلى ذلك"
+   ]
+  },
+  {
+   "id": "P19",
+   "category": "P",
+   "phrase": "يتطلع إلى (في سياق عملي)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "يسعى إلى / يستهدف",
+   "reason": "أصلها: looks forward to.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "يتطلع إلى"
+   ]
+  },
+  {
+   "id": "P20",
+   "category": "P",
+   "phrase": "صفات متراكمة قبل الموصوف بترتيب إنجليزي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الموصوف أولاً ثم الصفات: «منصة رقمية متكاملة جديدة»",
+   "reason": "أصلها: a new integrated digital platform.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": []
+  },
+  {
+   "id": "P21",
+   "category": "P",
+   "phrase": "عدم المطابقة في العدد والجنس («الجهات يقوم»)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "طابق الفعل والصفة مع الفاعل والموصوف: «الجهات تقوم»",
+   "reason": "خطأ شائع في الترجمة الآلية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": []
+  },
+  {
+   "id": "P22",
+   "category": "P",
+   "phrase": "نقاط الألم",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مواضع المعاناة / المشكلات التي يواجهها المتعامل",
+   "reason": "أصلها: pain points.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "نقاط الألم"
+   ]
+  },
+  {
+   "id": "P23",
+   "category": "P",
+   "phrase": "القطف السهل / الثمار المتدلية",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المكاسب السريعة",
+   "reason": "أصلها: low-hanging fruit.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "الثمار المتدلية",
+    "القطف السهل"
+   ]
+  },
+  {
+   "id": "P24",
+   "category": "P",
+   "phrase": "يحرك الإبرة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "يُحدث أثراً ملموساً",
+   "reason": "أصلها: move the needle.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "يحرك الإبرة"
+   ]
+  },
+  {
+   "id": "P25",
+   "category": "P",
+   "phrase": "غوص عميق",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تحليل معمّق",
+   "reason": "أصلها: deep dive.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "غوص عميق"
+   ]
+  },
+  {
+   "id": "P26",
+   "category": "P",
+   "phrase": "على نفس الصفحة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "متفقون / على فهم واحد",
+   "reason": "أصلها: on the same page.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "نفس الصفحة"
+   ]
+  },
+  {
+   "id": "P27",
+   "category": "P",
+   "phrase": "الصورة الكبيرة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الصورة الشاملة / الإطار العام",
+   "reason": "أصلها: the big picture.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "الصورة الكبيرة"
+   ]
+  },
+  {
+   "id": "P28",
+   "category": "P",
+   "phrase": "يعنون القضية / يخاطب المشكلة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "يعالج القضية",
+   "reason": "أصلها: address the issue.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "يعنون",
+    "يخاطب المشكلة"
+   ]
+  },
+  {
+   "id": "P29",
+   "category": "P",
+   "phrase": "يقود النتائج / يسلّم القيمة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "يحقق النتائج / يحقق قيمة",
+   "reason": "أصلها: drive results / deliver value.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "يقود النتائج",
+    "يسلّم القيمة",
+    "يسلم القيمة"
+   ]
+  },
+  {
+   "id": "P30",
+   "category": "P",
+   "phrase": "الملكية (بمعنى ownership في العمل)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تحمّل المسؤولية / تبنّي المبادرة",
+   "reason": "أصلها: ownership.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "تعزيز الملكية",
+    "ملكية المبادرة"
+   ]
+  },
+  {
+   "id": "P31",
+   "category": "P",
+   "phrase": "بطل التغيير",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "سفير التغيير / راعي التغيير",
+   "reason": "أصلها: change champion.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "بطل التغيير"
+   ]
+  },
+  {
+   "id": "P32",
+   "category": "P",
+   "phrase": "رؤى (لكل نتيجة تحليل)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "استنتاجات / دلالات",
+   "reason": "أصلها: insights.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "رؤى"
+   ]
+  },
+  {
+   "id": "P33",
+   "category": "P",
+   "phrase": "بنود العمل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المهام المتفق عليها",
+   "reason": "أصلها: action items.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "بنود العمل"
+   ]
+  },
+  {
+   "id": "P34",
+   "category": "P",
+   "phrase": "المضي قدماً",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مستقبلاً / في المرحلة القادمة",
+   "reason": "أصلها: going forward / moving forward.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "المضي قدماً"
+   ]
+  },
+  {
+   "id": "P35",
+   "category": "P",
+   "phrase": "أهم المأخوذات",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "أهم الخلاصات",
+   "reason": "أصلها: key takeaways.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "المأخوذات"
+   ]
+  },
+  {
+   "id": "P36",
+   "category": "P",
+   "phrase": "ورقة بيضاء",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "ورقة سياسات / ورقة بحثية",
+   "reason": "أصلها: white paper.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "ورقة بيضاء"
+   ]
+  },
+  {
+   "id": "P37",
+   "category": "P",
+   "phrase": "نتواصل لاحقاً للمس القاعدة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "نتواصل",
+   "reason": "أصلها: touch base.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة الترجمة بالسياق في الدليل",
+   "patterns": [
+    "لمس القاعدة"
+   ]
+  },
+  {
+   "id": "Q01",
+   "category": "Q",
+   "phrase": "العميل، الزبون",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المتعامل",
+   "reason": "مقابل «Customer» المعتمد، وفي السعودية: المستفيد. في نصوص ISO يبقى «العميل» إذا نُقل مصطلح المواصفة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "الزبون"
+   ]
+  },
+  {
+   "id": "Q02",
+   "category": "Q",
+   "phrase": "تجربة العميل، خبرة المتعامل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تجربة المتعامل",
+   "reason": "مقابل «Customer experience» المعتمد، وفي السعودية: تجربة المستفيد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "تجربة العميل",
+    "خبرة المتعامل"
+   ]
+  },
+  {
+   "id": "Q03",
+   "category": "Q",
+   "phrase": "رحلة العميل، مسار العميل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "رحلة المتعامل",
+   "reason": "مقابل «Customer journey» المعتمد، وفي السعودية: رحلة المستفيد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "رحلة العميل",
+    "مسار العميل"
+   ]
+  },
+  {
+   "id": "Q04",
+   "category": "Q",
+   "phrase": "مسار الخدمة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "رحلة الخدمة",
+   "reason": "مقابل «Service journey» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "مسار الخدمة"
+   ]
+  },
+  {
+   "id": "Q05",
+   "category": "Q",
+   "phrase": "الخدمة الوقائية، الخدمة التلقائية، الخدمة المسبقة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الخدمة الاستباقية",
+   "reason": "مقابل «Proactive service» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "الخدمة الوقائية",
+    "الخدمة التلقائية",
+    "الخدمة المسبقة"
+   ]
+  },
+  {
+   "id": "Q06",
+   "category": "Q",
+   "phrase": "حزمة الخدمات، رزمة الخدمات",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "باقة الخدمات",
+   "reason": "مقابل «Service bundle» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "حزمة الخدمات",
+    "رزمة الخدمات"
+   ]
+  },
+  {
+   "id": "Q07",
+   "category": "Q",
+   "phrase": "حدث الحياة، مناسبة حياتية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "حدث حياتي",
+   "reason": "مقابل «Life event» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "حدث الحياة",
+    "مناسبة حياتية"
+   ]
+  },
+  {
+   "id": "Q08",
+   "category": "Q",
+   "phrase": "منفذ الخدمة، نافذة الخدمة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "قناة تقديم الخدمة",
+   "reason": "مقابل «Service delivery channel» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "منفذ الخدمة",
+    "نافذة الخدمة"
+   ]
+  },
+  {
+   "id": "Q09",
+   "category": "Q",
+   "phrase": "زمن المعالجة، وقت الدورة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مدة الإنجاز",
+   "reason": "مقابل «Service completion time» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "زمن المعالجة",
+    "وقت الدورة"
+   ]
+  },
+  {
+   "id": "Q10",
+   "category": "Q",
+   "phrase": "القضاء على البيروقراطية، صفر بيروقراطية، إلغاء البيروقراطية",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تصفير البيروقراطية",
+   "reason": "مقابل «Zero bureaucracy» المعتمد، وفي السعودية: تبسيط الإجراءات.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "القضاء على البيروقراطية",
+    "صفر بيروقراطية",
+    "إلغاء البيروقراطية"
+   ]
+  },
+  {
+   "id": "Q11",
+   "category": "Q",
+   "phrase": "نبض العميل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "نبض المتعامل",
+   "reason": "مقابل «Customer Pulse» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "نبض العميل"
+   ]
+  },
+  {
+   "id": "Q12",
+   "category": "Q",
+   "phrase": "درجة رضا العملاء، نقاط رضا العميل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مؤشر رضا المتعامل",
+   "reason": "مقابل «Customer Satisfaction Score (CSAT)» المعتمد، وفي السعودية: مؤشر رضا المستفيد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "درجة رضا العملاء",
+    "نقاط رضا العميل"
+   ]
+  },
+  {
+   "id": "Q13",
+   "category": "Q",
+   "phrase": "درجة جهد العميل",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مقياس جهد المتعامل",
+   "reason": "مقابل «Customer Effort Score» المعتمد. أبوظبي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "patterns": [
+    "درجة جهد العميل"
+   ]
+  },
+  {
+   "id": "Q14",
+   "category": "Q",
+   "phrase": "تجزئة العملاء، تقسيم العملاء",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "تصنيف المتعاملين",
+   "reason": "مقابل «Customer segmentation» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "تجزئة العملاء",
+    "تقسيم العملاء"
+   ]
+  },
+  {
+   "id": "Q15",
+   "category": "Q",
+   "phrase": "مجالس العملاء",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مجالس المتعاملين",
+   "reason": "مقابل «Customer councils» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "مجالس العملاء"
+   ]
+  },
+  {
+   "id": "Q16",
+   "category": "Q",
+   "phrase": "معمل تجربة المستخدم",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مختبرات تجربة المتعاملين",
+   "reason": "مقابل «UX Lab» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "معمل تجربة المستخدم"
+   ]
+  },
+  {
+   "id": "Q17",
+   "category": "Q",
+   "phrase": "مرقب الخدمات",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "مرصد الخدمات الحكومية",
+   "reason": "مقابل «Government Services Observatory» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "مرقب الخدمات"
+   ]
+  },
+  {
+   "id": "Q18",
+   "category": "Q",
+   "phrase": "قابلية التشغيل المتبادل، التوافقية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "التشغيل البيني",
+   "reason": "مقابل «Interoperability» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "قابلية التشغيل المتبادل",
+    "التوافقية"
+   ]
+  },
+  {
+   "id": "Q19",
+   "category": "Q",
+   "phrase": "التحقق متعدد العوامل",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المصادقة متعددة العوامل",
+   "reason": "مقابل «Multi-factor authentication» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+   "patterns": [
+    "التحقق متعدد العوامل"
+   ]
+  },
+  {
+   "id": "Q20",
+   "category": "Q",
+   "phrase": "المكتب الأمامي، الواجهة الأمامية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الصف الأمامي",
+   "reason": "مقابل «Front office / front line» المعتمد. أبوظبي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "patterns": [
+    "المكتب الأمامي",
+    "الواجهة الأمامية"
+   ]
+  },
+  {
+   "id": "Q21",
+   "category": "Q",
+   "phrase": "المكتب الخلفي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الصف الخلفي",
+   "reason": "مقابل «Back office» المعتمد. أبوظبي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "patterns": [
+    "المكتب الخلفي"
+   ]
+  },
+  {
+   "id": "Q22",
+   "category": "Q",
+   "phrase": "تجربة سلسة بدون مجهود، تجربة بدون مجهود",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تجربة متعامل بلا جهد",
+   "reason": "مقابل «Effortless customer experience» المعتمد. أبوظبي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "patterns": [
+    "تجربة سلسة بدون مجهود",
+    "تجربة بدون مجهود"
+   ]
+  },
+  {
+   "id": "Q23",
+   "category": "Q",
+   "phrase": "اللغة السهلة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "اللغة البسيطة",
+   "reason": "مقابل «Plain language» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0",
+   "patterns": [
+    "اللغة السهلة"
+   ]
+  },
+  {
+   "id": "Q24",
+   "category": "Q",
+   "phrase": "نموذج التميز الحكومي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "منظومة التميز الحكومي",
+   "reason": "مقابل «Government Excellence Model (GEM)» المعتمد. اتحادي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "نموذج التميز الحكومي"
+   ]
+  },
+  {
+   "id": "Q25",
+   "category": "Q",
+   "phrase": "إنجاز الرؤية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تحقيق الرؤية",
+   "reason": "مقابل «Achieving the Vision» المعتمد. اتحادي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "إنجاز الرؤية"
+   ]
+  },
+  {
+   "id": "Q26",
+   "category": "Q",
+   "phrase": "القيمة الفريدة، القيمة المتميزة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "القيمة المميزة",
+   "reason": "مقابل «Distinctive Value» المعتمد. اتحادي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "القيمة الفريدة",
+    "القيمة المتميزة"
+   ]
+  },
+  {
+   "id": "Q27",
+   "category": "Q",
+   "phrase": "العوامل التمكينية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الممكنات",
+   "reason": "مقابل «Enablers» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "العوامل التمكينية"
+   ]
+  },
+  {
+   "id": "Q28",
+   "category": "Q",
+   "phrase": "الأطراف ذات العلاقة، الشركاء المعنيون",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المعنيون",
+   "reason": "مقابل «Stakeholders» المعتمد، وفي السعودية: أصحاب العلاقة / أصحاب المصلحة حسب وثائق الجهة. منظومة أبوظبي «أصحاب المصلحة» (Stakeholder)؛ والمنظومة الاتحادية «المعنيون».",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "الأطراف ذات العلاقة",
+    "الشركاء المعنيون"
+   ]
+  },
+  {
+   "id": "Q29",
+   "category": "Q",
+   "phrase": "نوعية الحياة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "جودة الحياة",
+   "reason": "مقابل «Quality of life» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "نوعية الحياة"
+   ]
+  },
+  {
+   "id": "Q30",
+   "category": "Q",
+   "phrase": "الاستعداد للمستقبل، التأهب المستقبلي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الجاهزية للمستقبل",
+   "reason": "مقابل «Future readiness» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "الاستعداد للمستقبل",
+    "التأهب المستقبلي"
+   ]
+  },
+  {
+   "id": "Q31",
+   "category": "Q",
+   "phrase": "الكفاءات النادرة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المواهب",
+   "reason": "مقابل «Talent» المعتمد، وفي السعودية: رأس المال البشري.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "الكفاءات النادرة"
+   ]
+  },
+  {
+   "id": "Q32",
+   "category": "Q",
+   "phrase": "التفعيل الذكي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "التمكين الذكي",
+   "reason": "مقابل «Smart enablement» المعتمد. اتحادي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "التفعيل الذكي"
+   ]
+  },
+  {
+   "id": "Q33",
+   "category": "Q",
+   "phrase": "التواصل الحكومي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الاتصال الحكومي",
+   "reason": "مقابل «Government communication» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": []
+  },
+  {
+   "id": "Q34",
+   "category": "Q",
+   "phrase": "حوكمة البيانات والمعارف",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "إدارة البيانات والمعرفة",
+   "reason": "مقابل «Data and knowledge management» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "حوكمة البيانات والمعارف"
+   ]
+  },
+  {
+   "id": "Q35",
+   "category": "Q",
+   "phrase": "الشراكات والاندماج",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الشراكة والتكامل",
+   "reason": "مقابل «Partnership and integration» المعتمد، وفي السعودية: الشراكات والموارد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "الشراكات والاندماج"
+   ]
+  },
+  {
+   "id": "Q36",
+   "category": "Q",
+   "phrase": "التنبؤ المستقبلي، البصيرة الاستراتيجية",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "استشراف المستقبل",
+   "reason": "مقابل «Future Foresight» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "التنبؤ المستقبلي",
+    "البصيرة الاستراتيجية"
+   ]
+  },
+  {
+   "id": "Q37",
+   "category": "Q",
+   "phrase": "القياس المرجعي، المقارنة المرجعية، المعايرة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المقارنة المعيارية",
+   "reason": "مقابل «Benchmarking» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "القياس المرجعي",
+    "المقارنة المرجعية",
+    "المعايرة"
+   ]
+  },
+  {
+   "id": "Q38",
+   "category": "Q",
+   "phrase": "المحاسبية، المحاسبة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المساءلة",
+   "reason": "مقابل «Accountability» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "المحاسبية"
+   ]
+  },
+  {
+   "id": "Q39",
+   "category": "Q",
+   "phrase": "التطوير المتواصل",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "التحسين المستمر",
+   "reason": "مقابل «Continual Improvement» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "التطوير المتواصل"
+   ]
+  },
+  {
+   "id": "Q40",
+   "category": "Q",
+   "phrase": "المرونة، القابلية للتأقلم",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "القدرة على التكيف",
+   "reason": "مقابل «Adaptability» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "القابلية للتأقلم"
+   ]
+  },
+  {
+   "id": "Q41",
+   "category": "Q",
+   "phrase": "المحاذاة، التوافق",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المواءمة",
+   "reason": "مقابل «Alignment» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "المحاذاة"
+   ]
+  },
+  {
+   "id": "Q42",
+   "category": "Q",
+   "phrase": "الفاعلية (في الوثيقة نفسها مع الفعالية)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الفعالية",
+   "reason": "مقابل «Effectiveness» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": []
+  },
+  {
+   "id": "Q43",
+   "category": "Q",
+   "phrase": "النجاعة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الكفاءة",
+   "reason": "مقابل «Efficiency» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "النجاعة"
+   ]
+  },
+  {
+   "id": "Q44",
+   "category": "Q",
+   "phrase": "التأثير (في سياق التقييم)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الأثر",
+   "reason": "مقابل «Impact» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": []
+  },
+  {
+   "id": "Q45",
+   "category": "Q",
+   "phrase": "القيمة العمومية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "القيمة العامة",
+   "reason": "مقابل «Public value» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "القيمة العمومية"
+   ]
+  },
+  {
+   "id": "Q46",
+   "category": "Q",
+   "phrase": "المركزية البشرية، الإنسان أولاً",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "التمحور حول الإنسان",
+   "reason": "مقابل «Human-Centric» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "المركزية البشرية",
+    "الإنسان أولاً"
+   ]
+  },
+  {
+   "id": "Q47",
+   "category": "Q",
+   "phrase": "الإدماج الرقمي، الاحتواء الرقمي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الشمول الرقمي",
+   "reason": "مقابل «Digital inclusion» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "الإدماج الرقمي",
+    "الاحتواء الرقمي"
+   ]
+  },
+  {
+   "id": "Q48",
+   "category": "Q",
+   "phrase": "النظام البيئي، الإيكوسيستم",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "منظومة العمل",
+   "reason": "مقابل «Ecosystem» المعتمد. «النظام البيئي» صحيح في السياق البيئي فقط.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "النظام البيئي",
+    "الإيكوسيستم"
+   ]
+  },
+  {
+   "id": "Q49",
+   "category": "Q",
+   "phrase": "بطاقة الأداء، لوحة النقاط",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "بطاقة التقييم",
+   "reason": "مقابل «Scorecard» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "بطاقة الأداء",
+    "لوحة النقاط"
+   ]
+  },
+  {
+   "id": "Q50",
+   "category": "Q",
+   "phrase": "المحكّم، المدقق",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المقيّم",
+   "reason": "مقابل «Assessor» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "مصطلح معتمد في جوائز التميز الحكومي (أكّده المالك)",
+   "patterns": [
+    "المحكّم"
+   ]
+  },
+  {
+   "id": "Q51",
+   "category": "Q",
+   "phrase": "زيارة الموقع",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الزيارات الميدانية",
+   "reason": "مقابل «Site visit» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "نظام النجوم العالمي لتصنيف الخدمات 2021",
+   "patterns": [
+    "زيارة الموقع"
+   ]
+  },
+  {
+   "id": "Q52",
+   "category": "Q",
+   "phrase": "الخط القاعدي، القيمة المرجعية",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "خط الأساس",
+   "reason": "مقابل «Baseline» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "patterns": [
+    "الخط القاعدي",
+    "القيمة المرجعية"
+   ]
+  },
+  {
+   "id": "Q53",
+   "category": "Q",
+   "phrase": "الهدف الرقمي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المستهدف",
+   "reason": "مقابل «Target» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0",
+   "patterns": [
+    "الهدف الرقمي"
+   ]
+  },
+  {
+   "id": "Q54",
+   "category": "Q",
+   "phrase": "مؤشر الأداء المفتاحي، مؤشر الأداء الأساسي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مؤشرات الأداء الرئيسية",
+   "reason": "مقابل «Key Performance Indicator (KPI)» المعتمد، وفي السعودية: مؤشر الأداء الرئيسي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023",
+   "patterns": [
+    "مؤشر الأداء المفتاحي",
+    "مؤشر الأداء الأساسي"
+   ]
+  },
+  {
+   "id": "Q55",
+   "category": "Q",
+   "phrase": "الحصيلة، المحصلة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "النتائج / المخرجات",
+   "reason": "مقابل «Outcome / Output» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1",
+   "patterns": [
+    "الحصيلة",
+    "المحصلة"
+   ]
+  },
+  {
+   "id": "Q56",
+   "category": "Q",
+   "phrase": "الجهة القائدة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الجهة الرئيسية / الجهات الشريكة",
+   "reason": "مقابل «Lead entity / Partner entities» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل إعداد السياسات العامة 2024",
+   "patterns": [
+    "الجهة القائدة"
+   ]
+  },
+  {
+   "id": "Q57",
+   "category": "Q",
+   "phrase": "الدروس المتعلمة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الدروس المستفادة",
+   "reason": "مقابل «Lessons learned» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "الدروس المتعلمة"
+   ]
+  },
+  {
+   "id": "Q58",
+   "category": "Q",
+   "phrase": "المذكرة السياساتية",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "السياسة العامة / مذكرة سياسات",
+   "reason": "مقابل «Public policy / Policy memo» المعتمد. اتحادي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "دليل إعداد السياسات العامة 2024",
+   "patterns": [
+    "المذكرة السياساتية"
+   ]
+  },
+  {
+   "id": "Q59",
+   "category": "Q",
+   "phrase": "المحفزات / المعجلات / المخرجات",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المحركات / المسرعات / النتائج",
+   "reason": "مقابل «Drivers / Accelerators / Outcomes» المعتمد. أبوظبي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "المحفزات / المعجلات / المخرجات"
+   ]
+  },
+  {
+   "id": "Q60",
+   "category": "Q",
+   "phrase": "إدراك الرؤية / الامتياز التشغيلي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تحقيق الرؤية / التميز التشغيلي",
+   "reason": "مقابل «Vision Realisation / Operational Excellence» المعتمد. أبوظبي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "إدراك الرؤية / الامتياز التشغيلي"
+   ]
+  },
+  {
+   "id": "Q61",
+   "category": "Q",
+   "phrase": "خدمات بدون مجهود، خدمات سلسة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "خدمات بلا جهد",
+   "reason": "مقابل «Effortless Services» المعتمد. أبوظبي.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "خدمات بدون مجهود",
+    "خدمات سلسة"
+   ]
+  },
+  {
+   "id": "Q62",
+   "category": "Q",
+   "phrase": "صناعة الأثر، خلق الأثر",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تحقيق الأثر",
+   "reason": "مقابل «Impact Creation» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "صناعة الأثر",
+    "خلق الأثر"
+   ]
+  },
+  {
+   "id": "Q63",
+   "category": "Q",
+   "phrase": "نقطة الانعطاف",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "نقطة تحول",
+   "reason": "مقابل «Inflection Point» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "نقطة الانعطاف"
+   ]
+  },
+  {
+   "id": "Q64",
+   "category": "Q",
+   "phrase": "الابتكار الكاسر، الابتكار الثوري",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "الابتكار الجذري",
+   "reason": "مقابل «Ground-Breaking Innovation» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "الابتكار الكاسر",
+    "الابتكار الثوري"
+   ]
+  },
+  {
+   "id": "Q65",
+   "category": "Q",
+   "phrase": "المعرفة الصامتة، المعرفة الكامنة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المعرفة الضمنية",
+   "reason": "مقابل «Tacit Knowledge» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "المعرفة الصامتة",
+    "المعرفة الكامنة"
+   ]
+  },
+  {
+   "id": "Q66",
+   "category": "Q",
+   "phrase": "البيانات الجديرة بالثقة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "البيانات الموثوقة",
+   "reason": "مقابل «Trustworthy Data» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "البيانات الجديرة بالثقة"
+   ]
+  },
+  {
+   "id": "Q67",
+   "category": "Q",
+   "phrase": "على أساس الاستحقاق",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "على أساس الجدارة",
+   "reason": "مقابل «Merit-Based» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "على أساس الاستحقاق"
+   ]
+  },
+  {
+   "id": "Q68",
+   "category": "Q",
+   "phrase": "المردود",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "العائد",
+   "reason": "مقابل «Return» المعتمد.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)",
+   "patterns": [
+    "المردود"
+   ]
+  },
+  {
+   "id": "Q69",
+   "category": "Q",
+   "phrase": "الرغبة في المخاطرة، شهية المخاطرة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "شهية المخاطر",
+   "reason": "مقابل «Risk appetite» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "الرغبة في المخاطرة",
+    "شهية المخاطرة"
+   ]
+  },
+  {
+   "id": "Q70",
+   "category": "Q",
+   "phrase": "القدرة على تحمل المخاطرة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "تحمّل المخاطر",
+   "reason": "مقابل «Risk tolerance» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "القدرة على تحمل المخاطرة"
+   ]
+  },
+  {
+   "id": "Q71",
+   "category": "Q",
+   "phrase": "صاحب الخطر، مالك المخاطرة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مالك الخطر",
+   "reason": "مقابل «Risk owner» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "صاحب الخطر",
+    "مالك المخاطرة"
+   ]
+  },
+  {
+   "id": "Q72",
+   "category": "Q",
+   "phrase": "سجل المخاطرة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "سجل المخاطر",
+   "reason": "مقابل «Risk register» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "سجل المخاطرة"
+   ]
+  },
+  {
+   "id": "Q73",
+   "category": "Q",
+   "phrase": "المخاطر الباقية، الخطر المتخلف",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الخطر المتبقي",
+   "reason": "مقابل «Residual risk» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "المخاطر الباقية",
+    "الخطر المتخلف"
+   ]
+  },
+  {
+   "id": "Q74",
+   "category": "Q",
+   "phrase": "الخطر الصاعد",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الخطر الناشئ",
+   "reason": "مقابل «Emerging risk» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "الخطر الصاعد"
+   ]
+  },
+  {
+   "id": "Q75",
+   "category": "Q",
+   "phrase": "مؤشر المخاطر المفتاحي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مؤشر الخطر الرئيسي",
+   "reason": "مقابل «Key Risk Indicator (KRI)» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "مؤشر المخاطر المفتاحي"
+   ]
+  },
+  {
+   "id": "Q76",
+   "category": "Q",
+   "phrase": "الأرجحية",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الاحتمال / الاحتمالية",
+   "reason": "مقابل «Likelihood / Probability» المعتمد، وفي السعودية: الاحتمال. سياق المواصفات القياسية؛ الاحتمالية للقيمة الرياضية بين 0 و1 فقط.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "الأرجحية"
+   ]
+  },
+  {
+   "id": "Q77",
+   "category": "Q",
+   "phrase": "التبعة",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "العاقبة",
+   "reason": "مقابل «Consequence» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "التبعة"
+   ]
+  },
+  {
+   "id": "Q78",
+   "category": "Q",
+   "phrase": "علاج المخاطر",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "معالجة المخاطر",
+   "reason": "مقابل «Risk treatment» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "علاج المخاطر"
+   ]
+  },
+  {
+   "id": "Q79",
+   "category": "Q",
+   "phrase": "المعلومات المدونة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "المعلومات الموثقة",
+   "reason": "مقابل «Documented information» المعتمد. سياق المواصفات القياسية، تجمع الوثائق والسجلات.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "المعلومات المدونة"
+   ]
+  },
+  {
+   "id": "Q80",
+   "category": "Q",
+   "phrase": "عدم التوافق، اللامطابقة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "عدم المطابقة",
+   "reason": "مقابل «Nonconformity» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "عدم التوافق",
+    "اللامطابقة"
+   ]
+  },
+  {
+   "id": "Q81",
+   "category": "Q",
+   "phrase": "التفكير المبني على المخاطر",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "التفكير القائم على المخاطر",
+   "reason": "مقابل «Risk-based thinking» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "التفكير المبني على المخاطر"
+   ]
+  },
+  {
+   "id": "Q82",
+   "category": "Q",
+   "phrase": "النهج العملياتي، المقاربة بالعمليات",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "منهج العمليات",
+   "reason": "مقابل «Process approach» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "النهج العملياتي",
+    "المقاربة بالعمليات"
+   ]
+  },
+  {
+   "id": "Q83",
+   "category": "Q",
+   "phrase": "المورّد الخارجي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "المزود الخارجي",
+   "reason": "مقابل «External provider» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "المورّد الخارجي"
+   ]
+  },
+  {
+   "id": "Q84",
+   "category": "Q",
+   "phrase": "المراجعة الإدارية",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مراجعة الإدارة",
+   "reason": "مقابل «Management review» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "المراجعة الإدارية"
+   ]
+  },
+  {
+   "id": "Q85",
+   "category": "Q",
+   "phrase": "التعامل مع الشكاوى، الشاكي",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "معالجة الشكاوى / المشتكي",
+   "reason": "مقابل «Complaints handling / Complainant» المعتمد. سياق المواصفات القياسية.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت",
+   "patterns": [
+    "التعامل مع الشكاوى",
+    "الشاكي"
+   ]
+  },
+  {
+   "id": "Q86",
+   "category": "Q",
+   "phrase": "حزمة الحج",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "باقة الحج",
+   "reason": "مقابل «Hajj Package» المعتمد. شؤون الحج والأوقاف (الإمارات)؛ «الباقة» هي المقابل المعتمد لـ service bundle في الإمارات.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "patterns": [
+    "حزمة الحج"
+   ]
+  },
+  {
+   "id": "Q87",
+   "category": "Q",
+   "phrase": "مكتب الحجاج الإماراتي",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "مكتب شؤون حجاج الدولة",
+   "reason": "مقابل «UAE Pilgrims Affairs Office» المعتمد. شؤون الحج والأوقاف (الإمارات).",
+   "example_before": "",
+   "example_after": "",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "patterns": [
+    "مكتب الحجاج الإماراتي"
+   ]
+  },
+  {
+   "id": "Q88",
+   "category": "Q",
+   "phrase": "منتدى الحجاج",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "ملتقى الحجاج",
+   "reason": "مقابل «Pilgrims' Forum» المعتمد. شؤون الحج والأوقاف (الإمارات).",
+   "example_before": "",
+   "example_after": "",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "patterns": [
+    "منتدى الحجاج"
+   ]
+  },
+  {
+   "id": "Q89",
+   "category": "Q",
+   "phrase": "العناية بالمساجد",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "رعاية المساجد",
+   "reason": "مقابل «Mosque care» المعتمد. شؤون الحج والأوقاف (الإمارات).",
+   "example_before": "",
+   "example_after": "",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)",
+   "patterns": [
+    "العناية بالمساجد"
+   ]
+  },
+  {
+   "id": "R01",
+   "category": "R",
+   "phrase": "كما طلبت / كما طلبتم / بناءً على طلبك / حسب طلبك",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "قارئ المخرج لم يرَ الطلب. النص يبدأ بالمضمون.",
+   "example_before": "بناءً على طلبكم، أعددنا خريطة العمليات التالية.",
+   "example_after": "توضح الخريطة التالية عمليات إدارة التراخيص من استلام الطلب إلى إصدار الرخصة.",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "كما طلبتم",
+    "بناءً على طلبك",
+    "حسب طلبك"
+   ]
+  },
+  {
+   "id": "R02",
+   "category": "R",
+   "phrase": "كما ذكرت / كما قلت / كما أشرت (مخاطبة من طلب العمل)",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، أو أحل إلى المرجع: «كما ورد في الخطة الاستراتيجية 2026»",
+   "reason": "الإحالة تكون إلى وثيقة يملكها القارئ، لا إلى حديث لم يحضره.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "كما ذكرتم",
+    "كما قلت",
+    "كما أشرت"
+   ]
+  },
+  {
+   "id": "R03",
+   "category": "R",
+   "phrase": "وفق التعليمات / حسب التوجيهات المعطاة / وفقاً للبرومبت",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "اذكر المرجع الرسمي أو احذف",
+   "reason": "",
+   "example_before": "صيغ المؤشر وفق التعليمات.",
+   "example_after": "صيغ المؤشر وفق بطاقة وصف المؤشر في دليل الأداء المعتمد.",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "وفق التعليمات",
+    "حسب التوجيهات المعطاة",
+    "وفقاً للبرومبت"
+   ]
+  },
+  {
+   "id": "R04",
+   "category": "R",
+   "phrase": "لم أطابق / لم أتحقق / لم أتمكن من / لم أجد",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "في المحادثة فقط. في الملف يُكتب النطاق بلغة محايدة: «يستند التحليل إلى بيانات 2025 المعتمدة»",
+   "reason": "حالة العمل وما لم يُنجز تُقال لصاحب الطلب، ولا تدخل الملف.",
+   "example_before": "لم أطابق الملف مع السياسة.",
+   "example_after": "(تُنقل إلى المحادثة: الملف لم يُطابق بعد مع السياسة)",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "لم أطابق",
+    "لم أتحقق",
+    "لم أتمكن من"
+   ]
+  },
+  {
+   "id": "R05",
+   "category": "R",
+   "phrase": "بالطريقة المطلوبة / بالصيغة المطلوبة / حسب المطلوب",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "سمِّ المنهجية أو احذف",
+   "reason": "«المطلوبة» تفترض قارئاً يعرف الطلب.",
+   "example_before": "عُرّف المؤشر بالطريقة المطلوبة.",
+   "example_after": "عُرّف المؤشر بالمعادلة ومصدر البيانات ودورية القياس والجهة المسؤولة.",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "بالطريقة المطلوبة",
+    "بالصيغة المطلوبة",
+    "حسب المطلوب"
+   ]
+  },
+  {
+   "id": "R06",
+   "category": "R",
+   "phrase": "قمت بـ / أعددت لك / عملت على / سأقوم بـ",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "الفعل للجهة أو للفريق، أو وصف مباشر للمحتوى",
+   "reason": "ضمير المتكلم المفرد لا يظهر في مخرج للعميل إلا في خطاب موقّع باسم كاتبه.",
+   "example_before": "قمت بتحليل 40 إجراءً.",
+   "example_after": "يغطي التحليل 40 إجراءً.",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "قمت ب",
+    "أعددت لك",
+    "سأقوم ب"
+   ]
+  },
+  {
+   "id": "R07",
+   "category": "R",
+   "phrase": "عرّفت / صنّفت / اخترت / افترضت (عن عمل الكاتب)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "صيغة المخرج: «يُعرَّف المؤشر بـ»، «صُنّفت الإجراءات»، «الافتراض المعتمد»",
+   "reason": "الكاتب لا يروي ما فعله، بل يعرض النتيجة.",
+   "example_before": "عرّفت المؤشر بطريقة تقيس الأثر.",
+   "example_after": "يقيس المؤشر الأثر عبر نسبة...",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "اخترت"
+   ]
+  },
+  {
+   "id": "R08",
+   "category": "R",
+   "phrase": "المستخدم طلب / طلب المستخدم / ملاحظات المستخدم",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف",
+   "reason": "كلمة «المستخدم» بمعنى صاحب الطلب لا مكان لها في الملف.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "المستخدم طلب",
+    "طلب المستخدم",
+    "ملاحظات المستخدم"
+   ]
+  },
+  {
+   "id": "R09",
+   "category": "R",
+   "phrase": "في هذه النسخة / أضفنا / أضفت / عدّلنا",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف، والمحتوى يُعرض كأنه كُتب مرة واحدة",
+   "reason": "مكمّل للفئة I.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "في هذه النسخة",
+    "أضفنا",
+    "أضفت"
+   ]
+  },
+  {
+   "id": "R10",
+   "category": "R",
+   "phrase": "للتوضيح لك / أردت أن أوضح / أود الإشارة",
+   "language": "ar",
+   "status": "banned",
+   "alternative": "احذف وقل النقطة",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "للتوضيح لك",
+    "أردت أن أوضح",
+    "أود الإشارة"
+   ]
+  },
+  {
+   "id": "R11",
+   "category": "R",
+   "phrase": "يمكنك / يمكنكم (في تقرير أو وثيقة للعميل)",
+   "language": "ar",
+   "status": "conditional",
+   "alternative": "صيغة الوثيقة: «يمكن للجهة»، «تتيح الأداة»",
+   "reason": "تبقى في أدلة الاستخدام الموجهة لمستخدم الأداة.",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "يمكنك",
+    "يمكنكم"
+   ]
+  },
+  {
+   "id": "R12",
+   "category": "R",
+   "phrase": "as requested / per your request / as you mentioned / I have / I didn't verify / note to user",
+   "language": "en",
+   "status": "banned",
+   "alternative": "Delete; state the content, or the scope in neutral terms",
+   "reason": "",
+   "example_before": "",
+   "example_after": "",
+   "reference": "قاعدة المالك: المخرج يخاطب قارئه لا من طلبه (ديسمبر 2026)",
+   "patterns": [
+    "as requested",
+    "per your request",
+    "as you mentioned"
+   ]
+  }
+ ],
+ "glossary": [
+  {
+   "term_en": "Customer",
+   "preferred_ae": "المتعامل",
+   "preferred_sa": "المستفيد",
+   "avoid": [
+    "العميل",
+    "الزبون"
+   ],
+   "scope": "في نصوص ISO يبقى «العميل» إذا نُقل مصطلح المواصفة",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Customer experience",
+   "preferred_ae": "تجربة المتعامل",
+   "preferred_sa": "تجربة المستفيد",
+   "avoid": [
+    "تجربة العميل",
+    "خبرة المتعامل"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Customer journey",
+   "preferred_ae": "رحلة المتعامل",
+   "preferred_sa": "رحلة المستفيد",
+   "avoid": [
+    "رحلة العميل",
+    "مسار العميل"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Service journey",
+   "preferred_ae": "رحلة الخدمة",
+   "preferred_sa": "رحلة الخدمة",
+   "avoid": [
+    "مسار الخدمة"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Proactive service",
+   "preferred_ae": "الخدمة الاستباقية",
+   "preferred_sa": "الخدمة الاستباقية",
+   "avoid": [
+    "الخدمة الوقائية",
+    "الخدمة التلقائية",
+    "الخدمة المسبقة"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Service bundle",
+   "preferred_ae": "باقة الخدمات",
+   "preferred_sa": null,
+   "avoid": [
+    "حزمة الخدمات",
+    "رزمة الخدمات"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Life event",
+   "preferred_ae": "حدث حياتي",
+   "preferred_sa": null,
+   "avoid": [
+    "حدث الحياة",
+    "مناسبة حياتية"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Self-service",
+   "preferred_ae": "الخدمة الذاتية",
+   "preferred_sa": null,
+   "avoid": [],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Service delivery channel",
+   "preferred_ae": "قناة تقديم الخدمة",
+   "preferred_sa": null,
+   "avoid": [
+    "منفذ الخدمة",
+    "نافذة الخدمة"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Service completion time",
+   "preferred_ae": "مدة الإنجاز",
+   "preferred_sa": null,
+   "avoid": [
+    "زمن المعالجة",
+    "وقت الدورة"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Zero bureaucracy",
+   "preferred_ae": "تصفير البيروقراطية",
+   "preferred_sa": "تبسيط الإجراءات",
+   "avoid": [
+    "القضاء على البيروقراطية",
+    "صفر بيروقراطية",
+    "إلغاء البيروقراطية"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Customer Pulse",
+   "preferred_ae": "نبض المتعامل",
+   "preferred_sa": null,
+   "avoid": [
+    "نبض العميل"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Customer Satisfaction Score (CSAT)",
+   "preferred_ae": "مؤشر رضا المتعامل",
+   "preferred_sa": "مؤشر رضا المستفيد",
+   "avoid": [
+    "درجة رضا العملاء",
+    "نقاط رضا العميل"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Customer Effort Score",
+   "preferred_ae": "مقياس جهد المتعامل",
+   "preferred_sa": null,
+   "avoid": [
+    "درجة جهد العميل"
+   ],
+   "scope": "أبوظبي",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+  },
+  {
+   "term_en": "Customer segmentation",
+   "preferred_ae": "تصنيف المتعاملين",
+   "preferred_sa": null,
+   "avoid": [
+    "تجزئة العملاء",
+    "تقسيم العملاء"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Customer councils",
+   "preferred_ae": "مجالس المتعاملين",
+   "preferred_sa": null,
+   "avoid": [
+    "مجالس العملاء"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "UX Lab",
+   "preferred_ae": "مختبرات تجربة المتعاملين",
+   "preferred_sa": null,
+   "avoid": [
+    "معمل تجربة المستخدم"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Government Services Observatory",
+   "preferred_ae": "مرصد الخدمات الحكومية",
+   "preferred_sa": null,
+   "avoid": [
+    "مرقب الخدمات"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Interoperability",
+   "preferred_ae": "التشغيل البيني",
+   "preferred_sa": null,
+   "avoid": [
+    "قابلية التشغيل المتبادل",
+    "التوافقية"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Multi-factor authentication",
+   "preferred_ae": "المصادقة متعددة العوامل",
+   "preferred_sa": null,
+   "avoid": [
+    "التحقق متعدد العوامل"
+   ],
+   "scope": "",
+   "reference": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية"
+  },
+  {
+   "term_en": "Front office / front line",
+   "preferred_ae": "الصف الأمامي",
+   "preferred_sa": null,
+   "avoid": [
+    "المكتب الأمامي",
+    "الواجهة الأمامية"
+   ],
+   "scope": "أبوظبي",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+  },
+  {
+   "term_en": "Back office",
+   "preferred_ae": "الصف الخلفي",
+   "preferred_sa": null,
+   "avoid": [
+    "المكتب الخلفي"
+   ],
+   "scope": "أبوظبي",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+  },
+  {
+   "term_en": "Effortless customer experience",
+   "preferred_ae": "تجربة متعامل بلا جهد",
+   "preferred_sa": null,
+   "avoid": [
+    "تجربة سلسة بدون مجهود",
+    "تجربة بدون مجهود"
+   ],
+   "scope": "أبوظبي",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+  },
+  {
+   "term_en": "Plain language",
+   "preferred_ae": "اللغة البسيطة",
+   "preferred_sa": null,
+   "avoid": [
+    "اللغة السهلة"
+   ],
+   "scope": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0"
+  },
+  {
+   "term_en": "Government Excellence Model (GEM)",
+   "preferred_ae": "منظومة التميز الحكومي",
+   "preferred_sa": null,
+   "avoid": [
+    "نموذج التميز الحكومي"
+   ],
+   "scope": "اتحادي",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Achieving the Vision",
+   "preferred_ae": "تحقيق الرؤية",
+   "preferred_sa": null,
+   "avoid": [
+    "إنجاز الرؤية"
+   ],
+   "scope": "اتحادي",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Distinctive Value",
+   "preferred_ae": "القيمة المميزة",
+   "preferred_sa": null,
+   "avoid": [
+    "القيمة الفريدة",
+    "القيمة المتميزة"
+   ],
+   "scope": "اتحادي",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Enablers",
+   "preferred_ae": "الممكنات",
+   "preferred_sa": "الممكنات",
+   "avoid": [
+    "العوامل التمكينية"
+   ],
+   "scope": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Stakeholders",
+   "preferred_ae": "المعنيون",
+   "preferred_sa": "أصحاب العلاقة / أصحاب المصلحة حسب وثائق الجهة",
+   "avoid": [
+    "الأطراف ذات العلاقة",
+    "الشركاء المعنيون"
+   ],
+   "scope": "منظومة أبوظبي «أصحاب المصلحة» (Stakeholder)؛ والمنظومة الاتحادية «المعنيون»",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Quality of life",
+   "preferred_ae": "جودة الحياة",
+   "preferred_sa": "جودة الحياة",
+   "avoid": [
+    "نوعية الحياة"
+   ],
+   "scope": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Future readiness",
+   "preferred_ae": "الجاهزية للمستقبل",
+   "preferred_sa": null,
+   "avoid": [
+    "الاستعداد للمستقبل",
+    "التأهب المستقبلي"
+   ],
+   "scope": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Talent",
+   "preferred_ae": "المواهب",
+   "preferred_sa": "رأس المال البشري",
+   "avoid": [
+    "الكفاءات النادرة"
+   ],
+   "scope": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Smart enablement",
+   "preferred_ae": "التمكين الذكي",
+   "preferred_sa": null,
+   "avoid": [
+    "التفعيل الذكي"
+   ],
+   "scope": "اتحادي",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Government communication",
+   "preferred_ae": "الاتصال الحكومي",
+   "preferred_sa": null,
+   "avoid": [
+    "التواصل الحكومي"
+   ],
+   "scope": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Data and knowledge management",
+   "preferred_ae": "إدارة البيانات والمعرفة",
+   "preferred_sa": null,
+   "avoid": [
+    "حوكمة البيانات والمعارف"
+   ],
+   "scope": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Partnership and integration",
+   "preferred_ae": "الشراكة والتكامل",
+   "preferred_sa": "الشراكات والموارد",
+   "avoid": [
+    "الشراكات والاندماج"
+   ],
+   "scope": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Future Foresight",
+   "preferred_ae": "استشراف المستقبل",
+   "preferred_sa": null,
+   "avoid": [
+    "التنبؤ المستقبلي",
+    "البصيرة الاستراتيجية"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Benchmarking",
+   "preferred_ae": "المقارنة المعيارية",
+   "preferred_sa": "المقارنة المعيارية",
+   "avoid": [
+    "القياس المرجعي",
+    "المقارنة المرجعية",
+    "المعايرة"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Accountability",
+   "preferred_ae": "المساءلة",
+   "preferred_sa": null,
+   "avoid": [
+    "المحاسبية",
+    "المحاسبة"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Continual Improvement",
+   "preferred_ae": "التحسين المستمر",
+   "preferred_sa": null,
+   "avoid": [
+    "التطوير المتواصل"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Adaptability",
+   "preferred_ae": "القدرة على التكيف",
+   "preferred_sa": null,
+   "avoid": [
+    "المرونة",
+    "القابلية للتأقلم"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Alignment",
+   "preferred_ae": "المواءمة",
+   "preferred_sa": null,
+   "avoid": [
+    "المحاذاة",
+    "التوافق"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Effectiveness",
+   "preferred_ae": "الفعالية",
+   "preferred_sa": null,
+   "avoid": [
+    "الفاعلية (في الوثيقة نفسها مع الفعالية)"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Efficiency",
+   "preferred_ae": "الكفاءة",
+   "preferred_sa": null,
+   "avoid": [
+    "النجاعة"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Impact",
+   "preferred_ae": "الأثر",
+   "preferred_sa": null,
+   "avoid": [
+    "التأثير (في سياق التقييم)"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Public value",
+   "preferred_ae": "القيمة العامة",
+   "preferred_sa": null,
+   "avoid": [
+    "القيمة العمومية"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Human-Centric",
+   "preferred_ae": "التمحور حول الإنسان",
+   "preferred_sa": null,
+   "avoid": [
+    "المركزية البشرية",
+    "الإنسان أولاً"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Digital inclusion",
+   "preferred_ae": "الشمول الرقمي",
+   "preferred_sa": null,
+   "avoid": [
+    "الإدماج الرقمي",
+    "الاحتواء الرقمي"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Ecosystem",
+   "preferred_ae": "منظومة العمل",
+   "preferred_sa": null,
+   "avoid": [
+    "النظام البيئي",
+    "الإيكوسيستم"
+   ],
+   "scope": "«النظام البيئي» صحيح في السياق البيئي فقط",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Scorecard",
+   "preferred_ae": "بطاقة التقييم",
+   "preferred_sa": null,
+   "avoid": [
+    "بطاقة الأداء",
+    "لوحة النقاط"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Assessor",
+   "preferred_ae": "المقيّم",
+   "preferred_sa": "المقيّم",
+   "avoid": [
+    "المحكّم",
+    "المدقق"
+   ],
+   "scope": "",
+   "reference": "مصطلح معتمد في جوائز التميز الحكومي (أكّده المالك)"
+  },
+  {
+   "term_en": "Site visit",
+   "preferred_ae": "الزيارات الميدانية",
+   "preferred_sa": null,
+   "avoid": [
+    "زيارة الموقع"
+   ],
+   "scope": "",
+   "reference": "نظام النجوم العالمي لتصنيف الخدمات 2021"
+  },
+  {
+   "term_en": "Baseline",
+   "preferred_ae": "خط الأساس",
+   "preferred_sa": "خط الأساس",
+   "avoid": [
+    "الخط القاعدي",
+    "القيمة المرجعية"
+   ],
+   "scope": "",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+  },
+  {
+   "term_en": "Target",
+   "preferred_ae": "المستهدف",
+   "preferred_sa": "المستهدف",
+   "avoid": [
+    "الهدف الرقمي"
+   ],
+   "scope": "",
+   "reference": "دليل تطوير الخدمات الحكومية 2.0"
+  },
+  {
+   "term_en": "Key Performance Indicator (KPI)",
+   "preferred_ae": "مؤشرات الأداء الرئيسية",
+   "preferred_sa": "مؤشر الأداء الرئيسي",
+   "avoid": [
+    "مؤشر الأداء المفتاحي",
+    "مؤشر الأداء الأساسي"
+   ],
+   "scope": "",
+   "reference": "دليل تجربة المتعامل لأبوظبي 2023"
+  },
+  {
+   "term_en": "Outcome / Output",
+   "preferred_ae": "النتائج / المخرجات",
+   "preferred_sa": null,
+   "avoid": [
+    "الحصيلة",
+    "المحصلة"
+   ],
+   "scope": "",
+   "reference": "دليل منظومة التميز الحكومي GEM 2.1"
+  },
+  {
+   "term_en": "Lead entity / Partner entities",
+   "preferred_ae": "الجهة الرئيسية / الجهات الشريكة",
+   "preferred_sa": null,
+   "avoid": [
+    "الجهة القائدة"
+   ],
+   "scope": "",
+   "reference": "دليل إعداد السياسات العامة 2024"
+  },
+  {
+   "term_en": "Lessons learned",
+   "preferred_ae": "الدروس المستفادة",
+   "preferred_sa": null,
+   "avoid": [
+    "الدروس المتعلمة"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Public policy / Policy memo",
+   "preferred_ae": "السياسة العامة / مذكرة سياسات",
+   "preferred_sa": null,
+   "avoid": [
+    "المذكرة السياساتية"
+   ],
+   "scope": "اتحادي",
+   "reference": "دليل إعداد السياسات العامة 2024"
+  },
+  {
+   "term_en": "Human capital",
+   "preferred_ae": "رأس المال البشري",
+   "preferred_sa": "رأس المال البشري",
+   "avoid": [],
+   "scope": "في السعودية اسم معيار في النموذج الوطني",
+   "reference": "النموذج الوطني للتميز المؤسسي 2026"
+  },
+  {
+   "term_en": "Drivers / Accelerators / Outcomes",
+   "preferred_ae": "المحركات / المسرعات / النتائج",
+   "preferred_sa": null,
+   "avoid": [
+    "المحفزات / المعجلات / المخرجات"
+   ],
+   "scope": "أبوظبي",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Vision Realisation / Operational Excellence",
+   "preferred_ae": "تحقيق الرؤية / التميز التشغيلي",
+   "preferred_sa": null,
+   "avoid": [
+    "إدراك الرؤية / الامتياز التشغيلي"
+   ],
+   "scope": "أبوظبي",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Effortless Services",
+   "preferred_ae": "خدمات بلا جهد",
+   "preferred_sa": null,
+   "avoid": [
+    "خدمات بدون مجهود",
+    "خدمات سلسة"
+   ],
+   "scope": "أبوظبي",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Impact Creation",
+   "preferred_ae": "تحقيق الأثر",
+   "preferred_sa": null,
+   "avoid": [
+    "صناعة الأثر",
+    "خلق الأثر"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Inflection Point",
+   "preferred_ae": "نقطة تحول",
+   "preferred_sa": null,
+   "avoid": [
+    "نقطة الانعطاف"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Ground-Breaking Innovation",
+   "preferred_ae": "الابتكار الجذري",
+   "preferred_sa": null,
+   "avoid": [
+    "الابتكار الكاسر",
+    "الابتكار الثوري"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Tacit Knowledge",
+   "preferred_ae": "المعرفة الضمنية",
+   "preferred_sa": null,
+   "avoid": [
+    "المعرفة الصامتة",
+    "المعرفة الكامنة"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Trustworthy Data",
+   "preferred_ae": "البيانات الموثوقة",
+   "preferred_sa": null,
+   "avoid": [
+    "البيانات الجديرة بالثقة"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Merit-Based",
+   "preferred_ae": "على أساس الجدارة",
+   "preferred_sa": null,
+   "avoid": [
+    "على أساس الاستحقاق"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Return",
+   "preferred_ae": "العائد",
+   "preferred_sa": null,
+   "avoid": [
+    "المردود"
+   ],
+   "scope": "",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Scorecard levels: None / Some / Many / Most / All",
+   "preferred_ae": "لا يوجد / بعض / كثير / معظم / الكل",
+   "preferred_sa": null,
+   "avoid": [],
+   "scope": "أبوظبي",
+   "reference": "منظومة أبوظبي للأداء والتميز الحكومي 2025 (النسختان العربية والإنجليزية)"
+  },
+  {
+   "term_en": "Risk",
+   "preferred_ae": "الخطر / المخاطر",
+   "preferred_sa": "الخطر / المخاطر",
+   "avoid": [],
+   "scope": "سياق المواصفات القياسية، ISO 31000: أثر عدم اليقين على الأهداف",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Risk appetite",
+   "preferred_ae": "شهية المخاطر",
+   "preferred_sa": "شهية المخاطر",
+   "avoid": [
+    "الرغبة في المخاطرة",
+    "شهية المخاطرة"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Risk tolerance",
+   "preferred_ae": "تحمّل المخاطر",
+   "preferred_sa": "تحمّل المخاطر",
+   "avoid": [
+    "القدرة على تحمل المخاطرة"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Risk owner",
+   "preferred_ae": "مالك الخطر",
+   "preferred_sa": "مالك الخطر",
+   "avoid": [
+    "صاحب الخطر",
+    "مالك المخاطرة"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Risk register",
+   "preferred_ae": "سجل المخاطر",
+   "preferred_sa": "سجل المخاطر",
+   "avoid": [
+    "سجل المخاطرة"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Residual risk",
+   "preferred_ae": "الخطر المتبقي",
+   "preferred_sa": "الخطر المتبقي",
+   "avoid": [
+    "المخاطر الباقية",
+    "الخطر المتخلف"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Emerging risk",
+   "preferred_ae": "الخطر الناشئ",
+   "preferred_sa": "الخطر الناشئ",
+   "avoid": [
+    "الخطر الصاعد"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Key Risk Indicator (KRI)",
+   "preferred_ae": "مؤشر الخطر الرئيسي",
+   "preferred_sa": "مؤشر الخطر الرئيسي",
+   "avoid": [
+    "مؤشر المخاطر المفتاحي"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Likelihood / Probability",
+   "preferred_ae": "الاحتمال / الاحتمالية",
+   "preferred_sa": "الاحتمال",
+   "avoid": [
+    "الأرجحية"
+   ],
+   "scope": "سياق المواصفات القياسية؛ الاحتمالية للقيمة الرياضية بين 0 و1 فقط",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Consequence",
+   "preferred_ae": "العاقبة",
+   "preferred_sa": "العاقبة",
+   "avoid": [
+    "التبعة"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Control (risk)",
+   "preferred_ae": "الضابط",
+   "preferred_sa": "الضابط",
+   "avoid": [],
+   "scope": "سياق المواصفات القياسية، إجراء يحافظ على الخطر أو يعدّله",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Risk treatment",
+   "preferred_ae": "معالجة المخاطر",
+   "preferred_sa": "معالجة المخاطر",
+   "avoid": [
+    "علاج المخاطر"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Interested party",
+   "preferred_ae": "الطرف المعني",
+   "preferred_sa": "الطرف المعني",
+   "avoid": [],
+   "scope": "سياق المواصفات القياسية؛ في المنظومات الحكومية يُتبع مصطلح المنظومة (المعنيون أو أصحاب المصلحة)",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Top management",
+   "preferred_ae": "الإدارة العليا",
+   "preferred_sa": "الإدارة العليا",
+   "avoid": [],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Documented information",
+   "preferred_ae": "المعلومات الموثقة",
+   "preferred_sa": "المعلومات الموثقة",
+   "avoid": [
+    "المعلومات المدونة"
+   ],
+   "scope": "سياق المواصفات القياسية، تجمع الوثائق والسجلات",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Nonconformity",
+   "preferred_ae": "عدم المطابقة",
+   "preferred_sa": "عدم المطابقة",
+   "avoid": [
+    "عدم التوافق",
+    "اللامطابقة"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Correction / Corrective action",
+   "preferred_ae": "التصحيح / الإجراء التصحيحي",
+   "preferred_sa": "التصحيح / الإجراء التصحيحي",
+   "avoid": [],
+   "scope": "سياق المواصفات القياسية؛ التصحيح يعالج الأثر، والإجراء التصحيحي يعالج السبب",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Risk-based thinking",
+   "preferred_ae": "التفكير القائم على المخاطر",
+   "preferred_sa": "التفكير القائم على المخاطر",
+   "avoid": [
+    "التفكير المبني على المخاطر"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Process approach",
+   "preferred_ae": "منهج العمليات",
+   "preferred_sa": "منهج العمليات",
+   "avoid": [
+    "النهج العملياتي",
+    "المقاربة بالعمليات"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "External provider",
+   "preferred_ae": "المزود الخارجي",
+   "preferred_sa": "المزود الخارجي",
+   "avoid": [
+    "المورّد الخارجي"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Management review",
+   "preferred_ae": "مراجعة الإدارة",
+   "preferred_sa": "مراجعة الإدارة",
+   "avoid": [
+    "المراجعة الإدارية"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Complaints handling / Complainant",
+   "preferred_ae": "معالجة الشكاوى / المشتكي",
+   "preferred_sa": "معالجة الشكاوى / المشتكي",
+   "avoid": [
+    "التعامل مع الشكاوى",
+    "الشاكي"
+   ],
+   "scope": "سياق المواصفات القياسية",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Weak signal / Early warning",
+   "preferred_ae": "الإشارة الضعيفة / الإنذار المبكر",
+   "preferred_sa": "الإشارة الضعيفة / الإنذار المبكر",
+   "avoid": [],
+   "scope": "سياق المواصفات القياسية، ISO/TS 31050",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Compliance",
+   "preferred_ae": "الامتثال",
+   "preferred_sa": "الامتثال",
+   "avoid": [],
+   "scope": "",
+   "reference": "المرافقات التفسيرية ثنائية اللغة لمواصفات ISO (المكتبة: iso)، ويُقدَّم عليها المقابل في الترجمة العربية الرسمية للمواصفة إن توفرت"
+  },
+  {
+   "term_en": "Pilgrims / Umrah performers",
+   "preferred_ae": "الحجاج / المعتمرون",
+   "preferred_sa": "ضيوف الرحمن",
+   "avoid": [],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Hajj and Umrah campaigns",
+   "preferred_ae": "حملات الحج والعمرة",
+   "preferred_sa": "شركات ومؤسسات حجاج الداخل",
+   "avoid": [],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Hajj Package",
+   "preferred_ae": "باقة الحج",
+   "preferred_sa": null,
+   "avoid": [
+    "حزمة الحج"
+   ],
+   "scope": "شؤون الحج والأوقاف (الإمارات)؛ «الباقة» هي المقابل المعتمد لـ service bundle في الإمارات",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "UAE Pilgrims Affairs Office",
+   "preferred_ae": "مكتب شؤون حجاج الدولة",
+   "preferred_sa": null,
+   "avoid": [
+    "مكتب الحجاج الإماراتي"
+   ],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Pilgrims' Forum",
+   "preferred_ae": "ملتقى الحجاج",
+   "preferred_sa": null,
+   "avoid": [
+    "منتدى الحجاج"
+   ],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Approval certificate",
+   "preferred_ae": "شهادة الموافقة",
+   "preferred_sa": null,
+   "avoid": [],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Endowment (Waqf) / Endowments (Awqaf)",
+   "preferred_ae": "الوقف / الأوقاف",
+   "preferred_sa": "الوقف / الأوقاف",
+   "avoid": [],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Mosque care",
+   "preferred_ae": "رعاية المساجد",
+   "preferred_sa": null,
+   "avoid": [
+    "العناية بالمساجد"
+   ],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Religious awareness",
+   "preferred_ae": "الوعي الديني",
+   "preferred_sa": null,
+   "avoid": [],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Seasonal deployment (mission)",
+   "preferred_ae": "الإيفاد الموسمي (البعثة)",
+   "preferred_sa": null,
+   "avoid": [],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Sovereign partner",
+   "preferred_ae": "الشريك السيادي",
+   "preferred_sa": null,
+   "avoid": [],
+   "scope": "شؤون الحج والأوقاف (الإمارات)",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Star Rating (campaigns)",
+   "preferred_ae": "تصنيف النجوم",
+   "preferred_sa": null,
+   "avoid": [],
+   "scope": "شؤون الحج والأوقاف (الإمارات)؛ «نظام النجوم العالمي لتصنيف الخدمات» عند الحديث عن البرنامج الاتحادي",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Front-office / Back-office",
+   "preferred_ae": "المكتب الأمامي / المكتب الخلفي",
+   "preferred_sa": null,
+   "avoid": [],
+   "scope": "في أبوظبي: الصف الأمامي / الصف الخلفي",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  },
+  {
+   "term_en": "Stage gates",
+   "preferred_ae": "بوابات المراحل",
+   "preferred_sa": "بوابات المراحل",
+   "avoid": [],
+   "scope": "إدارة المشاريع",
+   "reference": "عرض محور شؤون الحج والعمرة ثنائي اللغة، الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة (زوّد به المالك للمصطلحات)"
+  }
+ ]
+}

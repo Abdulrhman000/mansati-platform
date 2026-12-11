@@ -27,7 +27,13 @@ PATTERNS = [  # claims-check: allow
 ]
 ALLOW = "claims-check: allow"
 EXCLUDED_PREFIXES = ("docs/", "consultant-workspace/", ".github/", ".pr/", ".claude/")
-EXCLUDED_FILES = {"CLAUDE.md", "README.md"}
+EXCLUDED_FILES = {
+    "CLAUDE.md",
+    "README.md",
+    # قواعد حزمة الأسلوب المولّدة من docs/inputs/g1/style/ (T-109): بيانات الحزمة تنقل العبارات
+    # المرصودة نفسها وأسباب حظرها، ومصدرها تحت docs/ مستثنى أصلاً. ملف واحد بعينه، لا بادئة.
+    "config/text_gate/style-pack-v3.json",
+}
 LOCK_SUFFIX = ".lock"
 
 
