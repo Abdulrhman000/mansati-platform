@@ -1,0 +1,250 @@
+"""T-104 على PostgreSQL حقيقي: واجهة ``/frameworks`` و ``/criteria`` بمصفوفة الصلاحيات كاملة (دور ×
+عملية × نطاق، ومنها نطاق المعيار ونطاق الإدارة)، والعزل بين المستأجرين، وترجمة الأخطاء العربية،
+والرخصة، وغياب الخدمة (C3؛ DS-03.R027، DS-06.R002)."""
+
+from __future__ import annotations
+
+import itertools
+import uuid
+from urllib.parse import quote
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.commercial.api import LicenseState
+from app.identity import routes
+from app.main import create_app
+from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
+from tests import framework_samples as f
+from tests.integration.test_auth_pg import _org
+from tests.integration.test_framework_pg import FakeExtractor, docx, service
+from tests.integration.test_organization_api_pg import Licensing
+
+DEPT = "11111111-1111-1111-1111-111111111111"
+SCOPES = {"tenant": Scope(ScopeKind.TENANT), "criterion": Scope(ScopeKind.CRITERION, "1.2"),
+          "department": Scope(ScopeKind.DEPARTMENT, DEPT)}  # fmt: skip
+ROLES = [None, *Role]
+READS = ["list", "get", "version", "criterion", "diff"]
+WRITES = ["create", "new_version", "add", "patch", "delete", "review", "rubric", "import"]
+OPERATIONS = READS + WRITES + ["extract", "publish"]
+
+
+@pytest.fixture
+def orgs(database):
+    return _org(database, "fwapi-a"), _org(database, "fwapi-b")
+
+
+@pytest.fixture
+def http(database, tmp_path):
+    app = create_app()
+    app.state.db_settings = database.app
+    app.state.licensing = Licensing()
+    app.state.frameworks = service(tmp_path, FakeExtractor())
+    return TestClient(app, base_url="https://testserver")
+
+
+def _as(http, subject):
+    http.app.dependency_overrides[routes.current_subject] = lambda: subject
+
+
+def subject(org, role, scope="tenant"):
+    grants = set() if role is None else {Grant(role, SCOPES[scope])}
+    return Subject(uuid.uuid4(), org.id, frozenset(grants))
+
+
+def upload(http, path, data, name, **params):
+    headers = {"X-File-Name": quote(name), "Content-Type": "application/octet-stream"}
+    return http.post(path, content=data, headers=headers, params=params)
+
+
+def seeded(http, org):
+    """إطار منشور بنسخة 1 ومسودة 2 فيها بند مقترح من نموذج، وإطار فارغ للاستخراج."""
+    _as(http, org.admin())
+    body = upload(http, "/frameworks/import", f.xlsx(), "منظومة.xlsx").json()
+    fid = body["framework_id"]
+    assert http.post(f"/frameworks/{fid}/publish", json={"version_no": 1}).status_code == 200
+    assert http.post(f"/frameworks/{fid}/versions").status_code == 201
+    version = http.get(f"/frameworks/{fid}/versions/2").json()
+    leaf = next(n for n in version["nodes"] if n["code"] == "1.11.2")
+    empty = http.post(
+        "/frameworks", json={"code": "EMPTY", "framework_type": "custom", "name_ar": "فارغ"}
+    ).json()["framework"]["id"]
+    pending = upload(http, f"/frameworks/{empty}/import/document", docx(["x"]), "d.docx").json()
+    assert pending["llm_assisted"] is True
+    draft = http.get(f"/frameworks/{empty}/versions/1").json()
+    return {"fid": fid, "leaf": leaf["id"], "empty": empty, "pending": draft["nodes"][0]["id"]}
+
+
+def call(http, operation, ids):
+    fid = ids["fid"]
+    match operation:
+        case "list":
+            return http.get("/frameworks")
+        case "get":
+            return http.get(f"/frameworks/{fid}")
+        case "version":
+            return http.get(f"/frameworks/{fid}/versions/1")
+        case "criterion":
+            return http.get(f"/frameworks/{fid}/versions/1/criteria/1.2.1")
+        case "diff":
+            return http.get(f"/frameworks/{fid}/diff", params={"from": 1, "to": 2})
+        case "create":
+            return http.post("/frameworks", json={"code": f"N{uuid.uuid4().hex[:6]}",
+                                                  "framework_type": "zero_bureaucracy",
+                                                  "name_ar": "تصفير"})  # fmt: skip
+        case "new_version":
+            return http.post(f"/frameworks/{ids['empty']}/versions")
+        case "add":
+            return http.post(f"/frameworks/{fid}/criteria", json={
+                "code": "4", "title_ar": "جديد", "kind": "محور", "weight": 0})  # fmt: skip
+        case "patch":
+            return http.patch(f"/criteria/{ids['leaf']}", json={"title_ar": "معدّل"})
+        case "delete":
+            return http.delete(f"/criteria/{ids['leaf']}")
+        case "review":
+            return http.post(f"/criteria/{ids['pending']}/review")
+        case "rubric":
+            return http.put(f"/frameworks/{fid}/rubric", json={})
+        case "import":
+            return upload(http, "/frameworks/import", f.xlsx(f.minimal_rows("IMP")), "i.xlsx")
+        case "extract":
+            return upload(http, f"/frameworks/{fid}/import/document", docx(["x"]), "d.docx")
+    return http.post(f"/frameworks/{fid}/publish", json={"version_no": 2})
+
+
+def allowed(operation, role, scope):
+    if role is None or scope == "department":
+        return False
+    if operation in READS:
+        return scope == "tenant" or operation == "criterion"
+    return scope == "tenant" and role is Role.SYSTEM_ADMIN
+
+
+@pytest.mark.parametrize(("role", "scope"), list(itertools.product(ROLES, SCOPES)))
+def test_permission_matrix(http, orgs, role, scope):
+    a, _ = orgs
+    ids = seeded(http, a)
+    _as(http, subject(a, role, scope))
+    for operation in OPERATIONS:
+        response = call(http, operation, ids)
+        if allowed(operation, role, scope):
+            assert response.status_code not in (401, 403), (operation, response.json())
+        else:
+            assert response.status_code == 403, (operation, response.status_code)
+            assert response.json()["detail"] == "غير مصرح"
+
+
+def test_admin_operations_succeed(http, orgs):
+    a, _ = orgs
+    ids = seeded(http, a)
+    expected = {
+        "list": 200,
+        "get": 200,
+        "version": 200,
+        "criterion": 200,
+        "diff": 200,
+        "create": 201,
+        "new_version": 409,
+        "add": 201,
+        "patch": 200,
+        "delete": 204,
+        "review": 200,
+        "rubric": 200,
+        "import": 200,
+        "extract": 409,
+        "publish": 422,
+    }
+    for operation in OPERATIONS:
+        response = call(http, operation, ids)
+        assert response.status_code == expected[operation], (operation, response.json())
+    detail = call(http, "publish", ids).json()["detail"]
+    assert detail["code"] == "invalid" and detail["message"].startswith("النسخة غير قابلة للنشر")
+    assert call(http, "extract", ids).json()["detail"]["code"] == "draft_not_empty"
+
+
+def test_other_tenant_sees_nothing(http, orgs):
+    a, b = orgs
+    ids = seeded(http, a)
+    _as(http, b.admin())
+    assert http.get("/frameworks").json() == []
+    for operation in ("get", "version", "criterion", "diff", "patch", "delete", "review",
+                      "new_version", "publish", "add", "rubric"):  # fmt: skip
+        response = call(http, operation, ids)
+        assert response.status_code == 404, (operation, response.json())
+
+
+def test_errors_are_arabic(http, orgs):
+    a, _ = orgs
+    ids = seeded(http, a)
+    fid = ids["fid"]
+    bad = f.abu_dhabi_rows("ERR")
+    bad["البنود"][2][5] = "ثلاثون"
+    detail = upload(http, "/frameworks/import", f.xlsx(bad), "e.xlsx").json()["detail"]
+    assert detail["errors"][0]["message"].startswith("البنود، السطر 3: الوزن «ثلاثون»")
+    detail = upload(http, "/frameworks/import", f.xlsx(), "e.csv").json()["detail"]
+    assert detail == {"code": "extension_mismatch",
+                      "message": "امتداد اسم الملف لا يطابق نوعه الفعلي من المحتوى"}  # fmt: skip
+    response = http.post(f"/frameworks/{fid}/publish", json={})
+    assert (
+        response.status_code == 422 and response.json()["detail"]["code"] == "version_no_required"
+    )
+    response = http.post(f"/frameworks/{fid}/publish", json={"version_no": 1})
+    assert response.status_code == 409
+    assert response.json()["detail"] == {
+        "code": "published_immutable",
+        "message": "النسخة المنشورة مقفلة؛ التغيير نسخة جديدة",
+    }
+    missing = uuid.uuid4()
+    assert http.get(f"/frameworks/{missing}").json()["detail"] == "لا إطار بهذا المعرّف"
+    assert http.get(f"/frameworks/{fid}/versions/9").json()["detail"] == "لا نسخة بهذا الرقم"
+    assert http.patch(f"/criteria/{missing}", json={}).json()["detail"] == "لا بند بهذا المعرّف"
+    assert http.get("/frameworks/not-a-uuid").status_code == 422
+    http.app.state.frameworks = service_pending(http)
+    response = upload(http, f"/frameworks/{ids['empty']}/import/document", docx(["x"]), "d.docx")
+    assert response.status_code == 409  # مسودة فيها بنود
+    other = http.post(
+        "/frameworks", json={"code": "PEND", "framework_type": "custom", "name_ar": "معلق"}
+    ).json()["framework"]["id"]
+    response = upload(http, f"/frameworks/{other}/import/document", docx(["x"]), "d.docx")
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "drafting_pending"
+    http.app.state.frameworks = service_without_extractor(http)
+    response = upload(http, f"/frameworks/{other}/import/document", docx(["x"]), "d.docx")
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "extraction_unavailable"
+
+
+def service_pending(http):
+    current = http.app.state.frameworks
+    return type(current)(current.files, current.settings, FakeExtractor(status="pending"))
+
+
+def service_without_extractor(http):
+    current = http.app.state.frameworks
+    return type(current)(current.files, current.settings)
+
+
+def test_capability_refused_and_expired_licence(http, orgs, tmp_path):
+    from tests.integration.test_organization_pg import Gate
+
+    a, _ = orgs
+    ids = seeded(http, a)
+    current = http.app.state.frameworks
+    current.files.capabilities = Gate(False)
+    response = upload(http, "/frameworks/import", f.xlsx(f.minimal_rows("CAP")), "c.xlsx")
+    assert response.status_code == 403 and response.json()["detail"]["upgrade_tier"] == "gov"
+    current.files.capabilities = Gate()
+    http.app.state.licensing.state = LicenseState.EXPIRED
+    for operation in ("create", "publish", "extract", "add"):
+        response = call(http, operation, ids)
+        assert response.status_code == 403
+        assert response.json()["detail"]["code"] == "license_expired"
+    assert call(http, "version", ids).status_code == 200  # القراءة متاحة بعد الانتهاء
+
+
+def test_service_missing_is_503(http, orgs):
+    a, _ = orgs
+    _as(http, a.admin())
+    http.app.state.frameworks = None
+    response = http.get("/frameworks")
+    assert response.status_code == 503 and response.json()["detail"] == "خدمة الأطر غير مهيأة"

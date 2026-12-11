@@ -44,15 +44,17 @@ EXPECTED = {
         "event.stream.read", "event.stream.manage",
         "audit.read", "audit.personal.read", "audit.verify", "audit.export",
         "org.read", "org.import", "org.manage", "org.personal.read",
+        "framework.read", "framework.manage", "framework.extract", "framework.publish",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
-        "org.read", "org.manage",
+        "org.read", "org.manage", "framework.read",
     },
-    Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read"},
+    Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
+                                "framework.read"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
-        "draft.read", "draft.review", "audit.read", "org.read",
+        "draft.read", "draft.review", "audit.read", "org.read", "framework.read",
     },
 }  # fmt: skip
 
