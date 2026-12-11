@@ -8,6 +8,11 @@
 - ``GET /org/graph`` (``?root=`` لشجرة وحدة)، و ``GET /org/units/{id}/chain``، و
   ``GET /org/positions/{id}/chain`` (``org.read``، كل الأدوار).
 
+- ``GET /org/units/{id}`` (الوحدة باختصاصاتها وأرقام إجراءاتها، ``organization-unit``)، و
+  ``GET /org/sops`` (``?unit=`` لشجرة وحدة)، و ``GET /org/sops/{id}`` (الخطوات و ``task_class``
+  و RACI بعلامات المراجعة) (``org.read``؛ T-102e، DS-02.R001).
+
+القراءة لمورد في وحدة تقبل منحة نطاق الإدارة على الوحدة أو ما فوقها (Q-180)، والرسم كله لا يقبلها.
 كلها خلف ``authorize()`` بحالة الرخصة وفي ``tenant_scope`` الفاعل؛ عقدة مستأجر آخر لا تُرى (404).
 الخدمة من ``app.state.org`` (يضعها الإقلاع حين يُضبط ``MANSATI_FILES_DIR``)؛ غيابها ← 503.
 لا واجهة رسومية هنا (T-117).
@@ -94,3 +99,23 @@ def reporting_chain(
     service = _service(request)
     chain: list[dict[str, Any]] = _call(service.reporting_chain, conn, subject, position_id)
     return chain
+
+
+@router.get("/units/{unit_id}")
+def get_unit(unit_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    unit: dict[str, Any] = _call(_service(request).unit, conn, subject, unit_id)
+    return unit
+
+
+@router.get("/sops")
+def list_sops(
+    request: Request, subject: SubjectDep, conn: ConnDep, unit: UUID | None = None
+) -> list[dict[str, Any]]:
+    sops: list[dict[str, Any]] = _call(_service(request).sops, conn, subject, unit)
+    return sops
+
+
+@router.get("/sops/{sop_id}")
+def get_sop(sop_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    sop: dict[str, Any] = _call(_service(request).sop, conn, subject, sop_id)
+    return sop

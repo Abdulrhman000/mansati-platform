@@ -147,10 +147,12 @@ def test_input_document_carries_grants_in_order_and_uuid_submitter_only(use):
                     "license_state": None,
                     "grants": [{"role": "reviewer", "scope": {"kind": "criterion", "id": "1.2"}}]},
         "resource": {"type": "evidence", "tenant_id": str(TENANT), "id": "e",
-                     "criterion_id": "1.2"},
+                     "criterion_id": "1.2", "unit_path": None},
         "context": {"submitted_by": str(USER)},
     }  # fmt: skip
     assert second["context"] == {"submitted_by": None}  # نص لا UUID: لا يطابق فاعلاً (كما كان)
+    authorize(subject, "org.read", Resource("org_unit", TENANT, "u", unit_path=("a", "b")))
+    assert seen[2]["resource"]["unit_path"] == ["a", "b"]  # نطاق الإدارة (T-102a): قائمة JSON
 
 
 # --- المصفوفة السلبية: كل تعذّر رفض ---
@@ -323,9 +325,17 @@ def test_default_opener_ignores_proxies_and_refuses_redirects(monkeypatch):
 # --- التكافؤ: المحول + مرآة Rego = قرار Python السابق، على المصفوفة كاملة ---
 
 CRITERION = Scope(ScopeKind.CRITERION, "1.2")
-GRANT_SETS = [frozenset()] + [
-    frozenset({Grant(r, s)}) for r in Role for s in (TENANT_SCOPE, CRITERION)
+DEPT = "11111111-1111-1111-1111-111111111111"
+DEPARTMENT = Scope(ScopeKind.DEPARTMENT, DEPT)  # Q-180 (T-102a)
+PARENT, ELSEWHERE = "22222222-2222-2222-2222-222222222222", "33333333-3333-3333-3333-333333333333"
+# المعيار والمسار: كل معيار بلا مسار، ثم كل مسار بلا معيار (المصفوفة تبقى بحجم معقول).
+PLACES = [(c, None) for c in (None, "1.2", "9.9")] + [
+    (None, p) for p in ((DEPT,), (PARENT, DEPT), (ELSEWHERE,))
 ]
+GRANT_SETS = [frozenset()] + [
+    frozenset({Grant(r, s)}) for r in Role for s in (TENANT_SCOPE, CRITERION, DEPARTMENT)
+]
+GRANT_SETS.append(frozenset({Grant(Role.REVIEWER, DEPARTMENT), Grant(Role.CRITERION_OWNER)}))
 GRANT_SETS.append(frozenset({Grant(Role.REVIEWER, CRITERION), Grant(Role.CRITERION_OWNER)}))
 GRANT_SETS.append(frozenset(Grant(r) for r in Role))
 STATES = [*LicenseState, None]
@@ -335,7 +345,7 @@ STATES = [*LicenseState, None]
 def test_parity_with_the_python_decision_over_the_full_matrix(grants, state):
     users = [Subject(USER, TENANT, grants, state), Subject.for_system(TENANT, state)]
     actions = sorted(ACTIONS) + ["user.delete_everything"]
-    resources = [Resource("r", t, "1", c) for t in (TENANT, OTHER) for c in (None, "1.2", "9.9")]
+    resources = [Resource("r", t, "1", c, p) for t in (TENANT, OTHER) for c, p in PLACES]
     contexts = [None, {"submitted_by": USER}, {"submitted_by": uuid.uuid4()}]
     for subject, action, resource, context in itertools.product(
         users, actions, resources, contexts

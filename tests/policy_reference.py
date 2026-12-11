@@ -38,6 +38,8 @@ from app.policy.capability.entitlement import (
 def _covers(scope: Scope, resource: Resource) -> bool:
     if scope.kind is ScopeKind.TENANT:
         return True
+    if scope.kind is ScopeKind.DEPARTMENT:  # Q-180 (T-102a)، لا من النص قبل OPA
+        return resource.unit_path is not None and scope.id in resource.unit_path
     return resource.criterion_id is not None and scope.id == resource.criterion_id
 
 
@@ -208,9 +210,14 @@ class ReferenceEngine:
             return "system" if action in held else None
         for grant in subject["grants"]:
             scope = grant["scope"]
-            covers = scope["kind"] == "tenant" or (
-                resource["criterion_id"] is not None and scope["id"] == resource["criterion_id"]
-            )
+            path = resource.get("unit_path")
+            covers = (
+                scope["kind"] == "tenant"
+                or (scope["kind"] == "criterion" and resource["criterion_id"] is not None
+                    and scope["id"] == resource["criterion_id"])
+                or (scope["kind"] == "department" and isinstance(path, list)
+                    and scope["id"] in path)
+            )  # fmt: skip
             if action in az.PERMISSIONS[az.Role(grant["role"])] and covers:
                 return f"{grant['role']}:{scope['kind']}"
         return None

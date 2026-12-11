@@ -138,3 +138,33 @@ test_system_subject_holds_agent_suspend if {
 	decide(sys_req("agent.manage", "active")).code == "no_grant"
 	decide(sys_req("agent.register", "active")).code == "no_grant"
 }
+
+# نطاق الإدارة (Q-180، Q-240؛ DS-02.R001؛ T-102a): المنحة تغطي المورد إن كانت وحدتها في مسار وحدته.
+dept := "11111111-1111-1111-1111-111111111111"
+
+reader_dept := {"role": "criterion_owner", "scope": {"kind": "department", "id": dept}}
+
+in_unit(i, path) := json.patch(i, [{"op": "add", "path": "/resource/unit_path", "value": path}])
+
+test_department_scope_covers_its_subtree_only if {
+	base := req("org.read", [reader_dept], "active", null)
+	decide(in_unit(base, [dept])).granted == "criterion_owner:department"
+	decide(in_unit(base, ["22222222-2222-2222-2222-222222222222", dept])).granted == "criterion_owner:department"
+	decide(in_unit(base, ["22222222-2222-2222-2222-222222222222"])).code == "no_grant"
+	decide(in_unit(base, [])).code == "no_grant"
+	decide(in_unit(base, null)).code == "no_grant"
+	decide(base).code == "no_grant"
+}
+
+test_department_scope_does_not_match_a_criterion_with_the_same_id if {
+	decide(req("org.read", [reader_dept], "active", dept)).code == "no_grant"
+	c := {"role": "criterion_owner", "scope": {"kind": "criterion", "id": dept}}
+	decide(in_unit(req("org.read", [c], "active", null), [dept])).code == "no_grant"
+}
+
+test_department_scope_keeps_tenant_and_licence_checks if {
+	base := in_unit(req("org.read", [reader_dept], "active", null), [dept])
+	decide(json.patch(base, [{"op": "replace", "path": "/resource/tenant_id", "value": "t2"}])).code == "cross_tenant"
+	decide(in_unit(req("org.import", [reader_dept], "active", null), [dept])).code == "no_grant"
+	decide(in_unit(req("org.read", [reader_dept], null, null), [dept])).license_state == "unknown"
+}

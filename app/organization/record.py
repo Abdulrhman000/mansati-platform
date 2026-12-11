@@ -3,7 +3,10 @@
 على اتصال المستدعي داخل ``tenant_scope`` لمستأجره: RLS يخفي رسم غيره، والمفاتيح الأجنبية المركبة
 تمنع حافة إلى عقدة مستأجر آخر. ``load`` يقرأ الرسم كله بأربعة استعلامات (500 وحدة وما يتبعها أقل
 بكثير من مهلة الواجهة)، و ``write`` يكتب الفرق فقط: الجديد إدراجاً والمتغير تحديثاً، دفعةً واحدة
-بمفاتيح مؤجلة إلى نهاية المعاملة. لا حذف.
+بمفاتيح مؤجلة إلى نهاية المعاملة. لا حذف لعقدة.
+
+**T-102d (migrations/0030؛ DS-02.R001):** الاختصاصات والإجراءات وخطواتها بالفرق نفسه، و RACI لكل
+خطوة أعيدت مصفوفتها تُستبدل (الصفوف القديمة تُحذف ثم تُدرج الجديدة)، ثم علامات المراجعة على الباقي.
 """
 
 from __future__ import annotations
@@ -14,7 +17,18 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.organization.graph import Graph, Link, Person, Position, Unit, changed
+from app.organization.graph import (
+    Assignment,
+    Graph,
+    Link,
+    Mandate,
+    Person,
+    Position,
+    Sop,
+    Step,
+    Unit,
+    changed,
+)
 from app.shared.contracts import validate
 from app.shared.tenancy import Connection
 
@@ -26,6 +40,15 @@ _POSITIONS = ("SELECT id, code, title_ar, title_en, unit_id, reports_to_id, crea
 _PEOPLE = ("SELECT id, code, name_ar, name_en, position_id, leadership_level, created_at,"
            " updated_at FROM organization.people")  # fmt: skip
 _LINKS = "SELECT from_unit_id, kind, to_unit_id FROM organization.unit_links"
+_MANDATES = ("SELECT id, code, unit_id, text_ar, created_at, updated_at"
+             " FROM organization.mandates")  # fmt: skip
+_SOPS = ("SELECT id, code, title_ar, unit_id, owner_position_id, created_at, updated_at"
+         " FROM organization.sops")  # fmt: skip
+_STEPS = ("SELECT st.id, s.code, st.step_no, st.sop_id, st.title_ar, st.mandate_id, st.task_class,"
+          " st.created_at, st.updated_at FROM organization.sop_steps st JOIN organization.sops s"
+          " ON s.tenant_id = st.tenant_id AND s.id = st.sop_id")  # fmt: skip
+_RACI = ("SELECT step_id, role, position_id, needs_review, review_reason, review_since"
+         " FROM organization.raci_assignments")  # fmt: skip
 _INSERT = {
     "units": "INSERT INTO organization.units (tenant_id, id, code, name_ar, name_en, level,"
     " parent_id, source_file_id, created_at, updated_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -35,6 +58,14 @@ _INSERT = {
     "people": "INSERT INTO organization.people (tenant_id, id, code, name_ar, name_en, position_id,"
     " leadership_level, source_file_id, created_at, updated_at)"
     " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+    "mandates": "INSERT INTO organization.mandates (tenant_id, id, code, unit_id, text_ar,"
+    " source_file_id, created_at, updated_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+    "sops": "INSERT INTO organization.sops (tenant_id, id, code, title_ar, unit_id,"
+    " owner_position_id, source_file_id, created_at, updated_at)"
+    " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+    "steps": "INSERT INTO organization.sop_steps (tenant_id, id, sop_id, step_no, title_ar,"
+    " mandate_id, task_class, source_file_id, created_at, updated_at)"
+    " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
 }
 _UPDATE = {
     "units": "UPDATE organization.units SET name_ar = %s, name_en = %s, level = %s,"
@@ -43,7 +74,29 @@ _UPDATE = {
     " reports_to_id = %s, source_file_id = %s, updated_at = %s WHERE id = %s",
     "people": "UPDATE organization.people SET name_ar = %s, name_en = %s, position_id = %s,"
     " leadership_level = %s, source_file_id = %s, updated_at = %s WHERE id = %s",
+    "mandates": "UPDATE organization.mandates SET unit_id = %s, text_ar = %s, source_file_id = %s,"
+    " updated_at = %s WHERE id = %s",
+    "sops": "UPDATE organization.sops SET title_ar = %s, unit_id = %s, owner_position_id = %s,"
+    " source_file_id = %s, updated_at = %s WHERE id = %s",
+    "steps": "UPDATE organization.sop_steps SET title_ar = %s, mandate_id = %s, task_class = %s,"
+    " source_file_id = %s, updated_at = %s WHERE id = %s",
 }
+_DELETE_RACI = (
+    "DELETE FROM organization.raci_assignments WHERE step_id = %s AND role = %s"
+    " AND position_id = %s"
+)
+_CLEAR_RACI = (
+    "UPDATE organization.raci_assignments SET needs_review = false, review_reason = NULL,"
+    " review_since = NULL WHERE step_id = %s AND role = %s AND position_id = %s"
+)
+_INSERT_RACI = (
+    "INSERT INTO organization.raci_assignments (tenant_id, step_id, role, position_id,"
+    " source_file_id, created_at) VALUES (%s,%s,%s,%s,%s,%s)"
+)
+_MARK_RACI = (
+    "UPDATE organization.raci_assignments SET needs_review = true, review_reason = %s,"
+    " review_since = %s WHERE step_id = %s AND role = %s AND position_id = %s AND NOT needs_review"
+)
 _INSERT_LINK = (
     "INSERT INTO organization.unit_links (tenant_id, from_unit_id, kind, to_unit_id,"
     " source_file_id, created_at) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING"
@@ -56,6 +109,15 @@ class OrgNotFound(LookupError):  # noqa: N818 - اسم الحالة
 
 def format_timestamp(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+@dataclass(frozen=True)
+class Review:
+    """علامة المراجعة على صف RACI (DS-02.R001 البند 4)."""
+
+    needs_review: bool
+    reason: str | None
+    since: datetime | None
 
 
 @dataclass(frozen=True)
@@ -77,6 +139,14 @@ class Snapshot:
     positions: dict[str, Row] = field(default_factory=dict)
     people: dict[str, Row] = field(default_factory=dict)
     links: set[tuple[UUID, str, UUID]] = field(default_factory=set)
+    mandates: dict[str, Row] = field(default_factory=dict)
+    sops: dict[str, Row] = field(default_factory=dict)
+    steps: dict[tuple[str, int], Row] = field(default_factory=dict)
+    raci: dict[tuple[UUID, str, UUID], Review] = field(default_factory=dict)
+    """(الخطوة، الدور، الوظيفة) ← حالة المراجعة."""
+
+    def step_keys(self) -> dict[UUID, tuple[str, int]]:
+        return {row.id: key for key, row in self.steps.items()}
 
     def codes(self, entity: str) -> dict[UUID, str]:
         rows: dict[str, Row] = getattr(self, entity)
@@ -84,6 +154,7 @@ class Snapshot:
 
     def graph(self) -> Graph:
         unit, position = self.codes("units"), self.codes("positions")
+        mandate, steps = self.codes("mandates"), self.step_keys()
 
         def f(row: Row, name: str, ids: Mapping[UUID, str]) -> str | None:
             return None if row.fields[name] is None else ids[row.fields[name]]
@@ -98,14 +169,30 @@ class Snapshot:
                               f(r, "position_id", position), r.fields["leadership_level"])
                     for c, r in self.people.items()},
             links=frozenset(Link(unit[a], k, unit[b]) for a, k, b in self.links),
+            mandates={c: Mandate(c, unit[r.fields["unit_id"]], r.fields["text_ar"])
+                      for c, r in self.mandates.items()},
+            sops={c: Sop(c, r.fields["title_ar"], unit[r.fields["unit_id"]],
+                         f(r, "owner_position_id", position)) for c, r in self.sops.items()},
+            steps={k: Step(k[0], k[1], r.fields["title_ar"], mandate[r.fields["mandate_id"]],
+                           r.fields["task_class"]) for k, r in self.steps.items()},
+            raci=frozenset(Assignment(*steps[s], role, position[p]) for s, role, p in self.raci),
         )  # fmt: skip
 
-    def unit_doc(self, row: Row) -> dict[str, Any]:
-        """وثيقة ``organization-unit`` متحقق منها."""
-        doc = {"id": str(row.id), "tenant_id": str(self.tenant_id), "code": row.code,
-               "name_ar": row.fields["name_ar"], "name_en": row.fields["name_en"],
-               "level": row.fields["level"], "created_at": format_timestamp(row.created_at),
-               "parent_id": _str(row.fields["parent_id"])}  # fmt: skip
+    def unit_doc(
+        self, row: Row, mandates: list[dict[str, str]] | None = None,
+        sop_refs: list[str] | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """وثيقة ``organization-unit`` متحقق منها، وبالاختصاصات وأرقام الإجراءات إن مُرِّرت
+        (T-102e)."""
+        doc: dict[str, Any] = {
+            "id": str(row.id), "tenant_id": str(self.tenant_id), "code": row.code,
+            "name_ar": row.fields["name_ar"], "name_en": row.fields["name_en"],
+            "level": row.fields["level"], "created_at": format_timestamp(row.created_at),
+            "parent_id": _str(row.fields["parent_id"])}  # fmt: skip
+        if mandates is not None:
+            doc["mandates"] = mandates
+        if sop_refs is not None:
+            doc["sop_refs"] = sop_refs
         validate("organization-unit", doc)
         return doc
 
@@ -123,13 +210,21 @@ def _rows(conn: Connection, query: str, names: tuple[str, ...]) -> dict[str, Row
 
 
 def load(conn: Connection, tenant_id: UUID) -> Snapshot:
+    steps = {(v[1], v[2]): Row(v[0], f"{v[1]}#{v[2]}", dict(zip(
+        ("sop_id", "title_ar", "mandate_id", "task_class"), v[3:7], strict=True)), v[7])
+        for v in conn.execute(_STEPS).fetchall()}  # fmt: skip
     return Snapshot(
         tenant_id,
         _rows(conn, _UNITS, ("name_ar", "name_en", "level", "parent_id")),
         _rows(conn, _POSITIONS, ("title_ar", "title_en", "unit_id", "reports_to_id")),
         _rows(conn, _PEOPLE, ("name_ar", "name_en", "position_id", "leadership_level")),
         {(a, k, b) for a, k, b in conn.execute(_LINKS).fetchall()},
-    )
+        _rows(conn, _MANDATES, ("unit_id", "text_ar")),
+        _rows(conn, _SOPS, ("title_ar", "unit_id", "owner_position_id")),
+        steps,
+        {(s, r, p): Review(n, why, since)
+         for s, r, p, n, why, since in conn.execute(_RACI).fetchall()},
+    )  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -141,19 +236,28 @@ class Written:
         return {"created": self.created, "updated": self.updated}
 
 
-def _ids(before: Mapping[str, Row], after: Mapping[str, object]) -> dict[str, UUID]:
+def _ids[K](before: Mapping[K, Row], after: Mapping[K, object]) -> dict[K, UUID]:
     return {code: before[code].id if code in before else uuid4() for code in after}
 
 
 def write(
-    conn: Connection, before: Snapshot, after: Graph, file_id: UUID, now: datetime
-) -> dict[str, Written]:
-    """يكتب فرق ``after`` عن ``before`` ويعيد عدد المُنشأ والمُحدَّث لكل كيان."""
+    conn: Connection,
+    before: Snapshot,
+    after: Graph,
+    file_id: UUID,
+    now: datetime,
+    resupplied: frozenset[tuple[str, int]] = frozenset(),
+    marks: Mapping[Assignment, str] | None = None,
+) -> tuple[dict[str, Written], int]:
+    """يكتب فرق ``after`` عن ``before`` ويعيد عدد المُنشأ والمُحدَّث لكل كيان، وعدد صفوف RACI
+    المعلَّمة الآن للمراجعة. مصفوفات خطوات ``resupplied`` تُستبدل، و ``marks`` تُعلَّم."""
     unit_ids, position_ids = (
         _ids(before.units, after.units),
         _ids(before.positions, after.positions),
     )
     person_ids = _ids(before.people, after.people)
+    mandate_ids, sop_ids = _ids(before.mandates, after.mandates), _ids(before.sops, after.sops)
+    step_ids = _ids(before.steps, after.steps)
 
     def ref(ids: Mapping[str, UUID], code: str | None) -> UUID | None:
         return None if code is None else ids[code]
@@ -164,17 +268,28 @@ def write(
                                 ref(position_ids, p.reports_to_code)),
         "people": lambda p: (p.name_ar, p.name_en, ref(position_ids, p.position_code),
                              p.leadership_level),
+        "mandates": lambda m: (unit_ids[m.unit_code], m.text_ar),
+        "sops": lambda s: (s.title_ar, unit_ids[s.unit_code],
+                           ref(position_ids, s.owner_position_code)),
+        "steps": lambda s: (s.title_ar, mandate_ids[s.mandate_code], s.task_class),
     }  # fmt: skip
-    ids = {"units": unit_ids, "positions": position_ids, "people": person_ids}
+    keys: dict[str, Callable[[Any], tuple[Any, ...]]] = {
+        "steps": lambda k: (sop_ids[k[0]], k[1]),  # المفتاح (الإجراء، الرقم) لا رمز
+    }
+    ids: dict[str, Mapping[Any, UUID]] = {
+        "units": unit_ids, "positions": position_ids, "people": person_ids,
+        "mandates": mandate_ids, "sops": sop_ids, "steps": step_ids,
+    }  # fmt: skip
     old = before.graph()
     result = {}
     with conn.cursor() as cur:
-        for entity in ("units", "positions", "people"):
+        for entity in ("units", "positions", "people", "mandates", "sops", "steps"):
             created, updated = changed(getattr(old, entity), getattr(after, entity))
             items = getattr(after, entity)
             tenant, id_of = before.tenant_id, ids[entity]
+            key = keys.get(entity, lambda c: (c,))
             cur.executemany(_INSERT[entity], [
-                (tenant, id_of[c], c, *values[entity](items[c]), file_id, now, now)
+                (tenant, id_of[c], *key(c), *values[entity](items[c]), file_id, now, now)
                 for c in created])  # fmt: skip
             cur.executemany(_UPDATE[entity], [
                 (*values[entity](items[c]), file_id, now, id_of[c]) for c in updated])  # fmt: skip
@@ -183,5 +298,32 @@ def write(
         cur.executemany(_INSERT_LINK, [
             (before.tenant_id, unit_ids[x.from_code], x.kind, unit_ids[x.to_code], file_id, now)
             for x in new_links])  # fmt: skip
-    result["links"] = Written(len(new_links), 0)
-    return result
+        result["links"] = Written(len(new_links), 0)
+        result["raci"], marked = _write_raci(cur, before, after, file_id, now, resupplied,
+                                             marks or {}, (step_ids, position_ids))  # fmt: skip
+    return result, marked
+
+
+def _write_raci(
+    cur: Any, before: Snapshot, after: Graph, file_id: UUID, now: datetime,
+    resupplied: frozenset[tuple[str, int]], marks: Mapping[Assignment, str],
+    ids: tuple[Mapping[tuple[str, int], UUID], Mapping[str, UUID]],
+) -> tuple[Written, int]:  # fmt: skip
+    """مصفوفات ``resupplied`` بالفرق: الزائل يُحذف، والجديد يُدرج، والباقي تُمسح علامته (أعيدت
+    مراجعته). ثم ``marks``. يعيد (المُدرج، المحذوف + الممسوحة علامته) وعدد ما عُلِّم الآن."""
+    step_ids, position_ids = ids
+    mine = {step_ids[k] for k in resupplied}
+    new = {(step_ids[a.step], a.role, position_ids[a.position_code])
+           for a in after.raci if a.step in resupplied}  # fmt: skip
+    old = {k: r for k, r in before.raci.items() if k[0] in mine}
+    gone, added = sorted(set(old) - new, key=str), sorted(new - set(old), key=str)
+    cleared = sorted((k for k in new & set(old) if old[k].needs_review), key=str)
+    cur.executemany(_DELETE_RACI, gone)
+    cur.executemany(_INSERT_RACI, [(before.tenant_id, *k, file_id, now) for k in added])
+    cur.executemany(_CLEAR_RACI, cleared)
+    marked = 0
+    for a, reason in sorted(marks.items(), key=lambda m: (m[0].step, m[0].role)):
+        cur.execute(_MARK_RACI, (reason, now, step_ids[a.step], a.role,
+                                 position_ids[a.position_code]))  # fmt: skip
+        marked += cur.rowcount
+    return Written(len(added), len(gone) + len(cleared)), marked

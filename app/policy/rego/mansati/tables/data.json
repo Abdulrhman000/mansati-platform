@@ -149,7 +149,7 @@
       "user.update"
     ]
   },
-  "revision": "1.6.0",
+  "revision": "1.7.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"
