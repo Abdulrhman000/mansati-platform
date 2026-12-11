@@ -48,6 +48,8 @@ def test_allow_pragma_exempts_a_line():
         ("CLAUDE.md", False),
         (".pr/phase-0-ci-pipeline.md", False),
         ("requirements.lock", False),
+        ("config/text_gate/style-pack-v3.json", False),
+        ("config/text_gate/other.json", True),
     ],
 )
 def test_scope(path, expected):
