@@ -1,0 +1,96 @@
+"""واجهة الرسم المؤسسي (C2، T-101e؛ DS-02.R008):
+
+- ``POST /org/import`` (``org.import``، مدير النظام): جسم الطلب بايتات الملف
+  (``application/octet-stream``)، واسمه في الرأس ``X-File-Name`` مرمَّزاً بالنسبة المئوية (UTF-8)،
+  فالامتداد يُطابق نوعه من المحتوى. XLSX بأوراقه، و CSV كيان واحد يسمّيه ``?entity=``. كله أو لا شيء:
+  أخطاء الصفوف 422 بالعربية وأرقام الأسطر، والملف غير الآمن 422 برمز الموصل، والقدرة غير المستحقة
+  403 بـ ``upgrade_tier``.
+- ``GET /org/graph`` (``?root=`` لشجرة وحدة)، و ``GET /org/units/{id}/chain``، و
+  ``GET /org/positions/{id}/chain`` (``org.read``، كل الأدوار).
+
+كلها خلف ``authorize()`` بحالة الرخصة وفي ``tenant_scope`` الفاعل؛ عقدة مستأجر آخر لا تُرى (404).
+الخدمة من ``app.state.org`` (يضعها الإقلاع حين يُضبط ``MANSATI_FILES_DIR``)؛ غيابها ← 503.
+لا واجهة رسومية هنا (T-117).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+from urllib.parse import unquote
+from uuid import UUID
+
+from fastapi import APIRouter, Body, Header, HTTPException, Query, Request, status
+
+from app.identity.api import ConnDep, SubjectDep, client_ip
+from app.integration.api import ConnectorRefused, FileRejected
+from app.organization.graph import Entity
+from app.organization.record import OrgNotFound
+from app.organization.service import OrgImportInvalid, OrgService
+from app.policy.api import PermissionDenied, denial_detail
+
+router = APIRouter(prefix="/org", tags=["organization"])
+_422 = status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def _service(request: Request) -> OrgService:
+    service: OrgService | None = getattr(request.app.state, "org", None)
+    if service is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "خدمة الهيكل غير مهيأة")
+    return service
+
+
+def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
+    try:
+        return fn(*args, **kwargs)
+    except PermissionDenied as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(exc.decision)) from exc
+    except OrgNotFound as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "لا عقدة بهذا المعرّف") from exc
+    except OrgImportInvalid as exc:
+        detail = {"code": "invalid_rows", "message": exc.message, "total": exc.total,
+                  "errors": exc.errors}  # fmt: skip
+        raise HTTPException(_422, detail) from exc
+    except FileRejected as exc:
+        raise HTTPException(_422, {"code": exc.code, "message": str(exc)}) from exc
+    except ConnectorRefused as exc:
+        detail = {"code": exc.code, "message": "استيراد الملفات غير متاح في باقة المستأجر",
+                  "upgrade_tier": exc.upgrade_tier}  # fmt: skip
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail) from exc
+
+
+@router.post("/import")
+def import_org(
+    request: Request, subject: SubjectDep, conn: ConnDep,
+    data: Annotated[bytes, Body(media_type="application/octet-stream")],
+    file_name: Annotated[str, Header(alias="X-File-Name", min_length=1, max_length=1024)],
+    entity: Annotated[Entity, Query()] = "units",
+) -> dict[str, Any]:  # fmt: skip
+    service = _service(request)
+    result: dict[str, Any] = _call(service.import_file, conn, subject, data, unquote(file_name),
+                                   entity, client_ip(request))  # fmt: skip
+    return result
+
+
+@router.get("/graph")
+def get_graph(
+    request: Request, subject: SubjectDep, conn: ConnDep, root: UUID | None = None
+) -> dict[str, Any]:
+    graph: dict[str, Any] = _call(_service(request).graph, conn, subject, root)
+    return graph
+
+
+@router.get("/units/{unit_id}/chain")
+def unit_chain(
+    unit_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> list[dict[str, Any]]:
+    chain: list[dict[str, Any]] = _call(_service(request).unit_chain, conn, subject, unit_id)
+    return chain
+
+
+@router.get("/positions/{position_id}/chain")
+def reporting_chain(
+    position_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> list[dict[str, Any]]:
+    service = _service(request)
+    chain: list[dict[str, Any]] = _call(service.reporting_chain, conn, subject, position_id)
+    return chain
