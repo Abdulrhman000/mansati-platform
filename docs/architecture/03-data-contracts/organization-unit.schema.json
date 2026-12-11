@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:organization-unit:v1",
-  "x-version": "1.1.0",
+  "x-version": "1.2.0",
   "title": "OrganizationUnit",
   "description": "وحدة في الهيكل التنظيمي: قطاع أو إدارة أو قسم.",
   "type": "object",
@@ -88,7 +88,7 @@
           }
         }
       },
-      "description": "الاختصاصات المعتمدة (S6). اختياري في V1.0؛ يستخدمه محرك RACI في V1.1",
+      "description": "الاختصاصات المعتمدة (S6). اختياري؛ يستخدمه RACI لكل خطوة SOP في V1.0 (DS-02.R001، T-102)",
       "x-sensitivity": "internal"
     },
     "sop_refs": {
@@ -97,7 +97,7 @@
         "type": "string",
         "maxLength": 60
       },
-      "description": "أرقام أدلة الإجراءات (SOPs) المرتبطة بالوحدة؛ V1.1",
+      "description": "أرقام أدلة الإجراءات (SOPs) المرتبطة بالوحدة؛ V1.0 (DS-02.R001، T-102)",
       "x-sensitivity": "internal"
     }
   }

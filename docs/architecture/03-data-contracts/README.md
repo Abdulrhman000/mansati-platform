@@ -68,6 +68,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.16.0 | `org.import_rejected` (T-101): الرمز وعدد الأخطاء والبصمة، بلا اسم ملف ولا محتوى | MINOR: توسيع enum |
 | `organization-position` | 1.0.0 | جديد (T-101) | — |
 | `person-profile` | 1.0.0 | جديد (T-101) | — |
+| `organization-unit` | 1.2.0 | وصف `mandates` و `sop_refs`: V1.0 لا V1.1 (DS-02.R001، T-102) | PATCH: وصف فقط |
 | `policy-decision` | 1.0.0 (جديد) | سجل قرارات السياسة (C21، T-018-cont): معرّفات ورموز وبصمة المدخل فقط | عقد جديد |
 | `evidence-item` | 1.2.0 | PPTX في `media_type`؛ شكلا `document` و `table` في `extracted_metadata` (T-016) | MINOR: توسيع enum و oneOf |
 | `evidence-item` | 1.3.0 | اختيارية: `has_body` و `attachments_not_extracted` في `email`، و `encoding` في `table` (T-016-cont) | MINOR: حقول اختيارية |
@@ -77,6 +78,13 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `model-invocation` | 1.1.0 | فئات المحولات الأربع (`local`، و `sovereign_private`، و `hosted_public`، و `mock`)؛ الحالة `blocked_by_g2`؛ `task_type` يضيف `g2_evaluation`؛ حقول اختيارية: `adapter_name`، و `reasoning_effort`، و `max_tokens`، و `cost`، و `currency`، و `department_id`، و `capability`؛ قاعدة التصنيف تشمل `hosted_public` و `mock` (T-009) | MINOR: توسيع enum وحقول اختيارية |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
+
+## سجل أنواع الأحداث الداخلية (`domain-event`)
+كل نوع حدث يُنشر في الصندوق الصادر (C10، DS-10.R003) يُسجَّل هنا باسمه ونسخته وحمولته. الحمولة معرّفات وأعداد فقط، بلا بيانات شخصية.
+
+| النوع | النسخة | المُصدِر | الحمولة |
+|---|---|---|---|
+| `org.graph_changed` | 1 | C2 (T-102)، عند أي تغيير فعلي في الهيكل أو الاختصاصات أو الإجراءات أو RACI | معرّفات العقد المتغيرة وأعدادها، و `raci_marked` |
 
 ## عقود الإصدارات اللاحقة
 العقود أعلاه تحمل حقولاً اختيارية للإصدارات اللاحقة. مثال ذلك: `mandates` في الوحدة التنظيمية، و `framework_type` في البند، و `perimeter` في المهارة. إضافة هذه الحقول تغيير MINOR لا يكسر V1.0. الكيانات الجديدة في V1.1 فما بعد (RACI، الموصل، حدث القناة، سجل العائد، جلسة المتعامل) تُكتب مخططاتها في أول PR من إصدارها، وتشير إلى المنفذ الذي تدخل منه حسب [سجل المساءلة](../00-scope-accountability-ledger.md) §3.
