@@ -127,6 +127,10 @@ class Decision:
 # المراجع يقرأ السجل محجوباً بمنحة نطاق المستأجر فقط (المورد بلا معيار) [افتراض، سؤال في وصف PR].
 # الرسم المؤسسي (C2، T-101؛ DS-02.R008): "رسم يقرؤه كل وكيل"، فـ ``org.read`` لكل الأدوار بمنحة نطاق
 # المستأجر (المورد بلا معيار)، و ``org.import`` لمدير النظام وحده [افتراض، سؤال في وصف PR].
+# محرك الأطر (C3، T-104؛ DS-03.R027): ``framework.read`` لكل الأدوار (منحة المعيار تقرأ بند معيارها،
+# فالمورد يحمل رمز المعيار)، و ``framework.manage`` (الإنشاء والتحرير والاستيراد ومراجعة المقترح)،
+# و ``framework.extract`` (مقترح من وثيقة عبر بوابة النماذج)، و ``framework.publish`` (النشر بإنسان،
+# وليس لفاعل النظام) لمدير النظام وحده [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -157,18 +161,23 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.export",
             "org.read",
             "org.import",
+            "framework.read",
+            "framework.manage",
+            "framework.extract",
+            "framework.publish",
         }
     ),
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
-        | {"org.read"}
+        | {"org.read", "framework.read"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
-        {"criterion.read", "evidence.read", "evidence.submit", "org.read"}
+        {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
     ),
     Role.REVIEWER: frozenset(
         {
             "org.read",
+            "framework.read",
             "criterion.read",
             "evidence.read",
             "evidence.approve",
@@ -211,6 +220,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "engine.run": Operation.TASK_START, "decision_record.read": _R,
     "connector.import": _W, "imported_file.read": _R,
     "org.read": _R, "org.import": _W,
+    "framework.read": _R, "framework.manage": _W, "framework.publish": _W,
+    "framework.extract": Operation.TASK_START,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,

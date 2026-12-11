@@ -642,3 +642,29 @@ value = 200
 unit = "errors"
 status = "تقدير"
 source = "02 C2: أخطاء الاستيراد بالعربية بأرقام الأسطر؛ سقف ما يُعاد في الاستجابة الواحدة، والعدد الكلي يُذكر معه [تقدير]"
+
+# --- محرك الأطر (C3، T-104؛ DS-03.R027، DS-06.R002) ---
+
+[framework.structure.max_depth]
+value = 8
+unit = "levels"
+status = "تقدير"
+source = "02 C3: محور ← معيار ← معيار فرعي ← متطلب ...؛ سقف حارس لعمق الشجرة لا حد للبنية، يُرفع بالإعداد [تقدير]"
+
+[framework.import.max_reported_errors]
+value = 200
+unit = "errors"
+status = "تقدير"
+source = "02 C3: أخطاء الاستيراد بالعربية بالورقة والسطر؛ سقف ما يُعاد في الاستجابة الواحدة، والعدد الكلي يُذكر معه (كـ organization.import) [تقدير]"
+
+[framework.document.max_chars]
+value = 60000
+unit = "chars"
+status = "تقدير"
+source = "02 C3: استخراج llm_assisted من وثيقة؛ أقصى نص يُرسل في استدعاء واحد عبر بوابة النماذج، والأطول يُرفض بالعربية [تقدير]"
+
+[framework.document.max_tokens]
+value = 4000
+unit = "tokens"
+status = "تقدير"
+source = "02 C3، C9: أقصى توكنز مخرجات لمقترح البنية في استدعاء واحد [تقدير]"

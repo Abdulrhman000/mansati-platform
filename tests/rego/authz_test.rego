@@ -168,3 +168,23 @@ test_department_scope_keeps_tenant_and_licence_checks if {
 	decide(in_unit(req("org.import", [reader_dept], "active", null), [dept])).code == "no_grant"
 	decide(in_unit(req("org.read", [reader_dept], null, null), [dept])).license_state == "unknown"
 }
+
+# محرك الأطر (C3، T-104؛ DS-03.R027): القراءة لكل الأدوار، ومنحة المعيار تقرأ بند معيارها وحده؛
+# التحرير والاستخراج والنشر لمدير النظام، والنشر ليس لفاعل النظام (لا نشر آلي).
+test_framework_read_by_role_and_criterion_scope if {
+	decide(req("framework.read", [owner], "active", null)).granted == "criterion_owner:tenant"
+	decide(req("framework.read", [reviewer_c12], "active", "1.2")).granted == "reviewer:criterion"
+	decide(req("framework.read", [reviewer_c12], "active", "1.3")).code == "no_grant"
+	decide(req("framework.read", [reviewer_c12], "active", null)).code == "no_grant"
+	decide(req("framework.read", [reader_dept], "active", null)).code == "no_grant"
+	decide(req("framework.read", [owner], "expired", null)).allowed == true
+}
+
+test_framework_changes_are_admin_only_and_human if {
+	decide(req("framework.publish", [admin], "active", null)).allowed == true
+	decide(req("framework.publish", [owner], "active", null)).code == "no_grant"
+	decide(req("framework.manage", [reviewer_c12], "active", "1.2")).code == "no_grant"
+	decide(sys_req("framework.publish", "active")).allowed == false
+	decide(req("framework.extract", [admin], "expired", null)).allowed == false
+	decide(req("framework.manage", [admin], "expired", null)).allowed == false
+}

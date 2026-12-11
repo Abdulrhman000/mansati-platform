@@ -73,6 +73,10 @@
     "evidence.read": "read",
     "evidence.reject": "write",
     "evidence.submit": "write",
+    "framework.extract": "task_start",
+    "framework.manage": "write",
+    "framework.publish": "write",
+    "framework.read": "read",
     "imported_file.read": "read",
     "job.run.export": "export",
     "job.run.other": "write",
@@ -101,12 +105,14 @@
       "draft.request",
       "evidence.link",
       "evidence.read",
+      "framework.read",
       "org.read"
     ],
     "evidence_contributor": [
       "criterion.read",
       "evidence.read",
       "evidence.submit",
+      "framework.read",
       "org.read"
     ],
     "reviewer": [
@@ -117,6 +123,7 @@
       "evidence.approve",
       "evidence.read",
       "evidence.reject",
+      "framework.read",
       "org.read"
     ],
     "system_admin": [
@@ -133,6 +140,10 @@
       "capability.read",
       "event.stream.manage",
       "event.stream.read",
+      "framework.extract",
+      "framework.manage",
+      "framework.publish",
+      "framework.read",
       "license.manage",
       "org.import",
       "org.read",
@@ -149,7 +160,7 @@
       "user.update"
     ]
   },
-  "revision": "1.7.0",
+  "revision": "1.9.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"
