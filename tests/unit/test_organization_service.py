@@ -96,3 +96,18 @@ def test_chain_guard_stops_on_an_unexpected_cycle():
     assert len(_chain(rows, a, "parent_id")) == 3
     with pytest.raises(OrgNotFound):
         _chain(rows, uuid.uuid4(), "parent_id")
+
+
+def test_graph_changed_payload_is_ids_and_counts_only():
+    from pydantic import ValidationError
+
+    from app.audit.events import EVENTS
+    from app.organization.events import GRAPH_CHANGED, GraphChanged
+
+    assert EVENTS.get(GRAPH_CHANGED).payload_model is GraphChanged
+    body = {"file_id": str(uuid.uuid4()), "counts": {"units": {"created": 1, "updated": 0}},
+            "units": [str(uuid.uuid4())], "positions": [], "raci_marked": 0}  # fmt: skip
+    assert GraphChanged.model_validate(body).raci_marked == 0
+    for bad in ({"name_ar": "س"}, {"raci_marked": -1}, {"file_id": "x"}):
+        with pytest.raises(ValidationError):
+            GraphChanged.model_validate({**body, **bad})

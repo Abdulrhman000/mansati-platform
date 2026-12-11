@@ -72,7 +72,8 @@ def merge_duties(existing: Graph, structure: Graph, parsed: Parsed) -> tuple[Gra
             add("steps", line, "unknown_sop", f"الإجراء «{st.sop_code}» غير موجود")
         if mandate is None:
             add("steps", line, "unknown_mandate", f"الاختصاص «{st.mandate_code}» غير موجود")
-        elif sop is not None and mandate.unit_code not in _ancestors(structure, sop.unit_code):
+        elif sop is not None and sop.unit_code in units \
+                and mandate.unit_code not in _ancestors(structure, sop.unit_code):  # fmt: skip
             add("steps", line, "mandate_outside_unit", f"الاختصاص «{mandate.code}» ليس لوحدة "
                 f"الإجراء «{sop.code}» ولا لوحدة فوقها")  # fmt: skip
     first: dict[tuple[str, int], int] = {}

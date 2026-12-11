@@ -11,6 +11,10 @@
 - **``graph``** و **``unit_chain``** و **``reporting_chain``** (``org.read``): الرسم كله أو شجرة
   وحدة، وسلسلة الوحدات حتى القطاع، وخط الرفع حتى أعلاه.
 
+**T-102d (DS-02.R001):** الملف نفسه يحمل الاختصاصات والإجراءات وخطواتها و RACI؛ فحصها بعد الهيكل
+(``duties.merge_duties``، ورفض RACI الناقص)، وكتابتها في المعاملة نفسها مع علامات المراجعة على صفوف
+RACI التي تغيّرت تحتها عقدة، ثم حدث ``org.graph_changed`` إن تغيّر شيء (``events.py``، Q-240).
+
 **التدقيق:** ``org.imported`` في العقد فيُكتب مع التغيير. ``org.import_rejected`` (الرفض) ليس في
 العقد بعد: يُكتب فقط حين يضمه (``audit_wired``؛ المقترح في وصف الـ PR)، في معاملة مستقلة بعد
 التراجع، بلا محتوى الملف ولا اسمه.
@@ -25,10 +29,12 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from app.audit.api import Actor, append
+from app.audit.api import Actor, append, publish_event
 from app.integration.api import FileImport, FileRejected, read_tables
 from app.organization import record
-from app.organization.graph import Entity, Issue, merge, parse
+from app.organization.duties import merge_duties, review_marks
+from app.organization.events import GRAPH_CHANGED, Counts, GraphChanged
+from app.organization.graph import Entity, Issue, changed, merge, parse
 from app.organization.record import OrgNotFound, Row, Snapshot
 from app.policy.api import Resource, Subject, require
 from app.shared.config import Setting, load_defaults
@@ -101,20 +107,41 @@ class OrgService:
             with tenant_scope(conn, tenant_id):
                 conn.execute(record.LOCK, (str(tenant_id),))
                 before = record.load(conn, tenant_id)
+                old = before.graph()
                 if not issues:
-                    after, issues = merge(before.graph(), parsed)
+                    structure, issues = merge(old, parsed)
+                if not issues:
+                    after, issues = merge_duties(old, structure, parsed)
                 if issues:
                     raise OrgImportInvalid(issues, self.settings.max_reported_errors)
                 system = Subject.for_system(tenant_id, subject.license_state)
                 stored = self.files.import_file(conn, system, data, name).file
-                written = record.write(conn, before, after, stored.id, now)
+                resupplied = frozenset(a.step for _, a in parsed.raci)
+                marks = review_marks(old, after, set(resupplied))
+                written, marked = record.write(
+                    conn, before, after, stored.id, now, resupplied, marks
+                )
                 counts = {entity: w.as_dict() for entity, w in written.items()}
-                details = {"file_id": str(stored.id), "sha256": stored.sha256, **counts}
+                details = {"file_id": str(stored.id), "sha256": stored.sha256, **counts,
+                           "raci_marked": marked}  # fmt: skip
                 self._audit(conn, subject, ip, IMPORTED_ACTION, str(stored.id), details, now)
+                if marked or any(w.created or w.updated for w in written.values()):
+                    after_snap = record.load(conn, tenant_id)
+                    payload = GraphChanged(
+                        file_id=str(stored.id), counts={k: Counts(**v) for k, v in counts.items()},
+                        units=_touched(old.units, after.units, after_snap.units),
+                        positions=_touched(old.positions, after.positions, after_snap.positions),
+                        raci_marked=marked,
+                    )  # fmt: skip
+                    actor = Actor(type="user", id=str(subject.user_id))
+                    publish_event(conn, tenant_id, GRAPH_CHANGED, payload,
+                                  aggregate=("org_graph", str(tenant_id)), actor=actor,
+                                  now=now)  # fmt: skip
         except OrgImportInvalid as exc:
             self._rejected(conn, subject, ip, "invalid_rows", exc.total, digest)
             raise
-        return {"file_id": str(stored.id), **counts, "ignored_sheets": list(parsed.ignored_sheets)}
+        return {"file_id": str(stored.id), **counts, "raci_marked": marked,
+                "ignored_sheets": list(parsed.ignored_sheets)}  # fmt: skip
 
     def _rejected(
         self, conn: Connection, subject: Subject, ip: str | None, code: str, total: int,
@@ -181,6 +208,12 @@ class OrgService:
         snap = self._read(conn, subject, position_id)
         by_id = {p.id: p for p in snap.positions.values()}
         return [_doc(p) for p in _chain(by_id, position_id, "reports_to_id")]
+
+
+def _touched(old: Mapping[str, Any], new: Mapping[str, Any], rows: Mapping[str, Row]) -> list[str]:
+    """معرّفات المُنشأ والمُحدَّث بترتيب ثابت."""
+    created, updated = changed(old, new)
+    return sorted(str(rows[c].id) for c in created + updated)
 
 
 def _str(value: UUID | None) -> str | None:
