@@ -619,3 +619,17 @@ value = 100000
 unit = "events"
 status = "تقدير"
 source = "أقصى عدد أحداث في ملف GET /audit/export الواحد؛ النطاق الأكبر يُطلب أجزاءً متتابعة يربطها prev_hash (C10، DS-11.R013، T-020) [تقدير]"
+
+# --- الرسم المؤسسي (C2، T-101؛ DS-02.R008) ---
+
+[organization.import.max_seconds]
+value = 10
+unit = "seconds"
+status = "تقدير"
+source = "02 C2 القبول: استيراد 500 وحدة في < 10 ثوانٍ [تقدير]؛ يقيسه اختبار الأداء على PostgreSQL"
+
+[organization.import.max_reported_errors]
+value = 200
+unit = "errors"
+status = "تقدير"
+source = "02 C2: أخطاء الاستيراد بالعربية بأرقام الأسطر؛ سقف ما يُعاد في الاستجابة الواحدة، والعدد الكلي يُذكر معه [تقدير]"

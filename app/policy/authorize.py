@@ -109,6 +109,8 @@ class Decision:
 # سجل التدقيق (C10، T-020): ``audit.read`` يعرض الأحداث بحقولها الشخصية محجوبة، و
 # ``audit.personal.read`` يكشفها؛ ``audit.export`` يصدّرها كاملة (السلسلة لا تُتحقق إلا كاملة).
 # المراجع يقرأ السجل محجوباً بمنحة نطاق المستأجر فقط (المورد بلا معيار) [افتراض، سؤال في وصف PR].
+# الرسم المؤسسي (C2، T-101؛ DS-02.R008): "رسم يقرؤه كل وكيل"، فـ ``org.read`` لكل الأدوار بمنحة نطاق
+# المستأجر (المورد بلا معيار)، و ``org.import`` لمدير النظام وحده [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -137,14 +139,20 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.personal.read",
             "audit.verify",
             "audit.export",
+            "org.read",
+            "org.import",
         }
     ),
     Role.CRITERION_OWNER: frozenset(
-        {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
+        {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
+         "org.read"}
+    ),  # fmt: skip
+    Role.EVIDENCE_CONTRIBUTOR: frozenset(
+        {"criterion.read", "evidence.read", "evidence.submit", "org.read"}
     ),
-    Role.EVIDENCE_CONTRIBUTOR: frozenset({"criterion.read", "evidence.read", "evidence.submit"}),
     Role.REVIEWER: frozenset(
         {
+            "org.read",
             "criterion.read",
             "evidence.read",
             "evidence.approve",
@@ -186,6 +194,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "model.generate": Operation.TASK_START,
     "engine.run": Operation.TASK_START, "decision_record.read": _R,
     "connector.import": _W, "imported_file.read": _R,
+    "org.read": _R, "org.import": _W,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,
