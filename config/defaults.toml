@@ -619,3 +619,12 @@ value = 100000
 unit = "events"
 status = "تقدير"
 source = "أقصى عدد أحداث في ملف GET /audit/export الواحد؛ النطاق الأكبر يُطلب أجزاءً متتابعة يربطها prev_hash (C10، DS-11.R013، T-020) [تقدير]"
+
+# --- بوابة النص والمدقق الرقمي (C7، T-109) ---
+# أقصى مسافة بين الرقم ووسم إسناده [[EV:<uuid>]] في الجملة نفسها (وحدة أو كلمة بينهما، مثل «5 أيام»).
+
+[text_gate.citation_max_gap_chars]
+value = 40
+unit = "chars"
+status = "تقدير"
+source = "docs/architecture/03-data-contracts/draft-section.schema.json (text_ar: وسم بعد كل رقم)؛ T-109"

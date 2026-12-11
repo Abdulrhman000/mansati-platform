@@ -1,0 +1,161 @@
+"""المدقق الرقمي: لا رقم بلا ``evidence_item_id`` لدليل ``approved`` (C7، T-109).
+
+CLAUDE.md §3.1، DS-01.R004 (الرقم غير الناتج عن محرك يُرفض)، DS-10.R018 (التحقق قبل التسليم).
+
+كل رقم في النص يتبعه وسم ``[[EV:<uuid>]]`` (عقد draft-section: «بعد كل رقم»): قبل الرقم التالي،
+وقبل نهاية الجملة، وفي حدود ``text_gate.citation_max_gap_chars`` محرفاً. وسوم متتالية تُسند
+الرقم نفسه إلى أكثر من دليل، وكلها يجب أن تكون معتمدة. الأحكام (كلها تحجب إلا PC-005):
+
+- ``PC-001`` رقم بلا وسم إسناد.
+- ``PC-002`` وسم ``EV`` ليس معرّفاً صالحاً.
+- ``PC-003`` الدليل غير موجود في المستأجر (أو في مستأجر آخر: لا يُرى أصلاً).
+- ``PC-004`` الدليل ليس ``approved``.
+- ``PC-005`` الدليل معتمد بلا قيم مهيكلة (ملف)، فالقيمة لا تُطابَق آلياً: مراجعة بشرية.
+- ``PC-006`` قيمة الرقم لا تطابق قيم الدليل بعد التطبيع.
+
+وسم ``[[DR:…]]`` لا يكفي لإسناد رقم: القاعدة الصلبة تطلب دليلاً معتمداً.
+**قراءة الأدلة منفذ:** سجل الأدلة (C4، T-106) يقدّم ``EvidenceLookup``؛ لا SQL هنا.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+from typing import Literal, Protocol
+from uuid import UUID
+
+from app.drafting.text_gate.numbers import MARKER, NumberToken, find_numbers
+from app.shared.config import Setting, load_defaults
+
+PC_UNCITED = "PC-001"
+PC_BAD_MARKER = "PC-002"
+PC_UNKNOWN = "PC-003"
+PC_NOT_APPROVED = "PC-004"
+PC_VALUE_UNVERIFIED = "PC-005"
+PC_MISMATCH = "PC-006"
+GAP_SETTING = "text_gate.citation_max_gap_chars"
+_SENTENCE_END = re.compile(r"[.!?؟؛\n]")
+
+
+@dataclass(frozen=True)
+class EvidenceFacts:
+    """ما يلزم المدقق من الدليل: حالته، وقيمه المهيكلة المطبعة إن وُجدت (سلسلة مؤشر)."""
+
+    id: UUID
+    status: str
+    values: frozenset[str] | None = None
+
+
+class EvidenceLookup(Protocol):
+    def facts(self, tenant_id: UUID, ids: Collection[UUID]) -> Mapping[UUID, EvidenceFacts]:
+        """الأدلة الموجودة من ``ids`` في المستأجر وحده؛ ما لا يوجد يُحذف من النتيجة."""
+        ...
+
+
+@dataclass(frozen=True)
+class Citation:
+    number_text: str
+    offset: int
+    evidence_item_id: UUID
+    verified: bool
+
+
+@dataclass(frozen=True)
+class NumberFinding:
+    code: str
+    start: int
+    end: int
+    text: str
+    evidence_item_id: UUID | None
+    severity: Literal["block", "warn"]
+    needs_review: bool
+
+
+@dataclass(frozen=True)
+class ProvenanceReport:
+    numbers: tuple[NumberToken, ...]
+    citations: tuple[Citation, ...]
+    findings: tuple[NumberFinding, ...]
+
+    @property
+    def blocked(self) -> bool:
+        return any(f.severity == "block" for f in self.findings)
+
+
+def _finding(code: str, token: NumberToken, evidence: UUID | None = None) -> NumberFinding:
+    warn = code == PC_VALUE_UNVERIFIED
+    return NumberFinding(code, token.start, token.end, token.text, evidence,
+                         "warn" if warn else "block", warn)  # fmt: skip
+
+
+class NumericAuditor:
+    def __init__(self, lookup: EvidenceLookup, max_gap_chars: int) -> None:
+        if max_gap_chars < 0:
+            raise ValueError("حد المسافة بين الرقم ووسمه سالب")
+        self._lookup = lookup
+        self._max_gap = max_gap_chars
+
+    @classmethod
+    def from_defaults(
+        cls, lookup: EvidenceLookup, settings: dict[str, Setting] | None = None
+    ) -> NumericAuditor:
+        settings = load_defaults() if settings is None else settings
+        return cls(lookup, int(settings[GAP_SETTING].value))
+
+    def _markers(self, text: str, token: NumberToken, limit: int) -> list[re.Match[str]]:
+        """وسوم الرقم: تبدأ بعده، قبل الرقم التالي ونهاية الجملة، وفي حدود المسافة."""
+        found: list[re.Match[str]] = []
+        cursor = token.end
+        for marker in MARKER.finditer(text, token.end, limit):
+            between = text[cursor : marker.start()]
+            if found:
+                if between.strip():  # الوسوم المتتالية متجاورة، وما بعدها لرقم آخر
+                    break
+            elif len(between) > self._max_gap or _SENTENCE_END.search(between):
+                break
+            found.append(marker)
+            cursor = marker.end()
+        return [m for m in found if m.group(1) == "EV"]
+
+    def audit(self, tenant_id: UUID, text: str) -> ProvenanceReport:
+        tokens = [t for t in find_numbers(text) if t.kind != "list_marker"]
+        bound: list[tuple[NumberToken, list[str]]] = []
+        for index, token in enumerate(tokens):
+            limit = tokens[index + 1].start if index + 1 < len(tokens) else len(text)
+            bound.append((token, [m.group(2) for m in self._markers(text, token, limit)]))
+        wanted = {UUID(raw) for _, raws in bound for raw in raws if _is_uuid(raw)}
+        facts = self._lookup.facts(tenant_id, wanted) if wanted else {}
+        citations: list[Citation] = []
+        findings: list[NumberFinding] = []
+        for token, raws in bound:
+            if not raws:
+                findings.append(_finding(PC_UNCITED, token))
+            for raw in raws:
+                if not _is_uuid(raw):
+                    findings.append(_finding(PC_BAD_MARKER, token))
+                    continue
+                evidence = UUID(raw)
+                code = _verdict(token, facts.get(evidence))
+                if code:
+                    findings.append(_finding(code, token, evidence))
+                verified = code in (None, PC_VALUE_UNVERIFIED)
+                citations.append(Citation(token.text, token.start, evidence, verified))
+        return ProvenanceReport(tuple(tokens), tuple(citations), tuple(findings))
+
+
+def _is_uuid(raw: str) -> bool:
+    try:
+        return str(UUID(raw)) == raw.lower()
+    except ValueError:
+        return False
+
+
+def _verdict(token: NumberToken, facts: EvidenceFacts | None) -> str | None:
+    if facts is None:
+        return PC_UNKNOWN
+    if facts.status != "approved":
+        return PC_NOT_APPROVED
+    if facts.values is None:
+        return PC_VALUE_UNVERIFIED
+    return None if token.value in facts.values else PC_MISMATCH
