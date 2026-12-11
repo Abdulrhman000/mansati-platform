@@ -8,6 +8,12 @@
 - ``GET /org/graph`` (``?root=`` لشجرة وحدة)، و ``GET /org/units/{id}/chain``، و
   ``GET /org/positions/{id}/chain`` (``org.read``، كل الأدوار).
 
+**T-101-cont:** ``GET /org/graph`` يخفي أسماء الأشخاص (``***``، و ``masked``) عمن لا يملك
+``org.personal.read`` (Q-235)، ويستبعد الوحدات غير النشطة ووظائفها ما لم يُطلب
+``?include_inactive=true`` (Q-237، و ``GET /org/sops`` كذلك). وواجهات الكتابة (``org.manage``،
+Q-248): ``POST /org/mandates`` و ``POST /org/sops`` و ``POST /org/sops/{id}/raci``، بفحص الاستيراد
+نفسه (422 ``invalid_request`` بالأخطاء العربية ورقم العنصر)، وبنطاق الإدارة على وحدة المورد.
+
 - ``GET /org/units/{id}`` (الوحدة باختصاصاتها وأرقام إجراءاتها، ``organization-unit``)، و
   ``GET /org/sops`` (``?unit=`` لشجرة وحدة)، و ``GET /org/sops/{id}`` (الخطوات و ``task_class``
   و RACI بعلامات المراجعة) (``org.read``؛ T-102e، DS-02.R001).
@@ -78,9 +84,11 @@ def import_org(
 
 @router.get("/graph")
 def get_graph(
-    request: Request, subject: SubjectDep, conn: ConnDep, root: UUID | None = None
-) -> dict[str, Any]:
-    graph: dict[str, Any] = _call(_service(request).graph, conn, subject, root)
+    request: Request, subject: SubjectDep, conn: ConnDep, root: UUID | None = None,
+    include_inactive: bool = False,
+) -> dict[str, Any]:  # fmt: skip
+    graph: dict[str, Any] = _call(_service(request).graph, conn, subject, root, include_inactive,
+                                  client_ip(request))  # fmt: skip
     return graph
 
 
@@ -109,9 +117,11 @@ def get_unit(unit_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
 
 @router.get("/sops")
 def list_sops(
-    request: Request, subject: SubjectDep, conn: ConnDep, unit: UUID | None = None
-) -> list[dict[str, Any]]:
-    sops: list[dict[str, Any]] = _call(_service(request).sops, conn, subject, unit)
+    request: Request, subject: SubjectDep, conn: ConnDep, unit: UUID | None = None,
+    include_inactive: bool = False,
+) -> list[dict[str, Any]]:  # fmt: skip
+    sops: list[dict[str, Any]] = _call(_service(request).sops, conn, subject, unit,
+                                       include_inactive)  # fmt: skip
     return sops
 
 

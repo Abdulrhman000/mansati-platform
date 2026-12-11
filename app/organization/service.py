@@ -15,9 +15,17 @@
 (``duties.merge_duties``، ورفض RACI الناقص)، وكتابتها في المعاملة نفسها مع علامات المراجعة على صفوف
 RACI التي تغيّرت تحتها عقدة، ثم حدث ``org.graph_changed`` إن تغيّر شيء (``events.py``، Q-240).
 
+**T-101-cont (DS-02.R001، DS-02.R008):** أسماء الأشخاص ``***`` لمن لا يملك ``org.personal.read``
+(Q-235)، والوحدة غير النشطة ووظائفها خارج القراءة النشطة (Q-237)، والوثائق متحقق منها بعقودها
+(``organization-position`` و ``person-profile``). والكتابة عبر الواجهة (``org.manage``، Q-248)
+تبني من الطلب جداول كجداول الملف فتمر بـ ``parse`` و ``merge`` و ``merge_duties`` أنفسها، ثم
+``_commit`` نفسه بلا ملف. العلامات بنيوية وحدها (Q-249).
+
 **التدقيق:** ``org.imported`` في العقد فيُكتب مع التغيير. ``org.import_rejected`` (الرفض) ليس في
 العقد بعد: يُكتب فقط حين يضمه (``audit_wired``؛ المقترح في وصف الـ PR)، في معاملة مستقلة بعد
-التراجع، بلا محتوى الملف ولا اسمه.
+التراجع، بلا محتوى الملف ولا اسمه. وكذلك خلف العقد (المقترح في وصف الـ PR): ``org.personal_read``
+(القراءة غير المقنّعة فعلاً، كـ ``audit.personal_read``)، و ``org.mandate_saved`` و ``org.sop_saved``
+و ``org.raci_saved``.
 """
 
 from __future__ import annotations
@@ -26,22 +34,27 @@ import hashlib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
 from typing import Any, Literal
 from uuid import UUID
 
 from app.audit.api import Actor, append, publish_event
 from app.integration.api import FileImport, FileRejected, read_tables
 from app.organization import record
-from app.organization.duties import merge_duties, review_marks
+from app.organization.duties import drop_steps, merge_duties, review_marks
 from app.organization.events import GRAPH_CHANGED, Counts, GraphChanged
-from app.organization.graph import Entity, Issue, changed, merge, parse
+from app.organization.graph import Entity, Graph, Issue, Parsed, changed, merge, parse
 from app.organization.record import OrgNotFound, Row, Snapshot
-from app.policy.api import Resource, Subject, require
+from app.policy.api import Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
 
 IMPORTED_ACTION = "org.imported"
+PERSONAL_READ = "org.personal.read"
+PERSONAL_READ_ACTION = "org.personal_read"
+POSITION = "organization-position"
+MASK = "***"
 REJECTED_ACTION = "org.import_rejected"
 RESOURCE = "org_graph"
 Outcome = Literal["success", "failure"]
@@ -107,41 +120,52 @@ class OrgService:
             with tenant_scope(conn, tenant_id):
                 conn.execute(record.LOCK, (str(tenant_id),))
                 before = record.load(conn, tenant_id)
-                old = before.graph()
-                if not issues:
-                    structure, issues = merge(old, parsed)
-                if not issues:
-                    after, issues = merge_duties(old, structure, parsed)
+                old, after, issues = _merged(before, parsed, issues)
                 if issues:
                     raise OrgImportInvalid(issues, self.settings.max_reported_errors)
                 system = Subject.for_system(tenant_id, subject.license_state)
                 stored = self.files.import_file(conn, system, data, name).file
-                resupplied = frozenset(a.step for _, a in parsed.raci)
-                marks = review_marks(old, after, set(resupplied))
-                written, marked = record.write(
-                    conn, before, after, stored.id, now, resupplied, marks
-                )
-                counts = {entity: w.as_dict() for entity, w in written.items()}
-                details = {"file_id": str(stored.id), "sha256": stored.sha256, **counts,
-                           "raci_marked": marked}  # fmt: skip
-                self._audit(conn, subject, ip, IMPORTED_ACTION, str(stored.id), details, now)
-                if marked or any(w.created or w.updated for w in written.values()):
-                    after_snap = record.load(conn, tenant_id)
-                    payload = GraphChanged(
-                        file_id=str(stored.id), counts={k: Counts(**v) for k, v in counts.items()},
-                        units=_touched(old.units, after.units, after_snap.units),
-                        positions=_touched(old.positions, after.positions, after_snap.positions),
-                        raci_marked=marked,
-                    )  # fmt: skip
-                    actor = Actor(type="user", id=str(subject.user_id))
-                    publish_event(conn, tenant_id, GRAPH_CHANGED, payload,
-                                  aggregate=("org_graph", str(tenant_id)), actor=actor,
-                                  now=now)  # fmt: skip
+                details = {"file_id": str(stored.id), "sha256": stored.sha256}
+                counts, marked = self._commit(
+                    conn, subject, ip, (before, old, after), parsed, now, stored.id,
+                    (IMPORTED_ACTION, str(stored.id), details),
+                )  # fmt: skip
         except OrgImportInvalid as exc:
             self._rejected(conn, subject, ip, "invalid_rows", exc.total, digest)
             raise
         return {"file_id": str(stored.id), **counts, "raci_marked": marked,
                 "ignored_sheets": list(parsed.ignored_sheets)}  # fmt: skip
+
+    def _commit(
+        self, conn: Connection, subject: Subject, ip: str | None,
+        graphs: tuple[Snapshot, Graph, Graph], parsed: Parsed, now: datetime,
+        file_id: UUID | None, audit: tuple[str, str | None, Mapping[str, object]],
+        removed: frozenset[tuple[str, int]] = frozenset(),
+    ) -> tuple[dict[str, dict[str, int]], int]:  # fmt: skip
+        """يكتب الفرق مع علامات المراجعة البنيوية (Q-249)، ثم التدقيق، ثم ``org.graph_changed`` إن
+        تغيّر شيء؛ كله في معاملة المستدعي. للاستيراد والكتابة عبر الواجهة سواء."""
+        before, old, after = graphs
+        resupplied = frozenset(a.step for _, a in parsed.raci)
+        marks = review_marks(old, after, set(resupplied), removed)
+        written, marked = record.write(conn, before, after, file_id, now, resupplied, marks,
+                                       removed)  # fmt: skip
+        counts = {entity: w.as_dict() for entity, w in written.items()}
+        action, resource_id, details = audit
+        self._audit(conn, subject, ip, action, resource_id,
+                    {**details, **counts, "raci_marked": marked}, now)  # fmt: skip
+        if marked or any(w.created or w.updated or w.removed for w in written.values()):
+            after_snap = record.load(conn, subject.tenant_id)
+            payload = GraphChanged(
+                file_id=_str(file_id), counts={k: Counts(**v) for k, v in counts.items()},
+                units=_touched(old.units, after.units, after_snap.units),
+                positions=_touched(old.positions, after.positions, after_snap.positions),
+                raci_marked=marked,
+            )  # fmt: skip
+            actor = Actor(type="user", id=str(subject.user_id))
+            publish_event(conn, subject.tenant_id, GRAPH_CHANGED, payload,
+                          aggregate=("org_graph", str(subject.tenant_id)), actor=actor,
+                          now=now)  # fmt: skip
+        return counts, marked
 
     def _rejected(
         self, conn: Connection, subject: Subject, ip: str | None, code: str, total: int,
@@ -171,26 +195,29 @@ class OrgService:
     def _read(
         self, conn: Connection, subject: Subject, resource_id: UUID | None = None,
         unit_of: Callable[[Snapshot], UUID | None] | None = None,
-    ) -> Snapshot:  # fmt: skip
-        """الرسم المحفوظ بعد ``org.read``. ``unit_of`` وحدة المورد في الرسم، فمسارها حتى القطاع
-        يُمرَّر للقرار: منحة نطاق الإدارة تغطي الوحدة وما تحتها (Q-180؛ T-102e). مورد بلا وحدة (الرسم
-        كله، أو معرّف غير موجود) لا تغطيه إلا منحة المستأجر."""
+    ) -> tuple[Snapshot, Resource]:  # fmt: skip
+        """الرسم المحفوظ بعد ``org.read``، والمورد الذي قُرِّر عليه. ``unit_of`` وحدة المورد في الرسم،
+        فمسارها حتى القطاع يُمرَّر للقرار: منحة نطاق الإدارة تغطي الوحدة وما تحتها (Q-180؛ T-102e).
+        مورد بلا وحدة (الرسم كله، أو معرّف غير موجود) لا تغطيه إلا منحة المستأجر."""
         with tenant_scope(conn, subject.tenant_id):
             snap = record.load(conn, subject.tenant_id)
         unit = None if unit_of is None else unit_of(snap)
-        path = None
-        if unit is not None:
-            path = tuple(str(u.id) for u in _chain(_by_id(snap.units), unit, "parent_id"))
-        resource = Resource(RESOURCE, subject.tenant_id, _str(resource_id), unit_path=path)
+        resource = Resource(RESOURCE, subject.tenant_id, _str(resource_id),
+                            unit_path=_path(snap, unit))  # fmt: skip
         require(subject, "org.read", resource)
-        return snap
+        return snap, resource
 
-    def graph(self, conn: Connection, subject: Subject, root: UUID | None = None) -> dict[str, Any]:
-        """الرسم كله، أو شجرة ``root`` (الوحدة وما تحتها، ووظائفها وأشخاصها، وعلاقاتها البينية)."""
-        snap = self._read(conn, subject, root, lambda s: _known(s.units, root))
-        units = list(snap.units.values())
+    def graph(
+        self, conn: Connection, subject: Subject, root: UUID | None = None,
+        include_inactive: bool = False, ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """الرسم كله، أو شجرة ``root`` (الوحدة وما تحتها، ووظائفها وأشخاصها، وعلاقاتها البينية).
+        الوحدات غير النشطة ووظائفها خارجه ما لم يُطلب ``include_inactive`` (Q-237). أسماء الأشخاص
+        ``***`` لمن لا يملك ``org.personal.read`` (Q-235)، وكشفها يُدقَّق خلف العقد."""
+        snap, resource = self._read(conn, subject, root, lambda s: _known(s.units, root))
+        units = [u for u in snap.units.values() if include_inactive or _active(u)]
         if root is not None:
-            keep = _subtree(units, root)
+            keep = _subtree(list(snap.units.values()), root)
             units = [u for u in units if u.id in keep]
         unit_ids = {u.id for u in units}
         positions = [p for p in snap.positions.values() if p.fields["unit_id"] in unit_ids]
@@ -200,34 +227,42 @@ class OrgService:
         links = [{"from_unit_id": str(a), "kind": k, "to_unit_id": str(b)}
                  for a, k, b in sorted(snap.links, key=str)
                  if a in unit_ids and b in unit_ids]  # fmt: skip
+        unmask = authorize(subject, PERSONAL_READ, resource).allowed
+        docs = [snap.doc(p, "person-profile") for p in _sorted(people)]
+        if unmask and docs and audit_wired(PERSONAL_READ_ACTION):
+            with tenant_scope(conn, subject.tenant_id):
+                self._audit(conn, subject, ip, PERSONAL_READ_ACTION, _str(root),
+                            {"count": len(docs), "subtree": root is not None},
+                            self._clock())  # fmt: skip
         return {
             "units": [snap.unit_doc(u) for u in _sorted(units)],
-            "positions": [_doc(p) for p in _sorted(positions)],
-            "people": [_doc(p) for p in _sorted(people)],
+            "positions": [snap.doc(p, POSITION) for p in _sorted(positions)],
+            "people": docs if unmask else [mask_personal(d) for d in docs],
             "links": links,
+            "masked": not unmask,
         }
 
     def unit_chain(self, conn: Connection, subject: Subject, unit_id: UUID) -> list[dict[str, Any]]:
         """الوحدة ثم آباؤها حتى القطاع."""
-        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
-        rows = _chain({u.id: u for u in snap.units.values()}, unit_id, "parent_id")
+        snap, _ = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
+        rows = _chain(_by_id(snap.units), unit_id, "parent_id")
         return [snap.unit_doc(u) for u in rows]
 
     def reporting_chain(
         self, conn: Connection, subject: Subject, position_id: UUID
     ) -> list[dict[str, Any]]:
         """الوظيفة ثم من ترفع إليه حتى أعلى الخط."""
-        snap = self._read(conn, subject, position_id,
-                          lambda s: _field(s.positions, position_id, "unit_id"))  # fmt: skip
-        by_id = {p.id: p for p in snap.positions.values()}
-        return [_doc(p) for p in _chain(by_id, position_id, "reports_to_id")]
+        snap, _ = self._read(conn, subject, position_id,
+                             lambda s: _field(s.positions, position_id, "unit_id"))  # fmt: skip
+        rows = _chain(_by_id(snap.positions), position_id, "reports_to_id")
+        return [snap.doc(p, POSITION) for p in rows]
 
     # --- الاختصاصات و SOP و RACI (T-102e؛ DS-02.R001) ---
 
     def unit(self, conn: Connection, subject: Subject, unit_id: UUID) -> dict[str, Any]:
         """وثيقة ``organization-unit`` مع اختصاصاتها (``mandates``) وأرقام إجراءاتها
         (``sop_refs``)."""
-        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
+        snap, _ = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
         row = _by_id(snap.units).get(unit_id)
         if row is None:
             raise OrgNotFound("لا وحدة بهذا المعرّف")
@@ -240,35 +275,89 @@ class OrgService:
         return snap.unit_doc(row, mandates, sops)  # fmt: skip
 
     def sops(
-        self, conn: Connection, subject: Subject, unit_id: UUID | None = None
-    ) -> list[dict[str, Any]]:
-        """الإجراءات (أو إجراءات شجرة ``unit_id``)، ولكل إجراء عدد صفوف RACI التي تنتظر المراجعة."""
-        snap = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
+        self, conn: Connection, subject: Subject, unit_id: UUID | None = None,
+        include_inactive: bool = False,
+    ) -> list[dict[str, Any]]:  # fmt: skip
+        """الإجراءات (أو إجراءات شجرة ``unit_id``)، ولكل إجراء عدد صفوف RACI التي تنتظر المراجعة.
+        إجراءات الوحدات غير النشطة خارجها ما لم يُطلب ``include_inactive`` (Q-237)."""
+        snap, _ = self._read(conn, subject, unit_id, lambda s: _known(s.units, unit_id))
         keep = None if unit_id is None else _subtree(list(snap.units.values()), unit_id)
+        if not include_inactive:
+            active = {u.id for u in snap.units.values() if _active(u)}
+            keep = active if keep is None else keep & active
         flagged = _flagged(snap)
-        return [{**_doc(s), "needs_review": flagged.get(s.id, 0)}
+        return [{**snap.doc(s), "needs_review": flagged.get(s.id, 0)}
                 for s in _sorted(list(snap.sops.values()))
                 if keep is None or s.fields["unit_id"] in keep]  # fmt: skip
 
     def sop(self, conn: Connection, subject: Subject, sop_id: UUID) -> dict[str, Any]:
         """الإجراء بخطواته، ولكل خطوة ``task_class`` واختصاصها ومصفوفة RACI بعلامات المراجعة."""
-        snap = self._read(conn, subject, sop_id, lambda s: _field(s.sops, sop_id, "unit_id"))
-        row = _by_id(snap.sops).get(sop_id)
-        if row is None:
-            raise OrgNotFound("لا إجراء بهذا المعرّف")
-        mandate, position = snap.codes("mandates"), snap.codes("positions")
-        steps = []
-        for (_, number), st in sorted(snap.steps.items()):
-            if st.fields["sop_id"] != sop_id:
-                continue
-            raci = [{"role": role, "position_id": str(p), "position_code": position[p],
-                     "needs_review": r.needs_review, "review_reason": r.reason}
-                    for (step, role, p), r in sorted(snap.raci.items(), key=_raci_order(position))
-                    if step == st.id]  # fmt: skip
-            steps.append({"id": str(st.id), "step_no": number, "title_ar": st.fields["title_ar"],
-                          "mandate_code": mandate[st.fields["mandate_id"]],
-                          "task_class": st.fields["task_class"], "raci": raci})  # fmt: skip
-        return {**_doc(row), "steps": steps}
+        snap, _ = self._read(conn, subject, sop_id, lambda s: _field(s.sops, sop_id, "unit_id"))
+        return _sop_doc(snap, sop_id)
+
+
+def _sop_doc(snap: Snapshot, sop_id: UUID) -> dict[str, Any]:
+    """شكل ``GET /org/sops/{id}`` (``organization-sop`` 1.0.0 المقترح)."""
+    row = _by_id(snap.sops).get(sop_id)
+    if row is None:
+        raise OrgNotFound("لا إجراء بهذا المعرّف")
+    mandate, position = snap.codes("mandates"), snap.codes("positions")
+    steps = []
+    for (_, number), st in sorted(snap.steps.items()):
+        if st.fields["sop_id"] != sop_id:
+            continue
+        raci = [{"role": role, "position_id": str(p), "position_code": position[p],
+                 "needs_review": r.needs_review, "review_reason": r.reason}
+                for (step, role, p), r in sorted(snap.raci.items(), key=_raci_order(position))
+                if step == st.id]  # fmt: skip
+        steps.append({"id": str(st.id), "step_no": number, "title_ar": st.fields["title_ar"],
+                      "mandate_code": mandate[st.fields["mandate_id"]],
+                      "task_class": st.fields["task_class"], "raci": raci})  # fmt: skip
+    return {**snap.doc(row), "steps": steps}
+
+
+def _path(snap: Snapshot, unit: UUID | None) -> tuple[str, ...] | None:
+    """وحدة المورد ثم آباؤها حتى القطاع، لقرار نطاق الإدارة؛ ``None`` لمورد بلا وحدة."""
+    if unit is None:
+        return None
+    return tuple(str(u.id) for u in _chain(_by_id(snap.units), unit, "parent_id"))
+
+
+def _active(unit: Row) -> bool:
+    return bool(unit.fields["status"] != "inactive")
+
+
+@cache
+def _personal_fields(contract: str) -> tuple[str, ...]:
+    """حقول العقد الموسومة ``personal`` (غير التعدادية)، من العقد نفسه لا من قائمة في الكود."""
+    props = load_schema(contract)["properties"]
+    return tuple(name for name, prop in props.items()
+                 if prop.get("x-sensitivity") == "personal" and "enum" not in prop)  # fmt: skip
+
+
+def mask_personal(doc: Mapping[str, Any], contract: str = "person-profile") -> dict[str, Any]:
+    """نسخة من الوثيقة بحقولها الشخصية ``MASK`` (نمط ``audit.read``، Q-235)؛ ``null`` يبقى."""
+    out = dict(doc)
+    for name in _personal_fields(contract):
+        if out.get(name) is not None:
+            out[name] = MASK
+    return out
+
+
+def _merged(
+    before: Snapshot, parsed: Parsed, issues: list[Issue],
+    removed: frozenset[tuple[str, int]] = frozenset(),
+) -> tuple[Graph, Graph, list[Issue]]:  # fmt: skip
+    """(الرسم المحفوظ، الرسم بعد الملف أو الطلب، الأخطاء): الهيكل ثم الاختصاصات و RACI، والفحص
+    نفسه للاستيراد والكتابة (Q-248)."""
+    old = before.graph()
+    if issues:
+        return old, old, issues
+    structure, issues = merge(old, parsed)
+    if issues:
+        return old, structure, issues
+    after, issues = merge_duties(old, structure, parsed)
+    return old, drop_steps(after, removed), issues
 
 
 def _touched(old: Mapping[str, Any], new: Mapping[str, Any], rows: Mapping[str, Row]) -> list[str]:
@@ -311,11 +400,6 @@ def _str(value: UUID | None) -> str | None:
 
 def _sorted(rows: list[Row]) -> list[Row]:
     return sorted(rows, key=lambda r: r.code)
-
-
-def _doc(row: Row) -> dict[str, Any]:
-    fields = {k: str(v) if isinstance(v, UUID) else v for k, v in row.fields.items()}
-    return {"id": str(row.id), "code": row.code, **fields}
 
 
 def _subtree(units: list[Row], root: UUID) -> set[UUID]:
