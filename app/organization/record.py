@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -29,11 +29,11 @@ from app.organization.graph import (
     Unit,
     changed,
 )
-from app.shared.contracts import validate
+from app.shared.contracts import load_schema, validate
 from app.shared.tenancy import Connection
 
 LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('organization.import:' || %s, 0))"
-_UNITS = ("SELECT id, code, name_ar, name_en, level, parent_id, created_at, updated_at"
+_UNITS = ("SELECT id, code, name_ar, name_en, level, parent_id, status, created_at, updated_at"
           " FROM organization.units")  # fmt: skip
 _POSITIONS = ("SELECT id, code, title_ar, title_en, unit_id, reports_to_id, created_at, updated_at"
               " FROM organization.positions")  # fmt: skip
@@ -51,7 +51,8 @@ _RACI = ("SELECT step_id, role, position_id, needs_review, review_reason, review
          " FROM organization.raci_assignments")  # fmt: skip
 _INSERT = {
     "units": "INSERT INTO organization.units (tenant_id, id, code, name_ar, name_en, level,"
-    " parent_id, source_file_id, created_at, updated_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+    " parent_id, status, source_file_id, created_at, updated_at)"
+    " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
     "positions": "INSERT INTO organization.positions (tenant_id, id, code, title_ar, title_en,"
     " unit_id, reports_to_id, source_file_id, created_at, updated_at)"
     " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -69,7 +70,7 @@ _INSERT = {
 }
 _UPDATE = {
     "units": "UPDATE organization.units SET name_ar = %s, name_en = %s, level = %s,"
-    " parent_id = %s, source_file_id = %s, updated_at = %s WHERE id = %s",
+    " parent_id = %s, status = %s, source_file_id = %s, updated_at = %s WHERE id = %s",
     "positions": "UPDATE organization.positions SET title_ar = %s, title_en = %s, unit_id = %s,"
     " reports_to_id = %s, source_file_id = %s, updated_at = %s WHERE id = %s",
     "people": "UPDATE organization.people SET name_ar = %s, name_en = %s, position_id = %s,"
@@ -85,6 +86,8 @@ _DELETE_RACI = (
     "DELETE FROM organization.raci_assignments WHERE step_id = %s AND role = %s"
     " AND position_id = %s"
 )
+_DELETE_STEP_RACI = "DELETE FROM organization.raci_assignments WHERE step_id = %s"
+_DELETE_STEP = "DELETE FROM organization.sop_steps WHERE id = %s"
 _CLEAR_RACI = (
     "UPDATE organization.raci_assignments SET needs_review = false, review_reason = NULL,"
     " review_since = NULL WHERE step_id = %s AND role = %s AND position_id = %s"
@@ -161,7 +164,8 @@ class Snapshot:
 
         return Graph(
             units={c: Unit(c, r.fields["name_ar"], r.fields["level"], r.fields["name_en"],
-                           f(r, "parent_id", unit)) for c, r in self.units.items()},
+                           f(r, "parent_id", unit), r.fields["status"])
+                   for c, r in self.units.items()},
             positions={c: Position(c, r.fields["title_ar"], unit[r.fields["unit_id"]],
                                    r.fields["title_en"], f(r, "reports_to_id", position))
                        for c, r in self.positions.items()},
@@ -189,12 +193,29 @@ class Snapshot:
             "name_ar": row.fields["name_ar"], "name_en": row.fields["name_en"],
             "level": row.fields["level"], "created_at": format_timestamp(row.created_at),
             "parent_id": _str(row.fields["parent_id"])}  # fmt: skip
+        if contract_has("organization-unit", "status"):  # Q-237: الحقل مقترح في 1.3.0
+            doc["status"] = row.fields["status"]
         if mandates is not None:
             doc["mandates"] = mandates
         if sop_refs is not None:
             doc["sop_refs"] = sop_refs
         validate("organization-unit", doc)
         return doc
+
+    def doc(self, row: Row, contract: str | None = None) -> dict[str, Any]:
+        """وثيقة عقدة بمعرّفها ورمزها وحقولها (المعرّفات نصاً)، ومستأجرها ووقت إنشائها؛ ومتحقق منها
+        بـ ``contract`` إن مُرِّر (``organization-position`` و ``person-profile``)."""
+        fields = {k: str(v) if isinstance(v, UUID) else v for k, v in row.fields.items()}
+        out = {"id": str(row.id), "tenant_id": str(self.tenant_id), "code": row.code, **fields,
+               "created_at": format_timestamp(row.created_at)}  # fmt: skip
+        if contract is not None:
+            validate(contract, out)
+        return out
+
+
+def contract_has(contract: str, field_name: str) -> bool:
+    """هل يضم العقد الحقل؟ لا يُكتب في وثيقة حقل خارج عقدها (``additionalProperties: false``)."""
+    return field_name in load_schema(contract)["properties"]
 
 
 def _str(value: UUID | None) -> str | None:
@@ -209,13 +230,20 @@ def _rows(conn: Connection, query: str, names: tuple[str, ...]) -> dict[str, Row
     return found
 
 
+def unit_exists(conn: Connection, unit_id: UUID) -> bool:
+    """هل الوحدة موجودة للمستأجر الحالي؟ على اتصال المستدعي داخل ``tenant_scope``: وحدة مستأجر آخر
+    لا يراها RLS فهي غير موجودة (Q-250)."""
+    found = conn.execute("SELECT 1 FROM organization.units WHERE id = %s", (unit_id,)).fetchone()
+    return found is not None
+
+
 def load(conn: Connection, tenant_id: UUID) -> Snapshot:
     steps = {(v[1], v[2]): Row(v[0], f"{v[1]}#{v[2]}", dict(zip(
         ("sop_id", "title_ar", "mandate_id", "task_class"), v[3:7], strict=True)), v[7])
         for v in conn.execute(_STEPS).fetchall()}  # fmt: skip
     return Snapshot(
         tenant_id,
-        _rows(conn, _UNITS, ("name_ar", "name_en", "level", "parent_id")),
+        _rows(conn, _UNITS, ("name_ar", "name_en", "level", "parent_id", "status")),
         _rows(conn, _POSITIONS, ("title_ar", "title_en", "unit_id", "reports_to_id")),
         _rows(conn, _PEOPLE, ("name_ar", "name_en", "position_id", "leadership_level")),
         {(a, k, b) for a, k, b in conn.execute(_LINKS).fetchall()},
@@ -231,9 +259,12 @@ def load(conn: Connection, tenant_id: UUID) -> Snapshot:
 class Written:
     created: int
     updated: int
+    removed: int = 0
+    """الخطوات المحذوفة باستبدال خطوات الإجراء (POST /org/sops)؛ لا يُذكر إن كان صفراً."""
 
     def as_dict(self) -> dict[str, int]:
-        return {"created": self.created, "updated": self.updated}
+        removed = {"removed": self.removed} if self.removed else {}
+        return {"created": self.created, "updated": self.updated, **removed}
 
 
 def _ids[K](before: Mapping[K, Row], after: Mapping[K, object]) -> dict[K, UUID]:
@@ -244,13 +275,15 @@ def write(
     conn: Connection,
     before: Snapshot,
     after: Graph,
-    file_id: UUID,
+    file_id: UUID | None,
     now: datetime,
     resupplied: frozenset[tuple[str, int]] = frozenset(),
     marks: Mapping[Assignment, str] | None = None,
+    removed: frozenset[tuple[str, int]] = frozenset(),
 ) -> tuple[dict[str, Written], int]:
     """يكتب فرق ``after`` عن ``before`` ويعيد عدد المُنشأ والمُحدَّث لكل كيان، وعدد صفوف RACI
-    المعلَّمة الآن للمراجعة. مصفوفات خطوات ``resupplied`` تُستبدل، و ``marks`` تُعلَّم."""
+    المعلَّمة الآن للمراجعة. مصفوفات خطوات ``resupplied`` تُستبدل، و ``marks`` تُعلَّم، وخطوات
+    ``removed`` تُحذف بمصفوفاتها (``file_id`` ``None`` للكتابة عبر الواجهة، Q-248)."""
     unit_ids, position_ids = (
         _ids(before.units, after.units),
         _ids(before.positions, after.positions),
@@ -263,7 +296,8 @@ def write(
         return None if code is None else ids[code]
 
     values: dict[str, Callable[[Any], tuple[Any, ...]]] = {
-        "units": lambda u: (u.name_ar, u.name_en, u.level, ref(unit_ids, u.parent_code)),
+        "units": lambda u: (u.name_ar, u.name_en, u.level, ref(unit_ids, u.parent_code),
+                            u.status or "active"),
         "positions": lambda p: (p.title_ar, p.title_en, unit_ids[p.unit_code],
                                 ref(position_ids, p.reports_to_code)),
         "people": lambda p: (p.name_ar, p.name_en, ref(position_ids, p.position_code),
@@ -294,6 +328,10 @@ def write(
             cur.executemany(_UPDATE[entity], [
                 (*values[entity](items[c]), file_id, now, id_of[c]) for c in updated])  # fmt: skip
             result[entity] = Written(len(created), len(updated))
+        gone = sorted(before.steps[k].id for k in removed if k in before.steps)
+        cur.executemany(_DELETE_STEP_RACI, [(i,) for i in gone])
+        cur.executemany(_DELETE_STEP, [(i,) for i in gone])
+        result["steps"] = replace(result["steps"], removed=len(gone))
         new_links = sorted(after.links - old.links, key=lambda x: (x.from_code, x.kind, x.to_code))
         cur.executemany(_INSERT_LINK, [
             (before.tenant_id, unit_ids[x.from_code], x.kind, unit_ids[x.to_code], file_id, now)
@@ -305,7 +343,7 @@ def write(
 
 
 def _write_raci(
-    cur: Any, before: Snapshot, after: Graph, file_id: UUID, now: datetime,
+    cur: Any, before: Snapshot, after: Graph, file_id: UUID | None, now: datetime,
     resupplied: frozenset[tuple[str, int]], marks: Mapping[Assignment, str],
     ids: tuple[Mapping[tuple[str, int], UUID], Mapping[str, UUID]],
 ) -> tuple[Written, int]:  # fmt: skip

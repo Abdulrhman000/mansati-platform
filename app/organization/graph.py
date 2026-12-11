@@ -22,10 +22,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from app.integration.api import Table
+from app.organization.labels import LEVEL_AR, accepted, hint
 
 Entity = Literal["units", "positions", "people", "links", "mandates", "sops", "steps", "raci"]
 ENTITIES: tuple[Entity, ...] = ("units", "positions", "people", "links", "mandates", "sops",
@@ -45,7 +46,8 @@ ENTITY_AR: Mapping[Entity, str] = {
 COLUMNS: Mapping[Entity, Mapping[str, str]] = {
     "units": {"code": "code", "الرمز": "code", "name_ar": "name_ar", "الاسم": "name_ar",
               "name_en": "name_en", "الاسم بالإنجليزية": "name_en", "level": "level",
-              "المستوى": "level", "parent_code": "parent_code", "رمز الوحدة الأم": "parent_code"},
+              "المستوى": "level", "parent_code": "parent_code", "رمز الوحدة الأم": "parent_code",
+              "status": "status", "الحالة": "status"},
     "positions": {"code": "code", "الرمز": "code", "title_ar": "title_ar", "المسمى": "title_ar",
                   "title_en": "title_en", "المسمى بالإنجليزية": "title_en",
                   "unit_code": "unit_code", "رمز الوحدة": "unit_code",
@@ -84,23 +86,16 @@ FIELD_AR = {
     "leadership_level": "المستوى القيادي", "from_code": "من", "kind": "العلاقة", "to_code": "إلى",
     "text_ar": "النص", "owner_position_code": "الوظيفة المالكة", "sop_code": "رقم الإجراء",
     "step_no": "رقم الخطوة", "mandate_code": "رمز الاختصاص", "task_class": "نوع المهمة",
-    "role": "الدور",
+    "role": "الدور", "status": "الحالة",
 }  # fmt: skip
-LEVELS = {"sector": "sector", "قطاع": "sector", "department": "department", "إدارة": "department",
-          "ادارة": "department", "section": "section", "قسم": "section"}  # fmt: skip
+LEVELS = accepted("level")
 LEVEL_RANK = {"sector": 0, "department": 1, "section": 2}
-LEVEL_AR = {"sector": "قطاع", "department": "إدارة", "section": "قسم"}
-LEADERSHIP = {"top_leadership": "top_leadership", "قيادة عليا": "top_leadership",
-              "department_head": "department_head", "مدير إدارة": "department_head",
-              "executive_staff": "executive_staff", "موظف تنفيذي": "executive_staff"}  # fmt: skip
-KINDS = {"depends_on": "depends_on", "يعتمد على": "depends_on", "provides_to": "provides_to",
-         "يقدم إلى": "provides_to", "يزود": "provides_to"}  # fmt: skip
+LEADERSHIP = accepted("leadership_level")
+KINDS = accepted("kind")
 # task_class (02 C2): الروتيني يبدأ ذاتياً، والاستثنائي أو الحساس ينتظر اعتماد صاحب A (DS-02.R001).
-TASK_CLASSES = {"scheduled": "scheduled", "مجدولة": "scheduled", "دورية": "scheduled",
-                "approval_gated": "approval_gated", "تتطلب اعتماداً": "approval_gated",
-                "تتطلب اعتماد": "approval_gated", "بعد الاعتماد": "approval_gated"}  # fmt: skip
-RACI_ROLES = {"r": "R", "منفذ": "R", "a": "A", "مساءل": "A", "معتمد": "A", "c": "C",
-              "مستشار": "C", "i": "I", "مبلغ": "I", "مُبلَّغ": "I"}  # fmt: skip
+TASK_CLASSES = accepted("task_class")
+RACI_ROLES = accepted("role")
+STATUSES = accepted("status")
 CODE = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 MAX_NAME = 200
 MAX_LENGTH = {"text_ar": 2000}  # organization-unit.mandates[].text_ar
@@ -116,6 +111,9 @@ class Unit:
     level: str
     name_en: str | None = None
     parent_code: str | None = None
+    status: str | None = "active"
+    """``active`` أو ``inactive`` (Q-237). ``None`` من الملف = لم يُذكر: يبقى المحفوظ أو
+    ``active``."""
 
 
 @dataclass(frozen=True)
@@ -280,18 +278,18 @@ class _Sheet:
                                             and 1 <= int(value) <= MAX_STEP):  # fmt: skip
                 self.issue(line, "invalid_step_no", f"رقم الخطوة عدد صحيح من 1 إلى {MAX_STEP}")
                 ok = False
-        for name, table, code, hint in (
-            ("level", LEVELS, "invalid_level", "قطاع أو إدارة أو قسم"),
-            ("leadership_level", LEADERSHIP, "invalid_leadership",
-             "قيادة عليا أو مدير إدارة أو موظف تنفيذي"),
-            ("kind", KINDS, "invalid_kind", "يعتمد على أو يقدم إلى"),
-            ("task_class", TASK_CLASSES, "invalid_task_class", "مجدولة أو تتطلب اعتماداً"),
+        for name, table, code, labels in (
+            ("level", LEVELS, "invalid_level", hint("level")),
+            ("leadership_level", LEADERSHIP, "invalid_leadership", hint("leadership_level")),
+            ("kind", KINDS, "invalid_kind", hint("kind")),
+            ("task_class", TASK_CLASSES, "invalid_task_class", hint("task_class")),
             ("role", RACI_ROLES, "invalid_role", "R أو A أو C أو I"),
+            ("status", STATUSES, "invalid_status", hint("status")),
         ):  # fmt: skip
             value = values.get(name)
             if value is not None:
                 if value.casefold() not in table:
-                    self.issue(line, code, f"قيمة {FIELD_AR[name]} غير معروفة؛ استخدم {hint}")
+                    self.issue(line, code, f"قيمة {FIELD_AR[name]} غير معروفة؛ استخدم {labels}")
                     ok = False
                 else:
                     values[name] = table[value.casefold()]
@@ -306,7 +304,7 @@ def _build(entity: Entity, v: dict[str, str | None]) -> Record:
 
     if entity == "units":
         return Unit(get("code"), get("name_ar"), get("level"), v.get("name_en"),
-                    v.get("parent_code"))  # fmt: skip
+                    v.get("parent_code"), v.get("status"))  # fmt: skip
     if entity == "positions":
         return Position(get("code"), get("title_ar"), get("unit_code"), v.get("title_en"),
                         v.get("reports_to_code"))  # fmt: skip
@@ -410,7 +408,7 @@ def _cycles(parents: Mapping[str, str | None]) -> list[list[str]]:
 def merge(existing: Graph, parsed: Parsed) -> tuple[Graph, list[Issue]]:
     """المرحلة الثانية: الرسم بعد تطبيق الملف على الموجود، وأخطاؤه بأسطر الملف."""
     issues: list[Issue] = []
-    units = {**existing.units, **{u.code: u for _, u in parsed.units}}
+    units = {**existing.units, **{u.code: _with_status(u, existing.units) for _, u in parsed.units}}
     positions = {**existing.positions, **{p.code: p for _, p in parsed.positions}}
     people = {**existing.people, **{p.code: p for _, p in parsed.people}}
     links = existing.links | {link for _, link in parsed.links}
@@ -436,6 +434,16 @@ def merge(existing: Graph, parsed: Parsed) -> tuple[Graph, list[Issue]]:
                 and LEVEL_RANK[parent.level] > LEVEL_RANK[child.level]:  # fmt: skip
             add("units", unit_line[parent.code], "level_order",
                 f"المستوى الجديد يعلو الوحدة التابعة «{code}»")  # fmt: skip
+    for code, child in sorted(units.items()):  # Q-237: لا وحدة نشطة تحت وحدة غير نشطة
+        parent = units.get(child.parent_code) if child.parent_code else None
+        if parent is None or parent.status != "inactive" or child.status == "inactive":
+            continue
+        if code in unit_line:
+            add("units", unit_line[code], "inactive_parent",
+                f"الوحدة الأم «{parent.code}» غير نشطة")  # fmt: skip
+        elif parent.code in unit_line:
+            add("units", unit_line[parent.code], "active_child",
+                f"لا تُعطَّل الوحدة وتحتها وحدة نشطة «{code}»؛ عطّلها في الملف نفسه")  # fmt: skip
     for cycle in _cycles({c: u.parent_code for c, u in units.items()}):
         line = min(unit_line.get(c, 1 << 30) for c in cycle)
         add("units", line, "cycle", "دورة في تسلسل الوحدات: " + " ← ".join(cycle + cycle[:1]))
@@ -443,6 +451,8 @@ def merge(existing: Graph, parsed: Parsed) -> tuple[Graph, list[Issue]]:
     for line, p in parsed.positions:
         if p.unit_code not in units:
             add("positions", line, "unknown_unit", f"الوحدة «{p.unit_code}» غير موجودة")
+        elif units[p.unit_code].status == "inactive":
+            add("positions", line, "inactive_unit", f"الوحدة «{p.unit_code}» غير نشطة")
         if p.reports_to_code is not None and p.reports_to_code not in positions:
             add("positions", line, "unknown_position",
                 f"الوظيفة «{p.reports_to_code}» في خط الرفع غير موجودة")  # fmt: skip
@@ -463,6 +473,14 @@ def merge(existing: Graph, parsed: Parsed) -> tuple[Graph, list[Issue]]:
     graph = Graph(units, positions, people, frozenset(links), existing.mandates, existing.sops,
                   existing.steps, existing.raci)  # fmt: skip
     return graph, issues
+
+
+def _with_status(unit: Unit, existing: Mapping[str, Unit]) -> Unit:
+    """حالة لم يذكرها الملف تبقى كما حُفظت، وللوحدة الجديدة ``active``."""
+    if unit.status is not None:
+        return unit
+    old = existing.get(unit.code)
+    return replace(unit, status=old.status if old is not None and old.status else "active")
 
 
 def entity_of(sheet: str) -> Entity:
