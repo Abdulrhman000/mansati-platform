@@ -53,16 +53,20 @@ class LastSystemAdmin(Exception):  # noqa: N818 - رفض بقاعدة لا خط�
 # قفل استشاري لكل مستأجر يأخذه كل سحب لـ system_admin وكل تعطيل، في معاملة المستدعي: العمليتان
 # المتزامنتان تتسلسلان، والثانية ترى ما ثبّتته الأولى (READ COMMITTED: لكل استعلام لقطة جديدة).
 _ADMIN_LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('identity.system_admin:' || %s, 0))"
+# «مدير نظام نشط» (Q-219): حساب ``active``، ومنحة ``system_admin`` على المستأجر، ودعوة مقبولة:
+# كلمة مرور مضبوطة أو هوية SSO مربوطة. الدعوة المعلقة لا تدخل، فلا تكون هي «المدير الآخر».
 _ADMINS = (
     "SELECT count(*) FILTER (WHERE u.id <> %(id)s), coalesce(bool_or(u.id = %(id)s), false) "
     "FROM identity.users u JOIN identity.role_assignments r ON r.user_id = u.id "
-    "WHERE u.status = 'active' AND r.role = 'system_admin' AND r.scope_kind = 'tenant'"
+    "WHERE u.status = 'active' AND r.role = 'system_admin' AND r.scope_kind = 'tenant' "
+    "AND (u.password_hash IS NOT NULL "
+    "OR EXISTS (SELECT 1 FROM identity.sso_identities s WHERE s.user_id = u.id))"
 )
 
 
 def _keep_an_admin(conn: Connection, tenant_id: UUID, user_id: UUID) -> None:
-    """Q-212: يرفض إن كان ``user_id`` مدير نظام نشطاً ولا مدير نشط غيره. يُستدعى قبل التغيير، تحت
-    القفل، فلا يمر سحبان أو تعطيلان متزامنان لآخر مديرَين معاً."""
+    """Q-212، Q-219: يرفض إن كان ``user_id`` مدير نظام نشطاً ولا مدير نشط غيره. يُستدعى قبل التغيير،
+    تحت القفل، فلا يمر سحبان أو تعطيلان متزامنان لآخر مديرَين معاً."""
     conn.execute(_ADMIN_LOCK, (str(tenant_id),))
     row = conn.execute(_ADMINS, {"id": user_id}).fetchone()
     others, counted = row if row is not None else (0, False)
