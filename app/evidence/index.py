@@ -2,9 +2,9 @@
 
 **لا ملف خام هنا أبداً:** الفهرس يُبنى من أعمدة وصفية محددة (``FIELDS``) يقرؤها ``load`` من جدول
 الأدلة، بلا عنوان ولا وصف ولا اسم ملف ولا بايتات، ولا يستدعي مخزن الملفات. Polars يحمل الأعمدة
-(``frame``) ويقصرها على نطاق الفاعل، و DuckDB يحسب عليها باستعلامات ثابتة في هذا الملف (لا SQL من
-مستخدم ولا من نموذج). DuckDB في الذاكرة، بلا وصول إلى ملفات أو شبكة (``enable_external_access``
-معطل، ولا تحميل امتدادات، والإعداد مقفل)، ويُبنى لكل طلب تحت RLS المستأجر فلا يبقى على قرص.
+(``frame``) ويقصرها على نطاق الفاعل، ويحسب عليها بتعابير ثابتة في هذا الملف (لا SQL ولا محرك
+استعلام، فلا مدخل من مستخدم ولا من نموذج ولا وصول إلى ملف أو شبكة)، ويُبنى لكل طلب تحت RLS المستأجر
+فلا يبقى على قرص. لا DuckDB هنا: ليس له عجلة musl، وصورة Alpine شرط A9 (Q-281).
 
 **ما يُعد:** الدليل ``current`` وحده (معتمد ولم يحل محله بديل)؛ المسودة والمرسل ``pending``، والمرفوض
 لا يدخل. ``context_messages`` هو المسار الوحيد من هذا الفهرس إلى بوابة النماذج: مجاميع ومراجع أدلة
@@ -19,10 +19,8 @@ from __future__ import annotations
 import json
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
 from typing import Any
 
-import duckdb
 import polars as pl
 
 from app.evidence.model import period_bounds
@@ -44,12 +42,6 @@ FIELDS: Mapping[str, Any] = {
     "evidence_date": pl.Date,
     "parent_evidence_id": pl.String,
     "has_baseline": pl.Boolean,
-}
-_DUCK: dict[Any, str] = {
-    pl.String: "VARCHAR",
-    pl.Int64: "BIGINT",
-    pl.Boolean: "BOOLEAN",
-    pl.Date: "DATE",
 }
 _ROWS = """
 SELECT i.id::text, i.criterion_key, i.subcriterion_id::text, i.requirement_id::text,
@@ -95,7 +87,7 @@ def _frame(rows: Sequence[Sequence[Any]]) -> pl.DataFrame:
 
 
 class EvidenceIndex:
-    """أعمدة وصفية (Polars) ونطاقات فترات المؤشرات المعتمدة؛ الاستعلامات في DuckDB."""
+    """أعمدة وصفية ونطاقات فترات المؤشرات المعتمدة، والحساب عليها بتعابير Polars."""
 
     def __init__(self, frame: pl.DataFrame, periods: pl.DataFrame) -> None:
         self.frame, self.periods = frame, periods
@@ -125,57 +117,34 @@ class EvidenceIndex:
     def keys(self) -> list[str]:
         return sorted(self.frame["criterion_key"].unique().to_list())
 
-    def _db(self, need: Sequence[tuple[str, str, date, date]] = ()) -> duckdb.DuckDBPyConnection:
-        db = duckdb.connect(
-            ":memory:",
-            config={
-                "enable_external_access": False,
-                "autoinstall_known_extensions": False,
-                "autoload_known_extensions": False,
-                "threads": 1,
-                "lock_configuration": True,
-            },
-        )
-        _load(db, "items", self.frame)
-        _load(db, "periods", self.periods)
-        need_frame = pl.DataFrame(
-            list(need),
-            schema={"node": pl.String, "period": pl.String, "start": pl.Date, "end": pl.Date},
-            orient="row",
-        )
-        _load(db, "need", need_frame)
-        return db
-
     def summary(self, key: str) -> dict[str, Any]:
         """مجاميع معيار واحد: بالحالة، وبنوع الملف للمعتمد، وبالمتطلب للمعتمد."""
-        with self._db() as db:
-            status = db.execute(
-                "SELECT status, count(*) FROM items WHERE criterion_key = ?"
-                " AND parent_evidence_id IS NULL GROUP BY 1 ORDER BY 1",
-                [key],
-            ).fetchall()
-            media = db.execute(
-                "SELECT coalesce(media_type, kind), count(*), sum(size_bytes) FROM"
-                " items WHERE criterion_key = ? AND current GROUP BY 1 ORDER BY 1",
-                [key],
-            ).fetchall()
-            req = db.execute(
-                "SELECT requirement_id, count(*) FROM items WHERE criterion_key = ? AND"
-                " current GROUP BY 1 ORDER BY 1 NULLS FIRST",
-                [key],
-            ).fetchall()
-            totals = db.execute(
-                "SELECT count(*), count(*) FILTER (WHERE current),"
-                " count(*) FILTER (WHERE parent_evidence_id IS NOT NULL) FROM items"
-                " WHERE criterion_key = ?",
-                [key],
-            ).fetchone()
-        total, current, sub = totals if totals is not None else (0, 0, 0)
+        f = self.frame.filter(pl.col("criterion_key") == key)
+        current = f.filter(pl.col("current"))
+        status = (
+            f.filter(pl.col("parent_evidence_id").is_null())
+            .group_by("status")
+            .agg(pl.len())
+            .sort("status")
+            .rows()
+        )
+        media = (
+            current.group_by(pl.coalesce("media_type", "kind").alias("type"))
+            .agg(pl.len(), pl.col("size_bytes").sum())
+            .sort("type")
+            .rows()
+        )
+        req = (
+            current.group_by("requirement_id")
+            .agg(pl.len())
+            .sort("requirement_id", nulls_last=False)
+            .rows()
+        )
         return {
             "criterion_key": key,
-            "total": total,
-            "counted": current,
-            "sub_evidence": sub,
+            "total": f.height,
+            "counted": current.height,
+            "sub_evidence": int(f["parent_evidence_id"].is_not_null().sum()),
             "by_status": {s: n for s, n in status},
             "approved_by_type": [
                 {"type": t, "count": n, "bytes": int(b or 0)} for t, n, b in media
@@ -205,40 +174,44 @@ class EvidenceIndex:
 
     def readiness(self, nodes: Sequence[NodeRef]) -> dict[str, dict[str, Any]]:
         """لكل بند: عدد المعتمد والمعلّق والمرفوض لكل متطلب، وتغطية كل فترة نتائج مطلوبة."""
-        need = [(str(n.id), p, *period_bounds(p)) for n in nodes for p in n.results_periods]
-        with self._db(need) as db:
-            counts = db.execute(
-                "SELECT subcriterion_id, requirement_id, count(*) FILTER (WHERE current),"
-                " count(*) FILTER (WHERE status IN ('draft', 'submitted')),"
-                " count(*) FILTER (WHERE status = 'rejected'),"
-                " count(*) FILTER (WHERE current AND has_baseline)"
-                " FROM items WHERE parent_evidence_id IS NULL GROUP BY 1, 2"
-            ).fetchall()
-            covered = db.execute(
-                "SELECT n.node, n.period, EXISTS (SELECT 1 FROM items i WHERE i.subcriterion_id ="
-                ' n.node AND i.current AND i.evidence_date BETWEEN n.start AND n."end") OR EXISTS'
-                " (SELECT 1 FROM periods p JOIN items i ON i.id = p.id WHERE i.subcriterion_id ="
-                ' n.node AND p.start >= n.start AND p."end" <= n."end") FROM need n'
-            ).fetchall()
+        status = pl.col("status")
+        counts = (
+            self.frame.filter(pl.col("parent_evidence_id").is_null())
+            .group_by("subcriterion_id", "requirement_id")
+            .agg(
+                pl.col("current").sum(),
+                status.is_in(["draft", "submitted"]).sum().alias("pending"),
+                (status == "rejected").sum().alias("rejected"),
+                (pl.col("current") & pl.col("has_baseline")).sum().alias("baseline"),
+            )
+            .rows()
+        )
         out: dict[str, dict[str, Any]] = {}
         for node, requirement, approved, pending, rejected, baseline in counts:
             out.setdefault(node, {"requirements": {}, "periods": {}})["requirements"][
                 requirement
             ] = (approved, pending, rejected, baseline)
-        for node, period, ok in covered:
-            out.setdefault(node, {"requirements": {}, "periods": {}})["periods"][period] = bool(ok)
+        dated = self.frame.filter(pl.col("current")).select("subcriterion_id", "evidence_date")
+        series = self.periods.join(self.frame.select("id", "subcriterion_id"), on="id")
+        for n in nodes:
+            node = str(n.id)
+            for period in n.results_periods:
+                start, end = period_bounds(period)
+                ok = (
+                    dated.filter(
+                        (pl.col("subcriterion_id") == node)
+                        & pl.col("evidence_date").is_between(start, end)
+                    ).height
+                    > 0
+                    or series.filter(
+                        (pl.col("subcriterion_id") == node)
+                        & (pl.col("start") >= start)
+                        & (pl.col("end") <= end)
+                    ).height
+                    > 0
+                )
+                out.setdefault(node, {"requirements": {}, "periods": {}})["periods"][period] = ok
         return out
-
-
-def _load(db: duckdb.DuckDBPyConnection, name: str, frame: pl.DataFrame) -> None:
-    """أعمدة Polars إلى جدول DuckDB بعبارة واحدة (UNNEST للقوائم)، بلا pyarrow ولا ملف."""
-    columns = ", ".join(f'"{c}" {_DUCK[frame.schema[c]]}' for c in frame.columns)
-    db.execute(f"CREATE TABLE {name} ({columns})")
-    if frame.height:
-        unnest = ", ".join(f"UNNEST(${i + 1})" for i in range(frame.width))
-        db.execute(
-            f"INSERT INTO {name} SELECT {unnest}", [frame[c].to_list() for c in frame.columns]
-        )
 
 
 def context_messages(

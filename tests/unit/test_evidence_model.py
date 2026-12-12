@@ -6,7 +6,6 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-import duckdb
 import pytest
 
 from app.evidence import kpi, model
@@ -140,18 +139,15 @@ def _row(key="FW:1.1", status="approved", current=True, media="image/png"):
     )
 
 
-def test_index_counts_only_current_approved_and_stays_sandboxed():
+def test_index_counts_only_current_approved_without_a_query_engine():
     index = _index([_row(), _row(status="draft"), _row(current=False), _row(key="FW:1.2")])
     assert len(index) == 4 and index.keys() == ["FW:1.1", "FW:1.2"]
     summary = index.summary("FW:1.1")
     assert summary["total"] == 3 and summary["counted"] == 1
     assert len(index.restrict(["FW:1.2"])) == 1
     assert [r["media_type"] for r in index.approved_refs("FW:1.1", 5)] == ["image/png"]
-    db = index._db()
-    with pytest.raises(duckdb.Error):
-        db.execute("SELECT * FROM read_csv('pyproject.toml')")
-    with pytest.raises(duckdb.Error):
-        db.execute("SET enable_external_access = true")
+    # لا محرك استعلام في الفهرس (Q-281): تعابير Polars ثابتة، فلا SQL ولا قراءة ملف ممكنة منه.
+    assert not hasattr(index, "_db")
 
 
 def test_context_messages_carry_metadata_only():
