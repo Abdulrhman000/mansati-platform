@@ -70,8 +70,11 @@
     "event.stream.read": "read",
     "evidence.approve": "write",
     "evidence.link": "write",
+    "evidence.lock": "write",
+    "evidence.personal.read": "read",
     "evidence.read": "read",
     "evidence.reject": "write",
+    "evidence.replace": "write",
     "evidence.submit": "write",
     "framework.extract": "task_start",
     "framework.manage": "write",
@@ -106,7 +109,9 @@
       "draft.approve",
       "draft.request",
       "evidence.link",
+      "evidence.lock",
       "evidence.read",
+      "evidence.replace",
       "framework.read",
       "org.manage",
       "org.read"
@@ -124,6 +129,7 @@
       "draft.read",
       "draft.review",
       "evidence.approve",
+      "evidence.personal.read",
       "evidence.read",
       "evidence.reject",
       "framework.read",
@@ -165,7 +171,7 @@
       "user.update"
     ]
   },
-  "revision": "1.9.0",
+  "revision": "1.10.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"
