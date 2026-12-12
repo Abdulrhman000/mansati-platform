@@ -14,7 +14,7 @@ from app.evidence.api import EvidenceConflict, EvidenceInvalid, EvidenceNotFound
 from app.integration.api import FileRejected
 from app.organization.api import OrgService, OrgSettings
 from app.policy.api import PermissionDenied, Role
-from app.shared.contracts import validate
+from app.shared.contracts import load_schema, validate
 from tests import file_samples as s
 from tests.evidence_helpers import (
     KEY,
@@ -302,15 +302,24 @@ def test_department_scope_follows_the_unit_of_the_evidence(database, world, tmp_
 
 
 def test_lock_and_replace_need_their_audit_actions_in_the_contract(database, world):
-    body = {"framework_id": str(world["framework_id"]), "criterion": "1.1", "period": "2025"}
-    owner = person(world["org"], Role.CRITERION_OWNER, KEY)
-    with pytest.raises(EvidenceConflict) as err:
-        run(database, world["svc"].lock, owner, body)
-    assert err.value.code == "lock_unaudited"
-    item = approved(database, world)
-    with pytest.raises(EvidenceConflict) as err:
-        run(database, world["svc"].replace, owner, item, s.jpeg(), "b.jpg", {"title_ar": "بديل"})
-    assert err.value.code == "replacement_unaudited"
+    """فشل مغلق: لو غاب الحدثان عن العقد (audit-event 1.19.0 يضمهما) لا قفل ولا استبدال."""
+    enum = load_schema("audit-event")["properties"]["action"]["enum"]
+    removed = [a for a in ("evidence.locked", "evidence.replaced") if a in enum]
+    for action in removed:
+        enum.remove(action)
+    try:
+        body = {"framework_id": str(world["framework_id"]), "criterion": "1.1", "period": "2025"}
+        owner = person(world["org"], Role.CRITERION_OWNER, KEY)
+        with pytest.raises(EvidenceConflict) as err:
+            run(database, world["svc"].lock, owner, body)
+        assert err.value.code == "lock_unaudited"
+        item = approved(database, world)
+        with pytest.raises(EvidenceConflict) as err:
+            run(database, world["svc"].replace, owner, item, s.jpeg(), "b.jpg",
+                {"title_ar": "بديل"})  # fmt: skip
+        assert err.value.code == "replacement_unaudited"
+    finally:
+        enum.extend(removed)
 
 
 def test_locked_period_is_replaced_only_through_an_audited_event(
