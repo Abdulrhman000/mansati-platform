@@ -1,0 +1,295 @@
+"""حفظ الأدلة والمؤشرات والأقفال تحت RLS (C4؛ migrations/0034).
+
+كل دالة على اتصال المستدعي داخل ``tenant_scope``، فلا ترى إلا صفوف مستأجره. العنوان والوصف
+(``confidential``) مشفران بمفتاح بيانات المستأجر ويُفكان عند الحاجة وحدها (``title``)؛ صفوف الفهرس
+(``index_rows``) بيانات وصفية بلا عنوان ولا وصف ولا بايتات. محفزات 0034 ترفض ما يخالف دورة الاعتماد
+والقفل (``restrict_violation``) ولو تجاوزه الكود.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
+from uuid import UUID
+
+from app.evidence.model import EvidenceNotFound
+from app.shared.keyring import decrypt_field, encrypt_field
+from app.shared.tenancy import Connection
+
+TITLE_COLUMN = "evidence.items.title"
+DESCRIPTION_COLUMN = "evidence.items.description"
+_SELECT = (
+    "SELECT id, kind, framework_id, subcriterion_id, criterion_key, requirement_id, unit_id,"
+    " file_id, sha256, media_type, size_bytes, parent_evidence_id, kpi_series_id, evidence_date,"
+    " status, submitted_by, submitted_at, decided_by, decided_at, rejection_reason_ar, replaces_id,"
+    " superseded_by, created_at, title_enc, description_enc FROM evidence.items"
+)
+
+
+@dataclass(frozen=True)
+class Item:
+    id: UUID
+    kind: str
+    framework_id: UUID
+    subcriterion_id: UUID
+    criterion_key: str
+    requirement_id: UUID | None
+    unit_id: UUID | None
+    file_id: UUID | None
+    sha256: str | None
+    media_type: str | None
+    size_bytes: int | None
+    parent_evidence_id: UUID | None
+    kpi_series_id: UUID | None
+    evidence_date: date | None
+    status: str
+    submitted_by: UUID
+    submitted_at: datetime | None
+    decided_by: UUID | None
+    decided_at: datetime | None
+    rejection_reason_ar: str | None
+    replaces_id: UUID | None
+    superseded_by: UUID | None
+    created_at: datetime
+    title_enc: bytes
+    description_enc: bytes | None
+
+    @property
+    def current(self) -> bool:
+        """يدخل الحساب والصياغة: معتمد ولم يحل محله بديل."""
+        return self.status == "approved" and self.superseded_by is None
+
+
+@dataclass(frozen=True)
+class NewItem:
+    id: UUID
+    kind: str
+    framework_id: UUID
+    subcriterion_id: UUID
+    criterion_key: str
+    requirement_id: UUID | None
+    unit_id: UUID | None
+    title_ar: str
+    description_ar: str | None
+    evidence_date: date | None
+    submitted_by: UUID
+    created_at: datetime
+    file_id: UUID | None = None
+    sha256: str | None = None
+    media_type: str | None = None
+    size_bytes: int | None = None
+    parent_evidence_id: UUID | None = None
+    kpi_series_id: UUID | None = None
+    replaces_id: UUID | None = None
+
+
+def insert_item(conn: Connection, tenant_id: UUID, n: NewItem) -> None:
+    title = encrypt_field(conn, tenant_id, TITLE_COLUMN, n.id, n.title_ar)
+    description = (
+        None
+        if n.description_ar is None
+        else encrypt_field(conn, tenant_id, DESCRIPTION_COLUMN, n.id, n.description_ar)
+    )
+    conn.execute(
+        "INSERT INTO evidence.items (tenant_id, id, kind, framework_id, subcriterion_id,"
+        " criterion_key, requirement_id, unit_id, file_id, sha256, media_type, size_bytes,"
+        " parent_evidence_id, kpi_series_id, title_enc, description_enc, evidence_date, status,"
+        " submitted_by, replaces_id, created_at)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'draft', %s,"
+        " %s, %s)",
+        (
+            tenant_id,
+            n.id,
+            n.kind,
+            n.framework_id,
+            n.subcriterion_id,
+            n.criterion_key,
+            n.requirement_id,
+            n.unit_id,
+            n.file_id,
+            n.sha256,
+            n.media_type,
+            n.size_bytes,
+            n.parent_evidence_id,
+            n.kpi_series_id,
+            title,
+            description,
+            n.evidence_date,
+            n.submitted_by,
+            n.replaces_id,
+            n.created_at,
+        ),
+    )
+
+
+def item(conn: Connection, item_id: UUID, lock: bool = False) -> Item:
+    sql = f"{_SELECT} WHERE id = %s" + (" FOR UPDATE" if lock else "")
+    row = conn.execute(sql, (item_id,)).fetchone()
+    if row is None:
+        raise EvidenceNotFound("لا دليل بهذا المعرّف")
+    return Item(*row)
+
+
+def items(conn: Connection, where: str = "TRUE", params: Sequence[Any] = ()) -> list[Item]:
+    """``where`` شرط ثابت من هذا السياق بمعاملات، لا نص من المستخدم."""
+    sql = f"{_SELECT} WHERE {where} ORDER BY created_at, id"
+    return [Item(*r) for r in conn.execute(sql, tuple(params)).fetchall()]
+
+
+def title(conn: Connection, tenant_id: UUID, it: Item) -> tuple[str, str | None]:
+    """العنوان والوصف بعد الفك."""
+    t = decrypt_field(conn, tenant_id, TITLE_COLUMN, it.id, it.title_enc)
+    d = (
+        None
+        if it.description_enc is None
+        else decrypt_field(conn, tenant_id, DESCRIPTION_COLUMN, it.id, it.description_enc)
+    )
+    return t, d
+
+
+def set_submitted(conn: Connection, item_id: UUID, now: datetime) -> None:
+    conn.execute(
+        "UPDATE evidence.items SET status = 'submitted', submitted_at = %s WHERE id = %s",
+        (now, item_id),
+    )
+
+
+def set_decided(
+    conn: Connection, item_id: UUID, status: str, by: UUID, now: datetime, reason: str | None
+) -> None:
+    conn.execute(
+        "UPDATE evidence.items SET status = %s, decided_by = %s, decided_at = %s,"
+        " rejection_reason_ar = %s WHERE id = %s",
+        (status, by, now, reason, item_id),
+    )
+
+
+def supersede(conn: Connection, old: Item, new_id: UUID) -> list[UUID]:
+    """يحل البديل المعتمد محل الأصل ومرفقاته المعتمدة؛ يعيد ما أُحل."""
+    rows = conn.execute(
+        "UPDATE evidence.items SET superseded_by = %s WHERE (id = %s OR parent_evidence_id = %s)"
+        " AND status = 'approved' AND superseded_by IS NULL RETURNING id",
+        (new_id, old.id, old.id),
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
+def locked(conn: Connection, tenant_id: UUID, key: str, when: date | None) -> bool:
+    row = conn.execute("SELECT evidence.locked(%s, %s, %s)", (tenant_id, key, when)).fetchone()
+    return bool(row and row[0])
+
+
+def insert_lock(
+    conn: Connection,
+    tenant_id: UUID,
+    lock_id: UUID,
+    framework_id: UUID,
+    key: str,
+    period: str | None,
+    bounds: tuple[date, date] | None,
+    by: UUID,
+    now: datetime,
+) -> bool:
+    """``False`` إن كان القفل نفسه قائماً."""
+    start, end = bounds if bounds is not None else (None, None)
+    row = conn.execute(
+        "INSERT INTO evidence.locks (tenant_id, id, framework_id, criterion_key, period,"
+        " period_start, period_end, locked_by, locked_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s,"
+        " %s) ON CONFLICT (tenant_id, criterion_key, period) DO NOTHING RETURNING id",
+        (tenant_id, lock_id, framework_id, key, period, start, end, by, now),
+    ).fetchone()
+    return row is not None
+
+
+def locks(conn: Connection, keys: Collection[str]) -> list[tuple[str, str | None]]:
+    rows = conn.execute(
+        "SELECT criterion_key, period FROM evidence.locks WHERE criterion_key ="
+        " ANY(%s) ORDER BY criterion_key, period NULLS FIRST",
+        (list(keys),),
+    )
+    return [(r[0], r[1]) for r in rows.fetchall()]
+
+
+# --- المؤشرات ---
+
+
+@dataclass(frozen=True)
+class Series:
+    id: UUID
+    name_ar: str
+    unit: str
+    direction: str
+    target: str | None
+    baseline_period: str | None
+    baseline_value: str | None
+    baseline_evidence_id: UUID | None
+
+
+def insert_series(conn: Connection, tenant_id: UUID, s: Series, by: UUID, now: datetime) -> None:
+    conn.execute(
+        "INSERT INTO evidence.kpi_series (tenant_id, id, name_ar, unit, direction, target,"
+        " baseline_period, baseline_value, baseline_evidence_id, created_by, created_at)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (
+            tenant_id,
+            s.id,
+            s.name_ar,
+            s.unit,
+            s.direction,
+            s.target,
+            s.baseline_period,
+            s.baseline_value,
+            s.baseline_evidence_id,
+            by,
+            now,
+        ),
+    )
+
+
+def series(conn: Connection, series_id: UUID) -> Series:
+    row = conn.execute(
+        "SELECT id, name_ar, unit, direction, target, baseline_period, baseline_value,"
+        " baseline_evidence_id FROM evidence.kpi_series WHERE id = %s",
+        (series_id,),
+    ).fetchone()
+    if row is None:
+        raise EvidenceNotFound("لا سلسلة مؤشر بهذا المعرّف")
+    return Series(*row)
+
+
+def series_item(conn: Connection, series_id: UUID, lock: bool = False) -> Item:
+    row = conn.execute(
+        f"{_SELECT} WHERE kpi_series_id = %s" + (" FOR UPDATE" if lock else ""),
+        (series_id,),
+    ).fetchone()
+    if row is None:
+        raise EvidenceNotFound("لا سلسلة مؤشر بهذا المعرّف")
+    return Item(*row)
+
+
+def insert_values(
+    conn: Connection,
+    tenant_id: UUID,
+    series_id: UUID,
+    rows: Sequence[tuple[str, str, UUID]],
+    by: UUID,
+    now: datetime,
+) -> None:
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO evidence.kpi_values (tenant_id, series_id, period, value,"
+            " source_evidence_item_id, created_by, created_at) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            [(tenant_id, series_id, p, v, s, by, now) for p, v, s in rows],
+        )
+
+
+def values(conn: Connection, series_ids: Collection[UUID]) -> list[tuple[UUID, str, str, UUID]]:
+    """(السلسلة، الفترة، القيمة، الدليل المصدر) مرتبة بالسلسلة ثم الفترة."""
+    rows = conn.execute(
+        "SELECT series_id, period, value, source_evidence_item_id FROM"
+        " evidence.kpi_values WHERE series_id = ANY(%s) ORDER BY series_id, period",
+        (list(series_ids),),
+    ).fetchall()
+    return [(r[0], r[1], r[2], r[3]) for r in rows]
