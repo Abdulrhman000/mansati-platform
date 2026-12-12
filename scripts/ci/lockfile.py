@@ -9,6 +9,8 @@
 - ``verify``: فحص دون اتصال: كل تثبيت مباشر في pyproject موجود في القفل بالإصدار نفسه،
   وكل حزمة في القفل مثبتة بـ ``==`` ومعها بصمة واحدة على الأقل.
 - ``drift``: يعيد التوليد في مجلد مؤقت ويقارن؛ يفشل إن خرج القفل عن pyproject.
+- ``wheels``: ينزّل قفل التشغيل لـ CPython 3.12 على musllinux x86_64 بعجلات فقط (صورة Alpine)؛
+  يفشل ويسمّي كل حزمة بلا عجلة musl أو عجلة نقية. كان سيكشف duckdb قبل بناء الصورة (Q-281).
 """
 
 from __future__ import annotations
@@ -35,6 +37,11 @@ LOCKS: dict[str, tuple[str, ...]] = {
     "requirements-dev.lock": ("--extra", "dev"),
 }
 COMPILE_COMMAND = "python scripts/ci/lockfile.py compile"
+# الصورة مبنية على python:3.12-alpine (musl)، فلا تُقبل حزمة تحتاج بناءً من المصدر (Q-281).
+WHEELS_LOCK = "requirements.lock"
+MUSL_PLATFORMS = ("musllinux_1_2_x86_64", "musllinux_1_1_x86_64")
+# ما يكتبه pip حين لا توزيعة تطابق القيود (لا عجلة للمنصة)، تمييزاً له عن أعطال الشبكة.
+_NO_DIST = "No matching distribution found"
 
 _PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)")
 _HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
@@ -132,13 +139,106 @@ def compile_locks(out_dir: Path) -> None:
         subprocess.run(cmd, check=True, cwd=ROOT)  # noqa: S603 - أمر ثابت
 
 
+def lock_blocks(text: str) -> dict[str, str]:
+    """كتلة كل حزمة في القفل كما هي (سطر التثبيت بعلامته وأسطر البصمات)، لتنزيلها منفردة."""
+    blocks: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = _PIN.match(line)
+        if match:
+            current = blocks.setdefault(normalize(match.group(1)), [])
+        elif current is None:
+            raise ValueError(f"سطر غير متوقع في القفل: {line!r}")
+        current.append(raw)
+    return {name: "\n".join(lines) + "\n" for name, lines in blocks.items()}
+
+
+def wheels_command(requirements: Path, dest: Path) -> list[str]:
+    platforms = [arg for platform in MUSL_PLATFORMS for arg in ("--platform", platform)]
+    return [
+        sys.executable,
+        "-m",
+        "pip",
+        "download",
+        "--only-binary=:all:",
+        *platforms,
+        "--python-version",
+        PYTHON_VERSION,
+        "--implementation",
+        "cp",
+        "--abi",
+        "cp" + PYTHON_VERSION.replace(".", ""),
+        "--no-deps",
+        "--require-hashes",
+        "-r",
+        str(requirements),
+        "-d",
+        str(dest),
+    ]
+
+
+def _download(requirements: Path, dest: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - أمر ثابت
+        wheels_command(requirements, dest), capture_output=True, text=True, cwd=ROOT
+    )
+
+
+def missing_wheels(lock_text: str, work: Path) -> tuple[list[str], str]:
+    """الحزم التي لا عجلة musl ولا عجلة نقية لها، ومخرجات pip إن فشل لسبب آخر.
+
+    تنزيل واحد للقفل كله؛ وإن فشل (pip يقف عند أول حزمة) يُعاد لكل حزمة منفردة لتسمية الجميع.
+    """
+    lock = work / "lock.txt"
+    lock.write_text(lock_text, encoding="utf-8")
+    first = _download(lock, work / "wheels")
+    if first.returncode == 0:
+        return [], ""
+    missing: list[str] = []
+    other: list[str] = []
+    for name, block in lock_blocks(lock_text).items():
+        single = work / f"{name}.txt"
+        single.write_text(block, encoding="utf-8")
+        result = _download(single, work / "wheels")
+        output = (result.stdout + result.stderr).strip()
+        if result.returncode == 0:
+            continue
+        if _NO_DIST in output:
+            missing.append(name)
+        else:
+            other.append(output)
+    if not missing and not other:
+        other.append((first.stdout + first.stderr).strip())
+    return missing, "\n".join(other)
+
+
+def wheels(lock_path: Path) -> int:
+    entries = parse_lock(lock_path.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as tmp:
+        missing, failure = missing_wheels(lock_path.read_text(encoding="utf-8"), Path(tmp))
+    for name in missing:
+        entry = entries[name]
+        print(
+            f"{lock_path.name}: {entry.name}=={entry.version} بلا عجلة musl ولا عجلة نقية "
+            f"({', '.join(MUSL_PLATFORMS)}، cp{PYTHON_VERSION.replace('.', '')}). "
+            "بناء صورة Alpine سيحاول البناء من المصدر"
+        )
+    if failure:
+        print(f"{lock_path.name}: فشل pip download لسبب غير حزمة بعينها:\n{failure}")
+    return 1 if missing or failure else 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["compile", "verify", "drift"])
+    parser.add_argument("command", choices=["compile", "verify", "drift", "wheels"])
     args = parser.parse_args(argv)
     if args.command == "compile":
         compile_locks(ROOT)
         return 0
+    if args.command == "wheels":
+        return wheels(ROOT / WHEELS_LOCK)
     pyproject = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
     if args.command == "verify":
         failed = False

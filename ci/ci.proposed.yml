@@ -89,6 +89,8 @@ jobs:
         run: python scripts/ci/lockfile.py verify
       - name: القفل لم يخرج عن pyproject (إعادة توليد ومقارنة)
         run: python scripts/ci/lockfile.py drift
+      - name: قفل التشغيل كله بعجلات musl أو نقية (صورة Alpine، Q-281)
+        run: python scripts/ci/lockfile.py wheels
       - name: lint
         run: ruff check .
       - name: التنسيق

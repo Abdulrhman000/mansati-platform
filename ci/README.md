@@ -14,7 +14,7 @@
 | المهمة | الخطوات | يفشل عند |
 |---|---|---|
 | `deep-specs` | كما في `ci.yml` الحالي، بالتغييرين أعلاه | انقطاع التغطية، تعديل `source/`، وصف PR بلا DS |
-| `python` | القفل (`verify` و `drift`)، و ruff، و mypy، و pytest بحد التغطية (ومعه اختبارات `tests/integration` على خدمة PostgreSQL 16 مؤقتة، T-005)، والادعاءات المطلقة | أي مخالفة، أو تعذر الاتصال بخدمة PostgreSQL |
+| `python` | القفل (`verify` و `drift` و `wheels`: كل حزمة تشغيل لها عجلة musl أو نقية، Q-281)، و ruff، و mypy، و pytest بحد التغطية (ومعه اختبارات `tests/integration` على خدمة PostgreSQL 16 مؤقتة، T-005)، والادعاءات المطلقة | أي مخالفة، أو تعذر الاتصال بخدمة PostgreSQL |
 | `dependency-audit` | `pip-audit` على القفلين | أي ثغرة معروفة |
 | `images` | بناء `docker/*.Dockerfile`، و Trivy على الصور المبنية والمسحوبة، و SBOM بصيغة CycloneDX | أي ثغرة عالية أو حرجة، ومنها غير المُصلحة (A9) |
 | `sign` | على `main` فقط: دفع الصور الممسوحة نفسها إلى GHCR، وتوقيع cosign keyless، وإرفاق SBOM، والتحقق | فشل التوقيع أو التحقق |
@@ -35,6 +35,7 @@
 ```
 python -m pip install --require-hashes -r requirements-dev.lock
 python scripts/ci/lockfile.py verify
+python scripts/ci/lockfile.py wheels
 ruff check . && ruff format --check . && mypy && pytest
 python scripts/ci/check_claims.py
 pip-audit -r requirements.lock --require-hashes --disable-pip
@@ -45,6 +46,15 @@ docker build -f docker/postgres.Dockerfile -t mansati/postgres:dev .
 docker run -d --rm --name mansati-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=mansati -e POSTGRES_PASSWORD=change-me-local-test -e POSTGRES_DB=mansati mansati/postgres:dev
 MANSATI_TEST_DB_HOST=127.0.0.1 MANSATI_TEST_DB_PORT=55432 MANSATI_TEST_DB_ADMIN_USER=mansati MANSATI_TEST_DB_ADMIN_PASSWORD=change-me-local-test MANSATI_TEST_DB_ADMIN_DB=mansati pytest
 ```
+### بوابة ما قبل الدمج في `main`
+لا دمج في `main` إلا بعد نجاح كل ما سبق محلياً، ومعه اختبارات التكامل على PostgreSQL أعلاه وبناء الصور الثلاث:
+```
+python scripts/ci/lockfile.py wheels
+for name in python postgres web; do docker build -t "mansati/$name:gate" -f "docker/$name.Dockerfile" . || break; done
+```
+السبب: انكسر `main` خمس عشرة مرة بين 9 و 12 ديسمبر 2026 (سطر طويل E501، واختبارات خلف رفع إصدار عقد،
+وبناء صورة Alpine لـ duckdb بلا عجلة musl، Q-281)، وكل مرة لم يُكتشف الكسر إلا بعد الرفع.
+
 بعد تعديل التبعيات في `pyproject.toml`: `python scripts/ci/lockfile.py compile` (يتطلب uv من قفل التطوير).
 
 ## استثناءات قاعدة العمر (EXCLUDE_NEWER / --before)
