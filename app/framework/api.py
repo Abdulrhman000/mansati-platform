@@ -5,6 +5,7 @@ from app.framework.extract import Extractor, GatewayExtractor, Proposal, gateway
 from app.framework.model import FRAMEWORK_TYPES, KINDS, Draft, Node
 from app.framework.packs import Pack, PackError
 from app.framework.record import FrameworkNotFound
+from app.framework.refs import NodeRef, Requirement, criterion_key, locate, published
 from app.framework.rubric import Rubric, apply_caps, band_for
 from app.framework.service import (
     FrameworkConflict,
@@ -28,14 +29,19 @@ __all__ = [
     "FrameworkSettings",
     "GatewayExtractor",
     "Node",
+    "NodeRef",
     "Pack",
     "PackError",
     "PackNotEntitled",
     "Proposal",
+    "Requirement",
     "Rubric",
     "apply_caps",
     "audit_wired",
     "band_for",
+    "criterion_key",
     "gateway_ready",
+    "locate",
+    "published",
     "valid_packs",
 ]

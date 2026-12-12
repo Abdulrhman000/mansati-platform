@@ -1,0 +1,95 @@
+"""مراجع بنود الأطر لسجل الأدلة (C3 ← C4، T-106؛ DS-06.R007).
+
+يقرأ سجل الأدلة بنود النسخ **المنشورة** وحدها بهذه الدوال، على اتصال المستدعي داخل ``tenant_scope``:
+- ``locate``: البند الذي يُربط به دليل، ومفتاح نطاق معياره، ومعرّفات متطلبات أدلته.
+- ``published``: بنود آخر نسخة منشورة لإطار، لقائمة جاهزية اليوم الأول (X-11).
+
+**مفتاح نطاق المعيار** ``<رمز الإطار>:<رمز المعيار>`` (Q-262): المعيار أقرب أصل من نوع ``criterion``
+للبند أو البند نفسه، وإن لم يكن له أصل كذلك فرمز البند نفسه. فمنحة ``ADAEP:1.2`` لا تقرأ ``1.2`` في
+إطار آخر.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from uuid import UUID
+
+from app.framework import record
+from app.framework.record import FrameworkNotFound, Stored
+from app.shared.tenancy import Connection
+
+
+@dataclass(frozen=True)
+class Requirement:
+    id: UUID
+    description_ar: str
+    weight: Decimal
+    type: str
+    requires_baseline: bool
+
+
+@dataclass(frozen=True)
+class NodeRef:
+    id: UUID
+    framework_id: UUID
+    framework_code: str
+    version_id: UUID
+    version_no: int
+    code: str
+    kind: str
+    title_ar: str
+    criterion_key: str
+    results_periods: tuple[str, ...]
+    requirements: tuple[Requirement, ...]
+
+
+def criterion_key(framework_code: str, criterion_code: str) -> str:
+    return f"{framework_code}:{criterion_code}"
+
+
+def _criterion_code(by_code: Mapping[str, Stored], code: str) -> str:
+    current: str | None = code
+    for _ in range(len(by_code)):
+        if current is None or current not in by_code:
+            break
+        if by_code[current].node.kind == "criterion":
+            return current
+        current = by_code[current].node.parent_code
+    return code
+
+
+def _ref(fw: record.Framework, ver: record.Version, by_code: Mapping[str, Stored],
+         stored: Stored) -> NodeRef:  # fmt: skip
+    n = stored.node
+    requirements = tuple(
+        Requirement(i, e.description_ar, e.weight, e.type, e.requires_baseline)
+        for i, e in zip(stored.evidence_ids, n.evidence, strict=True)
+    )
+    key = criterion_key(fw.code, _criterion_code(by_code, n.code))
+    return NodeRef(stored.id, fw.id, fw.code, ver.id, ver.version_no, n.code, n.kind, n.title_ar,
+                   key, n.results_periods, requirements)  # fmt: skip
+
+
+def locate(conn: Connection, node_id: UUID) -> NodeRef:
+    """بند في نسخة منشورة. بند مسودة أو غير موجود (أو لمستأجر آخر) ← ``FrameworkNotFound``."""
+    stored = record.node(conn, node_id)
+    ver = record.version_by_id(conn, stored.version_id)
+    if ver.status != "published":
+        raise FrameworkNotFound("البند ليس في نسخة منشورة من الإطار")
+    fw = record.framework(conn, ver.framework_id)
+    by_code = {s.node.code: s for s in record.nodes(conn, ver.id)}
+    return _ref(fw, ver, by_code, stored)
+
+
+def published(conn: Connection, framework_id: UUID) -> list[NodeRef]:
+    """بنود آخر نسخة منشورة بترتيب الرمز. لا نسخة منشورة ← ``FrameworkNotFound``."""
+    fw = record.framework(conn, framework_id)
+    done = [v for v in record.versions(conn, framework_id) if v.status == "published"]
+    if not done:
+        raise FrameworkNotFound("لا نسخة منشورة من الإطار")
+    ver = max(done, key=lambda v: v.version_no)
+    stored: Sequence[Stored] = record.nodes(conn, ver.id)
+    by_code = {s.node.code: s for s in stored}
+    return sorted((_ref(fw, ver, by_code, s) for s in stored), key=lambda r: r.code)
