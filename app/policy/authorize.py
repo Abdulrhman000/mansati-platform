@@ -134,6 +134,12 @@ class Decision:
 # فالمورد يحمل رمز المعيار)، و ``framework.manage`` (الإنشاء والتحرير والاستيراد ومراجعة المقترح)،
 # و ``framework.extract`` (مقترح من وثيقة عبر بوابة النماذج)، و ``framework.publish`` (النشر بإنسان،
 # وليس لفاعل النظام) لمدير النظام وحده [افتراض، سؤال في وصف PR].
+# سجل الأدلة (C4، T-106؛ DS-06.R007، DS-07.R011): الرفع والإرسال ``evidence.submit``، والبت
+# ``evidence.approve`` و ``evidence.reject`` بفصل المهام، والقراءة ``evidence.read`` كما في ADR-003.
+# جديد: ``evidence.lock`` (قفل فترة قبل الصياغة، X-11) و ``evidence.replace`` (فتح بديل لدليل فترة
+# مقفلة بحدث مُدقَّق) لمالك المعيار، و ``evidence.personal.read`` (كشف الحقول الشخصية في بيانات الإيميل
+# والمستند، كـ ``audit.personal.read``) للمراجع الذي يبت فيها؛ وكلها بنطاق المعيار أو الإدارة
+# [افتراض، سؤال في وصف PR]. مدير النظام لا يملك شيئاً منها.
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -174,7 +180,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     ),
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
-        | {"org.read", "org.manage", "framework.read"}
+        | {"org.read", "org.manage", "framework.read", "evidence.lock", "evidence.replace"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
@@ -187,6 +193,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "evidence.read",
             "evidence.approve",
             "evidence.reject",
+            "evidence.personal.read",
             "draft.read",
             "draft.review",
             "audit.read",
@@ -220,6 +227,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "event.stream.read": _R, "event.stream.manage": _W,
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,
     "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
+    "evidence.lock": _W, "evidence.replace": _W, "evidence.personal.read": _R,
     "draft.approve": _W, "draft.review": _W, "draft.request": Operation.TASK_START,
     "model.generate": Operation.TASK_START,
     "engine.run": Operation.TASK_START, "decision_record.read": _R,

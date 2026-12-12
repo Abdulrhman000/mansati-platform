@@ -209,3 +209,25 @@ test_framework_changes_are_admin_only_and_human if {
 	decide(req("framework.extract", [admin], "expired", null)).allowed == false
 	decide(req("framework.manage", [admin], "expired", null)).allowed == false
 }
+
+# سجل الأدلة (C4، T-106؛ DS-06.R007): القفل والبديل لمالك المعيار، وكشف الحقول الشخصية للمراجع، كلها
+# بنطاق المعيار؛ مدير النظام وفاعل النظام لا يملكان شيئاً منها، والبت بفصل المهام.
+owner_c12 := {"role": "criterion_owner", "scope": {"kind": "criterion", "id": "FW:1.2"}}
+
+test_evidence_lock_and_replace_are_the_owners_in_scope if {
+	decide(req("evidence.lock", [owner_c12], "active", "FW:1.2")).granted == "criterion_owner:criterion"
+	decide(req("evidence.replace", [owner_c12], "active", "FW:1.2")).allowed == true
+	decide(req("evidence.lock", [owner_c12], "active", "FW:1.3")).code == "no_grant"
+	decide(req("evidence.lock", [admin], "active", null)).code == "no_grant"
+	decide(req("evidence.replace", [reviewer_c12], "active", "1.2")).code == "no_grant"
+	decide(sys_req("evidence.lock", "active")).allowed == false
+	decide(req("evidence.lock", [owner_c12], "expired", "FW:1.2")).allowed == false
+}
+
+test_evidence_personal_read_is_the_reviewers_in_scope if {
+	decide(req("evidence.personal.read", [reviewer_c12], "active", "1.2")).granted == "reviewer:criterion"
+	decide(req("evidence.personal.read", [reviewer_c12], "active", "1.3")).code == "no_grant"
+	decide(req("evidence.personal.read", [owner], "active", null)).code == "no_grant"
+	decide(req("evidence.personal.read", [admin], "active", null)).code == "no_grant"
+	decide(req("evidence.personal.read", [reviewer_c12], "expired", "1.2")).allowed == true
+}
