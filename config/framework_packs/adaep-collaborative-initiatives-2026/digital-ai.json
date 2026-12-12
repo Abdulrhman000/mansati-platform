@@ -1,0 +1,220 @@
+{
+ "format_version": 1,
+ "sheets": {
+  "framework": [
+   {
+    "code": "ADGCI-2026-DAI",
+    "name_ar": "جائزة المبادرة الرقمية والذكاء الاصطناعي",
+    "name_en": "Digital & AI Initiative Award",
+    "framework_type": "award"
+   }
+  ],
+  "nodes": [
+   {
+    "code": "A",
+    "title_ar": "نجاح التنفيذ",
+    "title_en": "Successful implementation",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "25",
+    "ordinal": "1",
+    "clause_ref": "A"
+   },
+   {
+    "code": "A.1",
+    "title_ar": "الميزانية والجدول الزمني",
+    "title_en": "Budget & Timeline",
+    "kind": "subcriterion",
+    "parent_code": "A",
+    "weight": "35",
+    "ordinal": "2",
+    "clause_ref": null
+   },
+   {
+    "code": "A.2",
+    "title_ar": "المنافع المحققة",
+    "title_en": "Realised Benefits",
+    "kind": "subcriterion",
+    "parent_code": "A",
+    "weight": "40",
+    "ordinal": "3",
+    "clause_ref": null
+   },
+   {
+    "code": "A.3",
+    "title_ar": "المنافع المستقبلية",
+    "title_en": "Future Benefits",
+    "kind": "subcriterion",
+    "parent_code": "A",
+    "weight": "25",
+    "ordinal": "4",
+    "clause_ref": null
+   },
+   {
+    "code": "B",
+    "title_ar": "الأثر",
+    "title_en": "Impact",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "50",
+    "ordinal": "5",
+    "clause_ref": "B"
+   },
+   {
+    "code": "B.1",
+    "title_ar": "حجم الأثر",
+    "title_en": "Impact Size",
+    "kind": "subcriterion",
+    "parent_code": "B",
+    "weight": "45",
+    "ordinal": "6",
+    "clause_ref": null
+   },
+   {
+    "code": "B.2",
+    "title_ar": "أدلة تحقيق الأثر والنطاق",
+    "title_en": "Impact Evidence & Scope",
+    "kind": "subcriterion",
+    "parent_code": "B",
+    "weight": "55",
+    "ordinal": "7",
+    "clause_ref": null
+   },
+   {
+    "code": "C",
+    "title_ar": "التعاون",
+    "title_en": "Collaboration",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "20",
+    "ordinal": "8",
+    "clause_ref": "C"
+   },
+   {
+    "code": "C.1",
+    "title_ar": "القيمة المضافة من العمل المشترك",
+    "title_en": "Added Value from Joint Working",
+    "kind": "subcriterion",
+    "parent_code": "C",
+    "weight": "40",
+    "ordinal": "9",
+    "clause_ref": null
+   },
+   {
+    "code": "C.2",
+    "title_ar": "تكامل القدرات بين الشركاء",
+    "title_en": "Complementary Capability Integration",
+    "kind": "subcriterion",
+    "parent_code": "C",
+    "weight": "30",
+    "ordinal": "10",
+    "clause_ref": null
+   },
+   {
+    "code": "C.3",
+    "title_ar": "الحوكمة المشتركة",
+    "title_en": "Joint Governance",
+    "kind": "subcriterion",
+    "parent_code": "C",
+    "weight": "30",
+    "ordinal": "11",
+    "clause_ref": null
+   },
+   {
+    "code": "D",
+    "title_ar": "الابتكار",
+    "title_en": "Innovation",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "5",
+    "ordinal": "12",
+    "clause_ref": "D"
+   },
+   {
+    "code": "D.1",
+    "title_ar": "حداثة الابتكار",
+    "title_en": "Novelty of Solution",
+    "kind": "subcriterion",
+    "parent_code": "D",
+    "weight": "55",
+    "ordinal": "13",
+    "clause_ref": null
+   },
+   {
+    "code": "D.2",
+    "title_ar": "الإمكانات التحولية",
+    "title_en": "Transformative Potential",
+    "kind": "subcriterion",
+    "parent_code": "D",
+    "weight": "45",
+    "ordinal": "14",
+    "clause_ref": null
+   }
+  ],
+  "levels": [
+   {
+    "node_code": null,
+    "code": "0",
+    "label_ar": "غير ناجحة",
+    "score": "0",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "0.5",
+    "label_ar": "غير ناجحة",
+    "score": "0.5",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "1",
+    "label_ar": "ناجحة إلى حد ما",
+    "score": "1",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "1.5",
+    "label_ar": "ناجحة إلى حد ما",
+    "score": "1.5",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "2",
+    "label_ar": "ناجحة بدرجة متوسطة",
+    "score": "2",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "2.5",
+    "label_ar": "ناجحة بدرجة متوسطة",
+    "score": "2.5",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "3",
+    "label_ar": "ناجحة جدًا",
+    "score": "3",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "3.5",
+    "label_ar": "ناجحة جدًا",
+    "score": "3.5",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "4",
+    "label_ar": "ناجحة بدرجة عالية",
+    "score": "4",
+    "description_ar": null
+   }
+  ]
+ }
+}

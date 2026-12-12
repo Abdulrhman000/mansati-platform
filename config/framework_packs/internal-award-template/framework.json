@@ -1,0 +1,112 @@
+{
+ "format_version": 1,
+ "sheets": {
+  "framework": [
+   {
+    "code": "TPL-INTERNAL-AWARD",
+    "name_ar": "قالب جائزة داخلية (للنسخ والتعديل)",
+    "name_en": "Internal award template (copy and edit)",
+    "framework_type": "internal_award"
+   }
+  ],
+  "nodes": [
+   {
+    "code": "1",
+    "title_ar": "المحور 1 (يُسمّى عند النسخ)",
+    "title_en": "Dimension 1 (placeholder)",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "50",
+    "ordinal": "1",
+    "clause_ref": null
+   },
+   {
+    "code": "1.1",
+    "title_ar": "المعيار 1.1 (يُسمّى عند النسخ)",
+    "title_en": "Criterion 1.1 (placeholder)",
+    "kind": "criterion",
+    "parent_code": "1",
+    "weight": "50",
+    "ordinal": "2",
+    "clause_ref": null
+   },
+   {
+    "code": "1.2",
+    "title_ar": "المعيار 1.2 (يُسمّى عند النسخ)",
+    "title_en": "Criterion 1.2 (placeholder)",
+    "kind": "criterion",
+    "parent_code": "1",
+    "weight": "50",
+    "ordinal": "3",
+    "clause_ref": null
+   },
+   {
+    "code": "2",
+    "title_ar": "المحور 2 (يُسمّى عند النسخ)",
+    "title_en": "Dimension 2 (placeholder)",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "50",
+    "ordinal": "4",
+    "clause_ref": null
+   },
+   {
+    "code": "2.1",
+    "title_ar": "المعيار 2.1 (يُسمّى عند النسخ)",
+    "title_en": "Criterion 2.1 (placeholder)",
+    "kind": "criterion",
+    "parent_code": "2",
+    "weight": "50",
+    "ordinal": "5",
+    "clause_ref": null
+   },
+   {
+    "code": "2.2",
+    "title_ar": "المعيار 2.2 (يُسمّى عند النسخ)",
+    "title_en": "Criterion 2.2 (placeholder)",
+    "kind": "criterion",
+    "parent_code": "2",
+    "weight": "50",
+    "ordinal": "6",
+    "clause_ref": null
+   }
+  ],
+  "levels": [
+   {
+    "node_code": null,
+    "code": "L1",
+    "label_ar": "المستوى 1",
+    "score": "0",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "L2",
+    "label_ar": "المستوى 2",
+    "score": "25",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "L3",
+    "label_ar": "المستوى 3",
+    "score": "50",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "L4",
+    "label_ar": "المستوى 4",
+    "score": "75",
+    "description_ar": null
+   },
+   {
+    "node_code": null,
+    "code": "L5",
+    "label_ar": "المستوى 5",
+    "score": "100",
+    "description_ar": null
+   }
+  ]
+ }
+}

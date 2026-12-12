@@ -1,0 +1,765 @@
+{
+ "format_version": 1,
+ "sheets": {
+  "framework": [
+   {
+    "code": "ISO-9001",
+    "name_ar": "أيزو 9001: نظم إدارة الجودة، البنود 4 إلى 10",
+    "name_en": "ISO 9001:2015 Quality management systems — Requirements, clauses 4 to 10",
+    "framework_type": "iso_standard"
+   }
+  ],
+  "nodes": [
+   {
+    "code": "4",
+    "title_ar": "سياق المؤسسة",
+    "title_en": "Context of the organization",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "14.2858",
+    "ordinal": "1",
+    "clause_ref": "4"
+   },
+   {
+    "code": "4.1",
+    "title_ar": "فهم المؤسسة وسياقها",
+    "title_en": "Understanding the organization and its context",
+    "kind": "subcriterion",
+    "parent_code": "4",
+    "weight": "25",
+    "ordinal": "2",
+    "clause_ref": "4.1"
+   },
+   {
+    "code": "4.2",
+    "title_ar": "فهم احتياجات وتوقعات الأطراف المعنية",
+    "title_en": "Understanding the needs and expectations of interested parties",
+    "kind": "subcriterion",
+    "parent_code": "4",
+    "weight": "25",
+    "ordinal": "3",
+    "clause_ref": "4.2"
+   },
+   {
+    "code": "4.3",
+    "title_ar": "تحديد نطاق نظام إدارة الجودة",
+    "title_en": "Determining the scope of the quality management system",
+    "kind": "subcriterion",
+    "parent_code": "4",
+    "weight": "25",
+    "ordinal": "4",
+    "clause_ref": "4.3"
+   },
+   {
+    "code": "4.4",
+    "title_ar": "نظام إدارة الجودة وعملياته",
+    "title_en": "Quality management system and its processes",
+    "kind": "subcriterion",
+    "parent_code": "4",
+    "weight": "25",
+    "ordinal": "5",
+    "clause_ref": "4.4"
+   },
+   {
+    "code": "5",
+    "title_ar": "القيادة",
+    "title_en": "Leadership",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "14.2857",
+    "ordinal": "6",
+    "clause_ref": "5"
+   },
+   {
+    "code": "5.1",
+    "title_ar": "القيادة والالتزام",
+    "title_en": "Leadership and commitment",
+    "kind": "subcriterion",
+    "parent_code": "5",
+    "weight": "33.3334",
+    "ordinal": "7",
+    "clause_ref": "5.1"
+   },
+   {
+    "code": "5.1.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "requirement",
+    "parent_code": "5.1",
+    "weight": "50",
+    "ordinal": "8",
+    "clause_ref": "5.1.1"
+   },
+   {
+    "code": "5.1.2",
+    "title_ar": "التركيز على المتعامل",
+    "title_en": "Customer focus",
+    "kind": "requirement",
+    "parent_code": "5.1",
+    "weight": "50",
+    "ordinal": "9",
+    "clause_ref": "5.1.2"
+   },
+   {
+    "code": "5.2",
+    "title_ar": "السياسة",
+    "title_en": "Policy",
+    "kind": "subcriterion",
+    "parent_code": "5",
+    "weight": "33.3333",
+    "ordinal": "10",
+    "clause_ref": "5.2"
+   },
+   {
+    "code": "5.2.1",
+    "title_ar": "وضع سياسة الجودة",
+    "title_en": "Establishing the quality policy",
+    "kind": "requirement",
+    "parent_code": "5.2",
+    "weight": "50",
+    "ordinal": "11",
+    "clause_ref": "5.2.1"
+   },
+   {
+    "code": "5.2.2",
+    "title_ar": "التواصل بشأن سياسة الجودة",
+    "title_en": "Communicating the quality policy",
+    "kind": "requirement",
+    "parent_code": "5.2",
+    "weight": "50",
+    "ordinal": "12",
+    "clause_ref": "5.2.2"
+   },
+   {
+    "code": "5.3",
+    "title_ar": "الأدوار والمسؤوليات والصلاحيات في المؤسسة",
+    "title_en": "Organizational roles, responsibilities and authorities",
+    "kind": "subcriterion",
+    "parent_code": "5",
+    "weight": "33.3333",
+    "ordinal": "13",
+    "clause_ref": "5.3"
+   },
+   {
+    "code": "6",
+    "title_ar": "التخطيط",
+    "title_en": "Planning",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "14.2857",
+    "ordinal": "14",
+    "clause_ref": "6"
+   },
+   {
+    "code": "6.1",
+    "title_ar": "الإجراءات المتخذة لمعالجة المخاطر والفرص",
+    "title_en": "Actions to address risks and opportunities",
+    "kind": "subcriterion",
+    "parent_code": "6",
+    "weight": "33.3334",
+    "ordinal": "15",
+    "clause_ref": "6.1"
+   },
+   {
+    "code": "6.2",
+    "title_ar": "أهداف الجودة والتخطيط لتحقيقها",
+    "title_en": "Quality objectives and planning to achieve them",
+    "kind": "subcriterion",
+    "parent_code": "6",
+    "weight": "33.3333",
+    "ordinal": "16",
+    "clause_ref": "6.2"
+   },
+   {
+    "code": "6.3",
+    "title_ar": "تخطيط التغييرات",
+    "title_en": "Planning of changes",
+    "kind": "subcriterion",
+    "parent_code": "6",
+    "weight": "33.3333",
+    "ordinal": "17",
+    "clause_ref": "6.3"
+   },
+   {
+    "code": "7",
+    "title_ar": "الدعم",
+    "title_en": "Support",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "14.2857",
+    "ordinal": "18",
+    "clause_ref": "7"
+   },
+   {
+    "code": "7.1",
+    "title_ar": "الموارد",
+    "title_en": "Resources",
+    "kind": "subcriterion",
+    "parent_code": "7",
+    "weight": "20",
+    "ordinal": "19",
+    "clause_ref": "7.1"
+   },
+   {
+    "code": "7.1.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "requirement",
+    "parent_code": "7.1",
+    "weight": "16.6667",
+    "ordinal": "20",
+    "clause_ref": "7.1.1"
+   },
+   {
+    "code": "7.1.2",
+    "title_ar": "الأفراد",
+    "title_en": "People",
+    "kind": "requirement",
+    "parent_code": "7.1",
+    "weight": "16.6667",
+    "ordinal": "21",
+    "clause_ref": "7.1.2"
+   },
+   {
+    "code": "7.1.3",
+    "title_ar": "البنية التحتية",
+    "title_en": "Infrastructure",
+    "kind": "requirement",
+    "parent_code": "7.1",
+    "weight": "16.6667",
+    "ordinal": "22",
+    "clause_ref": "7.1.3"
+   },
+   {
+    "code": "7.1.4",
+    "title_ar": "بيئة تشغيل العمليات",
+    "title_en": "Environment for the operation of processes",
+    "kind": "requirement",
+    "parent_code": "7.1",
+    "weight": "16.6667",
+    "ordinal": "23",
+    "clause_ref": "7.1.4"
+   },
+   {
+    "code": "7.1.5",
+    "title_ar": "موارد الرصد والقياس",
+    "title_en": "Monitoring and measuring resources",
+    "kind": "requirement",
+    "parent_code": "7.1",
+    "weight": "16.6666",
+    "ordinal": "24",
+    "clause_ref": "7.1.5"
+   },
+   {
+    "code": "7.1.5.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "requirement",
+    "parent_code": "7.1.5",
+    "weight": "50",
+    "ordinal": "25",
+    "clause_ref": "7.1.5.1"
+   },
+   {
+    "code": "7.1.5.2",
+    "title_ar": "إمكانية تتبع القياس",
+    "title_en": "Measurement traceability",
+    "kind": "requirement",
+    "parent_code": "7.1.5",
+    "weight": "50",
+    "ordinal": "26",
+    "clause_ref": "7.1.5.2"
+   },
+   {
+    "code": "7.1.6",
+    "title_ar": "المعرفة المؤسسية",
+    "title_en": "Organizational knowledge",
+    "kind": "requirement",
+    "parent_code": "7.1",
+    "weight": "16.6666",
+    "ordinal": "27",
+    "clause_ref": "7.1.6"
+   },
+   {
+    "code": "7.2",
+    "title_ar": "الكفاءة",
+    "title_en": "Competence",
+    "kind": "subcriterion",
+    "parent_code": "7",
+    "weight": "20",
+    "ordinal": "28",
+    "clause_ref": "7.2"
+   },
+   {
+    "code": "7.3",
+    "title_ar": "الوعي",
+    "title_en": "Awareness",
+    "kind": "subcriterion",
+    "parent_code": "7",
+    "weight": "20",
+    "ordinal": "29",
+    "clause_ref": "7.3"
+   },
+   {
+    "code": "7.4",
+    "title_ar": "التواصل",
+    "title_en": "Communication",
+    "kind": "subcriterion",
+    "parent_code": "7",
+    "weight": "20",
+    "ordinal": "30",
+    "clause_ref": "7.4"
+   },
+   {
+    "code": "7.5",
+    "title_ar": "المعلومات الموثقة",
+    "title_en": "Documented information",
+    "kind": "subcriterion",
+    "parent_code": "7",
+    "weight": "20",
+    "ordinal": "31",
+    "clause_ref": "7.5"
+   },
+   {
+    "code": "7.5.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "requirement",
+    "parent_code": "7.5",
+    "weight": "33.3334",
+    "ordinal": "32",
+    "clause_ref": "7.5.1"
+   },
+   {
+    "code": "7.5.2",
+    "title_ar": "الإنشاء والتحديث",
+    "title_en": "Creating and updating",
+    "kind": "requirement",
+    "parent_code": "7.5",
+    "weight": "33.3333",
+    "ordinal": "33",
+    "clause_ref": "7.5.2"
+   },
+   {
+    "code": "7.5.3",
+    "title_ar": "ضبط المعلومات الموثقة",
+    "title_en": "Control of documented information",
+    "kind": "requirement",
+    "parent_code": "7.5",
+    "weight": "33.3333",
+    "ordinal": "34",
+    "clause_ref": "7.5.3"
+   },
+   {
+    "code": "8",
+    "title_ar": "التشغيل",
+    "title_en": "Operation",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "14.2857",
+    "ordinal": "35",
+    "clause_ref": "8"
+   },
+   {
+    "code": "8.1",
+    "title_ar": "التخطيط والضبط التشغيلي",
+    "title_en": "Operational planning and control",
+    "kind": "subcriterion",
+    "parent_code": "8",
+    "weight": "14.2858",
+    "ordinal": "36",
+    "clause_ref": "8.1"
+   },
+   {
+    "code": "8.2",
+    "title_ar": "متطلبات المنتجات والخدمات",
+    "title_en": "Requirements for products and services",
+    "kind": "subcriterion",
+    "parent_code": "8",
+    "weight": "14.2857",
+    "ordinal": "37",
+    "clause_ref": "8.2"
+   },
+   {
+    "code": "8.2.1",
+    "title_ar": "التواصل مع المتعاملين",
+    "title_en": "Customer communication",
+    "kind": "requirement",
+    "parent_code": "8.2",
+    "weight": "25",
+    "ordinal": "38",
+    "clause_ref": "8.2.1"
+   },
+   {
+    "code": "8.2.2",
+    "title_ar": "تحديد متطلبات المنتجات والخدمات",
+    "title_en": "Determining the requirements for products and services",
+    "kind": "requirement",
+    "parent_code": "8.2",
+    "weight": "25",
+    "ordinal": "39",
+    "clause_ref": "8.2.2"
+   },
+   {
+    "code": "8.2.3",
+    "title_ar": "مراجعة متطلبات المنتجات والخدمات",
+    "title_en": "Review of the requirements for products and services",
+    "kind": "requirement",
+    "parent_code": "8.2",
+    "weight": "25",
+    "ordinal": "40",
+    "clause_ref": "8.2.3"
+   },
+   {
+    "code": "8.2.4",
+    "title_ar": "التغييرات في متطلبات المنتجات والخدمات",
+    "title_en": "Changes to requirements for products and services",
+    "kind": "requirement",
+    "parent_code": "8.2",
+    "weight": "25",
+    "ordinal": "41",
+    "clause_ref": "8.2.4"
+   },
+   {
+    "code": "8.3",
+    "title_ar": "تصميم المنتجات والخدمات وتطويرها",
+    "title_en": "Design and development of products and services",
+    "kind": "subcriterion",
+    "parent_code": "8",
+    "weight": "14.2857",
+    "ordinal": "42",
+    "clause_ref": "8.3"
+   },
+   {
+    "code": "8.3.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "requirement",
+    "parent_code": "8.3",
+    "weight": "16.6667",
+    "ordinal": "43",
+    "clause_ref": "8.3.1"
+   },
+   {
+    "code": "8.3.2",
+    "title_ar": "تخطيط التصميم والتطوير",
+    "title_en": "Design and development planning",
+    "kind": "requirement",
+    "parent_code": "8.3",
+    "weight": "16.6667",
+    "ordinal": "44",
+    "clause_ref": "8.3.2"
+   },
+   {
+    "code": "8.3.3",
+    "title_ar": "مدخلات التصميم والتطوير",
+    "title_en": "Design and development inputs",
+    "kind": "requirement",
+    "parent_code": "8.3",
+    "weight": "16.6667",
+    "ordinal": "45",
+    "clause_ref": "8.3.3"
+   },
+   {
+    "code": "8.3.4",
+    "title_ar": "ضوابط التصميم والتطوير",
+    "title_en": "Design and development controls",
+    "kind": "requirement",
+    "parent_code": "8.3",
+    "weight": "16.6667",
+    "ordinal": "46",
+    "clause_ref": "8.3.4"
+   },
+   {
+    "code": "8.3.5",
+    "title_ar": "مخرجات التصميم والتطوير",
+    "title_en": "Design and development outputs",
+    "kind": "requirement",
+    "parent_code": "8.3",
+    "weight": "16.6666",
+    "ordinal": "47",
+    "clause_ref": "8.3.5"
+   },
+   {
+    "code": "8.3.6",
+    "title_ar": "تغييرات التصميم والتطوير",
+    "title_en": "Design and development changes",
+    "kind": "requirement",
+    "parent_code": "8.3",
+    "weight": "16.6666",
+    "ordinal": "48",
+    "clause_ref": "8.3.6"
+   },
+   {
+    "code": "8.4",
+    "title_ar": "ضبط العمليات والمنتجات والخدمات المقدمة من جهات خارجية",
+    "title_en": "Control of externally provided processes, products and services",
+    "kind": "subcriterion",
+    "parent_code": "8",
+    "weight": "14.2857",
+    "ordinal": "49",
+    "clause_ref": "8.4"
+   },
+   {
+    "code": "8.4.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "requirement",
+    "parent_code": "8.4",
+    "weight": "33.3334",
+    "ordinal": "50",
+    "clause_ref": "8.4.1"
+   },
+   {
+    "code": "8.4.2",
+    "title_ar": "نوع الضبط ومداه",
+    "title_en": "Type and extent of control",
+    "kind": "requirement",
+    "parent_code": "8.4",
+    "weight": "33.3333",
+    "ordinal": "51",
+    "clause_ref": "8.4.2"
+   },
+   {
+    "code": "8.4.3",
+    "title_ar": "المعلومات المقدمة إلى الجهات الخارجية",
+    "title_en": "Information for external providers",
+    "kind": "requirement",
+    "parent_code": "8.4",
+    "weight": "33.3333",
+    "ordinal": "52",
+    "clause_ref": "8.4.3"
+   },
+   {
+    "code": "8.5",
+    "title_ar": "الإنتاج وتقديم الخدمة",
+    "title_en": "Production and service provision",
+    "kind": "subcriterion",
+    "parent_code": "8",
+    "weight": "14.2857",
+    "ordinal": "53",
+    "clause_ref": "8.5"
+   },
+   {
+    "code": "8.5.1",
+    "title_ar": "ضبط الإنتاج وتقديم الخدمة",
+    "title_en": "Control of production and service provision",
+    "kind": "requirement",
+    "parent_code": "8.5",
+    "weight": "16.6667",
+    "ordinal": "54",
+    "clause_ref": "8.5.1"
+   },
+   {
+    "code": "8.5.2",
+    "title_ar": "التعريف والتتبع",
+    "title_en": "Identification and traceability",
+    "kind": "requirement",
+    "parent_code": "8.5",
+    "weight": "16.6667",
+    "ordinal": "55",
+    "clause_ref": "8.5.2"
+   },
+   {
+    "code": "8.5.3",
+    "title_ar": "الممتلكات العائدة للمتعاملين أو للجهات الخارجية",
+    "title_en": "Property belonging to customers or external providers",
+    "kind": "requirement",
+    "parent_code": "8.5",
+    "weight": "16.6667",
+    "ordinal": "56",
+    "clause_ref": "8.5.3"
+   },
+   {
+    "code": "8.5.4",
+    "title_ar": "الحفظ",
+    "title_en": "Preservation",
+    "kind": "requirement",
+    "parent_code": "8.5",
+    "weight": "16.6667",
+    "ordinal": "57",
+    "clause_ref": "8.5.4"
+   },
+   {
+    "code": "8.5.5",
+    "title_ar": "أنشطة ما بعد التسليم",
+    "title_en": "Post-delivery activities",
+    "kind": "requirement",
+    "parent_code": "8.5",
+    "weight": "16.6666",
+    "ordinal": "58",
+    "clause_ref": "8.5.5"
+   },
+   {
+    "code": "8.5.6",
+    "title_ar": "ضبط التغييرات",
+    "title_en": "Control of changes",
+    "kind": "requirement",
+    "parent_code": "8.5",
+    "weight": "16.6666",
+    "ordinal": "59",
+    "clause_ref": "8.5.6"
+   },
+   {
+    "code": "8.6",
+    "title_ar": "الإفراج عن المنتجات والخدمات",
+    "title_en": "Release of products and services",
+    "kind": "subcriterion",
+    "parent_code": "8",
+    "weight": "14.2857",
+    "ordinal": "60",
+    "clause_ref": "8.6"
+   },
+   {
+    "code": "8.7",
+    "title_ar": "ضبط المخرجات غير المطابقة",
+    "title_en": "Control of nonconforming outputs",
+    "kind": "subcriterion",
+    "parent_code": "8",
+    "weight": "14.2857",
+    "ordinal": "61",
+    "clause_ref": "8.7"
+   },
+   {
+    "code": "9",
+    "title_ar": "تقييم الأداء",
+    "title_en": "Performance evaluation",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "14.2857",
+    "ordinal": "62",
+    "clause_ref": "9"
+   },
+   {
+    "code": "9.1",
+    "title_ar": "الرصد والقياس والتحليل والتقييم",
+    "title_en": "Monitoring, measurement, analysis and evaluation",
+    "kind": "subcriterion",
+    "parent_code": "9",
+    "weight": "33.3334",
+    "ordinal": "63",
+    "clause_ref": "9.1"
+   },
+   {
+    "code": "9.1.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "requirement",
+    "parent_code": "9.1",
+    "weight": "33.3334",
+    "ordinal": "64",
+    "clause_ref": "9.1.1"
+   },
+   {
+    "code": "9.1.2",
+    "title_ar": "رضا المتعاملين",
+    "title_en": "Customer satisfaction",
+    "kind": "requirement",
+    "parent_code": "9.1",
+    "weight": "33.3333",
+    "ordinal": "65",
+    "clause_ref": "9.1.2"
+   },
+   {
+    "code": "9.1.3",
+    "title_ar": "التحليل والتقييم",
+    "title_en": "Analysis and evaluation",
+    "kind": "requirement",
+    "parent_code": "9.1",
+    "weight": "33.3333",
+    "ordinal": "66",
+    "clause_ref": "9.1.3"
+   },
+   {
+    "code": "9.2",
+    "title_ar": "التدقيق الداخلي",
+    "title_en": "Internal audit",
+    "kind": "subcriterion",
+    "parent_code": "9",
+    "weight": "33.3333",
+    "ordinal": "67",
+    "clause_ref": "9.2"
+   },
+   {
+    "code": "9.3",
+    "title_ar": "مراجعة الإدارة",
+    "title_en": "Management review",
+    "kind": "subcriterion",
+    "parent_code": "9",
+    "weight": "33.3333",
+    "ordinal": "68",
+    "clause_ref": "9.3"
+   },
+   {
+    "code": "9.3.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "requirement",
+    "parent_code": "9.3",
+    "weight": "33.3334",
+    "ordinal": "69",
+    "clause_ref": "9.3.1"
+   },
+   {
+    "code": "9.3.2",
+    "title_ar": "مدخلات مراجعة الإدارة",
+    "title_en": "Management review inputs",
+    "kind": "requirement",
+    "parent_code": "9.3",
+    "weight": "33.3333",
+    "ordinal": "70",
+    "clause_ref": "9.3.2"
+   },
+   {
+    "code": "9.3.3",
+    "title_ar": "مخرجات مراجعة الإدارة",
+    "title_en": "Management review outputs",
+    "kind": "requirement",
+    "parent_code": "9.3",
+    "weight": "33.3333",
+    "ordinal": "71",
+    "clause_ref": "9.3.3"
+   },
+   {
+    "code": "10",
+    "title_ar": "التحسين",
+    "title_en": "Improvement",
+    "kind": "criterion",
+    "parent_code": null,
+    "weight": "14.2857",
+    "ordinal": "72",
+    "clause_ref": "10"
+   },
+   {
+    "code": "10.1",
+    "title_ar": "عام",
+    "title_en": "General",
+    "kind": "subcriterion",
+    "parent_code": "10",
+    "weight": "33.3334",
+    "ordinal": "73",
+    "clause_ref": "10.1"
+   },
+   {
+    "code": "10.2",
+    "title_ar": "عدم المطابقة والإجراء التصحيحي",
+    "title_en": "Nonconformity and corrective action",
+    "kind": "subcriterion",
+    "parent_code": "10",
+    "weight": "33.3333",
+    "ordinal": "74",
+    "clause_ref": "10.2"
+   },
+   {
+    "code": "10.3",
+    "title_ar": "التحسين المستمر",
+    "title_en": "Continual improvement",
+    "kind": "subcriterion",
+    "parent_code": "10",
+    "weight": "33.3333",
+    "ordinal": "75",
+    "clause_ref": "10.3"
+   }
+  ]
+ }
+}

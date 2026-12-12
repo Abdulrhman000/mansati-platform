@@ -8,6 +8,8 @@
   ``PUT /frameworks/{id}/rubric`` و ``POST /frameworks/import`` (XLSX) (``framework.manage``).
 - ``POST /frameworks/{id}/import/document`` (``framework.extract``): مقترح ``llm_assisted``.
 - ``POST /frameworks/{id}/publish`` بجسم ``{"version_no": n}`` (``framework.publish``).
+- ``GET /framework-packs`` (``framework.read``) و ``POST /framework-packs/{pack_id}/instantiate``
+  (``framework.manage``، T-105): مسودة من حزمة مرجعية لا تُنشر؛ 403 إن كانت خارج ``enabled_packs``.
 
 الملفات بايتات الجسم (``application/octet-stream``) واسمها في ``X-File-Name`` مرمَّزاً بالنسبة المئوية،
 كـ ``/org/import``. الأخطاء بالعربية: 422 بالورقة والسطر، و 409 للحالة (نسخة مقفلة، مسودة قائمة)،
@@ -29,6 +31,7 @@ from app.framework.service import (
     FrameworkConflict,
     FrameworkInvalid,
     FrameworkService,
+    PackNotEntitled,
 )
 from app.identity.api import ConnDep, SubjectDep, client_ip
 from app.integration.api import ConnectorRefused, FileRejected
@@ -69,6 +72,10 @@ def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
         detail = {"code": exc.code, "message": "استيراد الملفات غير متاح في باقة المستأجر",
                   "upgrade_tier": exc.upgrade_tier}  # fmt: skip
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail) from exc
+    except PackNotEntitled as exc:
+        detail = {"code": "pack_not_enabled", "license_pack": exc.license_pack,
+                  "message": "الحزمة غير مفعّلة في رخصة المستأجر وباقته"}  # fmt: skip
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail) from exc
     except ExtractionUnavailable as exc:
         raise HTTPException(_503, {"code": "extraction_unavailable", "message": str(exc)}) from exc
     except ExtractionPending as exc:
@@ -103,6 +110,21 @@ def import_framework(
     result: dict[str, Any] = _call(_service(request).import_xlsx, conn, subject, data,
                                    unquote(file_name), client_ip(request))  # fmt: skip
     return result
+
+
+@router.get("/framework-packs")
+def list_packs(request: Request, subject: SubjectDep) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = _call(_service(request).packs, subject)
+    return found
+
+
+@router.post("/framework-packs/{pack_id}/instantiate", status_code=status.HTTP_201_CREATED)
+def instantiate_pack(
+    pack_id: str, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    created: dict[str, Any] = _call(_service(request).instantiate_pack, conn, subject, pack_id,
+                                    client_ip(request))  # fmt: skip
+    return created
 
 
 @router.get("/frameworks/{framework_id}")

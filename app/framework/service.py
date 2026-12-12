@@ -9,6 +9,9 @@
   ينشئ الإطار أو يستبدل مسودته أو يفتح نسخة جديدة، ولا ينشر.
 - **الاستخراج** (``framework.extract``): وثيقة DOCX ← نص ← ``Extractor`` (بوابة النماذج) ← مسودة
   عقدها ``llm_assisted`` بحالة ``pending``. لا ينشر، ولا يمسك معاملة أثناء استدعاء النموذج.
+- **الحزم المرجعية** (T-105): ``framework.read`` يسردها، و ``framework.manage`` ينشئ منها مسودة في
+  المستأجر بمسار الاستيراد نفسه (``_write`` والتدقيق ``framework.imported``)، كله أو لا شيء، ولا
+  ينشر؛ والحزمة مقيدة بـ ``enabled_packs`` في رخصة المستأجر (C15) حين يُوصل مصدرها.
 - **النشر** (``framework.publish``): فعل بشري صريح برقم النسخة التي راجعها؛ يفحص البنية والأوزان
   (= 100 لكل مستوى) والمسطرة والمراجعة، ثم يختم المحتوى بـ SHA-256 ويقفله (محفزات 0032)، ويُدقَّق
   ``framework.published``. فاعل النظام لا يملك الإجراء، فلا نشر آلي.
@@ -26,6 +29,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
@@ -46,6 +50,7 @@ from app.framework.model import (
     diff,
     review_pending,
 )
+from app.framework.packs import PACKS_DIR, Pack, drafts, load_all, validate_all
 from app.framework.record import FrameworkNotFound, Stored, Version
 from app.framework.rubric import Rubric
 from app.framework.xlsx import node_of, parse, read_row
@@ -105,6 +110,26 @@ class FrameworkConflict(Exception):  # noqa: N818
         self.code, self.message = code, message
 
 
+class PackNotEntitled(Exception):  # noqa: N818 - رفض بقرار لا خطأ
+    """الحزمة خارج ``enabled_packs`` في رخصة المستأجر وباقته."""
+
+    def __init__(self, license_pack: str) -> None:
+        super().__init__(license_pack)
+        self.license_pack = license_pack
+
+
+Entitlement = Callable[[Connection, UUID], frozenset[str]]
+"""``enabled_packs`` الفعلية للمستأجر (الرخصة ∩ الباقة، C15) داخل ``tenant_scope``."""
+
+
+def valid_packs(max_depth: int, root: Path = PACKS_DIR) -> dict[str, Pack]:
+    """الحزم التي اجتازت فحص المحرك والعقود والأنطولوجيا وحدها (الحزمة المعيبة لا تُعرض)."""
+    packs = load_all(max_depth, root)
+    _, issues = validate_all(packs)
+    bad = {i.sheet.split("/", 1)[0] for i in issues}
+    return {k: v for k, v in packs.items() if k not in bad}
+
+
 class ExtractionUnavailable(Exception):  # noqa: N818
     """لا مستخرج مهيأ (بوابة النماذج أو نوع المهمة غير موصول)."""
 
@@ -137,9 +162,17 @@ def _guarded(conn: Connection, tenant_id: UUID) -> Iterator[Connection]:
 class FrameworkService:
     def __init__(
         self, files: FileImport, settings: FrameworkSettings, extractor: Extractor | None = None,
-        *, clock: Callable[[], datetime] = utcnow,
+        *, clock: Callable[[], datetime] = utcnow, packs: Mapping[str, Pack] | None = None,
+        entitlement: Entitlement | None = None,
     ) -> None:  # fmt: skip
         self.files, self.settings, self.extractor, self._clock = files, settings, extractor, clock
+        self._packs, self.entitlement = packs, entitlement
+
+    @property
+    def reference_packs(self) -> Mapping[str, Pack]:
+        if self._packs is None:
+            self._packs = valid_packs(self.settings.max_depth)
+        return self._packs
 
     # --- القراءة ---
 
@@ -362,6 +395,56 @@ class FrameworkService:
             published = record.version(conn, framework_id, version_no)
         return published.summary()
 
+    # --- الحزم المرجعية (T-105) ---
+
+    def packs(self, subject: Subject) -> list[dict[str, Any]]:
+        require(subject, "framework.read", Resource(RESOURCE, subject.tenant_id))
+        return [p.summary() for p in self.reference_packs.values()]
+
+    def instantiate_pack(
+        self, conn: Connection, subject: Subject, pack_id: str, ip: str | None = None
+    ) -> dict[str, Any]:
+        """مسودة من حزمة مرجعية لكل إطار فيها، كاستيراد XLSX: إطار جديد أو استبدال مسودته أو نسخة
+        جديدة بعد المنشورة. لا نشر: النشر فعل بشري منفصل (``publish``)."""
+        require(subject, "framework.manage", Resource(RESOURCE, subject.tenant_id))
+        pack = self.reference_packs.get(pack_id)
+        if pack is None:
+            raise FrameworkNotFound("لا حزمة مرجعية بهذا المعرّف")
+        license_pack = str(pack.manifest["license_pack"])
+        if self.entitlement is not None:
+            with tenant_scope(conn, subject.tenant_id):
+                enabled = self.entitlement(conn, subject.tenant_id)
+            if license_pack not in enabled:
+                raise PackNotEntitled(license_pack)
+        now = self._clock()
+        created = []
+        with _guarded(conn, subject.tenant_id):
+            conn.execute(record.LOCK, (str(subject.tenant_id),))
+            for code, framework_type, draft in drafts(pack):
+                fw = record.framework_by_code(conn, code)
+                if fw is not None and fw.framework_type != framework_type:
+                    issue = Issue(
+                        "الحزمة",
+                        0,
+                        "type_mismatch",
+                        f"الإطار {code} قائم بنوع {fw.framework_type}؛ النوع لا يتغير",
+                    )
+                    raise FrameworkInvalid([issue], self.settings.max_reported_errors)
+                ver = self._write(conn, subject, fw, code, framework_type, draft, "pack", None,
+                                  now)  # fmt: skip
+                details = {"pack_id": pack.pack_id, "pack_version": pack.manifest["pack_version"],
+                           "pack_sha256": pack.sha256, "version_no": ver.version_no,
+                           "nodes": len(draft.nodes)}  # fmt: skip
+                self._audit(conn, subject, ip, "framework.imported", ver.framework_id, details,
+                            now)  # fmt: skip
+                created.append({"framework_id": str(ver.framework_id), "code": code,
+                                "version": ver.summary()})  # fmt: skip
+        return {
+            "pack_id": pack.pack_id,
+            "pack_version": pack.manifest["pack_version"],
+            "frameworks": created,
+        }
+
     # --- الاستيراد ---
 
     def import_xlsx(
@@ -458,7 +541,7 @@ class FrameworkService:
 
     def _write(
         self, conn: Connection, subject: Subject, fw: record.Framework | None, code: str,
-        framework_type: str, draft: Draft, origin: str, file_id: UUID, now: datetime, *,
+        framework_type: str, draft: Draft, origin: str, file_id: UUID | None, now: datetime, *,
         llm: bool = False, current: Version | None = None,
     ) -> Version:  # fmt: skip
         tenant = subject.tenant_id

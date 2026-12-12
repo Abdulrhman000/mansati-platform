@@ -4,7 +4,8 @@
 T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabilities``؛
 T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``؛ T-101: ``/org``
 (خدمته تُنشأ حين يُضبط مخزن الملفات ``MANSATI_FILES_DIR``، وإلا 503)؛ T-104: ``/frameworks`` (مثله؛
-والاستخراج من وثيقة بلا مستخرج حتى يضم عقد ``model-invocation`` نوع مهمته).
+والاستخراج من وثيقة بلا مستخرج حتى يضم عقد ``model-invocation`` نوع مهمته)؛ T-105:
+``/framework-packs`` بـ ``enabled_packs`` من خدمة القدرات.
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
 الرخصة (C11، T-007): الإقلاع يتحقق منها (``lifespan``)، ورخصة غير صالحة ← لا إقلاع. وكتالوج الباقات
@@ -66,8 +67,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "org", None) is None:
         app.state.org = _org_service(app)
     if getattr(app.state, "frameworks", None) is None and app.state.org is not None:
-        app.state.frameworks = FrameworkService(app.state.org.files,
-                                                FrameworkSettings.from_defaults())  # fmt: skip
+        capabilities = app.state.capabilities
+        app.state.frameworks = FrameworkService(
+            app.state.org.files, FrameworkSettings.from_defaults(),
+            entitlement=lambda conn, tenant: capabilities.entitlements(conn, tenant).packs,
+        )  # fmt: skip
     writer = _decision_writer(app)
     try:
         yield
