@@ -1,0 +1,175 @@
+{
+ "format_version": 1,
+ "pack_id": "domain-ontology",
+ "pack_version": "1.0.0",
+ "kind": "ontology",
+ "framework_type": "methodology",
+ "title_ar": "أنطولوجيا المجال المغلقة",
+ "title_en": "Closed domain ontology",
+ "languages": [
+  "ar",
+  "en"
+ ],
+ "market": "ae",
+ "license_pack": "excellence",
+ "ontology_version": "1.0.0",
+ "relations": [
+  "contains"
+ ],
+ "sources": [],
+ "frameworks": [
+  {
+   "file": "framework.json",
+   "code": "ONTOLOGY-G23"
+  }
+ ],
+ "weights": {
+  "status": "unspecified_by_source",
+  "rule": "equal_siblings",
+  "owner_confirmation_required": true,
+  "note_ar": "الأوزان غير مذكورة في الوثيقة الرسمية؛ أوزان متساوية بين الإخوة هي الحد الأدنى الذي يتطلبه المحرك (مجموع 100 لكل مستوى)، ولا تُعتمد قبل تأكيد المالك.",
+  "note_en": "Weights unspecified by source — owner confirmation required. Equal sibling weights are only the minimum the engine needs (siblings sum to 100)."
+ },
+ "ontology": {
+  "version": "1.0.0",
+  "node_kinds": [
+   {
+    "id": "dimension",
+    "label_ar": "محور"
+   },
+   {
+    "id": "criterion",
+    "label_ar": "معيار"
+   },
+   {
+    "id": "subcriterion",
+    "label_ar": "معيار فرعي"
+   },
+   {
+    "id": "requirement",
+    "label_ar": "متطلب"
+   },
+   {
+    "id": "accelerator",
+    "label_ar": "مسرّع"
+   },
+   {
+    "id": "outcome",
+    "label_ar": "نتيجة"
+   }
+  ],
+  "framework_types": [
+   {
+    "id": "award",
+    "label_ar": "جائزة"
+   },
+   {
+    "id": "internal_award",
+    "label_ar": "جائزة داخلية"
+   },
+   {
+    "id": "star_rating",
+    "label_ar": "تصنيف نجوم"
+   },
+   {
+    "id": "zero_bureaucracy",
+    "label_ar": "تصفير البيروقراطية"
+   },
+   {
+    "id": "iso_standard",
+    "label_ar": "معيار أيزو"
+   },
+   {
+    "id": "methodology",
+    "label_ar": "منهجية"
+   },
+   {
+    "id": "custom",
+    "label_ar": "مخصص"
+   }
+  ],
+  "relation_types": [
+   {
+    "id": "contains",
+    "label_ar": "يتضمن",
+    "note_en": "parent node to child node (parent_code)"
+   },
+   {
+    "id": "caps",
+    "label_ar": "يحدّ",
+    "note_en": "rubric attribute caps another attribute's score"
+   },
+   {
+    "id": "evidenced_by",
+    "label_ar": "يُثبت بـ",
+    "note_en": "node to its evidence requirement"
+   },
+   {
+    "id": "maps_to",
+    "label_ar": "يقابل",
+    "note_en": "node in one framework to a node in another (reserved)"
+   }
+  ],
+  "vocabularies": {
+   "pack_kind": [
+    "reference",
+    "template",
+    "ontology"
+   ],
+   "weights_status": [
+    "stated_by_source",
+    "unspecified_by_source",
+    "template_placeholder"
+   ],
+   "stage": [
+    "plan",
+    "implement",
+    "check",
+    "improve"
+   ],
+   "language": [
+    "ar",
+    "en"
+   ],
+   "market": [
+    "ae",
+    "sa"
+   ],
+   "license_pack": [
+    "excellence",
+    "iso",
+    "bpr"
+   ]
+  },
+  "node_tags": {
+   "stage": {
+    "EX.1": "plan",
+    "EX.2": "plan",
+    "EX.3": "plan",
+    "EX.4": "plan",
+    "EX.5": "plan",
+    "EX.6": "implement",
+    "EX.7": "implement",
+    "EX.8": "implement",
+    "EX.9": "check",
+    "EX.10": "check",
+    "EX.11": "check",
+    "EX.12": "improve",
+    "EX.13": "improve",
+    "EX.14": "improve",
+    "IS.1": "plan",
+    "IS.2": "plan",
+    "IS.3": "implement",
+    "IS.4": "check",
+    "IS.5": "check",
+    "IS.6": "improve",
+    "PR.1": "plan",
+    "PR.2": "check",
+    "PR.3": "check",
+    "PR.4": "improve",
+    "PR.5": "check"
+   }
+  }
+ },
+ "verbatim_exceptions": []
+}

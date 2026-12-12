@@ -1,0 +1,41 @@
+{
+ "format_version": 1,
+ "pack_id": "iso-9001",
+ "pack_version": "1.0.0",
+ "kind": "reference",
+ "framework_type": "iso_standard",
+ "title_ar": "أيزو 9001: نظم إدارة الجودة، البنود 4 إلى 10",
+ "title_en": "ISO 9001:2015 Quality management systems — Requirements, clauses 4 to 10",
+ "languages": [
+  "ar",
+  "en"
+ ],
+ "market": "ae",
+ "license_pack": "iso",
+ "ontology_version": "1.0.0",
+ "relations": [
+  "contains"
+ ],
+ "sources": [],
+ "edition": "ISO 9001:2015 (titles unchanged by Amd 1:2024)",
+ "copyright": "Clause numbers and short clause titles only; no normative requirement text (02 C3: iso_standard stores the clause number, not its protected text).",
+ "frameworks": [
+  {
+   "file": "framework.json",
+   "code": "ISO-9001"
+  }
+ ],
+ "weights": {
+  "status": "unspecified_by_source",
+  "rule": "equal_siblings",
+  "owner_confirmation_required": true,
+  "note_ar": "الأوزان غير مذكورة في الوثيقة الرسمية؛ أوزان متساوية بين الإخوة هي الحد الأدنى الذي يتطلبه المحرك (مجموع 100 لكل مستوى)، ولا تُعتمد قبل تأكيد المالك.",
+  "note_en": "Weights unspecified by source — owner confirmation required. Equal sibling weights are only the minimum the engine needs (siblings sum to 100)."
+ },
+ "arabic_titles": {
+  "status": "[تحقق]",
+  "owner_confirmation_required": true,
+  "note_ar": "العناوين العربية بالصيغة الشائعة في الاستعمال، ولم تُطابق بنسخة عربية رسمية من المعيار متاحة في المستودع؛ «العميل» صار «المتعامل» وفق المسرد الموحد (ae)."
+ },
+ "verbatim_exceptions": []
+}

@@ -1,0 +1,295 @@
+{
+ "format_version": 1,
+ "sheets": {
+  "framework": [
+   {
+    "code": "ONTOLOGY-G23",
+    "name_ar": "أنطولوجيا المجال المغلقة",
+    "name_en": "Closed domain ontology",
+    "framework_type": "methodology"
+   }
+  ],
+  "nodes": [
+   {
+    "code": "EX",
+    "title_ar": "التميز المؤسسي",
+    "title_en": "Institutional excellence",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "33.3334",
+    "ordinal": "1",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.1",
+    "title_ar": "تحليل البيئة الخارجية (PESTEL)",
+    "title_en": "PESTEL analysis",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1429",
+    "ordinal": "2",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.2",
+    "title_ar": "تحليل نقاط القوة والضعف والفرص والتهديدات (SWOT)",
+    "title_en": "SWOT analysis",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1429",
+    "ordinal": "3",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.3",
+    "title_ar": "تحليل أصحاب المصلحة",
+    "title_en": "Stakeholder mapping",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1429",
+    "ordinal": "4",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.4",
+    "title_ar": "استشراف المستقبل وبناء السيناريوهات",
+    "title_en": "Strategic foresight and scenarios",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1429",
+    "ordinal": "5",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.5",
+    "title_ar": "سلسلة القيمة",
+    "title_en": "Value chain analysis",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1429",
+    "ordinal": "6",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.6",
+    "title_ar": "خرائط رحلة المتعامل",
+    "title_en": "Customer journey mapping",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1429",
+    "ordinal": "7",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.7",
+    "title_ar": "إدارة المخاطر بتحليل أنماط الفشل وآثارها (FMEA)",
+    "title_en": "FMEA risk analysis",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1429",
+    "ordinal": "8",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.8",
+    "title_ar": "خطط استمرارية الأعمال",
+    "title_en": "Business continuity planning",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1429",
+    "ordinal": "9",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.9",
+    "title_ar": "بطاقة قياس الأداء المتوازن (BSC)",
+    "title_en": "Balanced scorecard",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1428",
+    "ordinal": "10",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.10",
+    "title_ar": "المؤشرات القائدة والمؤشرات المتأخرة",
+    "title_en": "Leading and lagging KPIs",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1428",
+    "ordinal": "11",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.11",
+    "title_ar": "المقارنة المعيارية",
+    "title_en": "Benchmarking",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1428",
+    "ordinal": "12",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.12",
+    "title_ar": "تحليل السبب الجذري (RCA)",
+    "title_en": "Root cause analysis",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1428",
+    "ordinal": "13",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.13",
+    "title_ar": "دورة التخطيط والتنفيذ والتحقق والتحسين (PDCA)",
+    "title_en": "PDCA cycle",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1428",
+    "ordinal": "14",
+    "clause_ref": null
+   },
+   {
+    "code": "EX.14",
+    "title_ar": "إدارة محفظة الابتكار",
+    "title_en": "Innovation portfolio management",
+    "kind": "criterion",
+    "parent_code": "EX",
+    "weight": "7.1428",
+    "ordinal": "15",
+    "clause_ref": null
+   },
+   {
+    "code": "IS",
+    "title_ar": "معايير الأيزو والامتثال",
+    "title_en": "ISO standards and compliance",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "33.3333",
+    "ordinal": "16",
+    "clause_ref": null
+   },
+   {
+    "code": "IS.1",
+    "title_ar": "النهج القائم على العمليات",
+    "title_en": "Process approach",
+    "kind": "criterion",
+    "parent_code": "IS",
+    "weight": "16.6667",
+    "ordinal": "17",
+    "clause_ref": null
+   },
+   {
+    "code": "IS.2",
+    "title_ar": "التفكير القائم على المخاطر",
+    "title_en": "Risk-based thinking",
+    "kind": "criterion",
+    "parent_code": "IS",
+    "weight": "16.6667",
+    "ordinal": "18",
+    "clause_ref": null
+   },
+   {
+    "code": "IS.3",
+    "title_ar": "ضبط المعلومات الموثقة",
+    "title_en": "Documented information control",
+    "kind": "criterion",
+    "parent_code": "IS",
+    "weight": "16.6667",
+    "ordinal": "19",
+    "clause_ref": null
+   },
+   {
+    "code": "IS.4",
+    "title_ar": "التدقيق الداخلي",
+    "title_en": "Internal audit",
+    "kind": "criterion",
+    "parent_code": "IS",
+    "weight": "16.6667",
+    "ordinal": "20",
+    "clause_ref": null
+   },
+   {
+    "code": "IS.5",
+    "title_ar": "مراجعة الإدارة",
+    "title_en": "Management review",
+    "kind": "criterion",
+    "parent_code": "IS",
+    "weight": "16.6666",
+    "ordinal": "21",
+    "clause_ref": null
+   },
+   {
+    "code": "IS.6",
+    "title_ar": "الإجراء التصحيحي",
+    "title_en": "Corrective action",
+    "kind": "criterion",
+    "parent_code": "IS",
+    "weight": "16.6666",
+    "ordinal": "22",
+    "clause_ref": null
+   },
+   {
+    "code": "PR",
+    "title_ar": "العمليات وإعادة الهندسة",
+    "title_en": "Process improvement and re-engineering",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "33.3333",
+    "ordinal": "23",
+    "clause_ref": null
+   },
+   {
+    "code": "PR.1",
+    "title_ar": "رسم الوضع الحالي",
+    "title_en": "As-Is process modelling",
+    "kind": "criterion",
+    "parent_code": "PR",
+    "weight": "20",
+    "ordinal": "24",
+    "clause_ref": null
+   },
+   {
+    "code": "PR.2",
+    "title_ar": "تحليل القيمة المضافة (VA/BVA/NVA)",
+    "title_en": "Value-added analysis",
+    "kind": "criterion",
+    "parent_code": "PR",
+    "weight": "20",
+    "ordinal": "25",
+    "clause_ref": null
+   },
+   {
+    "code": "PR.3",
+    "title_ar": "كشف الهدر والاختناقات",
+    "title_en": "Waste and bottleneck detection",
+    "kind": "criterion",
+    "parent_code": "PR",
+    "weight": "20",
+    "ordinal": "26",
+    "clause_ref": null
+   },
+   {
+    "code": "PR.4",
+    "title_ar": "تصميم الوضع المستهدف",
+    "title_en": "To-Be process design",
+    "kind": "criterion",
+    "parent_code": "PR",
+    "weight": "20",
+    "ordinal": "27",
+    "clause_ref": null
+   },
+   {
+    "code": "PR.5",
+    "title_ar": "بطاقة قياس الأثر",
+    "title_en": "Impact scorecard",
+    "kind": "criterion",
+    "parent_code": "PR",
+    "weight": "20",
+    "ordinal": "28",
+    "clause_ref": null
+   }
+  ]
+ }
+}

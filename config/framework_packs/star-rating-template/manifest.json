@@ -1,0 +1,34 @@
+{
+ "format_version": 1,
+ "pack_id": "star-rating-template",
+ "pack_version": "1.0.0",
+ "kind": "template",
+ "framework_type": "star_rating",
+ "title_ar": "قالب تصنيف النجوم (للنسخ والتعديل)",
+ "title_en": "Star rating template (copy and edit)",
+ "languages": [
+  "ar",
+  "en"
+ ],
+ "market": "ae",
+ "license_pack": "excellence",
+ "ontology_version": "1.0.0",
+ "relations": [
+  "contains"
+ ],
+ "sources": [],
+ "frameworks": [
+  {
+   "file": "framework.json",
+   "code": "TPL-STAR-RATING"
+  }
+ ],
+ "weights": {
+  "status": "template_placeholder",
+  "owner_confirmation_required": true,
+  "note_ar": "قالب للنسخ والتعديل: الأسماء والأوزان والعتبات أمثلة يضبطها المستأجر قبل النشر.",
+  "note_en": "Template placeholders: tenants set names, weights and thresholds before publishing."
+ },
+ "star_scale_note_en": "Five placeholder levels within the engine's hard cap of 7 stars; the thresholds are examples, not a published rating system.",
+ "verbatim_exceptions": []
+}

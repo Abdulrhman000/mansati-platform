@@ -1,0 +1,33 @@
+{
+ "format_version": 1,
+ "pack_id": "internal-award-template",
+ "pack_version": "1.0.0",
+ "kind": "template",
+ "framework_type": "internal_award",
+ "title_ar": "قالب جائزة داخلية (للنسخ والتعديل)",
+ "title_en": "Internal award template (copy and edit)",
+ "languages": [
+  "ar",
+  "en"
+ ],
+ "market": "ae",
+ "license_pack": "excellence",
+ "ontology_version": "1.0.0",
+ "relations": [
+  "contains"
+ ],
+ "sources": [],
+ "frameworks": [
+  {
+   "file": "framework.json",
+   "code": "TPL-INTERNAL-AWARD"
+  }
+ ],
+ "weights": {
+  "status": "template_placeholder",
+  "owner_confirmation_required": true,
+  "note_ar": "قالب للنسخ والتعديل: الأسماء والأوزان والعتبات أمثلة يضبطها المستأجر قبل النشر.",
+  "note_en": "Template placeholders: tenants set names, weights and thresholds before publishing."
+ },
+ "verbatim_exceptions": []
+}

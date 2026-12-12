@@ -1,0 +1,265 @@
+{
+ "format_version": 1,
+ "pack_id": "adaep-collaborative-initiatives-2026",
+ "pack_version": "1.0.0",
+ "kind": "reference",
+ "framework_type": "award",
+ "title_ar": "دليل جوائز التميز للمبادرات المشتركة في حكومة أبوظبي 2026",
+ "title_en": "Abu Dhabi Government Collaborative Initiatives Excellence Awards Guide 2026",
+ "languages": [
+  "ar",
+  "en"
+ ],
+ "market": "ae",
+ "license_pack": "excellence",
+ "ontology_version": "1.0.0",
+ "relations": [
+  "contains"
+ ],
+ "sources": [
+  {
+   "path": "docs/inputs/g1/adaep/adaep-collaborative-initiatives-2026-ar.pdf",
+   "sha256": "bbf58b9377223ab7c87d3971f09ffabce9c7db33dcb8f745b326aeac2d7343d2",
+   "language": "ar",
+   "title": "دليل جوائز التميز للمبادرات المشتركة في حكومة أبوظبي 2026"
+  },
+  {
+   "path": "docs/inputs/g1/adaep/adaep-collaborative-initiatives-2026-en.pdf",
+   "sha256": "29843e53a68c54cfca0933009bc47f5c5adf4b38d49e2cb97391907e220ab699",
+   "language": "en",
+   "title": "Abu Dhabi Government Collaborative Initiatives Excellence Awards Guide 2026"
+  }
+ ],
+ "frameworks": [
+  {
+   "file": "strategic-impact.json",
+   "code": "ADGCI-2026-SI",
+   "category": "strategic_impact",
+   "scoring": {
+    "expression": "100 * (weighted(A) + weighted(B) + weighted(C)) / 4",
+    "criteria": [
+     "A",
+     "B",
+     "C"
+    ],
+    "scale_max": "4",
+    "printed": [
+     {
+      "language": "en",
+      "page": 12,
+      "text": "Score = A x B"
+     },
+     {
+      "language": "en",
+      "page": 13,
+      "text": "Score = 100 x (Weighted Scores for A+B+C)/4"
+     },
+     {
+      "language": "ar",
+      "page": 13,
+      "text": "تحسب نتيجة التقييم = (مجموع درجات أوزان المعايير أ + ب + ج) ÷ 4"
+     }
+    ]
+   }
+  },
+  {
+   "file": "digital-ai.json",
+   "code": "ADGCI-2026-DAI",
+   "category": "digital_ai",
+   "scoring": {
+    "expression": "100 * (weighted(A) + weighted(B) + weighted(C) + weighted(D)) / 4",
+    "criteria": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "scale_max": "4",
+    "printed": [
+     {
+      "language": "en",
+      "page": 14,
+      "text": "Score = A x B"
+     },
+     {
+      "language": "en",
+      "page": 16,
+      "text": "Score = 100 x (Weighted scores for A+B+C+D)/4"
+     },
+     {
+      "language": "ar",
+      "page": 15,
+      "text": "تحسب نتيجة التقييم = (مجموع درجات أوزان المعايير أ + ب + ج) ÷ 4"
+     },
+     {
+      "language": "ar",
+      "page": 16,
+      "text": "تحسب نتيجة التقييم = (مجموع درجات أوزان المعايير أ + ب + ج+ د) ÷ 4"
+     }
+    ]
+   }
+  },
+  {
+   "file": "community-family.json",
+   "code": "ADGCI-2026-CF",
+   "category": "community_family",
+   "scoring": {
+    "expression": "100 * (weighted(A) + weighted(B) + weighted(C) + weighted(D)) / 4",
+    "criteria": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "scale_max": "4",
+    "printed": [
+     {
+      "language": "en",
+      "page": 17,
+      "text": "Score = A x B"
+     },
+     {
+      "language": "en",
+      "page": 19,
+      "text": "Score = 100 x (Weighted scores for A+B+C+D)/4"
+     },
+     {
+      "language": "ar",
+      "page": 18,
+      "text": "تحسب نتيجة التقييم = (مجموع درجات أوزان المعايير أ + ب + ج) ÷ 4"
+     },
+     {
+      "language": "ar",
+      "page": 19,
+      "text": "تحسب نتيجة التقييم = 100x (الدرجات أ + ب + ج+ د) ÷ 4"
+     }
+    ]
+   },
+   "thematic_areas": [
+    {
+     "en": "Preserving cultural heritage and continuity",
+     "ar": "الحفاظ على التراث الثقافي وضمان الاستمرارية."
+    },
+    {
+     "en": "Fostering intergenerational connections, family values, and social unity",
+     "ar": "تعزيز الروابط بين الأجيال، وترسيخ القيم الأسرية، وتقوية الوحدة المجتمعية."
+    },
+    {
+     "en": "Creating inclusive spaces that encourage collaboration, belonging, and shared experiences",
+     "ar": "إرساء بيئات تفاعلية شاملة تعزز التعاون، والانتماء، والمشاركة المجتمعية."
+    },
+    {
+     "en": "Promoting and supporting the active participation of Abu Dhabi's residents in society",
+     "ar": "تشجيع سكان أبوظبي على المشاركة الإيجابية في المجتمع."
+    },
+    {
+     "en": "Facilitating community service and encouraging volunteering",
+     "ar": "تعزيز ثقافة الخدمة المجتمعية وتشجيع العمل التطوعي."
+    },
+    {
+     "en": "Developing related skills and nurturing talents",
+     "ar": "تطوير المهارات وتنمية المواهب في المجالات ذات الصلة."
+    }
+   ]
+  }
+ ],
+ "weights": {
+  "status": "stated_by_source",
+  "owner_confirmation_required": true,
+  "note_en": "Criterion and sub-criterion weights are printed on each scorecard. The English guide gives Successful implementation 25% for Digital & AI and for Community and Family (criteria sum 100); the Arabic guide prints 30% for all three categories, which sums to 105 for those two. The English values are encoded; the discrepancy is raised as a question.",
+  "discrepancies": [
+   {
+    "framework": "ADGCI-2026-DAI",
+    "node": "A",
+    "en": "25",
+    "ar": "30"
+   },
+   {
+    "framework": "ADGCI-2026-CF",
+    "node": "A",
+    "en": "25",
+    "ar": "30"
+   }
+  ]
+ },
+ "scale": {
+  "min": "0",
+  "max": "4",
+  "step": "0.5",
+  "labels": [
+   {
+    "label_ar": "غير ناجحة",
+    "label_en": "Unsuccessful",
+    "points": [
+     "0",
+     "0.5"
+    ]
+   },
+   {
+    "label_ar": "ناجحة إلى حد ما",
+    "label_en": "Somewhat Successful",
+    "points": [
+     "1",
+     "1.5"
+    ]
+   },
+   {
+    "label_ar": "ناجحة بدرجة متوسطة",
+    "label_en": "Moderately Successful",
+    "points": [
+     "2",
+     "2.5"
+    ]
+   },
+   {
+    "label_ar": "ناجحة جدًا",
+    "label_en": "Very Successful",
+    "points": [
+     "3",
+     "3.5"
+    ]
+   },
+   {
+    "label_ar": "ناجحة بدرجة عالية",
+    "label_en": "Highly Successful",
+    "points": [
+     "4"
+    ]
+   }
+  ],
+  "note_en": "Each label spans the columns under it on the printed scorecard: Unsuccessful 0-0.5, Somewhat 1-1.5, Moderately 2-2.5, Very 3-3.5, Highly 4."
+ },
+ "scoring_notes": [
+  "'Score = A x B' is printed on the first page of every English scorecard (not only Strategic Impact) and on no Arabic page; its meaning is not defined in the guide.",
+  "The Arabic formulas omit '100 x' except on p.19; the Arabic pages 15 and 18 repeat the A+B+C formula inside the four-criterion scorecards.",
+  "Formulas are data; the engine does not evaluate them (contract proposal in .pr)."
+ ],
+ "eligibility": {
+  "min_partner_entities": 2,
+  "partner_entity_types": [
+   "government_entity",
+   "state_owned_enterprise"
+  ],
+  "submitter": "lead_entity_only",
+  "completed_between": {
+   "from": "2024-01-01",
+   "to": "2026-09-30"
+  },
+  "max_initiatives_per_category_per_entity": 1,
+  "external_benefit_required": true,
+  "previously_submitted_excluded": true,
+  "source_pages": {
+   "ar": [
+    9,
+    10
+   ],
+   "en": [
+    9,
+    10
+   ]
+  }
+ },
+ "level_descriptors": "not_included",
+ "level_descriptors_note": "The per-sub-criterion level descriptors (nine per sub-criterion) are not copied; tenants add them from the guide when needed.",
+ "verbatim_exceptions": []
+}
