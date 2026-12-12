@@ -5,7 +5,8 @@ T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabil
 T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``؛ T-101: ``/org``
 (خدمته تُنشأ حين يُضبط مخزن الملفات ``MANSATI_FILES_DIR``، وإلا 503)؛ T-104: ``/frameworks`` (مثله؛
 والاستخراج من وثيقة بلا مستخرج حتى يضم عقد ``model-invocation`` نوع مهمته)؛ T-105:
-``/framework-packs`` بـ ``enabled_packs`` من خدمة القدرات.
+``/framework-packs`` بـ ``enabled_packs`` من خدمة القدرات؛ T-106: ``/evidence`` و ``/kpi-series``
+(مثل ``/org``)، ومنفذ ``EvidenceLookup`` للمدقق الرقمي في ``app.state.evidence_lookup`` (Q-233).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
 الرخصة (C11، T-007): الإقلاع يتحقق منها (``lifespan``)، ورخصة غير صالحة ← لا إقلاع. وكتالوج الباقات
@@ -28,6 +29,8 @@ from app.agents.routes import router as agents_router
 from app.audit.routes import router as audit_router
 from app.commercial.licensing.routes import router as license_router
 from app.commercial.licensing.service import LicenseService
+from app.evidence.api import EvidenceService, EvidenceSettings, LedgerLookup
+from app.evidence.routes import router as evidence_router
 from app.framework.api import FrameworkService, FrameworkSettings
 from app.framework.routes import router as framework_router
 from app.identity.auth_routes import router as auth_router
@@ -72,6 +75,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.org.files, FrameworkSettings.from_defaults(),
             entitlement=lambda conn, tenant: capabilities.entitlements(conn, tenant).packs,
         )  # fmt: skip
+    if getattr(app.state, "evidence", None) is None and app.state.org is not None:
+        app.state.evidence = EvidenceService(app.state.org.files, EvidenceSettings.from_defaults())
+    if getattr(app.state, "evidence_lookup", None) is None:  # منفذ المدقق الرقمي (Q-233)
+        app.state.evidence_lookup = LedgerLookup(lambda: _db(app).connect())
     writer = _decision_writer(app)
     try:
         yield
@@ -89,6 +96,11 @@ def _org_service(app: FastAPI) -> OrgService | None:
         return None
     files = FileImport(ImportLimits.from_defaults(), store, app.state.capabilities)
     return OrgService(files, OrgSettings.from_defaults())
+
+
+def _db(app: FastAPI) -> DbSettings:
+    settings: DbSettings | None = getattr(app.state, "db_settings", None)
+    return settings or DbSettings.from_env("app")
 
 
 def _decision_writer(app: FastAPI) -> decision_log.Writer | None:
@@ -126,4 +138,5 @@ def create_app() -> FastAPI:
     app.include_router(audit_router)
     app.include_router(org_router)
     app.include_router(framework_router)
+    app.include_router(evidence_router)
     return app

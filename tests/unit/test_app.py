@@ -64,6 +64,19 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/framework-packs/{pack_id}/instantiate",
         "/criteria/{node_id}",
         "/criteria/{node_id}/review",
+        "/evidence",
+        "/evidence/readiness",
+        "/evidence/summary",
+        "/evidence/locks",
+        "/evidence/{item_id}",
+        "/evidence/{item_id}/submit",
+        "/evidence/{item_id}/approve",
+        "/evidence/{item_id}/reject",
+        "/evidence/{item_id}/replace",
+        "/kpi-series",
+        "/kpi-series/{series_id}",
+        "/kpi-series/{series_id}/values",
+        "/kpi-series/{series_id}/import",
     }
 
 
