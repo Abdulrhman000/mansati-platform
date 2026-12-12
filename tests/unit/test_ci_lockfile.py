@@ -143,3 +143,106 @@ def test_dockerfile_installs_only_from_hash_lock():
     assert "pyproject.toml" not in dockerfile.split("FROM", 1)[1].split("COPY app")[0].replace(
         "#", ""
     )
+
+
+def test_lock_blocks_keep_each_package_with_its_marker_and_hashes():
+    text = (
+        f"# h\nfoo==1 ; implementation_name != 'PyPy' \\\n    {H1}\n"
+        f"    # via x\nbar==2 \\\n    {H2}\n"
+    )
+    blocks = lockfile.lock_blocks(text)
+    assert list(blocks) == ["foo", "bar"]
+    assert "implementation_name" in blocks["foo"] and H1 in blocks["foo"]
+    assert H2 not in blocks["foo"] and H2 in blocks["bar"]
+    assert lockfile.parse_lock(blocks["foo"])["foo"].hashes == [H1]
+    with pytest.raises(ValueError):
+        lockfile.lock_blocks(f"    {H1}\n")
+
+
+def test_wheels_command_asks_for_musl_cp312_binaries_only_with_hashes(tmp_path):
+    cmd = lockfile.wheels_command(tmp_path / "r.txt", tmp_path / "d")
+    assert cmd[1:4] == ["-m", "pip", "download"]
+    assert {"--only-binary=:all:", "--no-deps", "--require-hashes"} <= set(cmd)
+    platforms = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "--platform"]
+    assert platforms == ["musllinux_1_2_x86_64", "musllinux_1_1_x86_64"]
+    for flag, value in (
+        ("--python-version", "3.12"),
+        ("--implementation", "cp"),
+        ("--abi", "cp312"),
+    ):
+        assert cmd[cmd.index(flag) + 1] == value
+    assert cmd[cmd.index("-r") + 1] == str(tmp_path / "r.txt")
+    assert lockfile.WHEELS_LOCK == "requirements.lock"
+
+
+def _fake_pip(monkeypatch, no_wheel=(), offline=False):
+    """pip download وهمي: يفشل للقفل كله إن كان فيه حزمة بلا عجلة، كما يقف pip عند أولها."""
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd)
+        names = set(lockfile.parse_lock(Path(cmd[cmd.index("-r") + 1]).read_text(encoding="utf-8")))
+        if offline:
+            return lockfile.subprocess.CompletedProcess(cmd, 1, "", "ERROR: network unreachable")
+        bad = sorted(names & set(no_wheel))
+        if bad:
+            err = f"ERROR: No matching distribution found for {bad[0]}"
+            return lockfile.subprocess.CompletedProcess(cmd, 1, "", err)
+        return lockfile.subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(lockfile.subprocess, "run", run)
+    return calls
+
+
+LOCK3 = f"a==1 \\\n    {H1}\nduckdb==2.0.1 \\\n    {H1}\nzz==3 \\\n    {H2}\n"
+
+
+def test_wheels_passes_with_a_single_download_when_every_package_has_a_wheel(monkeypatch, tmp_path):
+    calls = _fake_pip(monkeypatch)
+    assert lockfile.missing_wheels(LOCK3, tmp_path) == ([], "")
+    assert len(calls) == 1
+
+
+def test_wheels_names_every_package_without_a_musl_or_pure_wheel(monkeypatch, tmp_path):
+    calls = _fake_pip(monkeypatch, no_wheel=("duckdb", "zz"))
+    assert lockfile.missing_wheels(LOCK3, tmp_path) == (["duckdb", "zz"], "")
+    assert len(calls) == 4  # القفل كله، ثم كل حزمة منفردة لتسمية الجميع لا أولها فقط
+
+
+def test_wheels_reports_a_network_failure_without_blaming_packages(monkeypatch, tmp_path):
+    _fake_pip(monkeypatch, offline=True)
+    missing, failure = lockfile.missing_wheels(LOCK3, tmp_path)
+    assert missing == []
+    assert "network unreachable" in failure
+
+
+def test_main_wheels_fails_and_names_the_package(monkeypatch, tmp_path, capsys):
+    (tmp_path / lockfile.WHEELS_LOCK).write_text(LOCK3, encoding="utf-8")
+    monkeypatch.setattr(lockfile, "ROOT", tmp_path)
+    _fake_pip(monkeypatch, no_wheel=("duckdb",))
+    assert lockfile.main(["wheels"]) == 1
+    out = capsys.readouterr().out
+    assert "duckdb==2.0.1" in out and "musl" in out
+    assert "a==1" not in out and "zz==3" not in out
+    _fake_pip(monkeypatch, offline=True)
+    assert lockfile.main(["wheels"]) == 1
+    assert "network unreachable" in capsys.readouterr().out
+    _fake_pip(monkeypatch)
+    assert lockfile.main(["wheels"]) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_committed_runtime_lock_has_no_package_known_to_lack_musl_wheels():
+    """duckdb (كل إصداراته) بلا عجلة musllinux؛ فشل بناء صورة Alpine في CI (Q-281)."""
+    names = set(lockfile.parse_lock((ROOT / lockfile.WHEELS_LOCK).read_text(encoding="utf-8")))
+    assert "duckdb" not in names
+
+
+def test_wheels_reports_pip_output_when_only_the_whole_lock_fails(monkeypatch, tmp_path):
+    def run(cmd, **kw):
+        whole = Path(cmd[cmd.index("-r") + 1]).name == "lock.txt"
+        err = "ERROR: hashes conflict" if whole else ""
+        return lockfile.subprocess.CompletedProcess(cmd, 1 if whole else 0, "", err)
+
+    monkeypatch.setattr(lockfile.subprocess, "run", run)
+    assert lockfile.missing_wheels(LOCK3, tmp_path) == ([], "ERROR: hashes conflict")

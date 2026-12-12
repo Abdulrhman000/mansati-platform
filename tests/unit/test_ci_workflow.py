@@ -49,6 +49,10 @@ def _normalized(step):
 
 # إضافات معتمدة على مهام ci.yml الحالي: خدمة PostgreSQL لاختبارات التكامل (T-005).
 ADDED_JOB_KEYS = {"python": {"services", "env"}}
+# خطوات مضافة معتمدة على مهام ci.yml الحالي، تُستبعد من المقارنة ويُختبر موضعها وحده.
+# wheels: كان سيكشف duckdb بلا عجلة musl قبل فشل بناء صورة Alpine (Q-281).
+WHEELS_STEP = "قفل التشغيل كله بعجلات musl أو نقية (صورة Alpine، Q-281)"
+ADDED_STEPS = {"python": {WHEELS_STEP}}
 
 
 def test_existing_jobs_are_kept_with_only_approved_changes():
@@ -58,9 +62,19 @@ def test_existing_jobs_are_kept_with_only_approved_changes():
         assert {k: v for k, v in proposed.items() if k not in skip} == {
             k: v for k, v in job.items() if k not in skip
         }, name
-        assert [_normalized(s) for s in proposed["steps"]] == [
-            _normalized(s) for s in job["steps"]
-        ], name
+        added = ADDED_STEPS.get(name, set())
+        kept = [s for s in proposed["steps"] if s.get("name") not in added]
+        assert [_normalized(s) for s in kept] == [_normalized(s) for s in job["steps"]], name
+
+
+def test_wheels_check_runs_right_after_lock_drift_in_the_python_job():
+    steps = PROPOSED["jobs"]["python"]["steps"]
+    runs = [s.get("run", "") for s in steps]
+    drift = runs.index("python scripts/ci/lockfile.py drift")
+    assert steps[drift + 1] == {
+        "name": WHEELS_STEP,
+        "run": "python scripts/ci/lockfile.py wheels",
+    }
 
 
 def test_every_action_is_pinned_to_a_full_commit_sha():
@@ -101,6 +115,7 @@ def test_every_t003_check_is_present():
         "scripts/ci/check_claims.py",
         "scripts/ci/lockfile.py verify",
         "scripts/ci/lockfile.py drift",
+        "scripts/ci/lockfile.py wheels",
         "pip install --require-hashes -r requirements-dev.lock",
     ):
         assert command in runs, command
