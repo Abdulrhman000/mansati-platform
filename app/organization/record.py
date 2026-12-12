@@ -237,6 +237,25 @@ def unit_exists(conn: Connection, unit_id: UUID) -> bool:
     return found is not None
 
 
+_PATH = """
+WITH RECURSIVE chain(id, parent_id, depth) AS (
+    SELECT id, parent_id, 0 FROM organization.units WHERE id = %s
+    UNION ALL
+    SELECT u.id, u.parent_id, c.depth + 1 FROM organization.units u JOIN chain c ON u.id =
+    c.parent_id
+    WHERE c.depth < 64
+)
+SELECT id FROM chain ORDER BY depth
+"""
+
+
+def unit_path(conn: Connection, unit_id: UUID) -> tuple[str, ...] | None:
+    """الوحدة ثم آباؤها حتى القطاع (معرّفات)، لقرار نطاق الإدارة في سياق آخر (الأدلة T-106)؛
+    ``None`` إن لم تكن الوحدة في المستأجر الحالي."""
+    rows = conn.execute(_PATH, (unit_id,)).fetchall()
+    return tuple(str(r[0]) for r in rows) or None
+
+
 def load(conn: Connection, tenant_id: UUID) -> Snapshot:
     steps = {(v[1], v[2]): Row(v[0], f"{v[1]}#{v[2]}", dict(zip(
         ("sop_id", "title_ar", "mandate_id", "task_class"), v[3:7], strict=True)), v[7])

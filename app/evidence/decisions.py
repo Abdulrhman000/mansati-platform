@@ -1,0 +1,204 @@
+"""دورة اعتماد الأدلة والقفل (C4، T-106؛ DS-07.R011، DS-06.R007، X-11).
+
+- **الدورة:** ``submit`` ← ``approve`` أو ``reject`` (سبب إلزامي). البت قرار بشري (``decided_by``)
+  بفصل المهام: من رفع الدليل لا يبت فيه (C21)، وفاعل النظام لا يملك الإجراء، والقاعدة ترفض
+  ``decided_by`` الرافع أو الصفري. لا مسار آخر يكتب ``approved``.
+- **القفل (X-11):** ``lock`` يقفل أدلة معيار لفترة (أو كله) بحدث مُدقَّق. في الفترة المقفلة لا دليل
+  جديد ولا اعتماد، إلا **بديل** لدليل معتمد: يمر بالدورة نفسها، واعتماده يُحل محل الأصل ومرفقاته
+  في المعاملة نفسها مع ``evidence.replaced``. القاعدة تفرض ذلك كله أيضاً (0034).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import date
+from typing import Any
+from uuid import UUID, uuid4
+
+from app.evidence import record
+from app.evidence.base import (
+    APPROVED,
+    LOCKED_ACTION,
+    REJECTED,
+    REPLACED,
+    SUBMITTED,
+    audit_wired,
+    guarded,
+)
+from app.evidence.model import (
+    LOCKED,
+    MAX_REASON,
+    EvidenceConflict,
+    EvidenceNotFound,
+    period_bounds,
+    text,
+    uuid_of,
+)
+from app.evidence.record import Item
+from app.evidence.service import Lifecycle
+from app.framework.api import FrameworkNotFound, criterion_key, published
+from app.policy.api import Subject, require
+from app.shared.tenancy import Connection
+
+
+class Decisions(Lifecycle):
+    # --- الدورة ---
+
+    def submit(
+        self, conn: Connection, subject: Subject, item_id: UUID, ip: str | None = None
+    ) -> dict[str, Any]:
+        now = self._clock()
+        with guarded(conn, subject.tenant_id):
+            it = record.item(conn, item_id, lock=True)
+            # البديل يرسله من فتحه (``evidence.replace``)، وغيره ``evidence.submit``
+            action = "evidence.replace" if self._replacement(conn, it) else "evidence.submit"
+            require(subject, action, self._item_resource(conn, subject, it))
+            if it.status != "draft":
+                raise EvidenceConflict("not_draft", "يُرسل الدليل وهو مسودة فقط")
+            record.set_submitted(conn, it.id, now)
+            self._audit(
+                conn, subject, ip, SUBMITTED, it.id, {"criterion_key": it.criterion_key}, now
+            )
+        return {"id": str(it.id), "status": "submitted"}
+
+    def approve(
+        self, conn: Connection, subject: Subject, item_id: UUID, ip: str | None = None
+    ) -> dict[str, Any]:
+        return self._decide(conn, subject, item_id, "approved", None, ip)
+
+    def reject(
+        self,
+        conn: Connection,
+        subject: Subject,
+        item_id: UUID,
+        reason: object,
+        ip: str | None = None,
+    ) -> dict[str, Any]:
+        clean = text(reason, "reason_ar", MAX_REASON)
+        return self._decide(conn, subject, item_id, "rejected", clean, ip)
+
+    def _decide(
+        self,
+        conn: Connection,
+        subject: Subject,
+        item_id: UUID,
+        status: str,
+        reason: str | None,
+        ip: str | None,
+    ) -> dict[str, Any]:
+        now, tenant = self._clock(), subject.tenant_id
+        superseded: list[UUID] = []
+        with guarded(conn, tenant):
+            it = record.item(conn, item_id, lock=True)
+            action = "evidence.approve" if status == "approved" else "evidence.reject"
+            require(
+                subject,
+                action,
+                self._item_resource(conn, subject, it),
+                {"submitted_by": it.submitted_by},
+            )
+            if it.status != "submitted":
+                raise EvidenceConflict("not_submitted", "يُبت في الدليل المرسل فقط")
+            replaces = it.replaces_id
+            if status == "approved":
+                if replaces is not None and not audit_wired(REPLACED):
+                    raise EvidenceConflict(
+                        "replacement_unaudited",
+                        "الاستبدال يتطلب حدث تدقيق evidence.replaced في العقد",
+                    )
+                if not self._replacement(conn, it) and record.locked(
+                    conn, tenant, it.criterion_key, it.evidence_date
+                ):
+                    raise LOCKED
+            record.set_decided(conn, it.id, status, subject.user_id, now, reason)
+            self._audit(
+                conn,
+                subject,
+                ip,
+                APPROVED if status == "approved" else REJECTED,
+                it.id,
+                {"criterion_key": it.criterion_key},
+                now,
+            )
+            if status == "approved" and replaces is not None:
+                old = record.item(conn, replaces, lock=True)
+                superseded = record.supersede(conn, old, it.id)
+                self._audit(
+                    conn,
+                    subject,
+                    ip,
+                    REPLACED,
+                    it.id,
+                    {
+                        "replaces": str(old.id),
+                        "superseded": len(superseded),
+                        "criterion_key": it.criterion_key,
+                    },
+                    now,
+                )
+        return {
+            "id": str(it.id),
+            "status": status,
+            "decided_at": now.isoformat(),
+            "superseded": [str(i) for i in superseded],
+        }
+
+    @staticmethod
+    def _replacement(conn: Connection, it: Item) -> bool:
+        if it.replaces_id is not None:
+            return True
+        if it.parent_evidence_id is None:
+            return False
+        return record.item(conn, it.parent_evidence_id).replaces_id is not None
+
+    # --- القفل (X-11) ---
+
+    def lock(
+        self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
+    ) -> dict[str, Any]:
+        """يقفل أدلة معيار ``criterion`` في إطار ``framework_id`` لفترة ``period`` (أو كله)."""
+        if not audit_wired(LOCKED_ACTION):
+            raise EvidenceConflict(
+                "lock_unaudited", "القفل يتطلب حدث تدقيق evidence.locked في العقد"
+            )
+        framework_id = uuid_of(body.get("framework_id"), "framework_id", required=True)
+        code = text(body.get("criterion"), "criterion", 20)
+        period = text(body.get("period"), "period", 7, required=False)
+        bounds: tuple[date, date] | None = None if period is None else period_bounds(period)
+        now = self._clock()
+        with guarded(conn, subject.tenant_id):
+            try:
+                nodes = published(conn, framework_id) if framework_id else []
+            except FrameworkNotFound as exc:
+                raise EvidenceNotFound(str(exc)) from exc
+            key = criterion_key(nodes[0].framework_code, code or "") if nodes else ""
+            if not any(n.criterion_key == key for n in nodes):
+                raise EvidenceNotFound("لا معيار بهذا الرمز في آخر نسخة منشورة")
+            require(subject, "evidence.lock", self._resource(conn, subject, key, None))
+            created = record.insert_lock(
+                conn,
+                subject.tenant_id,
+                uuid4(),
+                nodes[0].framework_id,
+                key,
+                period,
+                bounds,
+                subject.user_id,
+                now,
+            )
+            if created:
+                self._audit(
+                    conn,
+                    subject,
+                    ip,
+                    LOCKED_ACTION,
+                    None,
+                    {"criterion_key": key, "period": period},
+                    now,
+                )
+        return {
+            "criterion_key": key,
+            "period": period,
+            "created": created,
+            "locked_at": now.isoformat(),
+        }

@@ -668,3 +668,47 @@ value = 4000
 unit = "tokens"
 status = "تقدير"
 source = "02 C3، C9: أقصى توكنز مخرجات لمقترح البنية في استدعاء واحد [تقدير]"
+
+# --- سجل الأدلة (C4، T-106؛ DS-07.R011، DS-10.R032) ---
+
+[evidence.file.max_bytes]
+value = 52428800
+unit = "bytes"
+status = "قرار"
+source = "evidence-item: file.size_bytes سقف صلب 50 MiB في العقد؛ الحد الفعلي إعداد لا يتجاوزه ولا يتجاوز connectors.file_import.max_file_bytes (P-01)"
+
+[evidence.list.default_limit]
+value = 50
+unit = "items"
+status = "تقدير"
+source = "02 C4: GET /evidence مقسّم صفحات؛ ما يُعاد في الصفحة إن لم يُطلب حد [تقدير]"
+
+[evidence.list.max_limit]
+value = 200
+unit = "items"
+status = "تقدير"
+source = "02 C4: سقف حد الصفحة الواحدة؛ العنوان والبيانات الوصفية تُفك لما في الصفحة وحده [تقدير]"
+
+[evidence.index.max_items]
+value = 200000
+unit = "items"
+status = "تقدير"
+source = "DS-10.R032، 02 C17 (ميزانية الأداء: حجم مدخل أقصى): أقصى صفوف في فهرس البيانات الوصفية للمستأجر في طلب واحد، وما فوقه يُرفض [تقدير]"
+
+[evidence.index.query_budget_seconds]
+value = 30
+unit = "seconds"
+status = "هدف"
+source = "DS-10.R032: 1000 دليل لمعيار واحد ضمن زمن قابل للضبط؛ حد بناء الفهرس والاستعلام عليه، سخي عمداً كي لا يفشل تحت حمل الجهاز [هدف]"
+
+[evidence.context.max_items]
+value = 20
+unit = "items"
+status = "تقدير"
+source = "DS-10.R032: النموذج يرى مجاميع ومقتطفات محدودة من أدلة معتمدة فقط؛ أقصى مراجع أدلة في ملخص السياق [تقدير]"
+
+[evidence.kpi.import.max_reported_errors]
+value = 200
+unit = "errors"
+status = "تقدير"
+source = "02 C4: POST /kpi-series/{id}/import كله أو لا شيء بأخطاء عربية بالسطر؛ سقف ما يُعاد، والعدد الكلي معه (كـ framework.import) [تقدير]"
