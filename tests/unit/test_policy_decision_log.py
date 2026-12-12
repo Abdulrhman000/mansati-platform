@@ -73,11 +73,12 @@ def test_every_decision_is_recorded_with_ids_codes_and_input_hash(decision_log):
 
 
 def test_no_content_reaches_the_log(decision_log):
-    authorize(REVIEWER, "evidence.approve", Resource("evidence", TENANT, "e1", "4.7"),
+    authorize(REVIEWER, "evidence.approve", Resource("evidence", TENANT, "e1", "zz-marker"),
               {"submitted_by": SUBMITTER})  # fmt: skip
     (entry,) = decision_log.drain(10)
     text = json.dumps(entry.document())
-    for secret in (str(SUBMITTER), "reviewer", "expired", "4.7", "criterion"):
+    # علامة معيار لا تظهر صدفة في طابع زمني أو تجزئة سداسية (كانت "4.7" فتطابق "14:39:14.708").
+    for secret in (str(SUBMITTER), "reviewer", "expired", "zz-marker", "criterion"):
         assert secret not in text.replace("license_expired", "")
     assert set(entry.document()) == set(SCHEMA["properties"])
 

@@ -1,0 +1,207 @@
+{
+ "format_version": 1,
+ "pack_id": "adaep-model-2026-v2",
+ "pack_version": "1.0.0",
+ "kind": "reference",
+ "framework_type": "award",
+ "title_ar": "منظومة أبوظبي للأداء والتميز الحكومي 2026، الإصدار الثاني",
+ "title_en": "The Abu Dhabi Government Performance and Excellence Model 2026, Version 2",
+ "languages": [
+  "ar",
+  "en"
+ ],
+ "market": "ae",
+ "license_pack": "excellence",
+ "ontology_version": "1.0.0",
+ "relations": [
+  "contains",
+  "caps"
+ ],
+ "sources": [
+  {
+   "path": "docs/inputs/g1/adaep/adaep-model-2026-v2-ar.pdf",
+   "sha256": "4187caf5ab856ec06318a89d9e60ebd81357b1adac7d301b4249aaa92e23d1f9",
+   "language": "ar",
+   "title": "منظومة أبوظبي للأداء والتميز الحكومي 2026، الإصدار الثاني"
+  },
+  {
+   "path": "docs/inputs/g1/adaep/adaep-model-2026-v2-en.pdf",
+   "sha256": "f4e246a6235ff75e9105f40ada507a72709d9b06b5c8a954fd3b8919976cdb73",
+   "language": "en",
+   "title": "The Abu Dhabi Government Performance and Excellence Model 2026, Version 2"
+  }
+ ],
+ "frameworks": [
+  {
+   "file": "framework.json",
+   "code": "ADAEP-2026-V2"
+  }
+ ],
+ "weights": {
+  "status": "unspecified_by_source",
+  "rule": "equal_siblings",
+  "owner_confirmation_required": true,
+  "note_ar": "الأوزان غير مذكورة في الوثيقة الرسمية؛ أوزان متساوية بين الإخوة هي الحد الأدنى الذي يتطلبه المحرك (مجموع 100 لكل مستوى)، ولا تُعتمد قبل تأكيد المالك.",
+  "note_en": "Weights unspecified by source — owner confirmation required. Equal sibling weights are only the minimum the engine needs (siblings sum to 100)."
+ },
+ "scorecard": {
+  "source_pages": {
+   "ar": [
+    22
+   ],
+   "en": [
+    25
+   ]
+  },
+  "dimensions": [
+   {
+    "code": "plan",
+    "label_ar": "التخطيط",
+    "label_en": "Plan",
+    "attributes": [
+     "A",
+     "B"
+    ]
+   },
+   {
+    "code": "implement",
+    "label_ar": "التنفيذ",
+    "label_en": "Implement",
+    "attributes": [
+     "C"
+    ]
+   },
+   {
+    "code": "check",
+    "label_ar": "التحقق",
+    "label_en": "Check",
+    "attributes": [
+     "D",
+     "E"
+    ]
+   },
+   {
+    "code": "improve",
+    "label_ar": "التحسين",
+    "label_en": "Improve",
+    "attributes": [
+     "F"
+    ]
+   },
+   {
+    "code": "outcomes",
+    "label_ar": "النتائج",
+    "label_en": "Outcomes",
+    "attributes": [
+     "G",
+     "H",
+     "I"
+    ]
+   }
+  ],
+  "attributes_en": {
+   "A": "Appropriate information on all stakeholders' requirements, best practices, future foresight, and the ecosystem form the basis of the plan",
+   "B": "The plan is aligned with mandate and strategy",
+   "C": "The plan is systematically rolled out in all key areas",
+   "D": "Suitable (appropriate, comprehensive, and usable) metrics are in place",
+   "E": "Metrics provide relevant, timely, and trustworthy data",
+   "F": "Metric data is used to drive learning & improvement",
+   "G": "Ambitious targets exist and are met and performance is attributable to plans implemented",
+   "H": "Performance is sustainably high or shows consistent improvement over time",
+   "I": "Performance compares favourably against benchmarks"
+  },
+  "bands_en": {
+   "none": "None",
+   "some": "Some",
+   "many": "Many",
+   "most": "Most",
+   "all": "All"
+  },
+  "band_values_as_printed": {
+   "none": {
+    "ar": "(-10)",
+    "en": "-10"
+   },
+   "all": {
+    "ar": "من (84) إلى (100)",
+    "en": "85 to 100"
+   }
+  },
+  "band_decisions": [
+   {
+    "band": "none",
+    "encoded": {
+     "low": "0",
+     "high": "0"
+    },
+    "status": "unspecified_by_source",
+    "owner_confirmation_required": true,
+    "note_en": "Both PDFs print '-10' in the None column (text layer and glyphs). That is not a coverage value; 0 is the only value the engine accepts (bands start at 0 and do not overlap 'Some' = 1 to 24)."
+   },
+   {
+    "band": "all",
+    "encoded": {
+     "low": "85",
+     "high": "100"
+    },
+    "status": "source_discrepancy",
+    "owner_confirmation_required": true,
+    "note_en": "Arabic p.22 prints 'from 84 to 100', overlapping its own 'Most' band (50 to 84); English p.25 prints '85 to 100'. The English value is encoded because it is the only non-overlapping reading."
+   }
+  ],
+  "caps_text_en": "The score for A caps those for B and C. The score for D caps those for E,F,G,H and I."
+ },
+ "title_variants": [
+  {
+   "code": "1.11",
+   "heading_ar": "إدارة الموارد والأصول",
+   "contents_ar": "الإدارة المالية والأصول",
+   "overview_ar": "إدارة الموارد المالية والأصول",
+   "heading_en": "Financial & Asset Management",
+   "contents_en": "Financial and Asset Management"
+  },
+  {
+   "code": "3.1",
+   "heading_ar": "الأداء المستدام",
+   "contents_ar": "استدامة الأداء"
+  },
+  {
+   "code": "1.2",
+   "heading_en": "Future Readiness & Strategic Alignment",
+   "contents_en": "Future Readiness and Strategic Alignment"
+  },
+  {
+   "code": "1.4",
+   "heading_en": "Digital Capability & Technology",
+   "contents_en": "Digital Capability and Technology"
+  },
+  {
+   "code": "2.1",
+   "heading_en": "Adaptability & Innovation",
+   "contents_en": "Adaptability and Innovation"
+  }
+ ],
+ "title_rule": "Titles are taken from each criterion's own heading page in each PDF; other spellings in the same PDF are listed in title_variants.",
+ "structure_notes": [
+  "The guide lists no coded sub-criteria under the drivers, the accelerator or the outcome (only descriptive 'They:' and 'This requires:' lists), so the pack has none.",
+  "The two areas of focus carry no codes in the guide; VR and OE are pack codes."
+ ],
+ "verbatim_exceptions": [
+  {
+   "text": "الخطة تتشكل من خلال معلومات مناسبة حول متطلبات أصحاب المصلحة، وأفضل الممارسات، واستشراف المستقبل، ومنظومة العمل.",
+   "reason": "attribute A, official Arabic scorecard p.22"
+  },
+  {
+   "text": "يتم تنفيذ الخطة بشكل منهجي في جميع المجالات المهمة.",
+   "reason": "attribute C, official Arabic scorecard p.22"
+  },
+  {
+   "text": "تُحدَّد الأهداف وهي طموحة ويتم تحقيقها، والأداء ناتج عن تنفيذ الخطط",
+   "reason": "attribute G, official Arabic scorecard p.22"
+  },
+  {
+   "text": "لا يوجد",
+   "reason": "band None, official Arabic scorecard p.22"
+  }
+ ]
+}

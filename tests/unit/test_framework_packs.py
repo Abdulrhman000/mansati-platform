@@ -1,0 +1,293 @@
+"""T-105: الحزم المرجعية كبيانات تمر بمحرك T-104 بلا كود لكل إطار، والأنطولوجيا المغلقة (G-23)،
+وفحص CI ``framework_packs`` بالمحرك والعقود والأوزان وبوابة النص وبصمات المصادر (C3؛ DS-06.R002،
+DS-06.R003، DS-06.R005، DS-06.R006، DS-03.R020)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from app.framework import packs
+from app.framework.service import FrameworkSettings, valid_packs
+from scripts.ci import framework_packs as ci
+
+ROOT = Path(__file__).resolve().parents[2]
+DEPTH = FrameworkSettings.from_defaults().max_depth
+ALL = packs.load_all(DEPTH)
+
+
+def draft(pack_id, index=0):
+    return ALL[pack_id].frameworks[index].parsed.draft
+
+
+def weights(d, parent):
+    return [n.weight for n in d.nodes if n.parent_code == parent]
+
+
+@pytest.fixture
+def tree(tmp_path):
+    """نسخة من الحزم ومصادرها في جذر مؤقت، للعبث بها دون لمس المستودع."""
+    shutil.copytree(ROOT / ci.PACKS, tmp_path / ci.PACKS)
+    shutil.copytree(ROOT / "docs/inputs/g1/adaep", tmp_path / "docs/inputs/g1/adaep")
+    return tmp_path
+
+
+def edit(root, pack_id, name, change):
+    path = root / ci.PACKS / pack_id / name
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    change(doc)
+    path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+
+
+def codes(issues):
+    return {i.code for i in issues}
+
+
+def test_committed_packs_pass_the_check(capsys):
+    assert ci.main(["--check"]) == 0
+    assert ci.main([]) == 0
+    assert "adaep-model-2026-v2 1.0.0" in capsys.readouterr().out
+    assert set(ALL) == {
+        "adaep-model-2026-v2",
+        "adaep-collaborative-initiatives-2026",
+        "iso-9001",
+        "internal-award-template",
+        "star-rating-template",
+        "domain-ontology",
+    }
+    assert set(valid_packs(DEPTH)) == set(ALL)
+
+
+def test_every_level_sums_to_100():
+    for pack in ALL.values():
+        for _, _, d in packs.drafts(pack):
+            for parent in {None, *(n.code for n in d.nodes)}:
+                found = weights(d, parent)
+                assert not found or sum(found) == Decimal(100), (pack.pack_id, parent)
+
+
+def test_adaep_structure_11_1_1_and_caps():
+    d = draft("adaep-model-2026-v2")
+    kinds = [n.kind for n in d.nodes]
+    criteria = [n.code for n in d.nodes if n.kind == "criterion"]
+    assert criteria == [f"1.{i}" for i in range(1, 12)]
+    assert kinds.count("accelerator") == 1 and kinds.count("outcome") == 1
+    areas = {n.code: n.parent_code for n in d.nodes if n.kind == "criterion"}
+    assert sum(p == "VR" for p in areas.values()) == 5
+    assert sum(p == "OE" for p in areas.values()) == 6
+    titles = {n.code: (n.title_ar, n.title_en) for n in d.nodes}
+    assert titles["2.1"] == ("التكيّف والابتكار", "Adaptability & Innovation")
+    assert titles["3.1"] == ("الأداء المستدام", "Sustainable Performance")
+    assert titles["VR"][0] == "تحقيق الرؤية" and titles["OE"][0] == "التميز التشغيلي"
+    r = d.rubric
+    assert [a.code for a in r.attributes] == list("ABCDEFGHI")
+    assert {(c.by, c.capped) for c in r.caps} == {("A", "B"), ("A", "C")} | {
+        ("D", x) for x in "EFGHI"}  # fmt: skip
+    assert [(b.label_ar, b.low, b.high) for b in r.bands] == [
+        ("لا يوجد", 0, 0),
+        ("بعض", 1, 24),
+        ("كثير", 25, 49),
+        ("معظم", 50, 84),
+        ("الكل", 85, 100),
+    ]
+    m = ALL["adaep-model-2026-v2"].manifest
+    assert m["weights"]["owner_confirmation_required"] is True
+    assert [x["attributes"] for x in m["scorecard"]["dimensions"]] == [
+        ["A", "B"], ["C"], ["D", "E"], ["F"], ["G", "H", "I"]]  # fmt: skip
+
+
+def test_initiative_scorecard_weights():
+    pack = ALL["adaep-collaborative-initiatives-2026"]
+    got = {code: {n.code: n.weight for n in d.nodes} for code, _, d in packs.drafts(pack)}
+    assert got["ADGCI-2026-SI"] == {
+        "A": 30, "A.1": 35, "A.2": 40, "A.3": 25, "B": 50, "B.1": 45, "B.2": 55,
+        "C": 20, "C.1": 40, "C.2": 30, "C.3": 30}  # fmt: skip
+    for code in ("ADGCI-2026-DAI", "ADGCI-2026-CF"):
+        assert {k: got[code][k] for k in "ABCD"} == {"A": 25, "B": 50, "C": 20, "D": 5}
+        assert (got[code]["D.1"], got[code]["D.2"]) == (55, 45)
+    levels = draft("adaep-collaborative-initiatives-2026").rubric.levels
+    assert [lv.score for lv in levels] == [Decimal(x) / 2 for x in range(9)]
+    assert levels[0].label_ar == levels[1].label_ar == "غير ناجحة"
+    assert levels[-1].label_ar == "ناجحة بدرجة عالية"
+    m = pack.manifest
+    assert m["eligibility"]["min_partner_entities"] == 2
+    assert m["eligibility"]["completed_between"] == {"from": "2024-01-01", "to": "2026-09-30"}
+    assert m["frameworks"][1]["scoring"]["criteria"] == ["A", "B", "C", "D"]
+
+
+def test_iso_has_titles_only_and_templates_are_placeholders():
+    d = draft("iso-9001")
+    assert [n.code for n in d.nodes if n.kind == "criterion"] == [str(i) for i in range(4, 11)]
+    assert all(n.clause_ref == n.code for n in d.nodes)
+    assert {n.code for n in d.nodes if n.kind == "requirement"} >= {"7.1.5.1", "7.1.5.2"}
+    stars = draft("star-rating-template").rubric.stars
+    assert [s.stars for s in stars] == [1, 2, 3, 4, 5]
+    for pack_id in ("internal-award-template", "star-rating-template"):
+        assert ALL[pack_id].manifest["weights"]["status"] == "template_placeholder"
+
+
+def test_ontology_rejects_unknown_kind(tree):
+    def bad(doc):
+        doc["sheets"]["nodes"][1]["kind"] = "theme"
+
+    edit(tree, "iso-9001", "framework.json", bad)
+    _, issues = ci.run(tree)
+    assert "unknown_kind" in codes(issues)
+    assert ci.main(["--check"], root=tree) == 1
+
+
+def test_ontology_rejects_kind_known_to_engine_but_not_closed(tree):
+    def narrow(doc):
+        doc["ontology"]["node_kinds"] = [k for k in doc["ontology"]["node_kinds"]
+                                         if k["id"] != "accelerator"]  # fmt: skip
+
+    edit(tree, "domain-ontology", "manifest.json", narrow)
+    _, issues = ci.run(tree)
+    assert [i.sheet for i in issues if i.code == "unknown_kind"] == [
+        "adaep-model-2026-v2/framework.json: nodes"
+    ]
+
+
+def test_ontology_cannot_widen_beyond_the_engine(tree):
+    def widen(doc):
+        doc["ontology"]["node_kinds"].append({"id": "theme", "label_ar": "موضوع"})
+        doc["ontology"]["framework_types"].append({"id": "kpi", "label_ar": "مؤشر"})
+        doc["ontology"]["node_tags"]["stage"]["EX.1"] = "dream"
+
+    edit(tree, "domain-ontology", "manifest.json", widen)
+    _, issues = ci.run(tree)
+    assert {"kind_outside_engine", "type_outside_engine", "unknown_tag"} <= codes(issues)
+
+
+def test_drift_check_fails_on_tampered_hash(tree, capsys):
+    def tamper(doc):
+        doc["sources"][0]["sha256"] = "0" * 64
+
+    edit(tree, "adaep-model-2026-v2", "manifest.json", tamper)
+    assert ci.main(["--check"], root=tree) == 1
+    out = capsys.readouterr().out
+    assert "بصمة المصدر docs/inputs/g1/adaep/adaep-model-2026-v2-ar.pdf لا تطابق" in out
+
+
+def test_drift_check_fails_on_changed_or_missing_source(tree):
+    pdf = tree / "docs/inputs/g1/adaep/adaep-model-2026-v2-en.pdf"
+    pdf.write_bytes(pdf.read_bytes() + b"%")
+    (tree / "docs/inputs/g1/adaep/adaep-collaborative-initiatives-2026-ar.pdf").unlink()
+
+    def outside(doc):
+        doc["sources"] = [{"path": "../secret.pdf", "sha256": "0", "language": "ar"}]
+
+    edit(tree, "iso-9001", "manifest.json", outside)
+    _, issues = ci.run(tree)
+    assert [i.code for i in issues if i.code.startswith("source")] == [
+        "source_missing",
+        "source_sha256",
+        "source_missing",
+    ]
+
+
+def test_text_gate_needs_a_listed_verbatim_exception(tree):
+    def drop(doc):
+        doc["verbatim_exceptions"] = doc["verbatim_exceptions"][1:]
+
+    def stale(doc):
+        doc["verbatim_exceptions"] = [{"text": "نص لا يحتاج استثناء", "reason": "x"}]
+
+    edit(tree, "adaep-model-2026-v2", "manifest.json", drop)
+    edit(tree, "iso-9001", "manifest.json", stale)
+    _, issues = ci.run(tree)
+    gate = [i for i in issues if i.code == "text_gate"]
+    assert len(gate) == 1 and "attribute A" in gate[0].message
+    assert [i.sheet for i in issues if i.code == "stale_exception"] == ["iso-9001/manifest.json"]
+
+
+def test_weights_and_engine_errors_are_reported(tree):
+    def unbalanced(doc):
+        doc["sheets"]["nodes"][0]["weight"] = "31"
+
+    edit(tree, "adaep-collaborative-initiatives-2026", "strategic-impact.json", unbalanced)
+    _, issues = ci.run(tree)
+    assert [(i.sheet, i.code) for i in issues] == [
+        ("adaep-collaborative-initiatives-2026/strategic-impact.json: البنود", "weights_sum")
+    ]
+    assert "adaep-collaborative-initiatives-2026" not in valid_packs(DEPTH, tree / ci.PACKS)
+
+
+def test_manifest_rules(tree):
+    def broken(doc):
+        doc.update(kind="mystery", market="eg", license_pack="gold", pack_id="other",
+                   ontology_version="9", relations=["contains", "owns"])  # fmt: skip
+        doc["weights"] = {"status": "unspecified_by_source"}
+        doc["sources"] = [{"path": "x"}]
+        doc["frameworks"][0]["code"] = "OTHER"
+
+    def missing(doc):
+        del doc["sources"]
+
+    edit(tree, "iso-9001", "manifest.json", broken)
+    edit(tree, "internal-award-template", "manifest.json", missing)
+    _, issues = ci.run(tree)
+    found = codes(issues)
+    assert {"vocabulary", "pack_id", "version", "weights_confirmation", "unknown_relation",
+            "source_field", "code_mismatch", "manifest_field"} <= found  # fmt: skip
+
+
+def test_relation_used_must_be_declared(tree):
+    def undeclare(doc):
+        doc["relations"] = ["contains"]
+
+    edit(tree, "adaep-model-2026-v2", "manifest.json", undeclare)
+    _, issues = ci.run(tree)
+    assert [i.message for i in issues if i.code == "relation_undeclared"] == [
+        "العلاقة caps مستعملة ولم يذكرها البيان"
+    ]
+
+
+def test_type_mismatch_and_no_framework(tree):
+    edit(tree, "star-rating-template", "manifest.json",
+         lambda doc: doc.update(framework_type="award"))  # fmt: skip
+    edit(tree, "internal-award-template", "manifest.json", lambda doc: doc.update(frameworks=[]))
+    _, issues = ci.run(tree)
+    assert {"type_mismatch", "no_framework"} <= codes(issues)
+
+
+def test_unreadable_pack_and_missing_ontology(tree):
+    (tree / ci.PACKS / "iso-9001" / "framework.json").write_text("{", encoding="utf-8")
+    with pytest.raises(packs.PackError):
+        ci.run(tree)
+    (tree / ci.PACKS / "iso-9001" / "framework.json").unlink()
+    with pytest.raises(packs.PackError, match="غير موجود"):
+        ci.run(tree)
+    shutil.rmtree(tree / ci.PACKS / "iso-9001")
+    (tree / ci.PACKS / "domain-ontology" / "manifest.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(packs.PackError, match="ليس كائناً"):
+        ci.run(tree)
+    shutil.rmtree(tree / ci.PACKS / "domain-ontology")
+    _, issues = ci.run(tree)
+    assert codes(issues) == {"ontology_missing"}
+
+
+def test_ontology_section_is_required():
+    pack = ALL["iso-9001"]
+    with pytest.raises(packs.PackError, match="بلا قسم ontology"):
+        packs.Ontology.of(pack)
+    broken = packs.Pack("x", {"ontology": {"version": "1"}}, (), "")
+    with pytest.raises(packs.PackError, match="لا يطابق"):
+        packs.Ontology.of(broken)
+
+
+def test_tables_keep_unknown_sheets_for_the_parser_to_ignore():
+    found = packs.tables({"sheets": {"notes": [{"b": 1, "a": None}]}})
+    assert found[0].name == "notes" and found[0].rows == (("a", "b"), ("", "1"))
+
+
+def test_contract_docs_are_deterministic_and_valid():
+    d = draft("star-rating-template")
+    first = packs.contract_docs("TPL-STAR-RATING", "star_rating", d)
+    assert first == packs.contract_docs("TPL-STAR-RATING", "star_rating", d)
+    assert first[0]["star_scale"]["max_stars"] == 5
+    assert packs.relations(draft("adaep-model-2026-v2")) == {"contains", "caps"}

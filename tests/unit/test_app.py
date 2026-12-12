@@ -60,6 +60,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/frameworks/{framework_id}/rubric",
         "/frameworks/{framework_id}/publish",
         "/frameworks/{framework_id}/import/document",
+        "/framework-packs",
+        "/framework-packs/{pack_id}/instantiate",
         "/criteria/{node_id}",
         "/criteria/{node_id}/review",
     }

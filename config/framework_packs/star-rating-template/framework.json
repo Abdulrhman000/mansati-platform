@@ -1,0 +1,107 @@
+{
+ "format_version": 1,
+ "sheets": {
+  "framework": [
+   {
+    "code": "TPL-STAR-RATING",
+    "name_ar": "قالب تصنيف النجوم (للنسخ والتعديل)",
+    "name_en": "Star rating template (copy and edit)",
+    "framework_type": "star_rating"
+   }
+  ],
+  "nodes": [
+   {
+    "code": "1",
+    "title_ar": "المحور 1 (يُسمّى عند النسخ)",
+    "title_en": "Dimension 1 (placeholder)",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "50",
+    "ordinal": "1",
+    "clause_ref": null
+   },
+   {
+    "code": "1.1",
+    "title_ar": "المعيار 1.1 (يُسمّى عند النسخ)",
+    "title_en": "Criterion 1.1 (placeholder)",
+    "kind": "criterion",
+    "parent_code": "1",
+    "weight": "50",
+    "ordinal": "2",
+    "clause_ref": null
+   },
+   {
+    "code": "1.2",
+    "title_ar": "المعيار 1.2 (يُسمّى عند النسخ)",
+    "title_en": "Criterion 1.2 (placeholder)",
+    "kind": "criterion",
+    "parent_code": "1",
+    "weight": "50",
+    "ordinal": "3",
+    "clause_ref": null
+   },
+   {
+    "code": "2",
+    "title_ar": "المحور 2 (يُسمّى عند النسخ)",
+    "title_en": "Dimension 2 (placeholder)",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "50",
+    "ordinal": "4",
+    "clause_ref": null
+   },
+   {
+    "code": "2.1",
+    "title_ar": "المعيار 2.1 (يُسمّى عند النسخ)",
+    "title_en": "Criterion 2.1 (placeholder)",
+    "kind": "criterion",
+    "parent_code": "2",
+    "weight": "50",
+    "ordinal": "5",
+    "clause_ref": null
+   },
+   {
+    "code": "2.2",
+    "title_ar": "المعيار 2.2 (يُسمّى عند النسخ)",
+    "title_en": "Criterion 2.2 (placeholder)",
+    "kind": "criterion",
+    "parent_code": "2",
+    "weight": "50",
+    "ordinal": "6",
+    "clause_ref": null
+   }
+  ],
+  "stars": [
+   {
+    "node_code": null,
+    "stars": "1",
+    "min_score": "20",
+    "label_ar": "نجمة واحدة"
+   },
+   {
+    "node_code": null,
+    "stars": "2",
+    "min_score": "40",
+    "label_ar": "نجمتان"
+   },
+   {
+    "node_code": null,
+    "stars": "3",
+    "min_score": "60",
+    "label_ar": "ثلاث نجوم"
+   },
+   {
+    "node_code": null,
+    "stars": "4",
+    "min_score": "75",
+    "label_ar": "أربع نجوم"
+   },
+   {
+    "node_code": null,
+    "stars": "5",
+    "min_score": "90",
+    "label_ar": "خمس نجوم"
+   }
+  ]
+ }
+}

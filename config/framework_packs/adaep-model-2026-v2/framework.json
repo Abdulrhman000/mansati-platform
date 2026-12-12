@@ -1,0 +1,316 @@
+{
+ "format_version": 1,
+ "sheets": {
+  "framework": [
+   {
+    "code": "ADAEP-2026-V2",
+    "name_ar": "منظومة أبوظبي للأداء والتميز الحكومي 2026، الإصدار الثاني",
+    "name_en": "The Abu Dhabi Government Performance and Excellence Model 2026, Version 2",
+    "framework_type": "award"
+   }
+  ],
+  "nodes": [
+   {
+    "code": "1",
+    "title_ar": "المحركات",
+    "title_en": "Drivers",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "33.3334",
+    "ordinal": "1",
+    "clause_ref": null
+   },
+   {
+    "code": "VR",
+    "title_ar": "تحقيق الرؤية",
+    "title_en": "Vision Realisation",
+    "kind": "dimension",
+    "parent_code": "1",
+    "weight": "50",
+    "ordinal": "2",
+    "clause_ref": null
+   },
+   {
+    "code": "1.1",
+    "title_ar": "استراتيجية تتمحور حول الإنسان",
+    "title_en": "Human-Centric Strategy",
+    "kind": "criterion",
+    "parent_code": "VR",
+    "weight": "20",
+    "ordinal": "3",
+    "clause_ref": null
+   },
+   {
+    "code": "1.2",
+    "title_ar": "الجاهزية للمستقبل والمواءمة الاستراتيجية",
+    "title_en": "Future Readiness & Strategic Alignment",
+    "kind": "criterion",
+    "parent_code": "VR",
+    "weight": "20",
+    "ordinal": "4",
+    "clause_ref": null
+   },
+   {
+    "code": "1.3",
+    "title_ar": "القدرات والموارد البشرية",
+    "title_en": "Human Capability and HR",
+    "kind": "criterion",
+    "parent_code": "VR",
+    "weight": "20",
+    "ordinal": "5",
+    "clause_ref": null
+   },
+   {
+    "code": "1.4",
+    "title_ar": "القدرات الرقمية والتكنولوجيا",
+    "title_en": "Digital Capability & Technology",
+    "kind": "criterion",
+    "parent_code": "VR",
+    "weight": "20",
+    "ordinal": "6",
+    "clause_ref": null
+   },
+   {
+    "code": "1.5",
+    "title_ar": "تقديم الخدمات",
+    "title_en": "Service Delivery",
+    "kind": "criterion",
+    "parent_code": "VR",
+    "weight": "20",
+    "ordinal": "7",
+    "clause_ref": null
+   },
+   {
+    "code": "OE",
+    "title_ar": "التميز التشغيلي",
+    "title_en": "Operational Excellence",
+    "kind": "dimension",
+    "parent_code": "1",
+    "weight": "50",
+    "ordinal": "8",
+    "clause_ref": null
+   },
+   {
+    "code": "1.6",
+    "title_ar": "الحوكمة",
+    "title_en": "Governance",
+    "kind": "criterion",
+    "parent_code": "OE",
+    "weight": "16.6667",
+    "ordinal": "9",
+    "clause_ref": null
+   },
+   {
+    "code": "1.7",
+    "title_ar": "التعاون",
+    "title_en": "Collaboration",
+    "kind": "criterion",
+    "parent_code": "OE",
+    "weight": "16.6667",
+    "ordinal": "10",
+    "clause_ref": null
+   },
+   {
+    "code": "1.8",
+    "title_ar": "التعلّم المؤسسي",
+    "title_en": "Organisational Learning",
+    "kind": "criterion",
+    "parent_code": "OE",
+    "weight": "16.6667",
+    "ordinal": "11",
+    "clause_ref": null
+   },
+   {
+    "code": "1.9",
+    "title_ar": "الاتصال المؤسسي",
+    "title_en": "Communications",
+    "kind": "criterion",
+    "parent_code": "OE",
+    "weight": "16.6667",
+    "ordinal": "12",
+    "clause_ref": null
+   },
+   {
+    "code": "1.10",
+    "title_ar": "إدارة المخاطر",
+    "title_en": "Risk Management",
+    "kind": "criterion",
+    "parent_code": "OE",
+    "weight": "16.6666",
+    "ordinal": "13",
+    "clause_ref": null
+   },
+   {
+    "code": "1.11",
+    "title_ar": "إدارة الموارد والأصول",
+    "title_en": "Financial & Asset Management",
+    "kind": "criterion",
+    "parent_code": "OE",
+    "weight": "16.6666",
+    "ordinal": "14",
+    "clause_ref": null
+   },
+   {
+    "code": "2",
+    "title_ar": "المسرعات",
+    "title_en": "Accelerators",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "33.3333",
+    "ordinal": "15",
+    "clause_ref": null
+   },
+   {
+    "code": "2.1",
+    "title_ar": "التكيّف والابتكار",
+    "title_en": "Adaptability & Innovation",
+    "kind": "accelerator",
+    "parent_code": "2",
+    "weight": "100",
+    "ordinal": "16",
+    "clause_ref": null
+   },
+   {
+    "code": "3",
+    "title_ar": "النتائج",
+    "title_en": "Outcomes",
+    "kind": "dimension",
+    "parent_code": null,
+    "weight": "33.3333",
+    "ordinal": "17",
+    "clause_ref": null
+   },
+   {
+    "code": "3.1",
+    "title_ar": "الأداء المستدام",
+    "title_en": "Sustainable Performance",
+    "kind": "outcome",
+    "parent_code": "3",
+    "weight": "100",
+    "ordinal": "18",
+    "clause_ref": null
+   }
+  ],
+  "attributes": [
+   {
+    "node_code": null,
+    "code": "A",
+    "label_ar": "الخطة تتشكل من خلال معلومات مناسبة حول متطلبات أصحاب المصلحة، وأفضل الممارسات، واستشراف المستقبل، ومنظومة العمل."
+   },
+   {
+    "node_code": null,
+    "code": "B",
+    "label_ar": "الخطة منسجمة مع المهام الاستراتيجية واختصاص الجهة"
+   },
+   {
+    "node_code": null,
+    "code": "C",
+    "label_ar": "يتم تنفيذ الخطة بشكل منهجي في جميع المجالات المهمة."
+   },
+   {
+    "node_code": null,
+    "code": "D",
+    "label_ar": "وجود مقاييس مناسبة (ملائمة وشاملة وقابلة للاستخدام)"
+   },
+   {
+    "node_code": null,
+    "code": "E",
+    "label_ar": "توفر المقاييس بيانات موثوقة ذات صلة وفي الوقت المناسب."
+   },
+   {
+    "node_code": null,
+    "code": "F",
+    "label_ar": "تستخدم بيانات المقاييس لدفع التعلم والتحسين"
+   },
+   {
+    "node_code": null,
+    "code": "G",
+    "label_ar": "تُحدَّد الأهداف وهي طموحة ويتم تحقيقها، والأداء ناتج عن تنفيذ الخطط"
+   },
+   {
+    "node_code": null,
+    "code": "H",
+    "label_ar": "الأداء مُستدام وعالٍ أو يُظهر تحسنًا مُستمرًا بمرور الوقت."
+   },
+   {
+    "node_code": null,
+    "code": "I",
+    "label_ar": "يقيم الأداء بشكل إيجابي بالمعايير المرجعية"
+   }
+  ],
+  "bands": [
+   {
+    "node_code": null,
+    "code": "none",
+    "label_ar": "لا يوجد",
+    "low": "0",
+    "high": "0"
+   },
+   {
+    "node_code": null,
+    "code": "some",
+    "label_ar": "بعض",
+    "low": "1",
+    "high": "24"
+   },
+   {
+    "node_code": null,
+    "code": "many",
+    "label_ar": "كثير",
+    "low": "25",
+    "high": "49"
+   },
+   {
+    "node_code": null,
+    "code": "most",
+    "label_ar": "معظم",
+    "low": "50",
+    "high": "84"
+   },
+   {
+    "node_code": null,
+    "code": "all",
+    "label_ar": "الكل",
+    "low": "85",
+    "high": "100"
+   }
+  ],
+  "caps": [
+   {
+    "node_code": null,
+    "by": "A",
+    "capped": "B"
+   },
+   {
+    "node_code": null,
+    "by": "A",
+    "capped": "C"
+   },
+   {
+    "node_code": null,
+    "by": "D",
+    "capped": "E"
+   },
+   {
+    "node_code": null,
+    "by": "D",
+    "capped": "F"
+   },
+   {
+    "node_code": null,
+    "by": "D",
+    "capped": "G"
+   },
+   {
+    "node_code": null,
+    "by": "D",
+    "capped": "H"
+   },
+   {
+    "node_code": null,
+    "by": "D",
+    "capped": "I"
+   }
+  ]
+ }
+}

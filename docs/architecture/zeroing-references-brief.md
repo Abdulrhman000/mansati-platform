@@ -336,7 +336,7 @@ The Code's own metrics are not public `[تحقق]`. The proxies below follow dir
 
 **Edition status.** A 2026 edition is public. The official guide is titled "The Abu Dhabi Government Performance and Excellence Model — 2026 — Version 2" ([EN PDF](https://www.abudhabi.gov.ae/-/media/sites/adgov/programmes/adaep-2/adaep-guide---en.ashx); [AR PDF](https://www.abudhabi.gov.ae/-/media/sites/adgov/programmes/adaep-2/adaep-guide---ar.ashx); [programme page](https://abudhabi.gov.ae/en/programmes/adaep)). It underpins the Abu Dhabi Award for Excellence in Government Performance, whose new model was launched on 9 April 2026 ([Abu Dhabi Media Office](https://www.mediaoffice.abudhabi/en/government-affairs/under-the-patronage-of-khaled-bin-mohamed-bin-zayed-abu-dhabi-government-launches-a-new-model-for-the-abu-dhabi-award-for-excellence-in-government-performance/)).
 
-**Terminology note.** The official English text says **"drivers"**, not "engines". The Arabic PDF's text layer could not be extracted, so the Arabic terms below (محركات، مسرّع، نتيجة) are taken from the request and are `[تحقق]` against the Arabic guide.
+**Terminology note.** The official English text says **"drivers"**, not "engines". The Arabic terms below were read from the official Arabic PDF by glyph-level decoding in T-105 (the reference pack `config/framework_packs/adaep-model-2026-v2/`): المحركات، المسرعات، النتائج. Where the Arabic PDF uses two spellings for one title, the pack takes the criterion's own heading page and lists the other spelling in its manifest.
 
 **Essence (all from the official EN guide)**
 
@@ -392,17 +392,17 @@ The Code's own metrics are not public `[تحقق]`. The proxies below follow dir
 - H: performance is sustainably high or improving;
 - I: performance compares favourably with benchmarks.
 
-Each attribute is rated on a coverage scale: None, Some (1–24), Many (25–49), Most (50–84), All (85–100). The value for "None" did not extract cleanly and is probably 0 `[تحقق]`. The guide states: "The score for A caps those for B and C." Likewise, D caps E, F, G, H and I.
+Each attribute is rated on a coverage scale: None, Some (1–24), Many (25–49), Most (50–84), All (85–100). Both the Arabic and the English scorecard print "-10" in the None column, and the Arabic scorecard prints All as "84 to 100" where the English prints "85 to 100". The T-105 pack encodes None as 0–0 and All as 85–100 (the only non-overlapping reading) and marks both for owner confirmation. The guide states: "The score for A caps those for B and C." Likewise, D caps E, F, G, H and I.
 
 **Key concepts**
 
 | Concept (EN, official) | Arabic term | Source / status |
 |---|---|---|
-| Abu Dhabi Government Performance and Excellence Model 2026 | منظومة أبوظبي للأداء والتميز الحكومي 2026 | Request term; Arabic PDF title `[تحقق]` |
-| Drivers (11) | المحركات | Request term `[تحقق]` |
-| Accelerator: Adaptability and Innovation | مسرّع التكيف والابتكار | Request term `[تحقق]` |
-| Outcome: Sustainable Performance | نتيجة استدامة الأداء | Request term `[تحقق]` |
-| Vision Realisation / Operational Excellence | تحقيق الرؤية / التميز التشغيلي | Arabic press summary `[تحقق]` |
+| Abu Dhabi Government Performance and Excellence Model 2026 | منظومة أبوظبي للأداء والتميز الحكومي 2026، الإصدار الثاني | Arabic PDF title (T-105) |
+| Drivers (11) | المحركات | Arabic PDF (T-105) |
+| Accelerators; 2.1 Adaptability and Innovation | المسرعات؛ 2.1 التكيّف والابتكار | Arabic PDF (T-105) |
+| Outcomes; 3.1 Sustainable Performance | النتائج؛ 3.1 الأداء المستدام (heading page; contents page: استدامة الأداء) | Arabic PDF (T-105) |
+| Vision Realisation / Operational Excellence | تحقيق الرؤية / التميز التشغيلي | Arabic PDF (T-105) |
 | Abu Dhabi Award for Excellence in Government Performance | جائزة أبوظبي للأداء الحكومي المتميز | [Media Office (ar)](https://www.mediaoffice.abudhabi/ar/government-affairs/under-the-patronage-of-khaled-bin-mohamed-bin-zayed-abu-dhabi-government-launches-a-new-model-for-the-abu-dhabi-award-for-excellence-in-government-performance/) |
 
 **Computable criteria**
@@ -791,6 +791,6 @@ No official UAE Arabic Lean glossary was found, so all Arabic waste terms are `[
 | Services 2.0 Guide full text: stages (if any), Arabic principle names (A3) | Both PDF downloads failed during this research. | u.ae Arabic and English PDFs (manual download). |
 | DGE Effortless Guide: CES question and scale, Effortless Index formula (A4) | Needed to compute perceived effort comparably. | DGE CX Affairs publications. |
 | Global Star Rating: official pillar wording, weights and Arabic names (A5) | Needed for the readiness mapping. | GSRS assessor guide (official). |
-| Abu Dhabi model Arabic terms; the "None" score value (A6) | Terminology and scoring fidelity. | Arabic PDF (text layer not extractable here). |
+| Abu Dhabi model: the "None" value ("-10" in both PDFs) and the Arabic "All" lower bound (84 vs 85) (A6) | Scoring fidelity; Arabic terms were resolved in T-105. | Owner confirmation with the programme office. |
 | UAE AI Office operational guidance for agentic AI in government (B6) | Needed to align the selector with national rules. | ai.gov.ae; the agentic AI taskforce outputs. |
 | Canada AIA Appendix C human-decision requirement by level (B6) | Validates the "impact ≥ III → human decides" rule. | TBS Directive, Appendix C. |
