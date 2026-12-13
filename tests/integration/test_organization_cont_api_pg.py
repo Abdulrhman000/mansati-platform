@@ -10,6 +10,7 @@ import uuid
 
 import pytest
 
+from app.organization import service
 from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
 from app.shared.contracts import validate
 from tests import org_samples as o
@@ -351,3 +352,41 @@ def test_department_grant_on_an_inactive_unit_is_rejected(http, orgs):  # noqa: 
     revoke = {"role": "reviewer", "scope_kind": "department", "scope_id": units["S1.D2"]}
     response = http.post(f"/users/{a.admin_id}/roles/revoke", json=revoke)
     assert response.json() == {"changed": True}  # المنحة القائمة على وحدة منحلة تُسحب
+
+
+# --- Q-256 (T-101-cont2) ---
+
+
+def test_rejected_writes_are_audited_without_the_request(http, orgs, database, proposed):  # noqa: F811
+    a, _ = orgs
+    _, _, sop_id = seeded(http, a)
+    bad = {"code": "M 4", "unit_code": "X", "text_ar": "سرّ في نص الطلب"}
+    assert http.post("/org/mandates", json=bad).status_code == 422
+    as_role(http, a, Role.CRITERION_OWNER)  # بدوره لا يعدل الهيكل (Q-254)
+    sop = {"code": "SOP-9", "title_ar": "إجراء", "unit_code": "S1.D1"}
+    assert http.post("/org/sops", json=sop).status_code == 403
+    _as(http, a.admin())
+    raci = {"steps": [{"step_no": 1, "raci": [{"role": "R", "position_code": "P-S1"}]}]}
+    ghost = str(uuid.uuid4())
+    assert http.post(f"/org/sops/{ghost}/raci", json=raci).status_code == 404
+    rows = audits(database, a, "org.write_rejected")
+    assert [(o_, r["id"], d) for o_, _, r, d in rows] == [
+        ("failure", None, {"operation": "mandate", "code": "invalid_request", "errors": 1}),
+        ("failure", None, {"operation": "sop", "code": "forbidden", "errors": 0}),
+        ("failure", ghost, {"operation": "raci", "code": "not_found", "errors": 0}),
+    ]
+    assert "M 4" not in str(rows) and "سرّ" not in str(rows) and "SOP-9" not in str(rows)
+    assert rows[1][1]["type"] == "user" and rows[0][1]["ip"] == "testclient"
+    assert audits(database, a, "org.mandate_saved") == []  # المرفوض لم يُكتب منه شيء
+
+
+def test_rejected_writes_are_not_audited_outside_the_contract(http, orgs, database, monkeypatch):  # noqa: F811
+    """خارج العقد لا كتابة؛ الإجراء يُنزع من العقد مؤقتاً فيبقى الاختبار صحيحاً بعد ضمه."""
+    a, _ = orgs
+    seeded(http, a)
+    wired = service.audit_wired
+    monkeypatch.setattr(service, "audit_wired", lambda action: action != service.WRITE_REJECTED
+                        and wired(action))  # fmt: skip
+    assert http.post("/org/mandates", json={"code": "M 4", "unit_code": "X",
+                                            "text_ar": "ن"}).status_code == 422  # fmt: skip
+    assert audits(database, a, "org.write_rejected") == []
