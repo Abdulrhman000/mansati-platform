@@ -43,6 +43,13 @@ def _covers(scope: Scope, resource: Resource) -> bool:
     return resource.criterion_id is not None and scope.id == resource.criterion_id
 
 
+def _holds(role: az.Role, kind: ScopeKind, action: str) -> bool:
+    """الدور يملك الإجراء، أو منحة نطاق الإدارة تملكه بنفسها (Q-254، T-101-cont2)."""
+    return action in az.PERMISSIONS[role] or (
+        kind is ScopeKind.DEPARTMENT and action in az.DEPARTMENT_ACTIONS
+    )
+
+
 def legacy_authorize(
     subject: Subject,
     action: str,
@@ -62,7 +69,7 @@ def legacy_authorize(
     else:
         granted = next(
             (f"{g.role}:{g.scope.kind}" for g in subject.grants
-             if action in az.PERMISSIONS[g.role] and _covers(g.scope, resource)),
+             if _holds(g.role, g.scope.kind, action) and _covers(g.scope, resource)),
             None,
         )  # fmt: skip
     if granted is None:
@@ -218,7 +225,7 @@ class ReferenceEngine:
                 or (scope["kind"] == "department" and isinstance(path, list)
                     and scope["id"] in path)
             )  # fmt: skip
-            if action in az.PERMISSIONS[az.Role(grant["role"])] and covers:
+            if _holds(az.Role(grant["role"]), ScopeKind(scope["kind"]), action) and covers:
                 return f"{grant['role']}:{scope['kind']}"
         return None
 

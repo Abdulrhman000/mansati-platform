@@ -128,8 +128,8 @@ class Decision:
 # الرسم المؤسسي (C2، T-101؛ DS-02.R008): "رسم يقرؤه كل وكيل"، فـ ``org.read`` لكل الأدوار بمنحة نطاق
 # المستأجر (المورد بلا معيار)، و ``org.import`` لمدير النظام وحده [افتراض، سؤال في وصف PR].
 # T-101-cont: ``org.personal.read`` يكشف أسماء الأشخاص في الرسم (Q-235، كـ ``audit.personal.read``)
-# لمدير النظام وحده، و ``org.manage`` لواجهات الكتابة (Q-248) لمدير النظام ولمالك المعيار، وهذا
-# بنطاق الإدارة على وحدة المورد وما تحتها [افتراض، سؤال في وصف PR].
+# لمدير النظام وحده. و ``org.manage`` لواجهات الكتابة (Q-248) لمدير النظام، ولمنحة نطاق الإدارة على
+# وحدتها وما تحتها أياً كان دورها (``DEPARTMENT_ACTIONS``)، لا لمالك المعيار بدوره (Q-254، T-101-cont2).
 # محرك الأطر (C3، T-104؛ DS-03.R027): ``framework.read`` لكل الأدوار (منحة المعيار تقرأ بند معيارها،
 # فالمورد يحمل رمز المعيار)، و ``framework.manage`` (الإنشاء والتحرير والاستيراد ومراجعة المقترح)،
 # و ``framework.extract`` (مقترح من وثيقة عبر بوابة النماذج)، و ``framework.publish`` (النشر بإنسان،
@@ -180,7 +180,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     ),
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
-        | {"org.read", "org.manage", "framework.read", "evidence.lock", "evidence.replace"}
+        | {"org.read", "framework.read", "evidence.lock", "evidence.replace"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
@@ -210,7 +210,10 @@ SYSTEM_ACTIONS = frozenset(
 # إجراءات أمان يملكها فاعل النظام **أيضاً** إلى جانب أدوار المستخدمين (Q-210): الإيقاف الآلي لوكلاء
 # مشرف معطّل يجري بهوية النظام، فلا يتراجع تعطيل يملكه المدير لأنه لا يملك ``agent.suspend``.
 SYSTEM_SAFETY_ACTIONS = frozenset({"agent.suspend"})
-ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS
+# إجراءات تملكها **منحة نطاق الإدارة** نفسها أياً كان دورها، على وحدتها وما تحتها (Q-254؛ DS-02.R001
+# البند 1): من يُمنح إدارة يدير هيكلها. منحة المستأجر أو المعيار لا تملكها إلا بدور يملكها.
+DEPARTMENT_ACTIONS = frozenset({"org.manage"})
+ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS | DEPARTMENT_ACTIONS
 SEPARATION_OF_DUTIES = frozenset({"evidence.approve", "evidence.reject"})
 
 _R, _W = Operation.READ, Operation.WRITE

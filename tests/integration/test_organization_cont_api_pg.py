@@ -262,9 +262,9 @@ def test_write_permission_matrix_with_department_scope(http, orgs, role, scope):
              "department": Scope(ScopeKind.DEPARTMENT, units["S1.D1"]),
              "other_department": Scope(ScopeKind.DEPARTMENT, units["S1.D2"])}  # fmt: skip
     as_role(http, a, role, kinds[scope])
-    allowed = role in (Role.SYSTEM_ADMIN, Role.CRITERION_OWNER) and scope in (
-        "tenant",
-        "department",
+    # Q-254 (T-101-cont2): مدير النظام، ومنحة نطاق الإدارة أياً كان دورها؛ لا مالك المعيار بدوره.
+    allowed = (role, scope) == (Role.SYSTEM_ADMIN, "tenant") or (
+        role is not None and scope == "department"
     )
     raci = [{"role": "R", "position_code": "P-S1.D1.C1"}, {"role": "A", "position_code": "P-S1.D1"}]
     calls = {
@@ -279,7 +279,7 @@ def test_write_permission_matrix_with_department_scope(http, orgs, role, scope):
         assert response.status_code == (200 if allowed else 403), (name, response.json())
     moved = http.post("/org/mandates", json={"code": "M2", "unit_code": "S1.D1", "text_ar": "ن"})
     # M2 للإدارة S1.D2: نقله يحتاج المنحة على الوحدتين
-    assert moved.status_code == (200 if allowed and scope == "tenant" else 403)
+    assert moved.status_code == (200 if role is Role.SYSTEM_ADMIN and scope == "tenant" else 403)
 
 
 def test_other_tenant_cannot_write_into_a_tenant(http, orgs):  # noqa: F811
