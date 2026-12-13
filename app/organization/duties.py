@@ -11,9 +11,9 @@
 **الاستبدال:** صفوف RACI لخطوة في الملف تحل محل مصفوفتها المحفوظة كاملة؛ وغيرها يبقى.
 
 **المراجعة (DS-02.R001 البند 4، Q-240، Q-249):** ``review_marks`` يعيد صفوف RACI الباقية التي تغيّر
-تحتها البناء وحده (الأصل والمستوى والتعطيل، ووحدة الوظيفة وخط رفعها، والاختصاص المرتبط، وحذف خطوة)؛
-إعادة التسمية لا توسم. الصف المعاد استيراده مراجَع بذاته فلا يُعلَّم. لا حذف لوحدة: المنحلة
-``inactive`` (Q-237، T-101-cont).
+تحتها البناء وحده (الأصل والمستوى والتعطيل، ووحدة الوظيفة وخط رفعها، والاختصاص المرتبط وفئة المهمة
+``task_class``، وحذف خطوة)؛ إعادة التسمية لا توسم (Q-255: فئة المهمة بنيوية، T-101-cont2). الصف
+المعاد استيراده مراجَع بذاته فلا يُعلَّم. لا حذف لوحدة: المنحلة ``inactive`` (Q-237، T-101-cont).
 """
 
 from __future__ import annotations
@@ -128,13 +128,14 @@ def review_marks(
     """صفوف RACI الباقية التي تغيّر تحتها **البناء** ← رمز السبب (أول سبب بترتيب ثابت؛ Q-249).
 
     البنيوي وحده يوسم: أصل الوحدة أو مستواها، أو تعطيلها (``unit_inactive``)؛ ووحدة الوظيفة أو خط
-    رفعها؛ والاختصاص المرتبط بالخطوة، أو وحدة الاختصاص أو الإجراء؛ وحذف خطوة من الإجراء
+    رفعها؛ والاختصاص المرتبط بالخطوة أو فئة مهمتها (``task_class``، Q-255)، أو وحدة الاختصاص أو
+    الإجراء؛ وحذف خطوة من الإجراء
     (``removed``: تُوسم بقية خطواته). إعادة التسمية وتعديل النص لا توسم."""
     units = _moved(old.units, new.units, lambda u: (u.parent_code, u.level))
     both = set(old.units) & set(new.units)
     inactive = {c for c in both if (old.units[c].status, new.units[c].status) == _DISSOLVED}
     positions = _moved(old.positions, new.positions, lambda p: (p.unit_code, p.reports_to_code))
-    steps = _moved(old.steps, new.steps, lambda s: s.mandate_code)
+    steps = _moved(old.steps, new.steps, lambda s: (s.mandate_code, s.task_class))
     sops = _moved(old.sops, new.sops, lambda s: s.unit_code)
     mandates = _moved(old.mandates, new.mandates, lambda m: m.unit_code)
     shrunk = {sop for sop, _ in removed}

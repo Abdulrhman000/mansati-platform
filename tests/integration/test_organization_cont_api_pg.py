@@ -224,6 +224,25 @@ def test_sop_write_rejects_incomplete_raci_and_steps(http, orgs, database, propo
     assert (resource["id"], details["code"]) == (sop_id, "SOP-1")
 
 
+def test_task_class_change_through_the_api_marks_the_step(http, orgs, database):  # noqa: F811
+    """Q-255 (T-101-cont2): تغيير ``task_class`` بنيوي، وإعادة العنوان وحده لا توسم."""
+    a, _ = orgs
+    _, _, sop_id = seeded(http, a)
+    sop = http.get(f"/org/sops/{sop_id}").json()
+    steps = [{k: st[k] for k in ("step_no", "title_ar", "mandate_code", "task_class")}
+             for st in sop["steps"]]  # fmt: skip
+    head = {"code": "SOP-1", "title_ar": sop["title_ar"], "unit_code": "S1.D1.C1"}
+    retitled = [{**steps[0], "title_ar": "عنوان آخر"}, steps[1]]
+    assert http.post("/org/sops", json={**head, "steps": retitled}).json()["raci_marked"] == 0
+    flipped = {"scheduled": "approval_gated", "approval_gated": "scheduled"}
+    changed = [retitled[0], {**steps[1], "task_class": flipped[steps[1]["task_class"]]}]
+    body = http.post("/org/sops", json={**head, "steps": changed}).json()
+    assert body["raci_marked"] == len(sop["steps"][1]["raci"])
+    assert {r["review_reason"] for r in body["sop"]["steps"][1]["raci"]} == {"step_changed"}
+    assert {r["needs_review"] for r in body["sop"]["steps"][0]["raci"]} == {False}
+    assert {r[4] for r in reviews(database, a) if r[3]} == {"step_changed"}
+
+
 def test_raci_write_errors_and_unknown_sop(http, orgs):  # noqa: F811
     a, _ = orgs
     _, _, sop_id = seeded(http, a)
