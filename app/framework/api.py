@@ -6,7 +6,7 @@ from app.framework.model import FRAMEWORK_TYPES, KINDS, Draft, Node
 from app.framework.packs import Pack, PackError
 from app.framework.record import FrameworkNotFound
 from app.framework.refs import NodeRef, Requirement, criterion_key, locate, published
-from app.framework.rubric import Rubric, apply_caps, band_for
+from app.framework.rubric import Rubric, apply_caps, band_for, check_rubric
 from app.framework.service import (
     FrameworkConflict,
     FrameworkInvalid,
@@ -39,6 +39,7 @@ __all__ = [
     "apply_caps",
     "audit_wired",
     "band_for",
+    "check_rubric",
     "criterion_key",
     "gateway_ready",
     "locate",

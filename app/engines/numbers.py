@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
@@ -43,6 +43,18 @@ EvidenceIds = Annotated[list[UUID], AfterValidator(_sorted_unique)]
 
 class Frozen(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+def sorted_by(field: str) -> AfterValidator:
+    """قائمة نماذج فريدة بالحقل ``field``، تُرتَّب به عند التحقق فلا يغيّر ترتيبها البصمة."""
+
+    def check(items: list[Any]) -> list[Any]:
+        keys = [str(getattr(i, field)) for i in items]
+        if len(set(keys)) != len(keys):
+            raise ValueError(f"{field} مكرر")
+        return sorted(items, key=lambda i: str(getattr(i, field)))
+
+    return AfterValidator(check)
 
 
 def ratio(value: Decimal) -> str:

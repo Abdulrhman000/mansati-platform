@@ -32,7 +32,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, StringConstraints, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from app.engines.numbers import (
     ONE,
@@ -42,6 +42,7 @@ from app.engines.numbers import (
     Ratio,
     Weight,
     ratio,
+    sorted_by,
     union,
     weighted_mean,
 )
@@ -53,16 +54,6 @@ Period = Annotated[str, StringConstraints(pattern=r"^\d{4}(-Q[1-4]|-H[12])?$")]
 Shortfall = Literal[
     "missing_evidence", "unapproved_evidence", "kpi_without_baseline", "incomplete_results_period"
 ]
-
-
-def _by(field: str) -> AfterValidator:
-    def check(items: list[Frozen]) -> list[Frozen]:
-        keys = [str(getattr(i, field)) for i in items]
-        if len(set(keys)) != len(keys):
-            raise ValueError(f"{field} مكرر")
-        return sorted(items, key=lambda i: str(getattr(i, field)))
-
-    return AfterValidator(check)
 
 
 class RequirementFacts(Frozen):
@@ -91,10 +82,10 @@ class NodeFacts(Frozen):
     kind: str = Field(pattern=r"^[a-z_]{1,20}$")
     parent_code: Code | None = None
     weight: Weight
-    requirements: Annotated[list[RequirementFacts], _by("requirement_id")] = Field(
+    requirements: Annotated[list[RequirementFacts], sorted_by("requirement_id")] = Field(
         default_factory=list
     )
-    results_periods: Annotated[list[PeriodFacts], _by("period")] = Field(default_factory=list)
+    results_periods: Annotated[list[PeriodFacts], sorted_by("period")] = Field(default_factory=list)
 
     @field_validator("requirements")
     @classmethod
@@ -107,7 +98,7 @@ class NodeFacts(Frozen):
 class CoverageInputs(Frozen):
     framework_version_id: UUID
     framework_code: FrameworkCode
-    nodes: Annotated[list[NodeFacts], Field(min_length=1), _by("code")]
+    nodes: Annotated[list[NodeFacts], Field(min_length=1), sorted_by("code")]
 
     @model_validator(mode="after")
     def _tree(self) -> CoverageInputs:
