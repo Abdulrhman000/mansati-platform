@@ -100,7 +100,7 @@ services:
         condition: service_healthy
 
   # تهيئة مستأجر وأول مدير بدعوة (Q-14، T-006c). لا تنطلق مع up؛ تُشغَّل صراحة:
-  # docker compose --profile bootstrap run --rm bootstrap --tenant-slug ... (انظر app/identity/bootstrap.py)
+  # docker compose --profile bootstrap run --rm bootstrap --tenant-slug ... --market ae (انظر app/identity/bootstrap.py)
   # بدور التطبيق، ولا كلمة مرور للمدير في البيئة: رابط الدعوة في المخرجات.
   bootstrap:
     <<: *hardening

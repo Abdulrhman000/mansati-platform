@@ -122,8 +122,8 @@ def test_expired_or_unknown_invitation_fails(database, orgs):
 def test_bootstrap_creates_tenant_and_prints_one_invitation(database, monkeypatch, capsys):
     monkeypatch.setattr(bootstrap.DbSettings, "from_env", lambda role: database.app)
     slug = f"boot-{uuid.uuid4().hex[:6]}"
-    args = ["--tenant-slug", slug, "--tenant-name", "جهة", "--admin-email", "root@b.test",
-            "--admin-name", "المدير"]  # fmt: skip
+    args = ["--tenant-slug", slug, "--tenant-name", "جهة", "--market", "sa",
+            "--admin-email", "root@b.test", "--admin-name", "المدير"]  # fmt: skip
     assert bootstrap.main(args) == 0
     out = capsys.readouterr().out
     token = next(line for line in out.splitlines() if line.startswith("/invite#"))[8:]
@@ -139,6 +139,22 @@ def test_bootstrap_creates_tenant_and_prints_one_invitation(database, monkeypatc
     with database.app_scope(tenant_id) as conn:
         actions = [r[0] for r in conn.execute("SELECT action FROM audit.events ORDER BY seq")]
     assert actions[:3] == ["tenant.created", "user.created", "user.role_assigned"]
+    with database.app_scope(tenant_id) as conn:  # السوق يُضبط عند التأهيل (Q-242)
+        created = conn.execute(
+            "SELECT details FROM audit.events WHERE action = 'tenant.created'"
+        ).fetchone()[0]
+        market = conn.execute("SELECT market FROM identity.tenants").fetchone()[0]
+    assert created == {"market": "sa"} and market == "sa"
+
+
+@pytest.mark.parametrize("market", [None, "eg", "AE"])
+def test_bootstrap_requires_a_known_market(market):
+    """Q-242: لا قيمة افتراضية للسوق عند التأهيل."""
+    extra = [] if market is None else ["--market", market]
+    args = ["--tenant-slug", "x", "--tenant-name", "جهة", "--admin-email", "a@b.test",
+            "--admin-name", "المدير", *extra]  # fmt: skip
+    with pytest.raises(SystemExit):
+        bootstrap.parse_args(args)
 
 
 # --- PATCH /users/{id} ---

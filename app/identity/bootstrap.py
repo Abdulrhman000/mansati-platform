@@ -3,7 +3,11 @@
 خدمة Compose لمرة واحدة (``bootstrap``، profile بالاسم نفسه) بدور التطبيق، بعد ``migrate``::
 
     docker compose --profile bootstrap run --rm bootstrap \
-        --tenant-slug acme --tenant-name "الجهة" --admin-email admin@acme.test --admin-name "المدير"
+        --tenant-slug acme --tenant-name "الجهة" --market ae \
+        --admin-email admin@acme.test --admin-name "المدير"
+
+``--market`` (``ae`` أو ``sa``) إلزامي بلا قيمة افتراضية (Q-242، T-109-cont2): سوق بوابة النص يُضبط
+عند التأهيل، ويغيّره مدير النظام لاحقاً من إعدادات المستأجر وحدها.
 
 لا كلمة مرور في المتغيرات ولا في الوسائط: المدير يُنشأ بدعوة (Q-17)، ورابطها يُطبع في المخرجات
 مرة واحدة ليفتحه المدير ويعيّن كلمة المرور و MFA معاً. إعادة التشغيل بالرمز نفسه تفشل ولا تنشئ شيئاً.
@@ -23,6 +27,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="app.identity.bootstrap", description=__doc__)
     parser.add_argument("--tenant-slug", required=True, help="الرمز المختصر للمستأجر (للدخول)")
     parser.add_argument("--tenant-name", required=True, help="اسم الجهة")
+    parser.add_argument("--market", required=True, choices=("ae", "sa"),
+                        help="سوق الجهة لبوابة النص: ae الإمارات، sa السعودية")  # fmt: skip
     parser.add_argument("--admin-email", required=True, help="بريد مدير النظام الأول")
     parser.add_argument("--admin-name", required=True, help="اسم مدير النظام الأول")
     return parser.parse_args(argv)
@@ -39,6 +45,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 name=args.tenant_name,
                 admin_email=args.admin_email,
                 admin_name=args.admin_name,
+                market=args.market,
             )
         except (DuplicateTenant, DuplicateEmail):
             print(f"المستأجر '{args.tenant_slug}' موجود مسبقاً؛ لم يُنشأ شيء.", file=sys.stderr)
