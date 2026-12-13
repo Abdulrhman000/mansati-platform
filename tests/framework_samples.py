@@ -8,7 +8,19 @@
 
 from __future__ import annotations
 
+import uuid
+from typing import Any
+
+from app.commercial.api import LicenseState
+from app.policy.api import Grant, Role, Subject
 from tests import file_samples as s
+
+
+def publisher(org: Any) -> Subject:
+    """مدير ثانٍ في المستأجر نفسه ينشر ما حرّره غيره (فصل الأيدي، Q-260)."""
+    return Subject(uuid.uuid5(org.id, "publisher"), org.id, frozenset({Grant(Role.SYSTEM_ADMIN)}),
+                   LicenseState.ACTIVE)  # fmt: skip
+
 
 FRAMEWORK_HEADER = ["الرمز", "الاسم", "الاسم بالإنجليزية", "النوع"]
 NODES_HEADER = ["الرمز", "العنوان", "العنوان بالإنجليزية", "النوع", "رمز الأصل", "الوزن",

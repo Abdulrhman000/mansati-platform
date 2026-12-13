@@ -53,7 +53,7 @@ def publish_framework(database, org, tmp_path) -> dict[str, object]:
         fid = uuid.UUID(
             frameworks.import_xlsx(conn, org.admin(), f.xlsx(), "fw.xlsx")["framework_id"]
         )
-        frameworks.publish(conn, org.admin(), fid, 1)
+        frameworks.publish(conn, f.publisher(org), fid, 1)
     with database.app_scope(org.id) as conn:
         nodes = {n.code: n for n in published(conn, fid)}
     return {"framework_id": fid, "nodes": nodes}

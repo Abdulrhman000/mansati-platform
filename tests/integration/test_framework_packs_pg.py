@@ -17,6 +17,7 @@ from app.framework.service import (
     audit_wired,
 )
 from app.policy.api import Grant, PermissionDenied, Role, Subject
+from tests import framework_samples as f
 from tests.integration.test_auth_pg import ACTIVE, _org
 from tests.integration.test_framework_api_pg import ROLES, SCOPES, _as, http, subject  # noqa: F401
 from tests.integration.test_framework_pg import SETTINGS, T0, audits, run, service
@@ -46,7 +47,9 @@ def test_every_pack_loads_as_draft_and_publishes_by_human(database, tmp_path, or
         assert fw["version"]["status"] == "draft" and fw["version"]["origin"] == "pack"
         doc = run(database, svc.version, a.admin(), UUID(fw["framework_id"]), 1)
         assert doc["publish_issues"] == [] and doc["review_pending"] == 0
-        published = run(database, svc.publish, a.admin(), UUID(fw["framework_id"]), 1, "10.0.0.5")
+        published = run(
+            database, svc.publish, f.publisher(a), UUID(fw["framework_id"]), 1, "10.0.0.5"
+        )
         assert published["status"] == "published"
     assert audit_wired("framework.imported")
     rows = audits(database, a, "framework.imported")
@@ -75,7 +78,7 @@ def test_repeat_replaces_draft_then_adds_a_version(database, tmp_path, orgs):
     again = run(database, svc.instantiate_pack, a.admin(), "iso-9001")["frameworks"][0]
     assert again["framework_id"] == first["framework_id"]
     assert again["version"]["version_no"] == 1
-    run(database, svc.publish, a.admin(), UUID(first["framework_id"]), 1)
+    run(database, svc.publish, f.publisher(a), UUID(first["framework_id"]), 1)
     third = run(database, svc.instantiate_pack, a.admin(), "iso-9001")["frameworks"][0]
     assert third["version"]["version_no"] == 2 and third["version"]["status"] == "draft"
 

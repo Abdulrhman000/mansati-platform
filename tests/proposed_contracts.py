@@ -69,3 +69,37 @@ def proposed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-104-cont (Q-260، Q-263) ---
+FRAMEWORK_ACTIONS = ("framework.publish_rejected", "framework.extraction_queued",
+                     "framework.extraction_failed")  # fmt: skip
+"""مقترح ``audit-event`` (بعد 1.19.0): رفض النشر بفصل الأيدي، وإدراج الاستخراج ونتيجته الفاشلة."""
+EXTRACTION_TASK = "framework_extraction"
+
+
+def _framework_audit(schema: dict) -> None:  # type: ignore[type-arg]
+    enum = schema["properties"]["action"]["enum"]
+    enum.extend(a for a in FRAMEWORK_ACTIONS if a not in enum)
+
+
+def _invocation(schema: dict) -> None:  # type: ignore[type-arg]
+    """``model-invocation`` 1.2.0: ``task_type`` يضيف ``framework_extraction``."""
+    schema["x-version"] = "1.2.0"
+    enum = schema["properties"]["task_type"]["enum"]
+    if EXTRACTION_TASK not in enum:
+        enum.append(EXTRACTION_TASK)
+
+
+@pytest.fixture
+def framework_cont(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """مقترحات T-104-cont في نسخة مؤقتة من العقود طوال الاختبار، ثم تُعاد."""
+    folder = tmp_path / "contracts-t104c"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    _edit(folder, "audit-event", _framework_audit)
+    _edit(folder, "model-invocation", _invocation)
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
