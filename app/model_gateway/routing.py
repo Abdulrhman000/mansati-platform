@@ -264,6 +264,11 @@ def _task(name: str, raw: object, adapters: Mapping[str, AdapterSpec]) -> TaskRo
     )
 
 
+PROPOSED_TASK_TYPES = frozenset({"framework_extraction"})
+"""أنواع مهام مقترحة في ``model-invocation`` 1.2.0 (T-104-cont، Q-263): مدخلها في الملف يُتحقق منه
+كاملاً، ولا يُفعَّل حتى يضمها العقد؛ بعد ضمها تُعامل كغيرها. أي نوع آخر خارج العقد فشل مغلق."""
+
+
 def contract_task_types() -> frozenset[str]:
     """أنواع المهام التي يقبلها عقد ``model-invocation``؛ التوجيه لا يعرّف غيرها."""
     properties = load_schema("model-invocation")["properties"]
@@ -283,10 +288,12 @@ def parse_routing(document: object, environment: str) -> RoutingConfig:
     if not isinstance(raw_tasks, dict) or not raw_tasks:
         raise RoutingConfigError("task_types: جدول غير فارغ")
     adapters = {str(n): _adapter(str(n), spec, environment) for n, spec in raw_adapters.items()}
-    unknown = sorted(set(map(str, raw_tasks)) - contract_task_types())
+    known = contract_task_types()
+    unknown = sorted(set(map(str, raw_tasks)) - known - PROPOSED_TASK_TYPES)
     if unknown:
         raise RoutingConfigError(f"task_types خارج عقد model-invocation: {', '.join(unknown)}")
     tasks = {str(n): _task(str(n), spec, adapters) for n, spec in raw_tasks.items()}
+    tasks = {n: t for n, t in tasks.items() if n in known}
     return RoutingConfig(currency=currency, adapters=adapters, task_types=tasks)
 
 

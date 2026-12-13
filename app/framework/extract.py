@@ -1,10 +1,11 @@
 """مقترح إطار من وثيقة عبر بوابة النماذج (C3 «استخراج ``llm_assisted`` يُراجع بنداً ببند»، C9؛
 DS-03.R027، DS-06.R002).
 
-- **المنفذ** ``Extractor``: نص الوثيقة ← ``Proposal`` (نص النموذج أو «معلق»). ``GatewayExtractor``
-  ينفذه بـ ``ModelGateway.generate`` بنوع المهمة ``framework_extraction``، وهو ليس في عقد
-  ``model-invocation`` 1.1.0 بعد (مقترح 1.2.0 في وصف الـ PR)، فلا يُوصَل في الإقلاع حتى يُضم
-  (``gateway_ready``)؛ الاختبارات تحقن بديلاً.
+- **المنفذ** ``Extractor``: نص الوثيقة ← ``Proposal`` (نص النموذج، أو «معلق»، أو «مرفوض» برمز).
+  ``GatewayExtractor`` ينفذه بـ ``ModelGateway.generate`` بنوع المهمة ``framework_extraction`` داخل
+  مهمة الطابور (``jobs.py``، Q-263)، وهو ليس في عقد ``model-invocation`` 1.1.0 بعد (مقترح 1.2.0)،
+  فلا يُوصَل حتى يُضم (``gateway_ready``)؛ الاختبارات تحقن بديلاً. رفض البوابة بالسياسة (التصنيف،
+  أو G2، أو الحاجز، أو السقف) يصير «مرفوضاً» برمزه: لا تُعاد المحاولة لأن الانتظار لا يغيّره.
 - **القراءة** (``parse_proposal``) حتمية: JSON بقائمة ``nodes``، وكل بند يمر بفحوص سطر البنود نفسها
   (``xlsx.read_row``) وبفحص البنية. المقبول يصير عقداً ``llm_assisted`` بحالة ``pending``: لا نشر حتى
   يقبل إنسان كل بند (CLAUDE.md §3.2)، والأوزان تُصحَّح في المراجعة.
@@ -14,7 +15,7 @@ DS-03.R027، DS-06.R002).
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal, Protocol
@@ -38,17 +39,23 @@ SYSTEM_PROMPT = (
 
 @dataclass(frozen=True)
 class Proposal:
-    status: Literal["generated", "drafting_pending"]
+    status: Literal["generated", "drafting_pending", "refused"]
     text: str | None
     invocation_id: UUID | None = None
     message: str | None = None
     retry_after: datetime | None = None
+    code: str | None = None
+    """رمز الرفض بالسياسة (``refused``)، مثل ``no_eligible_adapter``."""
+
+
+Heartbeat = Callable[[], object]
 
 
 class Extractor(Protocol):
     def propose(
-        self, text: str, framework_type: str, classification: str, tenant_id: UUID
-    ) -> Proposal: ...
+        self, text: str, framework_type: str, classification: str, tenant_id: UUID, *,
+        heartbeat: Heartbeat | None = None,
+    ) -> Proposal: ...  # fmt: skip
 
 
 class Gateway(Protocol):
@@ -64,16 +71,23 @@ class GatewayExtractor:
     max_tokens: int
 
     def propose(
-        self, text: str, framework_type: str, classification: str, tenant_id: UUID
-    ) -> Proposal:
-        from app.model_gateway.api import CallContext
+        self, text: str, framework_type: str, classification: str, tenant_id: UUID, *,
+        heartbeat: Heartbeat | None = None,
+    ) -> Proposal:  # fmt: skip
+        from app.model_gateway.api import CallContext, GatewayError, TokenCapReached
 
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": f"نوع الإطار: {framework_type}\n\n{text}"},
         ]
-        result = self.gateway.generate(TASK_TYPE, messages, self.max_tokens, classification, None,
-                                       ctx=CallContext(tenant_id))  # fmt: skip
+        try:
+            ctx = CallContext(tenant_id, heartbeat=heartbeat)
+            result = self.gateway.generate(TASK_TYPE, messages, self.max_tokens, classification,
+                                           None, ctx=ctx)  # fmt: skip
+        except GatewayError as exc:
+            return Proposal("refused", None, code=exc.code)
+        except TokenCapReached:
+            return Proposal("refused", None, code="token_cap_reached")
         return Proposal(result.status, result.text, result.invocation_id, result.message,
                         result.retry_after)  # fmt: skip
 

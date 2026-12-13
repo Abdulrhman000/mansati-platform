@@ -3,12 +3,16 @@
 أحداث النطاق (C18، T-102d): ``define_event`` يعرّف نوعاً في سجل الأحداث، و ``publish_event`` يكتبه
 في معاملة الكتابة (Outbox). الاستيراد داخل الدالتين: ``app.audit.events`` يستورد هذه الواجهة نفسها
 (وسياقات تستوردها)، فاستيراده هنا عند التحميل يصنع حلقة.
+
+طابور المهام (C13، T-104-cont): ``register_job`` يسجل نوع مهمة لسياق في ``REGISTRY`` الذي ينفذه
+العامل، و ``enqueue_job`` يدرجها في معاملة المستدعي. الاستيراد داخلهما للسبب نفسه.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -22,7 +26,9 @@ __all__ = [
     "append",
     "check_chain",
     "define_event",
+    "enqueue_job",
     "publish_event",
+    "register_job",
     "verify",
 ]
 
@@ -44,3 +50,25 @@ def publish_event(
     published = publish(conn, EVENTS, tenant_id, event_type, payload,
                         aggregate=Aggregate(*aggregate), actor=actor, now=now)  # fmt: skip
     return published.id
+
+
+def register_job(
+    name: str, payload_model: type[BaseModel], handler: Callable[[Any, Any], None], *,
+    max_attempts: int | None = None,
+    job_class: Literal["read", "export", "retention", "other"] = "other",
+) -> None:  # fmt: skip
+    """يسجل نوع مهمة في سجل الطابور (``app.audit.jobs.REGISTRY``) مرة واحدة لكل اسم. المعالج
+    يتلقى ``JobContext`` والحمولة بعد التحقق منها."""
+    from app.audit.jobs import REGISTRY
+
+    REGISTRY.register(name, payload_model, handler, max_attempts=max_attempts, job_class=job_class)
+
+
+def enqueue_job(
+    conn: Connection, tenant_id: UUID, job_type: str, payload: BaseModel, *, now: datetime
+) -> UUID:
+    """يدرج مهمة في معاملة المستدعي (حمولتها مشفرة، DS-10.R031) ويعيد معرّفها."""
+    from app.audit.jobs import REGISTRY, JobSettings, enqueue
+
+    return enqueue(conn, REGISTRY, JobSettings.from_defaults(), tenant_id, job_type, payload,
+                   now=now).job_id  # fmt: skip

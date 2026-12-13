@@ -39,6 +39,17 @@ task_types:
       - adapter: local
         model: local-instruct
 
+  framework_extraction:
+    # استخراج بنية إطار من وثيقة (C3، T-104-cont، Q-263) في مهمة على الطابور. نقل حرفي للعناوين لا
+    # صياغة، ويُوسم llm_assisted وتُراجع كل عقدة بإنسان قبل النشر؛ لذلك arabic_drafting: false.
+    # محلي فقط: نص الإطار قد يكون confidential. لا يُفعَّل حتى يضم model-invocation 1.2.0 النوع.
+    timeout_seconds: 120
+    reasoning_effort: medium
+    arabic_drafting: false
+    fallback_chain:
+      - adapter: local
+        model: local-instruct
+
   g2_evaluation:
     # أداة G2 (T-010): probe يستدعي كل مرشح بعينه بنص public، فالسلسلة هنا لا تحدد إلا المهلة
     # والجهد. arabic_drafting: true كي لا يصبح هذا النوع عبر generate منفذاً لصياغة بنموذج غير معتمد.
