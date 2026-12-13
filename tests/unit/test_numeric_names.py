@@ -1,4 +1,5 @@
-"""T-109-cont: أسماء فيها أرقام يتخطاها المدقق الرقمي بنصها وحده (C7؛ Q-231، Q-232؛ DS-01.R004)."""
+"""T-109-cont و T-109-cont2: أسماء فيها أرقام يتخطاها المدقق الرقمي بنصها بعد تطبيع الأرقام والحالة
+(C7؛ Q-231، Q-232، Q-243؛ DS-01.R004)."""
 
 from uuid import uuid4
 
@@ -9,7 +10,7 @@ from app.drafting import api
 from app.drafting.text_gate import numeric_names as nn
 from app.drafting.text_gate.provenance import NumericAuditor
 from app.drafting.text_gate.ruleset import RulesetError
-from tests.unit.test_numeric_auditor import KPI, TENANT, Ledger, ev
+from tests.unit.test_numeric_auditor import KPI, SA, TENANT, Ledger, ev
 
 NAMES = nn.load_names()
 
@@ -41,7 +42,13 @@ def test_every_listed_name_is_exempt(name):
         ("رؤية2030", ["2030"]),
         ("رؤية 2030م", ["2030"]),
         ("ISO 90010", ["90010"]),
-        ("iso 9001", ["9001"]),  # الاسم بنصه
+        ("iso 9001", []),  # الحالة اللاتينية لا تُعتبر (Q-243)
+        ("رؤية ٢٠٣٠", []),  # الأرقام العربية الهندية (Q-243)
+        ("رؤية ۲۰۳۰", []),
+        ("رؤية ٢٠٣٠١", ["٢٠٣٠١"]),
+        ("رؤيه 2030", ["2030"]),  # الحروف العربية بنصها
+        ("ISO ٩٠٠١:٢٠١٥ و gem ٢٫١", []),
+        ("iso 9002", ["9002"]),
         ("GEM 2.1.5", ["2.1.5"]),
         ("ISO 9001:2016", ["2016"]),
         ("2030", ["2030"]),
@@ -64,10 +71,28 @@ def test_decision_marker_alone_still_does_not_attribute():
 
 
 def test_gates_use_the_listed_names_by_default():
-    outcome = api.run_gates(TENANT, "تعمل الجهة وفق رؤية 2030.", Ledger(), market="sa")
+    outcome = api.run_gates(TENANT, "تعمل الجهة وفق رؤية 2030.", Ledger(), SA)
     assert outcome.provenance.findings == () and outcome.next_state == "awaiting_review"
-    blocked = api.run_gates(TENANT, "رؤية 2030 بنسبة 40%.", Ledger(), market="sa")
+    blocked = api.run_gates(TENANT, "رؤية 2030 بنسبة 40%.", Ledger(), SA)
     assert blocked.next_state == "provenance_failed"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["تعمل الجهة وفق رؤية ٢٠٣٠.", "تعمل الجهة وفق iso 9001.", "وفق Iso ٩٠٠١ و EFQM ٢٠٢٥."],
+)
+def test_normalized_names_pass_the_gates(text):
+    """قبول Q-243: «رؤية ٢٠٣٠» و «iso 9001» لا تحجب."""
+    outcome = api.run_gates(TENANT, text, Ledger(), SA)
+    assert outcome.provenance.findings == () and outcome.provenance.exempted
+
+
+@pytest.mark.parametrize(
+    ("name", "variant"),
+    [("رؤية 2030", "رؤية ٢٠٣٠"), ("ISO 9001", "iso 9001"), ("GEM 2.1", "gem ۲٫۱")],
+)
+def test_fold_is_the_comparison_key(name, variant):
+    assert nn.fold(name) == nn.fold(variant)
 
 
 def test_no_names_exempts_nothing():
@@ -100,6 +125,7 @@ def _doc(**overrides):
         _doc(names=[{"name": " أ 1", "source": "س"}]),
         _doc(names=[{"name": "أ 1", "source": " "}]),
         _doc(names=[{"name": "أ 1", "source": "س"}, {"name": "أ 1", "source": "س"}]),
+        _doc(names=[{"name": "ISO 1", "source": "س"}, {"name": "iso ١", "source": "س"}]),
     ],
 )
 def test_invalid_names_file_is_rejected(document):
