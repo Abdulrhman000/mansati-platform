@@ -49,7 +49,9 @@ def criterion_key(framework_code: str, criterion_code: str) -> str:
     return f"{framework_code}:{criterion_code}"
 
 
-def _criterion_code(by_code: Mapping[str, Stored], code: str) -> str:
+def criterion_code(by_code: Mapping[str, Stored], code: str) -> str:
+    """رمز معيار البند: أقرب أصل من نوع ``criterion`` أو البند نفسه، وإلا رمز البند. يستعمله سجل
+    الأدلة وقراءة البند في المحرك معاً، فالمنحة نفسها تقرأ وتُسلِّم للبند نفسه."""
     current: str | None = code
     for _ in range(len(by_code)):
         if current is None or current not in by_code:
@@ -67,7 +69,7 @@ def _ref(fw: record.Framework, ver: record.Version, by_code: Mapping[str, Stored
         Requirement(i, e.description_ar, e.weight, e.type, e.requires_baseline)
         for i, e in zip(stored.evidence_ids, n.evidence, strict=True)
     )
-    key = criterion_key(fw.code, _criterion_code(by_code, n.code))
+    key = criterion_key(fw.code, criterion_code(by_code, n.code))
     return NodeRef(stored.id, fw.id, fw.code, ver.id, ver.version_no, n.code, n.kind, n.title_ar,
                    key, n.results_periods, requirements)  # fmt: skip
 

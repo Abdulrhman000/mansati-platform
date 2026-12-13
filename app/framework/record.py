@@ -51,6 +51,8 @@ class Version:
     created_at: datetime
     published_at: datetime | None
     published_by: UUID | None
+    editors: tuple[UUID, ...] = ()
+    """من أنشأ المسودة أو استوردها أو حرّرها (Q-260، migrations/0037): لا ينشرها أحد منهم."""
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -80,7 +82,7 @@ def _s(value: UUID | None) -> str | None:
 _FRAMEWORK = "SELECT id, code, framework_type, created_at FROM framework.frameworks"
 _VERSION = (
     "SELECT id, framework_id, version_no, status, origin, llm_assisted, name_ar, name_en, rubric,"
-    " source_file_id, content_sha256, created_at, published_at, published_by"
+    " source_file_id, content_sha256, created_at, published_at, published_by, editors"
     " FROM framework.versions"
 )
 _NODE = (
@@ -93,7 +95,7 @@ _NODE = (
 def _version(row: Sequence[Any]) -> Version:
     rubric = None if row[8] is None else Rubric.from_dict(row[8])
     return Version(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], rubric,
-                   *row[9:])  # fmt: skip
+                   row[9], row[10], row[11], row[12], row[13], tuple(row[14] or ()))  # fmt: skip
 
 
 def _node(row: Sequence[Any]) -> Stored:
@@ -172,19 +174,21 @@ def insert_version(
     conn.execute(
         "INSERT INTO framework.versions (tenant_id, id, framework_id, version_no, status, origin,"
         " llm_assisted, name_ar, name_en, rubric, source_file_id, created_by, created_at,"
-        " updated_at) VALUES (%s, %s, %s, %s, 'draft', %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        " updated_at, editors)"
+        " VALUES (%s, %s, %s, %s, 'draft', %s, %s, %s, %s, %s, %s, %s, %s, %s, ARRAY[%s]::uuid[])",
         (tenant_id, vid, framework_id, number, origin, llm_assisted, draft.name_ar, draft.name_en,
-         _rubric(draft.rubric), source_file_id, by, now, now),
+         _rubric(draft.rubric), source_file_id, by, now, now, by),
     )  # fmt: skip
     write_nodes(conn, tenant_id, vid, draft.nodes, now)
     return version(conn, framework_id, number)
 
 
 def update_version(
-    conn: Connection, tenant_id: UUID, current: Version, draft: Draft, origin: str,
+    conn: Connection, tenant_id: UUID, current: Version, draft: Draft, origin: str, by: UUID,
     now: datetime, *, llm_assisted: bool = False, source_file_id: UUID | None = None,
 ) -> None:  # fmt: skip
-    """يستبدل محتوى المسودة كله (الاسم والمسطرة والعقد)."""
+    """يستبدل محتوى المسودة كله (الاسم والمسطرة والعقد)، ويضيف ``by`` إلى محرريها."""
+    touch(conn, current.id, by, now)
     conn.execute(
         "UPDATE framework.versions SET name_ar = %s, name_en = %s, rubric = %s, origin = %s,"
         " llm_assisted = %s, source_file_id = %s, updated_at = %s WHERE id = %s",
@@ -193,6 +197,15 @@ def update_version(
     )  # fmt: skip
     conn.execute("DELETE FROM framework.nodes WHERE version_id = %s", (current.id,))
     write_nodes(conn, tenant_id, current.id, draft.nodes, now)
+
+
+def touch(conn: Connection, version_id: UUID, by: UUID, now: datetime) -> None:
+    """يضيف ``by`` إلى محرري المسودة (Q-260). القائمة تكبر ولا تنقص (محفز 0037)."""
+    conn.execute(
+        "UPDATE framework.versions SET editors = CASE WHEN %s = ANY (editors) THEN editors"
+        " ELSE editors || %s::uuid END, updated_at = %s WHERE id = %s",
+        (by, by, now, version_id),
+    )
 
 
 def set_rubric(conn: Connection, version_id: UUID, rubric: Rubric | None, now: datetime) -> None:

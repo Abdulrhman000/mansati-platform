@@ -6,14 +6,16 @@
 - ``POST /frameworks`` و ``POST /frameworks/{id}/versions`` و ``POST /frameworks/{id}/criteria`` و
   ``PATCH /criteria/{id}`` و ``DELETE /criteria/{id}`` و ``POST /criteria/{id}/review`` و
   ``PUT /frameworks/{id}/rubric`` و ``POST /frameworks/import`` (XLSX) (``framework.manage``).
-- ``POST /frameworks/{id}/import/document`` (``framework.extract``): مقترح ``llm_assisted``.
+- ``POST /frameworks/{id}/import/document`` (``framework.extract``): 202 بمعرّف مهمة في طابور المهام
+  (Q-263)؛ العامل يكتب مسودة عقدها ``llm_assisted`` تنتظر المراجعة، وتُقرأ بقراءة النسخة.
 - ``POST /frameworks/{id}/publish`` بجسم ``{"version_no": n}`` (``framework.publish``).
 - ``GET /framework-packs`` (``framework.read``) و ``POST /framework-packs/{pack_id}/instantiate``
   (``framework.manage``، T-105): مسودة من حزمة مرجعية لا تُنشر؛ 403 إن كانت خارج ``enabled_packs``.
 
 الملفات بايتات الجسم (``application/octet-stream``) واسمها في ``X-File-Name`` مرمَّزاً بالنسبة المئوية،
 كـ ``/org/import``. الأخطاء بالعربية: 422 بالورقة والسطر، و 409 للحالة (نسخة مقفلة، مسودة قائمة)،
-و 404 لما ليس في مستأجر الفاعل، و 503 حين لا خدمة أو لا مستخرج أو الاستخراج معلق.
+و 409 ``separation_of_duties`` لمن حرّر النسخة إن حاول نشرها (Q-260)، و 404 لما ليس في مستأجر الفاعل،
+و 503 حين لا خدمة أو لا طابور استخراج مهيأ.
 """
 
 from __future__ import annotations
@@ -204,7 +206,7 @@ def publish(
     return published
 
 
-@router.post("/frameworks/{framework_id}/import/document")
+@router.post("/frameworks/{framework_id}/import/document", status_code=status.HTTP_202_ACCEPTED)
 def import_document(
     framework_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, data: Octets,
     file_name: FileName, classification: str = "internal",

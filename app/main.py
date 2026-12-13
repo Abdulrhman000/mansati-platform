@@ -4,7 +4,8 @@
 T-019a: ``/sso/providers``؛ T-007: ``/admin/license``؛ T-014: ``/admin/capabilities``؛
 T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``؛ T-101: ``/org``
 (خدمته تُنشأ حين يُضبط مخزن الملفات ``MANSATI_FILES_DIR``، وإلا 503)؛ T-104: ``/frameworks`` (مثله؛
-والاستخراج من وثيقة بلا مستخرج حتى يضم عقد ``model-invocation`` نوع مهمته)؛ T-105:
+والاستخراج من وثيقة يُدرج مهمة في الطابور ينفذها العامل، ولا يُفعَّل حتى يضم عقد ``model-invocation``
+نوع مهمته، T-104-cont)؛ T-105:
 ``/framework-packs`` بـ ``enabled_packs`` من خدمة القدرات؛ T-106: ``/evidence`` و ``/kpi-series``
 (مثل ``/org``)، ومنفذ ``EvidenceLookup`` للمدقق الرقمي في ``app.state.evidence_lookup`` (Q-233).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
@@ -31,7 +32,12 @@ from app.commercial.licensing.routes import router as license_router
 from app.commercial.licensing.service import LicenseService
 from app.evidence.api import EvidenceService, EvidenceSettings, LedgerLookup
 from app.evidence.routes import router as evidence_router
-from app.framework.api import FrameworkService, FrameworkSettings
+from app.framework.api import (
+    FrameworkService,
+    FrameworkSettings,
+    enqueue_extraction,
+    gateway_ready,
+)
 from app.framework.routes import router as framework_router
 from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
@@ -74,6 +80,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.frameworks = FrameworkService(
             app.state.org.files, FrameworkSettings.from_defaults(),
             entitlement=lambda conn, tenant: capabilities.entitlements(conn, tenant).packs,
+            queue=enqueue_extraction if gateway_ready() else None,
         )  # fmt: skip
     if getattr(app.state, "evidence", None) is None and app.state.org is not None:
         app.state.evidence = EvidenceService(app.state.org.files, EvidenceSettings.from_defaults())

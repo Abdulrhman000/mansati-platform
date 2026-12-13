@@ -6,6 +6,8 @@
 كل دورة: نبض حياة في ملف، ثم خطوة الطابور (``app.audit.jobs.JobWorker``): إدراج مواعيد الجداول
 المستحقة ومهام توصيل الأحداث (C18، T-013) وتنفيذ مهمة واحدة، بحالة الرخصة (``LicenseService``،
 Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api``.
+ومهمة ``framework.extract_document`` (T-104-cont) بخدمة الأطر وبوابة النماذج، تُبنى عند أول مهمة
+(``_framework_extraction``) فلا يمنع إعداد البوابة إقلاع العامل؛ تعذّر بنائها يعيد المهمة لاحقاً.
 إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
 ``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
 الطابور من ``config/defaults.toml`` (P-01)، لا ثوابت في الكود.
@@ -21,6 +23,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 
 class WorkerConfigError(ValueError):
@@ -117,6 +120,10 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
         decision_log.flush_step(log_settings),  # قرارات العامل نفسه (T-018h)
         decision_log.purge_step(log_settings),
     ]
+    from app.framework.api import configure, gateway_ready
+
+    if gateway_ready():  # نوع المهمة في عقد model-invocation (1.2.0)
+        configure(_framework_extraction(licensing))
     jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, settings, licensing=licensing,
                      pre_steps=pre_steps)  # fmt: skip
     try:
@@ -124,6 +131,28 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     finally:
         jobs.close()
     return 0
+
+
+def _framework_extraction(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلاف
+    """خدمة الأطر بمستخرج بوابة النماذج (C9) ومخزن الملفات، تُبنى مرة عند أول طلب."""
+    built: list[Any] = []
+
+    def provider() -> Any:
+        if not built:
+            from app.framework.api import FrameworkService, FrameworkSettings, GatewayExtractor
+            from app.integration.api import FileImport, FileStore, ImportLimits
+            from app.model_gateway.api import ModelGateway
+            from app.policy.api import CapabilityService
+
+            capabilities = CapabilityService.from_env(licensing)
+            gateway = ModelGateway.from_env(licensing, capabilities)
+            settings = FrameworkSettings.from_defaults()
+            files = FileImport(ImportLimits.from_defaults(), FileStore.from_env(), capabilities)
+            extractor = GatewayExtractor(gateway, settings.max_tokens)
+            built.append(FrameworkService(files, settings, extractor))
+        return built[0]
+
+    return provider
 
 
 if __name__ == "__main__":  # pragma: no cover
