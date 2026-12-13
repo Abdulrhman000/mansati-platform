@@ -329,3 +329,25 @@ def test_department_grant_needs_a_unit_of_the_same_tenant(http, orgs):  # noqa: 
         assert response.status_code == 422
         assert response.json()["detail"] == "نطاق الإدارة لوحدة غير موجودة في هذا المستأجر"
     assert grant(mine["S1.D1"]).json() == {"changed": True}
+
+
+# --- Q-257 (T-101-cont2) ---
+
+
+def test_department_grant_on_an_inactive_unit_is_rejected(http, orgs):  # noqa: F811
+    a, _ = orgs
+    units, _, _ = seeded(http, a)
+
+    def grant(unit):
+        body = {"role": "reviewer", "scope_kind": "department", "scope_id": unit}
+        return http.post(f"/users/{a.admin_id}/roles", json=body)
+
+    assert grant(units["S1.D2"]).json() == {"changed": True}  # نشطة: تُمنح
+    assert dissolve(http, "S1.D2", "S1.D2.C1").status_code == 200
+    rejected = grant(units["S1.D2.C1"])
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "نطاق الإدارة لوحدة غير نشطة"
+    assert grant(units["S1.D1"]).json() == {"changed": True}
+    revoke = {"role": "reviewer", "scope_kind": "department", "scope_id": units["S1.D2"]}
+    response = http.post(f"/users/{a.admin_id}/roles/revoke", json=revoke)
+    assert response.json() == {"changed": True}  # المنحة القائمة على وحدة منحلة تُسحب
