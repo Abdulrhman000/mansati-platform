@@ -17,6 +17,7 @@ from app.organization.service import MASK, OrgWriteInvalid, _raci_table, _table,
 from app.shared.contracts import ContractError, validate
 from tests import org_samples as o
 from tests.proposed_contracts import SOP_FIXTURES, proposed  # noqa: F401
+from tests.unit.test_numeric_auditor import AE, TENANT
 
 PACK = Path(__file__).resolve().parents[2] / "config" / "text_gate" / "style-pack-v3.json"
 
@@ -56,9 +57,9 @@ def test_labels_follow_the_style_pack_glossary_where_a_term_exists():
 @pytest.mark.parametrize("field", sorted(labels.LABELS))
 def test_every_label_passes_the_text_gate_for_the_ae_market(field):
     for label in labels.LABELS[field].values():
-        report = check_text(label, "ae")
+        report = check_text(TENANT, label, AE)
         assert not report.blocked and report.findings == (), (label, report.findings)
-    assert check_text(labels.hint(field), "ae").findings == ()
+    assert check_text(TENANT, labels.hint(field), AE).findings == ()
 
 
 def test_new_and_old_labels_are_accepted_in_the_file():

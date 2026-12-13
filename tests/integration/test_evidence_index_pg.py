@@ -13,6 +13,7 @@ import pytest
 
 from app.drafting.api import run_gates
 from app.evidence.api import EvidenceIndex, IndexTooLarge, LedgerLookup
+from app.identity.api import TenantMarkets
 from app.integration.api import FileStore
 from app.model_gateway.api import CallContext
 from app.policy.api import Role
@@ -133,7 +134,7 @@ def test_numeric_auditor_reads_real_evidence(database, world):
     lookup = LedgerLookup(database.app_conn)
 
     def codes(text):
-        outcome = run_gates(org.id, text, lookup, market="ae")
+        outcome = run_gates(org.id, text, lookup, TenantMarkets(database.app))
         return [f.code for f in outcome.provenance.findings], outcome.next_state
 
     assert codes(f"بلغ الرضا 86 [[EV:{kpi}]].") == ([], "awaiting_review")

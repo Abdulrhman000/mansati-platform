@@ -11,6 +11,8 @@
 و organization-sop 1.0.0)، فصار المثبّت بلا أثر.
 
 حين يضم المعماري المقترح إلى العقود عند الدمج، يصير المثبّت بلا أثر ويبقى الاختبار صحيحاً.
+
+``proposed_draft`` (T-109-cont2): ``draft-section`` 1.2.0 بحقلي ``market`` و ``ruleset_version``.
 """
 
 from __future__ import annotations
@@ -64,6 +66,35 @@ def proposed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     _edit(folder, "organization-unit", _unit)
     _edit(folder, "audit-event", _audit)
     shutil.copyfile(SOP_SCHEMA, folder / "organization-sop.schema.json")
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+# --- T-109-cont2: draft-section 1.2.0 (``market`` و ``ruleset_version``) ---
+# النص نفسه في .pr/phase-a-text-gate-cont2.md؛ حين يضمه المعماري إلى العقد يصير المثبّت بلا أثر.
+DRAFT_MARKET = {"type": "string", "enum": ["ae", "sa"],
+                "description": "سوق المستأجر الذي فُحص به النص، من إعداده (Q-242)",
+                "x-sensitivity": "internal"}  # fmt: skip
+DRAFT_RULESET_VERSION = {"type": "string", "maxLength": 100, "pattern": "^[a-z0-9][a-z0-9.+-]*$",
+                         "description": "إصدار قواعد بوابة النص التي فُحص بها (الحزمة والادعاءات "
+                                        "المطلقة وقائمة الأسماء ذات الأرقام)",
+                         "x-sensitivity": "internal"}  # fmt: skip
+
+
+def _draft(schema: dict) -> None:  # type: ignore[type-arg]
+    schema["x-version"] = "1.2.0"
+    schema["properties"]["market"] = DRAFT_MARKET
+    schema["properties"]["ruleset_version"] = DRAFT_RULESET_VERSION
+
+
+@pytest.fixture
+def proposed_draft(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = tmp_path / "contracts"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    _edit(folder, "draft-section", _draft)
     monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
     _clear()
     yield folder
