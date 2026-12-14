@@ -1,5 +1,8 @@
 {
   "connector_prefix": "connector.",
+  "department_actions": [
+    "org.manage"
+  ],
   "enforcement": {
     "active": [
       "agent_activate",
@@ -113,7 +116,6 @@
       "evidence.read",
       "evidence.replace",
       "framework.read",
-      "org.manage",
       "org.read"
     ],
     "evidence_contributor": [
@@ -171,7 +173,7 @@
       "user.update"
     ]
   },
-  "revision": "1.10.0",
+  "revision": "1.11.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"

@@ -232,12 +232,24 @@ def create_user(
     return get_user(conn, subject, user_id), invitation
 
 
-def _unit_exists(conn: Connection, unit_id: UUID) -> bool:
+def _unit_status(conn: Connection, unit_id: UUID) -> str | None:
     """Q-250: الوحدة من الرسم المؤسسي عبر واجهته العامة، لا من جداوله. الاستيراد داخل الدالة لأن
     ``app.organization`` يستورد ``app.identity.api``."""
-    from app.organization.api import unit_exists
+    from app.organization.api import unit_status
 
-    return unit_exists(conn, unit_id)
+    return unit_status(conn, unit_id)
+
+
+def _check_department(conn: Connection, grant: Grant) -> None:
+    """منحة نطاق الإدارة لوحدة موجودة في المستأجر (Q-250) ونشطة (Q-257، T-101-cont2): الوحدة
+    المنحلة لا تُمنح إدارتها."""
+    if grant.scope.kind is not ScopeKind.DEPARTMENT:
+        return
+    status = _unit_status(conn, UUID(grant.scope.id))
+    if status is None:
+        raise ValueError("نطاق الإدارة لوحدة غير موجودة في هذا المستأجر")
+    if status == "inactive":
+        raise ValueError("نطاق الإدارة لوحدة غير نشطة")
 
 
 def _require_user_exists(conn: Connection, user_id: UUID) -> None:
@@ -251,8 +263,7 @@ def assign_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant)
     if grant.role is Role.SYSTEM_ADMIN and grant.scope != TENANT_SCOPE:
         raise ValueError("system_admin بنطاق المستأجر فقط")
     _require_user_exists(conn, user_id)
-    if grant.scope.kind is ScopeKind.DEPARTMENT and not _unit_exists(conn, UUID(grant.scope.id)):
-        raise ValueError("نطاق الإدارة لوحدة غير موجودة في هذا المستأجر")
+    _check_department(conn, grant)
     if not _insert_grant(conn, subject.tenant_id, user_id, grant, granted_by=subject.user_id):
         return False
     append(

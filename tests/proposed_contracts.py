@@ -10,6 +10,9 @@
 ضُمّت كلها إلى العقود عند الدمج (audit-event 1.17.0، و organization-unit 1.3.0،
 و organization-sop 1.0.0)، فصار المثبّت بلا أثر.
 
+**T-101-cont2:** ``audit-event``: الإجراء ``org.write_rejected`` (Q-256)، مقترح في
+``.pr/phase-a-org-cont2-contracts.md``، فالمثبّت يضيفه ما دام العقد لا يضمه.
+
 حين يضم المعماري المقترح إلى العقود عند الدمج، يصير المثبّت بلا أثر ويبقى الاختبار صحيحاً.
 """
 
@@ -28,7 +31,8 @@ from app.shared import contracts
 ROOT = Path(__file__).resolve().parents[1]
 SOP_SCHEMA = ROOT / "docs" / "architecture" / "03-data-contracts" / "organization-sop.schema.json"
 SOP_FIXTURES = ROOT / "tests" / "fixtures" / "contracts" / "organization-sop"
-AUDIT_ACTIONS = ("org.mandate_saved", "org.sop_saved", "org.raci_saved", "org.personal_read")
+AUDIT_ACTIONS = ("org.mandate_saved", "org.sop_saved", "org.raci_saved", "org.personal_read",
+                 "org.write_rejected")  # fmt: skip
 UNIT_STATUS = {"type": "string", "enum": ["active", "inactive"],
                "description": "inactive للوحدة المنحلة؛ لا حذف (Q-237، T-101-cont)",
                "x-sensitivity": "internal"}  # fmt: skip

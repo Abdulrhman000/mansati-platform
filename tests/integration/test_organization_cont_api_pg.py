@@ -10,6 +10,7 @@ import uuid
 
 import pytest
 
+from app.organization import service
 from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
 from app.shared.contracts import validate
 from tests import org_samples as o
@@ -224,6 +225,25 @@ def test_sop_write_rejects_incomplete_raci_and_steps(http, orgs, database, propo
     assert (resource["id"], details["code"]) == (sop_id, "SOP-1")
 
 
+def test_task_class_change_through_the_api_marks_the_step(http, orgs, database):  # noqa: F811
+    """Q-255 (T-101-cont2): تغيير ``task_class`` بنيوي، وإعادة العنوان وحده لا توسم."""
+    a, _ = orgs
+    _, _, sop_id = seeded(http, a)
+    sop = http.get(f"/org/sops/{sop_id}").json()
+    steps = [{k: st[k] for k in ("step_no", "title_ar", "mandate_code", "task_class")}
+             for st in sop["steps"]]  # fmt: skip
+    head = {"code": "SOP-1", "title_ar": sop["title_ar"], "unit_code": "S1.D1.C1"}
+    retitled = [{**steps[0], "title_ar": "عنوان آخر"}, steps[1]]
+    assert http.post("/org/sops", json={**head, "steps": retitled}).json()["raci_marked"] == 0
+    flipped = {"scheduled": "approval_gated", "approval_gated": "scheduled"}
+    changed = [retitled[0], {**steps[1], "task_class": flipped[steps[1]["task_class"]]}]
+    body = http.post("/org/sops", json={**head, "steps": changed}).json()
+    assert body["raci_marked"] == len(sop["steps"][1]["raci"])
+    assert {r["review_reason"] for r in body["sop"]["steps"][1]["raci"]} == {"step_changed"}
+    assert {r["needs_review"] for r in body["sop"]["steps"][0]["raci"]} == {False}
+    assert {r[4] for r in reviews(database, a) if r[3]} == {"step_changed"}
+
+
 def test_raci_write_errors_and_unknown_sop(http, orgs):  # noqa: F811
     a, _ = orgs
     _, _, sop_id = seeded(http, a)
@@ -262,9 +282,9 @@ def test_write_permission_matrix_with_department_scope(http, orgs, role, scope):
              "department": Scope(ScopeKind.DEPARTMENT, units["S1.D1"]),
              "other_department": Scope(ScopeKind.DEPARTMENT, units["S1.D2"])}  # fmt: skip
     as_role(http, a, role, kinds[scope])
-    allowed = role in (Role.SYSTEM_ADMIN, Role.CRITERION_OWNER) and scope in (
-        "tenant",
-        "department",
+    # Q-254 (T-101-cont2): مدير النظام، ومنحة نطاق الإدارة أياً كان دورها؛ لا مالك المعيار بدوره.
+    allowed = (role, scope) == (Role.SYSTEM_ADMIN, "tenant") or (
+        role is not None and scope == "department"
     )
     raci = [{"role": "R", "position_code": "P-S1.D1.C1"}, {"role": "A", "position_code": "P-S1.D1"}]
     calls = {
@@ -279,7 +299,7 @@ def test_write_permission_matrix_with_department_scope(http, orgs, role, scope):
         assert response.status_code == (200 if allowed else 403), (name, response.json())
     moved = http.post("/org/mandates", json={"code": "M2", "unit_code": "S1.D1", "text_ar": "ن"})
     # M2 للإدارة S1.D2: نقله يحتاج المنحة على الوحدتين
-    assert moved.status_code == (200 if allowed and scope == "tenant" else 403)
+    assert moved.status_code == (200 if role is Role.SYSTEM_ADMIN and scope == "tenant" else 403)
 
 
 def test_other_tenant_cannot_write_into_a_tenant(http, orgs):  # noqa: F811
@@ -310,3 +330,63 @@ def test_department_grant_needs_a_unit_of_the_same_tenant(http, orgs):  # noqa: 
         assert response.status_code == 422
         assert response.json()["detail"] == "نطاق الإدارة لوحدة غير موجودة في هذا المستأجر"
     assert grant(mine["S1.D1"]).json() == {"changed": True}
+
+
+# --- Q-257 (T-101-cont2) ---
+
+
+def test_department_grant_on_an_inactive_unit_is_rejected(http, orgs):  # noqa: F811
+    a, _ = orgs
+    units, _, _ = seeded(http, a)
+
+    def grant(unit):
+        body = {"role": "reviewer", "scope_kind": "department", "scope_id": unit}
+        return http.post(f"/users/{a.admin_id}/roles", json=body)
+
+    assert grant(units["S1.D2"]).json() == {"changed": True}  # نشطة: تُمنح
+    assert dissolve(http, "S1.D2", "S1.D2.C1").status_code == 200
+    rejected = grant(units["S1.D2.C1"])
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "نطاق الإدارة لوحدة غير نشطة"
+    assert grant(units["S1.D1"]).json() == {"changed": True}
+    revoke = {"role": "reviewer", "scope_kind": "department", "scope_id": units["S1.D2"]}
+    response = http.post(f"/users/{a.admin_id}/roles/revoke", json=revoke)
+    assert response.json() == {"changed": True}  # المنحة القائمة على وحدة منحلة تُسحب
+
+
+# --- Q-256 (T-101-cont2) ---
+
+
+def test_rejected_writes_are_audited_without_the_request(http, orgs, database, proposed):  # noqa: F811
+    a, _ = orgs
+    _, _, sop_id = seeded(http, a)
+    bad = {"code": "M 4", "unit_code": "X", "text_ar": "سرّ في نص الطلب"}
+    assert http.post("/org/mandates", json=bad).status_code == 422
+    as_role(http, a, Role.CRITERION_OWNER)  # بدوره لا يعدل الهيكل (Q-254)
+    sop = {"code": "SOP-9", "title_ar": "إجراء", "unit_code": "S1.D1"}
+    assert http.post("/org/sops", json=sop).status_code == 403
+    _as(http, a.admin())
+    raci = {"steps": [{"step_no": 1, "raci": [{"role": "R", "position_code": "P-S1"}]}]}
+    ghost = str(uuid.uuid4())
+    assert http.post(f"/org/sops/{ghost}/raci", json=raci).status_code == 404
+    rows = audits(database, a, "org.write_rejected")
+    assert [(o_, r["id"], d) for o_, _, r, d in rows] == [
+        ("failure", None, {"operation": "mandate", "code": "invalid_request", "errors": 1}),
+        ("failure", None, {"operation": "sop", "code": "forbidden", "errors": 0}),
+        ("failure", ghost, {"operation": "raci", "code": "not_found", "errors": 0}),
+    ]
+    assert "M 4" not in str(rows) and "سرّ" not in str(rows) and "SOP-9" not in str(rows)
+    assert rows[1][1]["type"] == "user" and rows[0][1]["ip"] == "testclient"
+    assert audits(database, a, "org.mandate_saved") == []  # المرفوض لم يُكتب منه شيء
+
+
+def test_rejected_writes_are_not_audited_outside_the_contract(http, orgs, database, monkeypatch):  # noqa: F811
+    """خارج العقد لا كتابة؛ الإجراء يُنزع من العقد مؤقتاً فيبقى الاختبار صحيحاً بعد ضمه."""
+    a, _ = orgs
+    seeded(http, a)
+    wired = service.audit_wired
+    monkeypatch.setattr(service, "audit_wired", lambda action: action != service.WRITE_REJECTED
+                        and wired(action))  # fmt: skip
+    assert http.post("/org/mandates", json={"code": "M 4", "unit_code": "X",
+                                            "text_ar": "ن"}).status_code == 422  # fmt: skip
+    assert audits(database, a, "org.write_rejected") == []

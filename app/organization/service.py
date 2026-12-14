@@ -26,6 +26,10 @@ RACI التي تغيّرت تحتها عقدة، ثم حدث ``org.graph_changed
 التراجع، بلا محتوى الملف ولا اسمه. وكذلك خلف العقد (المقترح في وصف الـ PR): ``org.personal_read``
 (القراءة غير المقنّعة فعلاً، كـ ``audit.personal_read``)، و ``org.mandate_saved`` و ``org.sop_saved``
 و ``org.raci_saved``.
+
+**T-101-cont2 (Q-256):** رفض واجهات الكتابة (منع الصلاحية، أو الفحص، أو إجراء غير موجود) يُدقَّق
+``org.write_rejected`` بمقابل ``org.import_rejected``: خلف العقد (المقترح في ``.pr/``)، في معاملة
+مستقلة بعد التراجع، وتفاصيله نوع العملية ورمز الرفض وعدد الأخطاء وحدها، بلا شيء من جسم الطلب.
 """
 
 from __future__ import annotations
@@ -45,7 +49,7 @@ from app.organization.duties import drop_steps, merge_duties, review_marks
 from app.organization.events import GRAPH_CHANGED, Counts, GraphChanged
 from app.organization.graph import Entity, Graph, Issue, Parsed, changed, merge, parse
 from app.organization.record import OrgNotFound, Row, Snapshot
-from app.policy.api import Resource, Subject, authorize, require
+from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
@@ -59,6 +63,8 @@ SOP_SAVED = "org.sop_saved"
 RACI_SAVED = "org.raci_saved"
 MASK = "***"
 REJECTED_ACTION = "org.import_rejected"
+WRITE_REJECTED = "org.write_rejected"
+Operation = Literal["mandate", "sop", "raci"]
 RESOURCE = "org_graph"
 Outcome = Literal["success", "failure"]
 
@@ -227,7 +233,7 @@ class OrgService:
             parsed, issues = parse([_table("mandates", [body])])
             return _Plan(parsed, issues, (MANDATE_SAVED, code, {"code": code}))
 
-        snap, counts, marked = self._write(conn, subject, ip, lambda b: {
+        snap, counts, marked = self._write(conn, subject, ip, "mandate", lambda b: {
             _unit(b, body["unit_code"]), _field_of(b.mandates, code, "unit_id")}, plan)  # fmt: skip
         mandate = snap.mandates[code]
         return {"id": str(mandate.id), "code": code, "unit_id": str(mandate.fields["unit_id"]),
@@ -254,7 +260,7 @@ class OrgService:
             parsed, issues = parse(tables)
             return _Plan(parsed, issues, (SOP_SAVED, code, {"code": code}), removed)
 
-        snap, counts, marked = self._write(conn, subject, ip, lambda b: {
+        snap, counts, marked = self._write(conn, subject, ip, "sop", lambda b: {
             _unit(b, body["unit_code"]), _field_of(b.sops, code, "unit_id")}, plan)  # fmt: skip
         return {"sop": _sop_doc(snap, snap.sops[code].id), "counts": counts, "raci_marked": marked}
 
@@ -272,10 +278,32 @@ class OrgService:
             return _Plan(parsed, issues, (RACI_SAVED, str(sop_id), {"code": row.code}))
 
         snap, counts, marked = self._write(
-            conn, subject, ip, lambda b: {_field(b.sops, sop_id, "unit_id")}, plan)  # fmt: skip
+            conn, subject, ip, "raci", lambda b: {_field(b.sops, sop_id, "unit_id")}, plan,
+            str(sop_id))  # fmt: skip
         return {"sop": _sop_doc(snap, sop_id), "counts": counts, "raci_marked": marked}
 
     def _write(
+        self, conn: Connection, subject: Subject, ip: str | None, operation: Operation,
+        homes: Callable[[Snapshot], set[UUID | None]], plan: Callable[[Snapshot], _Plan],
+        resource_id: str | None = None,
+    ) -> tuple[Snapshot, dict[str, dict[str, int]], int]:  # fmt: skip
+        """``_apply``، والرفض (منع، أو فحص، أو إجراء غير موجود) يُدقَّق بعد التراجع (Q-256)."""
+        try:
+            return self._apply(conn, subject, ip, homes, plan)
+        except PermissionDenied as exc:
+            state = exc.decision.license_state
+            code = "forbidden" if state is None else f"license_{state}"
+            self._write_rejected(conn, subject, ip, operation, resource_id, code, 0)
+            raise
+        except OrgWriteInvalid as exc:
+            self._write_rejected(conn, subject, ip, operation, resource_id, "invalid_request",
+                                 exc.total)  # fmt: skip
+            raise
+        except OrgNotFound:
+            self._write_rejected(conn, subject, ip, operation, resource_id, "not_found", 0)
+            raise
+
+    def _apply(
         self, conn: Connection, subject: Subject, ip: str | None,
         homes: Callable[[Snapshot], set[UUID | None]], plan: Callable[[Snapshot], _Plan],
     ) -> tuple[Snapshot, dict[str, dict[str, int]], int]:  # fmt: skip
@@ -306,6 +334,19 @@ class OrgService:
         details = {"code": code, "errors": total, "sha256": digest}
         with tenant_scope(conn, subject.tenant_id):
             self._audit(conn, subject, ip, REJECTED_ACTION, None, details, self._clock(),
+                        "failure")  # fmt: skip
+
+    def _write_rejected(
+        self, conn: Connection, subject: Subject, ip: str | None, operation: Operation,
+        resource_id: str | None, code: str, total: int,
+    ) -> None:  # fmt: skip
+        """``org.write_rejected`` خلف العقد (Q-256): نوع العملية ورمز الرفض وعدد الأخطاء؛ لا رمز ولا
+        نص من جسم الطلب (قد يحمل ما لا يُدقَّق)، والمورد معرّف الإجراء من المسار وحده."""
+        if not audit_wired(WRITE_REJECTED):
+            return
+        details = {"operation": operation, "code": code, "errors": total}
+        with tenant_scope(conn, subject.tenant_id):
+            self._audit(conn, subject, ip, WRITE_REJECTED, resource_id, details, self._clock(),
                         "failure")  # fmt: skip
 
     def _audit(

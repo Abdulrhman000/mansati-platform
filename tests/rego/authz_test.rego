@@ -177,7 +177,7 @@ test_org_manage_follows_the_department_scope if {
 	decide(in_unit(base, ["22222222-2222-2222-2222-222222222222"])).code == "no_grant"
 	decide(base).code == "no_grant"
 	decide(req("org.manage", [admin], "active", null)).granted == "system_admin:tenant"
-	decide(req("org.manage", [owner], "active", null)).granted == "criterion_owner:tenant"
+	decide(req("org.manage", [owner], "active", null)).code == "no_grant"
 	decide(in_unit(req("org.manage", [reader_dept], "expired", null), [dept])).license_state == "expired"
 }
 
@@ -230,4 +230,20 @@ test_evidence_personal_read_is_the_reviewers_in_scope if {
 	decide(req("evidence.personal.read", [owner], "active", null)).code == "no_grant"
 	decide(req("evidence.personal.read", [admin], "active", null)).code == "no_grant"
 	decide(req("evidence.personal.read", [reviewer_c12], "expired", "1.2")).allowed == true
+}
+
+# T-101-cont2 (الحزمة 1.11.0، Q-254): org.manage لمدير النظام ولمنحة نطاق الإدارة أياً كان دورها،
+# لا لمالك المعيار بنطاق المستأجر أو المعيار، ولا خارج وحدة المنحة.
+test_org_manage_is_admin_or_department_grant_only if {
+	path := ["22222222-2222-2222-2222-222222222222", dept]
+	every role in ["criterion_owner", "reviewer", "evidence_contributor"] {
+		g := {"role": role, "scope": {"kind": "department", "id": dept}}
+		decide(in_unit(req("org.manage", [g], "active", null), path)).granted == sprintf("%s:department", [role])
+		decide(in_unit(req("org.manage", [g], "active", null), ["22222222-2222-2222-2222-222222222222"])).code == "no_grant"
+		t := {"role": role, "scope": {"kind": "tenant", "id": ""}}
+		decide(in_unit(req("org.manage", [t], "active", null), path)).code == "no_grant"
+	}
+	decide(in_unit(req("org.manage", [{"role": "criterion_owner", "scope": {"kind": "criterion", "id": "1.2"}}], "active", "1.2"), path)).code == "no_grant"
+	decide(in_unit(req("org.manage", [admin], "active", null), path)).granted == "system_admin:tenant"
+	decide(in_unit(req("org.import", [reader_dept], "active", null), path)).code == "no_grant"
 }

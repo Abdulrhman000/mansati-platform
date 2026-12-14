@@ -155,7 +155,6 @@ def test_review_marks_follow_structural_changes_only():
     for renamed in (_moved("الوحدات", 2, 1, "الإدارة الأولى"), _moved("الوحدات", 2, 2, "Dept"),
                     _moved("الوظائف", 3, 1, "مسمى جديد"),
                     _moved("خطوات الإجراءات", 2, 2, "عنوان جديد"),
-                    _moved("خطوات الإجراءات", 2, 4, "مجدولة"),
                     _moved("الإجراءات", 1, 1, "عنوان جديد"),
                     _moved("الاختصاصات", 1, 2, "نص معدل")):  # fmt: skip
         assert _marks(renamed) == {}
@@ -175,6 +174,16 @@ def test_review_marks_follow_structural_changes_only():
     step = _marks(linked)
     assert set(step) == {(2, "R", "P-S1.D1.C1"), (2, "A", "P-S1.D1"), (2, "C", "P-S1.D2")}
     assert set(step.values()) == {"step_changed"}
+
+
+def test_task_class_change_marks_the_step_rows():
+    """Q-255 (T-101-cont2): تغيير ``task_class`` بنيوي (يغيّر من يعتمد قبل البدء) فيوسم الخطوة."""
+    rows = o.full_rows()["خطوات الإجراءات"]
+    assert rows[2][4] != "مجدولة"
+    marked = _marks(_moved("خطوات الإجراءات", 2, 4, "مجدولة"))
+    assert marked == {(2, "R", "P-S1.D1.C1"): "step_changed", (2, "A", "P-S1.D1"): "step_changed",
+                      (2, "C", "P-S1.D2"): "step_changed"}  # fmt: skip
+    assert _marks(_moved("خطوات الإجراءات", 2, 4, rows[2][4])) == {}
 
 
 def test_removed_step_marks_the_rest_of_its_sop():

@@ -237,6 +237,14 @@ def unit_exists(conn: Connection, unit_id: UUID) -> bool:
     return found is not None
 
 
+def unit_status(conn: Connection, unit_id: UUID) -> str | None:
+    """حالة الوحدة (``active`` أو ``inactive``) للمستأجر الحالي، أو ``None`` إن لم تكن موجودة؛
+    على اتصال المستدعي داخل ``tenant_scope`` كـ ``unit_exists``. لفحص منحة نطاق الإدارة (Q-250،
+    Q-257)."""
+    row = conn.execute("SELECT status FROM organization.units WHERE id = %s", (unit_id,)).fetchone()
+    return None if row is None else str(row[0])
+
+
 _PATH = """
 WITH RECURSIVE chain(id, parent_id, depth) AS (
     SELECT id, parent_id, 0 FROM organization.units WHERE id = %s

@@ -33,3 +33,11 @@ holds(grant) if {
 	input.action in tables.permissions[grant.role]
 	scope.covers(grant.scope)
 }
+
+# منحة نطاق الإدارة تملك department_actions (org.manage) على وحدتها وما تحتها أياً كان دورها
+# (Q-254؛ T-101-cont2)، والسبب يسميها بدورها كغيرها.
+holds(grant) if {
+	grant.scope.kind == "department"
+	input.action in tables.department_actions
+	scope.covers(grant.scope)
+}

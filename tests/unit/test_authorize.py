@@ -11,6 +11,7 @@ from app.commercial.api import ENFORCEMENT, LicenseState, Operation
 from app.policy.authorize import (
     ACTION_OPERATIONS,
     ACTIONS,
+    DEPARTMENT_ACTIONS,
     LICENCE_EXEMPT,
     PERMISSIONS,
     SYSTEM_ACTIONS,
@@ -48,7 +49,7 @@ EXPECTED = {
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
-        "org.read", "org.manage", "framework.read", "evidence.lock", "evidence.replace",
+        "org.read", "framework.read", "evidence.lock", "evidence.replace",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read"},
@@ -266,3 +267,22 @@ def test_department_scope_covers_the_unit_and_its_descendants_only():
     assert authorize(subject, "org.read", child).reason == "criterion_owner:department"
     for path in (None, (), (parent,), (other, parent)):
         assert not authorize(subject, "org.read", Resource("u", TENANT, unit_path=path)).allowed
+
+
+# --- org.manage لمدير النظام ولمنحة نطاق الإدارة وحدهما (Q-254؛ DS-02.R001؛ T-101-cont2) ---
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_org_manage_needs_the_admin_or_a_department_grant(role):
+    unit, other = str(uuid.uuid4()), str(uuid.uuid4())
+    inside = Resource("org_graph", TENANT, unit_path=(str(uuid.uuid4()), unit))
+    elsewhere = Resource("org_graph", TENANT, unit_path=(other,))
+    department = _subject(Grant(role, Scope(ScopeKind.DEPARTMENT, unit)))
+    assert authorize(department, "org.manage", inside).reason == f"{role}:department"
+    assert not authorize(department, "org.manage", elsewhere).allowed
+    assert not authorize(department, "org.manage", Resource("org_graph", TENANT)).allowed
+    for scope in (TENANT_SCOPE, CRITERION):
+        allowed = authorize(_subject(Grant(role, scope)), "org.manage", inside).allowed
+        assert allowed is (role is Role.SYSTEM_ADMIN and scope == TENANT_SCOPE), scope
+    assert "org.manage" in DEPARTMENT_ACTIONS and "org.manage" not in PERMISSIONS[
+        Role.CRITERION_OWNER]  # fmt: skip
