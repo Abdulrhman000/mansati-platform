@@ -11,9 +11,9 @@ DS-06.R003، DS-10.R028) على الرسم العام وخوارزمياته ف�
 from __future__ import annotations
 
 from decimal import Decimal, localcontext
-from typing import Annotated, Literal
+from typing import Annotated
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from app.engines.graph import (
     Cited,
@@ -145,7 +145,8 @@ class CapabilityInputs(Frozen):
 
 class CapabilityOut(Frozen):
     capability: Key
-    status: Literal["covered", "blocked", "missing"]
+    status: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{1,59}$")]
+    """``covered`` أو ``blocked`` أو ``missing`` في هذا الإصدار؛ نمط مفتوح لحالات C5 (CR-004)."""
     blocked_by: list[Key]
     evidence_item_ids: EvidenceIds
 

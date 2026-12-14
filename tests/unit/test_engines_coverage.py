@@ -191,3 +191,15 @@ def test_a_thousand_evidence_items_for_one_criterion_stay_within_the_default_inp
     limit = EngineSettings.from_defaults().limits_for(ENGINE.engine_id).max_input_bytes
     model = validate_inputs(ENGINE, data)
     assert len(canonical_json(model.model_dump(mode="json"))) < limit
+
+
+def test_output_gap_types_stay_open_for_c5_extensions():
+    """CR-004 (T-108) يضيف أنواع فجوات: مخطط المخرج نمط لا قائمة مغلقة، فلا كسر."""
+    from app.engines.coverage import ShortfallOut
+    from app.engines.graph_chain import CapabilityOut
+
+    assert ShortfallOut(type="unsupported_claim").type == "unsupported_claim"
+    assert CapabilityOut(capability="x", status="partial", blocked_by=[],
+                         evidence_item_ids=[]).status == "partial"  # fmt: skip
+    schema = CoverageWeighted.describe()["outputs_schema"]
+    assert "enum" not in str(schema["$defs"]["ShortfallOut"]["properties"]["type"])

@@ -51,9 +51,13 @@ from app.engines.port import Engine, EngineResult
 Code = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z.]{1,20}$")]
 FrameworkCode = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
 Period = Annotated[str, StringConstraints(pattern=r"^\d{4}(-Q[1-4]|-H[12])?$")]
-Shortfall = Literal[
+Produced = Literal[
     "missing_evidence", "unapproved_evidence", "kpi_without_baseline", "incomplete_results_period"
 ]
+"""ما يُنتجه هذا الإصدار من أنواع النقص (أنواع ``coverage-result`` 1.0.0)."""
+Shortfall = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{1,59}$")]
+"""نوع النقص في المخرج نمط مفتوح لا قائمة مغلقة: أنواع الفجوات الإضافية في C5 (CR-004، T-108)
+تُضاف بلا كسر لمخطط المخرج ولا لمستهلكيه."""
 
 
 class RequirementFacts(Frozen):
@@ -145,7 +149,7 @@ class CoverageOutput(Frozen):
     evidence_item_ids: EvidenceIds
 
 
-def _requirement(r: RequirementFacts) -> tuple[bool, list[UUID], Shortfall | None]:
+def _requirement(r: RequirementFacts) -> tuple[bool, list[UUID], Produced | None]:
     if not r.approved_evidence_ids:
         return False, [], "unapproved_evidence" if r.pending else "missing_evidence"
     if r.requires_baseline and not r.baseline_evidence_ids:
