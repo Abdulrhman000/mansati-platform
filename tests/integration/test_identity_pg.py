@@ -51,6 +51,7 @@ def _make_tenant(database, label: str) -> Tenant:
             name=f"جهة {label}",
             admin_email=f"admin@{slug}.test",
             admin_name="مدير النظام",
+            market="sa",
         )
     tenant_id, admin_id = created.tenant_id, created.admin_id
     subject = Subject(admin_id, tenant_id, frozenset({Grant(Role.SYSTEM_ADMIN)}), ACTIVE)

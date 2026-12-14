@@ -10,19 +10,25 @@ DS-05.R002، DS-05.R003، DS-01.R004، DS-10.R018. يستدعيها خط الص�
 
 **T-109-cont:** الملاحظات بحقول ``draft-section`` 1.1.0 (``pack_rule_id`` و ``category`` و
 ``end_offset`` و ``alternative_ar`` و ``needs_review``، و ``review_rule_ids`` في أعلى المسودة)
-بدل حشوها في ``message_ar``. و**سوق المستأجر** (``ae`` أو ``sa``) مُدخل صريح للبوابة (Q-230):
-لا مصدر له بعد في إعدادات المستأجر ولا الرخصة، فيمرره المستدعي إلى أن يُعتمد عقده.
+بدل حشوها في ``message_ar``.
+
+**T-109-cont2 (Q-242):** سوق المستأجر (``ae`` أو ``sa``) تقرؤه البوابة من **إعداد المستأجر**
+``market`` عبر منفذ ``TenantMarkets`` (يقدّمه ``app.identity.api``)، ولا يمرره المستدعي: لا معامل
+سوق في هذه الواجهة. مستأجر بلا سوق مضبوط ← ``MarketNotSet`` (فشل مغلق، لا سوق مفترض). والمسودة
+تحمل ``market`` و ``ruleset_version`` اللذين فُحصت بهما (``draft_fields``، ``draft-section`` 1.2.0
+المقترح، خلف العقد).
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from app.drafting.text_gate.findings import Finding
 from app.drafting.text_gate.gate import GateReport, default_gate
+from app.drafting.text_gate.numeric_names import load_names
 from app.drafting.text_gate.provenance import (
     EvidenceFacts,
     EvidenceLookup,
@@ -32,6 +38,7 @@ from app.drafting.text_gate.provenance import (
 )
 from app.drafting.text_gate.ruleset import MARKETS, Market
 from app.shared.config import Setting
+from app.shared.contracts import load_schema
 
 __all__ = [
     "EvidenceFacts",
@@ -40,11 +47,16 @@ __all__ = [
     "GateReport",
     "MARKETS",
     "Market",
+    "MarketNotSet",
     "ProvenanceReport",
+    "TenantMarkets",
     "check_text",
     "run_gates",
+    "tenant_market",
 ]
 
+DRAFT_CONTRACT = "draft-section"
+DRAFT_FIELDS = ("market", "ruleset_version")  # draft-section 1.2.0 المقترح
 NextState = Literal["gate_failed", "provenance_failed", "awaiting_review"]
 TG_REVIEW_RULES = "TG-005"
 _MESSAGE_MAX = 500
@@ -68,6 +80,33 @@ _PC_MESSAGES = {
     "PC-005": "الدليل معتمد بلا قيم مهيكلة: طابِق الرقم بالدليل يدوياً",
     "PC-006": "قيمة الرقم لا تطابق قيم الدليل",
 }
+
+
+class TenantMarkets(Protocol):
+    """سوق المستأجر من إعداده (Q-242)؛ ``app.identity.api.TenantMarkets`` ينفذه."""
+
+    def market(self, tenant_id: UUID) -> str | None:
+        """``ae`` أو ``sa``، أو ``None`` إن لم يُضبط بعد."""
+        ...
+
+
+class MarketNotSet(LookupError):
+    """المستأجر بلا سوق مضبوط: البوابة لا تعمل له ولا تفترض سوقاً (Q-242)."""
+
+
+def tenant_market(markets: TenantMarkets, tenant_id: UUID) -> Market:
+    """سوق المستأجر من إعداده، أو ``MarketNotSet``."""
+    market = markets.market(tenant_id)
+    if market not in MARKETS:
+        raise MarketNotSet(
+            "سوق المستأجر غير مضبوط في إعداداته؛ يضبطه مدير النظام (ae أو sa) قبل فحص أي نص"
+        )
+    return market
+
+
+def _contract_has(field_name: str) -> bool:
+    """لا يُكتب في المسودة حقل خارج عقدها (``additionalProperties: false``)."""
+    return field_name in load_schema(DRAFT_CONTRACT)["properties"]
 
 
 def _cut(message: str) -> str:
@@ -102,6 +141,22 @@ def _number_message(finding: NumberFinding) -> str:
 class GateOutcome:
     text: GateReport
     provenance: ProvenanceReport
+    names_version: int | None = None  # قائمة الأسماء ذات الأرقام التي استعملها المدقق
+
+    @property
+    def market(self) -> Market:
+        return self.text.market
+
+    @property
+    def ruleset_version(self) -> str:
+        """إصدار القواعد التي فُحص بها النص: الحزمة والادعاءات المطلقة وقائمة الأسماء."""
+        names = "" if self.names_version is None else f"+names-v{self.names_version}"
+        return f"{self.text.ruleset_version}{names}"
+
+    def draft_fields(self) -> dict[str, Any]:
+        """``draft-section.market`` و ``ruleset_version`` بقدر ما يضمه العقد (1.2.0 المقترح)."""
+        values = {"market": self.market, "ruleset_version": self.ruleset_version}
+        return {name: values[name] for name in DRAFT_FIELDS if _contract_has(name)}
 
     @property
     def next_state(self) -> NextState:
@@ -143,20 +198,21 @@ class GateOutcome:
         ]  # fmt: skip
 
 
-def check_text(text: str, market: Market) -> GateReport:
-    """البوابة الحتمية وحدها لسوق المستأجر (عبارات الحزمة والمسرد، والادعاءات المطلقة، والبنية)."""
-    return default_gate(market).check(text)
+def check_text(tenant_id: UUID, text: str, markets: TenantMarkets) -> GateReport:
+    """البوابة الحتمية وحدها (عبارات الحزمة والمسرد، والادعاءات المطلقة، والبنية) لسوق المستأجر
+    من إعداده."""
+    return default_gate(tenant_market(markets, tenant_id)).check(text)
 
 
 def run_gates(
     tenant_id: UUID,
     text: str,
     lookup: EvidenceLookup,
+    markets: TenantMarkets,
     *,
-    market: Market,
     settings: dict[str, Setting] | None = None,
 ) -> GateOutcome:
-    """البوابة الحتمية ثم المدقق الرقمي على النص نفسه، بأدلة المستأجر وحده وسوقه."""
-    report = check_text(text, market)
+    """البوابة الحتمية ثم المدقق الرقمي على النص نفسه، بأدلة المستأجر وحده وسوقه من إعداده."""
+    report = check_text(tenant_id, text, markets)
     auditor = NumericAuditor.from_defaults(lookup, settings)
-    return GateOutcome(report, auditor.audit(tenant_id, text))
+    return GateOutcome(report, auditor.audit(tenant_id, text), load_names().version)

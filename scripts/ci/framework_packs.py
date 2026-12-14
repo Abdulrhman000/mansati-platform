@@ -5,9 +5,11 @@
 1. **المحرك والعقود** (``app.framework.packs``): القراءة بمحلل قالب T-104 نفسه، والبنية، ومجموع
    أوزان الإخوة = 100 لكل مستوى، والمسطرة، وعقد ``framework-criterion``، والبيان.
 2. **الأنطولوجيا المغلقة (G-23):** أنواع العقد والعلاقات وقيم البيان من مفرداتها وحدها.
-3. **بوابة النص** لسوق ``ae``: كل عنوان عربي بلا ملاحظة، أو مذكور حرفياً في
-   ``verbatim_exceptions`` بيانَ حزمته (نص رسمي يُنقل كما ورد، CLAUDE.md §5)؛ واستثناء لا يحتاجه
-   نص قائم يُرفض حتى لا تتراكم الاستثناءات.
+3. **بوابة النص** لسوق الحزمة نفسها (``market`` في بيانها؛ كلها ``ae`` اليوم): كل عنوان عربي
+   بلا ملاحظة، أو مذكور حرفياً في ``verbatim_exceptions`` بيانَ حزمته (نص رسمي يُنقل كما ورد،
+   CLAUDE.md §5)؛ واستثناء لا يحتاجه نص قائم يُرفض حتى لا تتراكم الاستثناءات. الحزمة بيانات
+   مرجعية لا مستأجر لها، فتُفحص بالبوابة الداخلية مباشرة؛ نص المستأجر يمر بـ ``app.drafting.api``
+   بسوقه من إعداده (Q-242، T-109-cont2).
 4. **المصادر:** بصمة SHA-256 في البيان تطابق الملف تحت ``docs/inputs/``.
 
 الاستعمال من جذر المستودع::
@@ -22,23 +24,27 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from app.drafting.api import Market, check_text
+from app.drafting.text_gate.gate import default_gate
+from app.drafting.text_gate.ruleset import MARKETS
 from app.framework.issues import Issue
 from app.framework.packs import MANIFEST, Pack, arabic_texts, load_all, source_issues, validate_all
 from app.framework.service import FrameworkSettings
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKS = Path("config/framework_packs")
-MARKET: Market = "ae"
 
 
 def gate_issues(pack: Pack) -> list[Issue]:
     where = f"{pack.pack_id}/{MANIFEST}"
     exceptions = {e["text"] for e in pack.manifest.get("verbatim_exceptions", ())}
+    market = pack.manifest.get("market")
+    if market not in MARKETS:
+        return [Issue(where, 0, "market", f"سوق الحزمة ليس ae أو sa: {market!r}")]
+    gate = default_gate(market)
     flagged: set[str] = set()
     issues = []
     for place, text in arabic_texts(pack):
-        findings = check_text(text, MARKET).findings
+        findings = gate.check(text).findings
         if not findings:
             continue
         flagged.add(text)

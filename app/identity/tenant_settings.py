@@ -1,4 +1,5 @@
-"""إعدادات المستأجر (Q-75، Q-83؛ T-014-cont): المنطقة الزمنية واعتماد المحولات السيادية.
+"""إعدادات المستأجر (Q-75، Q-83، Q-242؛ T-014-cont، T-109-cont2): المنطقة الزمنية، واعتماد المحولات
+السيادية، والسوق.
 
 - القراءة ``settings.read`` والتعديل ``settings.manage`` (``system_admin``) عبر ``authorize()``،
   ومعهما حالة الرخصة (Q-59). كل دالة داخل ``tenant_scope`` يفتحه المستدعي (RLS على
@@ -8,8 +9,12 @@
   الافتراضية (``schedules._zone_name``). الجداول القائمة تحتفظ بمنطقتها.
 - ``sovereign_adapters``: أسماء محولات ``sovereign_private`` التي اعتمدها المستأجر صراحة (CLAUDE.md
   §3.7)؛ البوابة تقرؤها (``SovereignApprovals``) بدل ``approved_tenants`` في ملف التوجيه.
+- ``market``: سوق المستأجر ``ae`` أو ``sa`` (Q-242)؛ يُضبط عند التأهيل (``create_tenant``) وتقرؤه
+  بوابة النص (``TenantMarkets``) فلا يمرره أحد يدوياً. لا يُمحى بعد ضبطه، و ``None`` لمستأجر قائم
+  قبل الهجرة 0036 لم يضبطه مديره بعد (والبوابة ترفض العمل له).
 - كل تعديل غيّر شيئاً ← ``tenant.settings_updated`` (``audit-event`` 1.9.0) بأسماء الحقول المتغيرة؛
-  تعديل لا يغيّر شيئاً ← لا كتابة ولا حدث.
+  تعديل لا يغيّر شيئاً ← لا كتابة ولا حدث. وتغيير السوق يحمل في الحدث نفسه القيمتين قبله وبعده
+  (``market: {"from", "to"}``) لأنه يغيّر ما تحجبه البوابة.
 """
 
 from __future__ import annotations
@@ -27,7 +32,8 @@ from app.policy.api import Resource, Subject, require
 from app.shared.db import DbSettings
 from app.shared.tenancy import Connection, tenant_scope
 
-FIELDS = ("timezone", "sovereign_adapters")
+FIELDS = ("timezone", "sovereign_adapters", "market")
+MARKETS = ("ae", "sa")  # قيد migrations/0036، ومثله ``Market`` في ``app.drafting.api``
 MAX_SOVEREIGN_ADAPTERS = 20  # قيد migrations/0021
 _ADAPTER_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,49}$")  # اسم المحول في model-routing.yaml
 
@@ -45,6 +51,7 @@ class SettingsInvalid(ValueError):
 class TenantSettings:
     timezone: str | None
     sovereign_adapters: tuple[str, ...]
+    market: str | None = None
 
 
 def _resource(subject: Subject) -> Resource:
@@ -54,11 +61,12 @@ def _resource(subject: Subject) -> Resource:
 def read(conn: Connection, tenant_id: UUID) -> TenantSettings:
     """بلا ``authorize`` لمستهلكي النظام (البوابة)؛ في ``tenant_scope``."""
     row = conn.execute(
-        "SELECT timezone, sovereign_adapters FROM identity.tenants WHERE id = %s", (tenant_id,)
+        "SELECT timezone, sovereign_adapters, market FROM identity.tenants WHERE id = %s",
+        (tenant_id,),
     ).fetchone()
     if row is None:
         return TenantSettings(None, ())
-    return TenantSettings(row[0], tuple(row[1]))
+    return TenantSettings(row[0], tuple(row[1]), row[2])
 
 
 def get_settings(conn: Connection, subject: Subject) -> TenantSettings:
@@ -81,7 +89,16 @@ def _normalize(changes: Mapping[str, Any]) -> dict[str, Any]:
         if not all(isinstance(n, str) and _ADAPTER_NAME.match(n) for n in names):
             raise SettingsInvalid("اسم محول غير صالح")
         values["sovereign_adapters"] = tuple(sorted(set(names)))
+    if "market" in values:
+        check_market(values["market"])
     return values
+
+
+def check_market(market: object) -> str:
+    """السوق ``ae`` أو ``sa``، ولا قيمة فارغة: لا يُفترض سوق ولا يُمحى (Q-242)."""
+    if market not in MARKETS:
+        raise SettingsInvalid(f"السوق يكون ae (الإمارات) أو sa (السعودية)، لا {market!r}")
+    return market
 
 
 def update_settings(
@@ -94,17 +111,22 @@ def update_settings(
     new = TenantSettings(
         values.get("timezone", current.timezone),
         values.get("sovereign_adapters", current.sovereign_adapters),
+        values.get("market", current.market),
     )
     changed = [f for f in FIELDS if getattr(new, f) != getattr(current, f)]
     if not changed:
         return current, []
     conn.execute(
-        "UPDATE identity.tenants SET timezone = %s, sovereign_adapters = %s WHERE id = %s",
-        (new.timezone, list(new.sovereign_adapters), subject.tenant_id),
+        "UPDATE identity.tenants SET timezone = %s, sovereign_adapters = %s, market = %s"
+        " WHERE id = %s",
+        (new.timezone, list(new.sovereign_adapters), new.market, subject.tenant_id),
     )
+    details: dict[str, Any] = {"fields": changed}
+    if "market" in changed:
+        details["market"] = {"from": current.market, "to": new.market}
     append(conn, tenant_id=subject.tenant_id, actor=actor, action="tenant.settings_updated",
            resource_type="tenant_settings", resource_id=str(subject.tenant_id),
-           details={"fields": changed})  # fmt: skip
+           details=details)  # fmt: skip
     return new, changed
 
 
@@ -118,3 +140,15 @@ class SovereignApprovals:
     def approved(self, tenant_id: UUID) -> frozenset[str]:
         with self._db.connect() as conn, tenant_scope(conn, tenant_id):
             return frozenset(read(conn, tenant_id).sovereign_adapters)
+
+
+class TenantMarkets:
+    """سوق المستأجر من إعداده (Q-242): ما تسأله بوابة النص (``app.drafting.api.TenantMarkets``)
+    بدل سوق يمرره المستدعي. ``None`` = لم يُضبط بعد."""
+
+    def __init__(self, db: DbSettings) -> None:
+        self._db = db
+
+    def market(self, tenant_id: UUID) -> str | None:
+        with self._db.connect() as conn, tenant_scope(conn, tenant_id):
+            return read(conn, tenant_id).market

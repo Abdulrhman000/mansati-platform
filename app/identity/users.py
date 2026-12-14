@@ -19,6 +19,7 @@ from app.identity import invitations
 from app.identity.invitations import Invitation
 from app.identity.sessions import revoke_user_sessions
 from app.identity.settings import identity_settings
+from app.identity.tenant_settings import check_market
 from app.policy.api import (
     TENANT_SCOPE,
     Grant,
@@ -107,25 +108,29 @@ class NewTenant:
 
 
 def create_tenant(
-    conn: Connection, *, slug: str, name: str, admin_email: str, admin_name: str
+    conn: Connection, *, slug: str, name: str, admin_email: str, admin_name: str, market: str
 ) -> NewTenant:
-    """مستأجر ومدير نظام أول بدعوة (Q-14، Q-17)؛ عملية نظام يستدعيها ``bootstrap`` لا نقطة API."""
+    """مستأجر ومدير نظام أول بدعوة (Q-14، Q-17)؛ عملية نظام يستدعيها ``bootstrap`` لا نقطة API.
+
+    ``market`` (``ae`` أو ``sa``) إلزامي بلا قيمة افتراضية (Q-242): سوق بوابة النص يُضبط هنا عند
+    التأهيل، ويحمله حدث ``tenant.created``."""
+    market = check_market(market)
     tenant_id, admin_id = uuid4(), uuid4()
     system = Actor(type="system", id="identity.bootstrap")
     with tenant_scope(conn, tenant_id):
         try:
             with conn.transaction():
                 conn.execute(
-                    "INSERT INTO identity.tenants (id, slug, name) VALUES (%s, %s, %s)",
-                    (tenant_id, slug, name),
+                    "INSERT INTO identity.tenants (id, slug, name, market) VALUES (%s, %s, %s, %s)",
+                    (tenant_id, slug, name, market),
                 )
         except psycopg.errors.UniqueViolation as exc:
             raise DuplicateTenant(slug) from exc
         _insert_user(conn, tenant_id, admin_id, admin_email, admin_name)
         _insert_grant(conn, tenant_id, admin_id, Grant(Role.SYSTEM_ADMIN), granted_by=admin_id)
-        for action, rtype, rid in (
-            ("tenant.created", "tenant", tenant_id),
-            ("user.created", "user", admin_id),
+        for action, rtype, rid, details in (
+            ("tenant.created", "tenant", tenant_id, {"market": market}),
+            ("user.created", "user", admin_id, None),
         ):
             append(
                 conn,
@@ -134,6 +139,7 @@ def create_tenant(
                 action=action,
                 resource_type=rtype,
                 resource_id=str(rid),
+                details=details,
             )
         append(
             conn,

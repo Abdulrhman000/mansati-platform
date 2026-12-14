@@ -234,6 +234,8 @@ def test_manifest_rules(tree):
     found = codes(issues)
     assert {"vocabulary", "pack_id", "version", "weights_confirmation", "unknown_relation",
             "source_field", "code_mismatch", "manifest_field"} <= found  # fmt: skip
+    # بوابة النص بسوق الحزمة نفسها؛ سوق غير ae و sa لا يُفحص بسوق مفترض (T-109-cont2)
+    assert [i.sheet for i in issues if i.code == "market"] == ["iso-9001/manifest.json"]
 
 
 def test_relation_used_must_be_declared(tree):

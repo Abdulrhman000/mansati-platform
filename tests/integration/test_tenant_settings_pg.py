@@ -1,5 +1,6 @@
 """T-014-cont على PostgreSQL حقيقي: ``/admin/tenant/settings`` (Q-75، Q-83): التحقق، والتدقيق،
-ومصفوفة الصلاحيات، والعزل بين المستأجرين، والمنطقة الزمنية للجداول، واعتماد المحولات السيادية."""
+ومصفوفة الصلاحيات، والعزل بين المستأجرين، والمنطقة الزمنية للجداول، واعتماد المحولات السيادية؛ وسوق
+المستأجر لبوابة النص (Q-242، T-109-cont2)."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from app.audit.api import Actor
 from app.audit.jobs import create_schedule
 from app.commercial.api import LicenseState
 from app.identity import routes, tenant_settings
-from app.identity.api import SovereignApprovals
+from app.identity.api import SovereignApprovals, TenantMarkets
 from app.main import create_app
 from app.policy.api import Grant, PermissionDenied, Role, Subject
 from tests.integration.test_auth_pg import _org
@@ -52,13 +53,14 @@ def _events(database, org):
 def test_defaults_then_patch_writes_one_event_per_actual_change(database, http):
     org = _org(database, "ts-audit")
     _as(http, org.admin())
-    assert http.get(URL).json() == {"timezone": None, "sovereign_adapters": []}
+    assert http.get(URL).json() == {"timezone": None, "sovereign_adapters": [], "market": "ae"}
     body = {"timezone": "Asia/Riyadh", "sovereign_adapters": ["sov-ksa", "sov-ksa", "a_local"]}
     response = http.patch(URL, json=body)
     assert response.status_code == 200, response.text
     assert response.json() == {
         "timezone": "Asia/Riyadh",
         "sovereign_adapters": ["a_local", "sov-ksa"],
+        "market": "ae",
     }
     assert http.patch(URL, json={"timezone": "Asia/Riyadh"}).status_code == 200  # لا تغيير
     assert http.patch(URL, json={"sovereign_adapters": ["sov-ksa", "a_local"]}).status_code == 200
@@ -79,6 +81,10 @@ def test_defaults_then_patch_writes_one_event_per_actual_change(database, http):
         {"sovereign_adapters": [f"s{i}" for i in range(21)]},
         {"sovereign_adapters": None},
         {"region": "x"},
+        {"market": None},  # السوق لا يُمحى (Q-242)
+        {"market": "eg"},
+        {"market": "AE"},
+        {"market": ""},
     ],
 )
 def test_invalid_values_are_unprocessable_and_write_nothing(database, http, body):
@@ -86,7 +92,7 @@ def test_invalid_values_are_unprocessable_and_write_nothing(database, http, body
     _as(http, org.admin())
     assert http.patch(URL, json=body).status_code == 422
     assert _events(database, org) == []
-    assert http.get(URL).json() == {"timezone": None, "sovereign_adapters": []}
+    assert http.get(URL).json() == {"timezone": None, "sovereign_adapters": [], "market": "ae"}
 
 
 def test_tenant_timezone_feeds_new_schedules(database, http):
@@ -135,9 +141,11 @@ def test_each_tenant_sees_and_changes_only_its_own_settings(database, http, orgs
     assert http.get(URL).json()["sovereign_adapters"] == []
     http.patch(URL, json={"sovereign_adapters": ["sov-b"]})
     _as(http, a.admin())
-    assert http.get(URL).json() == {"timezone": "Asia/Riyadh", "sovereign_adapters": ["sov-a"]}
+    assert http.get(URL).json() == {"timezone": "Asia/Riyadh", "sovereign_adapters": ["sov-a"],
+                                    "market": "ae"}  # fmt: skip
     with database.app_scope(b.id) as conn:  # RLS: صف مستأجر آخر غير مرئي ولا يُعدَّل
         assert tenant_settings.read(conn, a.id) == tenant_settings.TenantSettings(None, ())
+        assert TenantMarkets(database.app).market(a.id) == "ae"
         updated = conn.execute("UPDATE identity.tenants SET timezone = 'UTC' WHERE id = %s",
                                (a.id,)).rowcount  # fmt: skip
     assert updated == 0
@@ -165,3 +173,47 @@ def test_gateway_reads_sovereign_approval_from_the_tenant_setting(database, http
     http.patch(URL, json={"sovereign_adapters": []})
     result = h.generate("confidential", tenant_id=org.id)
     assert result.attempts[0].outcome == "sovereign_not_approved" and result.adapter == "local"
+
+
+def test_market_change_is_audited_with_both_values_and_read_by_the_gate(database, http):
+    """Q-242: السوق من إعداد المستأجر؛ تغييره بـ settings.manage وحده، ويُدقَّق بقيمتيه."""
+    org = _org(database, "ts-market")
+    markets = TenantMarkets(database.app)
+    assert markets.market(org.id) == "ae"
+    _as(http, org.admin())
+    assert http.patch(URL, json={"market": "ae"}).status_code == 200  # لا تغيير ولا حدث
+    response = http.patch(URL, json={"market": "sa"})
+    assert response.status_code == 200 and response.json()["market"] == "sa"
+    assert markets.market(org.id) == "sa"
+    assert [e[2] for e in _events(database, org)] == [
+        {"fields": ["market"], "market": {"from": "ae", "to": "sa"}}
+    ]
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_only_settings_manage_changes_the_market(database, http, orgs, role):
+    a, _ = orgs
+    grants = frozenset() if role is None else frozenset({Grant(role)})
+    _as(http, Subject(a.admin_id if role else uuid.uuid4(), a.id, grants))
+    before = TenantMarkets(database.app).market(a.id)
+    target = "sa" if before == "ae" else "ae"
+    response = http.patch(URL, json={"market": target})
+    assert response.status_code == (200 if role is Role.SYSTEM_ADMIN else 403), response.text
+    after = TenantMarkets(database.app).market(a.id)
+    assert after == (target if role is Role.SYSTEM_ADMIN else before)
+
+
+def test_tenant_from_before_0036_has_no_market_until_its_admin_sets_one(database, http):
+    """مستأجر قائم قبل الهجرة 0036: لا سوق مفترض (Q-242)."""
+    org = _org(database, "ts-legacy")
+    with database.app_scope(org.id) as conn:
+        conn.execute("UPDATE identity.tenants SET market = NULL WHERE id = %s", (org.id,))
+    markets = TenantMarkets(database.app)
+    assert markets.market(org.id) is None
+    _as(http, org.admin())
+    assert http.get(URL).json()["market"] is None
+    assert http.patch(URL, json={"market": "ae"}).status_code == 200
+    assert markets.market(org.id) == "ae"
+    assert [e[2] for e in _events(database, org)] == [
+        {"fields": ["market"], "market": {"from": None, "to": "ae"}}
+    ]

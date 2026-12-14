@@ -37,7 +37,7 @@ def _org(database, label) -> Org:
     email = f"admin@{slug}.test"
     with database.app_conn() as conn:
         created = users.create_tenant(
-            conn, slug=slug, name=label, admin_email=email, admin_name="مدير"
+            conn, slug=slug, name=label, admin_email=email, admin_name="مدير", market="ae"
         )
     accept(database, created.invitation.token)
     return Org(created.tenant_id, slug, created.admin_id, email)

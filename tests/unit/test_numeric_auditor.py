@@ -37,6 +37,21 @@ class Ledger:
         return {i: self.rows[(tenant_id, i)] for i in ids if (tenant_id, i) in self.rows}
 
 
+class Markets:
+    """منفذ سوق المستأجر في الذاكرة (``app.identity.api.TenantMarkets`` في التشغيل، Q-242)."""
+
+    def __init__(self, market: str | None) -> None:
+        self.value = market
+        self.asked: list[UUID] = []
+
+    def market(self, tenant_id: UUID) -> str | None:
+        self.asked.append(tenant_id)
+        return self.value
+
+
+AE, SA = Markets("ae"), Markets("sa")
+
+
 def ev(evidence: UUID) -> str:
     return f"[[EV:{evidence}]]"
 
@@ -174,7 +189,7 @@ def _draft(outcome, text):
     ],
 )
 def test_run_gates_gives_the_next_state_in_contract_shape(text, state):
-    outcome = api.run_gates(TENANT, text, Ledger(), market="ae")
+    outcome = api.run_gates(TENANT, text, Ledger(), AE)
     assert outcome.next_state == state
     validate("draft-section", _draft(outcome, text))
     review = [f for f in outcome.gate_findings() if f["rule_id"] == "TG-005"]
@@ -183,7 +198,7 @@ def test_run_gates_gives_the_next_state_in_contract_shape(text, state):
 
 def test_messages_are_arabic_and_bounded():
     text = "مما لا شك فيه أن " + "ـ" * 600 + " 86"
-    outcome = api.run_gates(TENANT, text, Ledger(), market="ae")
+    outcome = api.run_gates(TENANT, text, Ledger(), AE)
     messages = [f["message_ar"] for f in outcome.gate_findings()]
     assert all(len(m) <= 500 for m in messages)
     assert "عبارة محظورة في حزمة الأسلوب: «مما لا شك فيه أن»" in messages
@@ -191,8 +206,8 @@ def test_messages_are_arabic_and_bounded():
 
 
 def test_check_text_is_the_gate_alone():
-    assert api.check_text("بالتأكيد! 86", "ae").blocked
-    assert api.check_text("ارتفع الرضا 86", "sa").findings == ()
+    assert api.check_text(TENANT, "بالتأكيد! 86", AE).blocked
+    assert api.check_text(TENANT, "ارتفع الرضا 86", SA).findings == ()
 
 
 def test_no_review_item_when_every_rule_is_deterministic():
