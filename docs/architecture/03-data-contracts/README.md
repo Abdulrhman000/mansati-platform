@@ -80,6 +80,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.20.0 | `org.write_rejected` (T-101-cont2، Q-256)، و `framework.publish_rejected`، و `framework.extraction_queued`، و `framework.extraction_failed` (T-104-cont، Q-260، Q-263) | MINOR: توسيع enum |
 | `model-invocation` | 1.2.0 | `task_type` يضيف `framework_extraction` (استخراج بنية إطار من وثيقة عبر طابور المهام، T-104-cont، Q-263) | MINOR: توسيع enum |
 | `draft-section` | 1.2.0 | اختياريان: `market` (`ae`/`sa`، سوق المستأجر الذي فُحص به النص، Q-242) و `ruleset_version` (T-109-cont2) | MINOR: حقول اختيارية |
+| `framework-criterion` | 1.4.0 | اختياريان: `intent_ar` (نية المعيار) و `obligation` (`mandatory`/`advisory`/null، والغائب يُعامل إلزامياً) (CR-004 البند 2، قبل T-108) | MINOR: حقول اختيارية |
+| `kpi-series` | 1.1.0 | اختياري: `methodology` (`formula_ar` و `source_ar` إلزاميان داخله، و `scope_ar` و `sample_ar` و `owner_unit_id`) (CR-004 البند 2، قبل T-108) | MINOR: حقل اختياري |
 | `policy-decision` | 1.0.0 (جديد) | سجل قرارات السياسة (C21، T-018-cont): معرّفات ورموز وبصمة المدخل فقط | عقد جديد |
 | `evidence-item` | 1.2.0 | PPTX في `media_type`؛ شكلا `document` و `table` في `extracted_metadata` (T-016) | MINOR: توسيع enum و oneOf |
 | `evidence-item` | 1.3.0 | اختيارية: `has_body` و `attachments_not_extracted` في `email`، و `encoding` في `table` (T-016-cont) | MINOR: حقول اختيارية |

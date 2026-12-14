@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:kpi-series:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "title": "KpiSeries",
   "description": "سلسلة مؤشر أداء بقيمها. كل قيمة لها دليل مصدر.",
   "type": "object",
@@ -25,6 +25,20 @@
       }
     },
     "target": { "type": ["string", "null"], "pattern": "^-?\\d+(\\.\\d+)?$", "x-sensitivity": "confidential" },
+    "methodology": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["formula_ar", "source_ar"],
+      "description": "منهجية المؤشر (CR-004 البند 2): كيف يُحسب ومن أين ولمن. null حين لم تُوثق، وغيابها فجوة لا رقم",
+      "x-sensitivity": "internal",
+      "properties": {
+        "formula_ar": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "معادلة الحساب نصاً (البسط والمقام)" },
+        "source_ar": { "type": "string", "minLength": 1, "maxLength": 300, "description": "مصدر البيانات (نظام أو سجل)" },
+        "scope_ar": { "type": ["string", "null"], "maxLength": 300, "description": "النطاق: الوحدات أو الخدمات أو الفئات المشمولة" },
+        "sample_ar": { "type": ["string", "null"], "maxLength": 300, "description": "العينة وحجمها إن لم يكن حصراً شاملاً" },
+        "owner_unit_id": { "type": ["string", "null"], "format": "uuid", "description": "الوحدة التنظيمية المالكة للمؤشر (C2)؛ لا اسم شخص" }
+      }
+    },
     "values": {
       "type": "array",
       "x-sensitivity": "confidential",
