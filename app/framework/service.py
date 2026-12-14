@@ -7,19 +7,26 @@
   بند وتعديله وحذفه وضبط المسطرة **في المسودة وحدها**، وقبول البند المقترح من نموذج بنداً ببند.
 - **الاستيراد** (``framework.manage``): ملف XLSX بالقالب عبر منفذ الموصلات (T-016)، كله أو لا شيء:
   ينشئ الإطار أو يستبدل مسودته أو يفتح نسخة جديدة، ولا ينشر.
-- **الاستخراج** (``framework.extract``): وثيقة DOCX ← نص ← ``Extractor`` (بوابة النماذج) ← مسودة
-  عقدها ``llm_assisted`` بحالة ``pending``. لا ينشر، ولا يمسك معاملة أثناء استدعاء النموذج.
+- **الاستخراج** (``framework.extract``، Q-263): الطلب يقرأ نص وثيقة DOCX ويحفظها ويُدرج مهمة في
+  طابور المهام (C13، ``jobs.py``) ويعيد 202؛ العامل يستدعي ``Extractor`` (بوابة النماذج) ويكتب مسودة
+  عقدها ``llm_assisted`` بحالة ``pending`` (``run_extraction``). لا استدعاء نموذج داخل الطلب،
+  ولا نشر.
 - **الحزم المرجعية** (T-105): ``framework.read`` يسردها، و ``framework.manage`` ينشئ منها مسودة في
   المستأجر بمسار الاستيراد نفسه (``_write`` والتدقيق ``framework.imported``)، كله أو لا شيء، ولا
   ينشر؛ والحزمة مقيدة بـ ``enabled_packs`` في رخصة المستأجر (C15) حين يُوصل مصدرها.
 - **النشر** (``framework.publish``): فعل بشري صريح برقم النسخة التي راجعها؛ يفحص البنية والأوزان
   (= 100 لكل مستوى) والمسطرة والمراجعة، ثم يختم المحتوى بـ SHA-256 ويقفله (محفزات 0032)، ويُدقَّق
-  ``framework.published``. فاعل النظام لا يملك الإجراء، فلا نشر آلي.
+  ``framework.published``، ويُنشر الحدث ``framework.published`` في الصندوق الصادر لـ C24 (Q-264).
+  فاعل النظام لا يملك الإجراء، فلا نشر آلي.
+- **فصل الأيدي** (Q-260، migrations/0037): من أنشأ المسودة أو استوردها أو استخرجها أو حرّرها أو قبل
+  بنداً منها (``versions.editors``) لا ينشرها؛ الرفض 409 ``separation_of_duties`` ويُدقَّق
+  ``framework.publish_rejected``، وقيد القاعدة يرفضه ولو تجاوز الكود فحصه.
 
 **التدقيق:** ``framework.published`` في العقد فيُكتب مع النشر. البقية (``framework.created`` و
 ``framework.version_created`` و ``framework.draft_updated`` و ``framework.imported`` و
 ``framework.import_rejected`` و ``framework.extracted`` و ``framework.node_reviewed``) ليست في العقد
-بعد: تُكتب حين يضمها (``audit_wired``؛ مقترح ``audit-event`` 1.17.0 في وصف الـ PR)، بلا نص المحتوى.
+بعد: تُكتب حين يضمها (``audit_wired``)، بلا نص المحتوى. وكذلك مقترحات T-104-cont:
+``framework.publish_rejected`` و ``framework.extraction_queued`` و ``framework.extraction_failed``.
 """
 
 from __future__ import annotations
@@ -35,10 +42,12 @@ from uuid import UUID
 
 import psycopg
 
-from app.audit.api import Actor, append
+from app.audit.api import Actor, append, enqueue_job, publish_event
 from app.framework import record
-from app.framework.extract import Extractor, parse_proposal
+from app.framework.events import PUBLISHED_EVENT, FrameworkPublished
+from app.framework.extract import Extractor, Heartbeat, parse_proposal
 from app.framework.issues import Issue
+from app.framework.jobs import JOB_TYPE, ExtractPayload
 from app.framework.model import (
     FRAMEWORK_CODE,
     FRAMEWORK_TYPES,
@@ -52,6 +61,7 @@ from app.framework.model import (
 )
 from app.framework.packs import PACKS_DIR, Pack, drafts, load_all, validate_all
 from app.framework.record import FrameworkNotFound, Stored, Version
+from app.framework.refs import criterion_code, criterion_key
 from app.framework.rubric import Rubric
 from app.framework.xlsx import node_of, parse, read_row
 from app.integration.api import FileImport, FileRejected, read_tables, read_text
@@ -62,6 +72,10 @@ from app.shared.tenancy import Connection, tenant_scope
 
 RESOURCE = "framework"
 PUBLISHED = "framework.published"
+PUBLISH_REJECTED = "framework.publish_rejected"
+EXTRACTION_QUEUED = "framework.extraction_queued"
+EXTRACTION_FAILED = "framework.extraction_failed"
+SEPARATION = "separation_of_duties"
 CLASSIFICATIONS = ("public", "internal", "confidential", "secret")
 Outcome = Literal["success", "failure"]
 
@@ -119,6 +133,17 @@ class PackNotEntitled(Exception):  # noqa: N818 - رفض بقرار لا خطأ
 
 
 Entitlement = Callable[[Connection, UUID], frozenset[str]]
+ExtractionQueue = Callable[[Connection, UUID, ExtractPayload, datetime], UUID]
+"""يُدرج مهمة الاستخراج في معاملة المستدعي ويعيد معرّفها (``enqueue_extraction``)."""
+
+
+def enqueue_extraction(
+    conn: Connection, tenant_id: UUID, payload: ExtractPayload, now: datetime
+) -> UUID:
+    """المنفذ الفعلي: طابور المهام على PostgreSQL (C13)."""
+    return enqueue_job(conn, tenant_id, JOB_TYPE, payload, now=now)
+
+
 """``enabled_packs`` الفعلية للمستأجر (الرخصة ∩ الباقة، C15) داخل ``tenant_scope``."""
 
 
@@ -147,26 +172,33 @@ def utcnow() -> datetime:
 
 
 _IMMUTABLE = FrameworkConflict("published_immutable", "النسخة المنشورة مقفلة؛ التغيير نسخة جديدة")
+_SAME_HANDS = FrameworkConflict(
+    SEPARATION, "لا ينشر النسخة من حرّرها أو استوردها؛ يراجعها وينشرها مستخدم آخر له صلاحية النشر"
+)
 
 
 @contextmanager
 def _guarded(conn: Connection, tenant_id: UUID) -> Iterator[Connection]:
-    """``tenant_scope`` يترجم رفض محفز القاعدة لنسخة منشورة إلى تعارض."""
+    """``tenant_scope`` يترجم رفض القاعدة إلى تعارض: محفز النسخة المنشورة، وقيد فصل الأيدي."""
     try:
         with tenant_scope(conn, tenant_id):
             yield conn
     except psycopg.errors.RestrictViolation as exc:
         raise _IMMUTABLE from exc
+    except psycopg.errors.CheckViolation as exc:
+        if exc.diag.constraint_name != "versions_publisher_not_editor":
+            raise
+        raise _SAME_HANDS from exc
 
 
 class FrameworkService:
     def __init__(
         self, files: FileImport, settings: FrameworkSettings, extractor: Extractor | None = None,
         *, clock: Callable[[], datetime] = utcnow, packs: Mapping[str, Pack] | None = None,
-        entitlement: Entitlement | None = None,
+        entitlement: Entitlement | None = None, queue: ExtractionQueue | None = None,
     ) -> None:  # fmt: skip
         self.files, self.settings, self.extractor, self._clock = files, settings, extractor, clock
-        self._packs, self.entitlement = packs, entitlement
+        self._packs, self.entitlement, self.queue = packs, entitlement, queue
 
     @property
     def reference_packs(self) -> Mapping[str, Pack]:
@@ -205,21 +237,22 @@ class FrameworkService:
     def criterion(
         self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int, code: str
     ) -> dict[str, Any]:
-        """بند وفروعه. المورد يحمل رمز المعيار (أقرب أصل من نوع ``criterion``)، فتكفيه منحة
-        معياره."""
+        """بند وفروعه. المورد يحمل مفتاح نطاق المعيار ``<رمز الإطار>:<رمز المعيار>`` (Q-262)، كما في
+        سجل الأدلة (``refs.criterion_key``)، فتكفيه منحة معياره في هذا الإطار وحده."""
         with tenant_scope(conn, subject.tenant_id):
             fw = record.framework(conn, framework_id)
             ver = record.version(conn, framework_id, version_no)
             stored = record.nodes(conn, ver.id)
         by_code = {s.node.code: s for s in stored}
         target = by_code.get(code)
-        criterion = None if target is None else _criterion_of(by_code, code)
-        resource = Resource(RESOURCE, subject.tenant_id, str(framework_id), criterion_id=criterion)
+        criterion = None if target is None else criterion_code(by_code, code)
+        key = None if criterion is None else criterion_key(fw.code, criterion)
+        resource = Resource(RESOURCE, subject.tenant_id, str(framework_id), criterion_id=key)
         require(subject, "framework.read", resource)
         if target is None:
             raise FrameworkNotFound("لا بند بهذا الرمز في النسخة")
         keep = _subtree(stored, code)
-        return {"criterion": criterion,
+        return {"criterion": criterion, "criterion_key": key,
                 "nodes": [d for d in _docs(fw, ver, stored) if d["code"] in keep]}  # fmt: skip
 
     def diff(
@@ -292,6 +325,7 @@ class FrameworkService:
             stored = record.nodes(conn, ver.id)
             self._structure([s.node for s in stored] + [node])
             record.write_nodes(conn, subject.tenant_id, ver.id, [node], now)
+            record.touch(conn, ver.id, subject.user_id, now)
             self._audit(conn, subject, ip, "framework.draft_updated", framework_id,
                         {"version_no": ver.version_no, "op": "add", "code": node.code},
                         now)  # fmt: skip
@@ -311,6 +345,7 @@ class FrameworkService:
             stored = record.nodes(conn, ver.id)
             self._structure([node if s.id == node_id else s.node for s in stored])
             record.update_node(conn, current, node, now)
+            record.touch(conn, ver.id, subject.user_id, now)
             self._audit(conn, subject, ip, "framework.draft_updated", fw.id,
                         {"version_no": ver.version_no, "op": "update", "code": node.code},
                         now)  # fmt: skip
@@ -327,6 +362,7 @@ class FrameworkService:
             if any(s.node.parent_code == current.node.code for s in stored):
                 raise FrameworkConflict("has_children", "للبند فروع؛ احذفها أو انقلها أولاً")
             record.delete_node(conn, node_id)
+            record.touch(conn, ver.id, subject.user_id, now)
             self._audit(conn, subject, ip, "framework.draft_updated", fw.id,
                         {"version_no": ver.version_no, "op": "delete",
                          "code": current.node.code}, now)  # fmt: skip
@@ -341,6 +377,7 @@ class FrameworkService:
             if current.node.review_status != "pending":
                 raise FrameworkConflict("not_pending", "البند لا ينتظر مراجعة")
             record.accept_node(conn, node_id, subject.user_id, now)
+            record.touch(conn, ver.id, subject.user_id, now)
             self._audit(conn, subject, ip, "framework.node_reviewed", fw.id,
                         {"version_no": ver.version_no, "code": current.node.code}, now)  # fmt: skip
             stored = record.nodes(conn, ver.id)
@@ -364,6 +401,7 @@ class FrameworkService:
             if issues:
                 raise FrameworkInvalid(issues, self.settings.max_reported_errors)
             record.set_rubric(conn, ver.id, rubric, now)
+            record.touch(conn, ver.id, subject.user_id, now)
             self._audit(conn, subject, ip, "framework.draft_updated", framework_id,
                         {"version_no": ver.version_no, "op": "rubric"}, now)  # fmt: skip
         return _rubric(None if rubric.empty else rubric)
@@ -374,14 +412,30 @@ class FrameworkService:
         self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int,
         ip: str | None = None,
     ) -> dict[str, Any]:  # fmt: skip
-        """فعل بشري صريح لنسخة بعينها: لا نشر إلا لمسودة صالحة كلها مراجعة."""
+        """فعل بشري صريح لنسخة بعينها: لا نشر إلا لمسودة صالحة كلها مراجعة، بيد غير محرريها."""
         require(subject, "framework.publish", self._resource(subject, framework_id))
         now = self._clock()
+        try:
+            return self._publish(conn, subject, framework_id, version_no, ip, now)
+        except FrameworkConflict as exc:
+            if exc.code == SEPARATION and audit_wired(PUBLISH_REJECTED):
+                with tenant_scope(conn, subject.tenant_id):
+                    self._audit(conn, subject, ip, PUBLISH_REJECTED, framework_id,
+                                {"version_no": version_no, "code": SEPARATION}, now,
+                                "failure")  # fmt: skip
+            raise
+
+    def _publish(
+        self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int,
+        ip: str | None, now: datetime,
+    ) -> dict[str, Any]:  # fmt: skip
         with _guarded(conn, subject.tenant_id):
             fw = record.framework(conn, framework_id)
             ver = record.version(conn, framework_id, version_no, lock=True)
             if ver.status != "draft":
                 raise _IMMUTABLE
+            if subject.user_id in ver.editors:
+                raise _SAME_HANDS
             stored = record.nodes(conn, ver.id)
             issues = self._publish_issues(fw, ver, stored)
             if issues:
@@ -392,6 +446,17 @@ class FrameworkService:
             self._audit(conn, subject, ip, PUBLISHED, framework_id,
                         {"version_no": version_no, "content_sha256": digest,
                          "nodes": len(stored)}, now)  # fmt: skip
+            earlier = [v.version_no for v in record.versions(conn, framework_id)
+                       if v.status == "published" and v.version_no < version_no]  # fmt: skip
+            event = FrameworkPublished(
+                framework_id=str(framework_id), framework_code=fw.code,
+                framework_type=fw.framework_type, version_id=str(ver.id), version_no=version_no,
+                previous_version_no=max(earlier, default=None), content_sha256=digest,
+                nodes=len(stored),
+            )  # fmt: skip
+            publish_event(conn, subject.tenant_id, PUBLISHED_EVENT, event,
+                          aggregate=("framework", str(framework_id)),
+                          actor=Actor(type="user", id=str(subject.user_id)), now=now)  # fmt: skip
             published = record.version(conn, framework_id, version_no)
         return published.summary()
 
@@ -491,9 +556,10 @@ class FrameworkService:
         self, conn: Connection, subject: Subject, framework_id: UUID, data: bytes, name: str,
         classification: str = "internal", ip: str | None = None,
     ) -> dict[str, Any]:  # fmt: skip
-        """مقترح مسودة من وثيقة عبر بوابة النماذج: عقد ``llm_assisted`` تنتظر مراجعة بشرية."""
+        """يُدرج استخراج مسودة من وثيقة في طابور المهام (Q-263)؛ لا استدعاء نموذج هنا. النص
+        يُقرأ ويُفحص طوله الآن، والوثيقة تُحفظ، والمهمة تُدرج في المعاملة نفسها."""
         require(subject, "framework.extract", self._resource(subject, framework_id))
-        if self.extractor is None:
+        if self.queue is None:
             raise ExtractionUnavailable("استخراج الإطار من وثيقة غير مهيأ في هذا النشر")
         limit = self.settings.max_reported_errors
         if classification not in CLASSIFICATIONS:
@@ -506,36 +572,79 @@ class FrameworkService:
                           f"نص الوثيقة {len(text)} حرفاً، والحد {self.settings.max_document_chars}؛ "
                           "قسّمها أو استورد القالب XLSX")  # fmt: skip
             raise FrameworkInvalid([issue], limit)
-        with tenant_scope(conn, subject.tenant_id):
-            fw = record.framework(conn, framework_id)
-            self._replaceable(conn, framework_id)
-        proposal = self.extractor.propose(text, fw.framework_type, classification,
-                                          subject.tenant_id)  # fmt: skip
-        if proposal.status != "generated" or proposal.text is None:
-            raise ExtractionPending(
-                proposal.message or "الاستخراج معلق مؤقتاً", proposal.retry_after
-            )
-        nodes, issues = parse_proposal(proposal.text, self.settings.max_depth)
-        if issues:
-            raise FrameworkInvalid(issues, limit, "مقترح النموذج غير صالح بنيةً؛ لم يُكتب شيء")
+        if not text.strip():
+            raise FrameworkInvalid([Issue("الوثيقة", 0, "empty_document", "الوثيقة بلا نص")], limit)
         now = self._clock()
         with _guarded(conn, subject.tenant_id):
             conn.execute(record.LOCK, (str(subject.tenant_id),))
-            current = self._replaceable(conn, framework_id)
+            record.framework(conn, framework_id)
+            self._replaceable(conn, framework_id)
             system = Subject.for_system(subject.tenant_id, subject.license_state)
             stored = self.files.import_file(conn, system, data, name).file
-            name_ar = (
-                current.name_ar if current else record.versions(conn, framework_id)[-1].name_ar
-            )
-            draft = Draft(name_ar, tuple(nodes), rubric=None if current is None else current.rubric)
-            ver = self._write(conn, subject, fw, fw.code, fw.framework_type, draft, "document",
-                              stored.id, now, llm=True, current=current)  # fmt: skip
-            details = {"file_id": str(stored.id), "version_no": ver.version_no, "nodes": len(nodes),
-                       "invocation_id": None if proposal.invocation_id is None
-                       else str(proposal.invocation_id)}  # fmt: skip
-            self._audit(conn, subject, ip, "framework.extracted", framework_id, details, now)
-        return {"framework_id": str(framework_id), "version": ver.summary(), "llm_assisted": True,
-                "nodes": len(nodes), "review_pending": len(nodes)}  # fmt: skip
+            payload = ExtractPayload(framework_id=framework_id, file_id=stored.id,
+                                     classification=classification, text=text,  # type: ignore[arg-type]
+                                     requested_by=subject.user_id, ip=ip)  # fmt: skip
+            job_id = self.queue(conn, subject.tenant_id, payload, now)
+            self._audit(conn, subject, ip, EXTRACTION_QUEUED, framework_id,
+                        {"file_id": str(stored.id), "job_id": str(job_id),
+                         "classification": classification}, now)  # fmt: skip
+        return {"status": "queued", "job_id": str(job_id), "framework_id": str(framework_id),
+                "file_id": str(stored.id), "llm_assisted": True}  # fmt: skip
+
+    def run_extraction(
+        self, conn: Connection, tenant_id: UUID, payload: ExtractPayload, *, job_id: UUID,
+        heartbeat: Heartbeat | None = None,
+    ) -> str:  # fmt: skip
+        """تنفيذ المهمة في العامل: مقترح النموذج ← مسودة عقدها ``llm_assisted`` بحالة ``pending``.
+        «معلق» يرفع ``ExtractionPending`` فيعيد الطابور المحاولة؛ وما سواه نتيجة نهائية تُعاد
+        (``extracted`` أو رمز الإخفاق المُدقَّق)."""
+        if self.extractor is None:
+            raise ExtractionUnavailable("لا مستخرج مهيأ في العامل")
+        subject = Subject(payload.requested_by, tenant_id)
+        with tenant_scope(conn, tenant_id):
+            fw = record.framework(conn, payload.framework_id)
+        proposal = self.extractor.propose(payload.text, fw.framework_type, payload.classification,
+                                          tenant_id, heartbeat=heartbeat)  # fmt: skip
+        if proposal.status == "drafting_pending":
+            raise ExtractionPending(proposal.message or "الاستخراج معلق مؤقتاً",
+                                    proposal.retry_after)  # fmt: skip
+        if proposal.status != "generated" or proposal.text is None:
+            return self._extraction_failed(conn, subject, payload, job_id,
+                                           proposal.code or "refused")  # fmt: skip
+        nodes, issues = parse_proposal(proposal.text, self.settings.max_depth)
+        if issues:
+            return self._extraction_failed(conn, subject, payload, job_id, "invalid_proposal",
+                                           len(issues))  # fmt: skip
+        now = self._clock()
+        try:
+            with _guarded(conn, tenant_id):
+                conn.execute(record.LOCK, (str(tenant_id),))
+                current = self._replaceable(conn, payload.framework_id)
+                versions = record.versions(conn, payload.framework_id)
+                name_ar = current.name_ar if current else versions[-1].name_ar
+                draft = Draft(name_ar, tuple(nodes),
+                              rubric=None if current is None else current.rubric)  # fmt: skip
+                ver = self._write(conn, subject, fw, fw.code, fw.framework_type, draft, "document",
+                                  payload.file_id, now, llm=True, current=current)  # fmt: skip
+                details = {"file_id": str(payload.file_id), "version_no": ver.version_no,
+                           "nodes": len(nodes), "job_id": str(job_id),
+                           "invocation_id": None if proposal.invocation_id is None
+                           else str(proposal.invocation_id)}  # fmt: skip
+                self._audit(conn, subject, payload.ip, "framework.extracted", fw.id, details, now)
+        except FrameworkConflict as exc:
+            return self._extraction_failed(conn, subject, payload, job_id, exc.code)
+        return "extracted"
+
+    def _extraction_failed(
+        self, conn: Connection, subject: Subject, payload: ExtractPayload, job_id: UUID,
+        code: str, errors: int = 0,
+    ) -> str:  # fmt: skip
+        """نتيجة نهائية بلا كتابة: تُدقَّق برمزها، والمهمة تنتهي بلا إعادة."""
+        with tenant_scope(conn, subject.tenant_id):
+            self._audit(conn, subject, payload.ip, EXTRACTION_FAILED, payload.framework_id,
+                        {"code": code, "errors": errors, "job_id": str(job_id),
+                         "file_id": str(payload.file_id)}, self._clock(), "failure")  # fmt: skip
+        return code
 
     # --- داخلي ---
 
@@ -553,8 +662,8 @@ class FrameworkService:
         if current is None:
             return record.insert_version(conn, tenant, fw.id, draft, origin, subject.user_id, now,
                                          llm_assisted=llm, source_file_id=file_id)  # fmt: skip
-        record.update_version(conn, tenant, current, draft, origin, now, llm_assisted=llm,
-                              source_file_id=file_id)  # fmt: skip
+        record.update_version(conn, tenant, current, draft, origin, subject.user_id, now,
+                              llm_assisted=llm, source_file_id=file_id)  # fmt: skip
         return record.version(conn, fw.id, current.version_no)
 
     def _replaceable(self, conn: Connection, framework_id: UUID) -> Version | None:
@@ -669,17 +778,6 @@ def _fw(fw: record.Framework) -> dict[str, Any]:
 
 def _rubric(rubric: Rubric | None) -> dict[str, Any] | None:
     return None if rubric is None else rubric.as_dict()
-
-
-def _criterion_of(by_code: Mapping[str, Stored], code: str) -> str | None:
-    current: str | None = code
-    for _ in range(len(by_code)):
-        if current is None:
-            return None
-        if by_code[current].node.kind == "criterion":
-            return current
-        current = by_code[current].node.parent_code
-    return None
 
 
 def _subtree(stored: Sequence[Stored], code: str) -> set[str]:

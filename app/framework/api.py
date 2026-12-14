@@ -1,7 +1,10 @@
 """الواجهة العامة لسياق framework (C3، S3): ما يستورده غيره من السياقات (الأدلة T-106، والفجوات
 T-108، والبحث والتطوير T-209 بالفروق، والإقلاع)."""
 
+from app.framework.events import PUBLISHED_EVENT, FrameworkPublished
 from app.framework.extract import Extractor, GatewayExtractor, Proposal, gateway_ready
+from app.framework.jobs import JOB_TYPE as EXTRACTION_JOB
+from app.framework.jobs import ExtractPayload, configure
 from app.framework.model import FRAMEWORK_TYPES, KINDS, Draft, Node
 from app.framework.packs import Pack, PackError
 from app.framework.record import FrameworkNotFound
@@ -14,11 +17,16 @@ from app.framework.service import (
     FrameworkSettings,
     PackNotEntitled,
     audit_wired,
+    enqueue_extraction,
     valid_packs,
 )
 
 __all__ = [
+    "EXTRACTION_JOB",
     "FRAMEWORK_TYPES",
+    "PUBLISHED_EVENT",
+    "ExtractPayload",
+    "FrameworkPublished",
     "KINDS",
     "Draft",
     "Extractor",
@@ -40,7 +48,9 @@ __all__ = [
     "audit_wired",
     "band_for",
     "check_rubric",
+    "configure",
     "criterion_key",
+    "enqueue_extraction",
     "gateway_ready",
     "locate",
     "published",

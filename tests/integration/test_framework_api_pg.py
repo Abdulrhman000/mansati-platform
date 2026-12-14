@@ -17,11 +17,12 @@ from app.main import create_app
 from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
 from tests import framework_samples as f
 from tests.integration.test_auth_pg import _org
-from tests.integration.test_framework_pg import FakeExtractor, docx, service
+from tests.integration.test_framework_pg import FakeExtractor, docx, drain, service
 from tests.integration.test_organization_api_pg import Licensing
 
 DEPT = "11111111-1111-1111-1111-111111111111"
-SCOPES = {"tenant": Scope(ScopeKind.TENANT), "criterion": Scope(ScopeKind.CRITERION, "1.2"),
+SCOPES = {"tenant": Scope(ScopeKind.TENANT),
+          "criterion": Scope(ScopeKind.CRITERION, "ADGPEM-SYN:1.2"),  # Q-262
           "department": Scope(ScopeKind.DEPARTMENT, DEPT)}  # fmt: skip
 ROLES = [None, *Role]
 READS = ["list", "get", "version", "criterion", "diff"]
@@ -36,10 +37,12 @@ def orgs(database):
 
 @pytest.fixture
 def http(database, tmp_path):
+    """الخدمة بطابور المهام الفعلي؛ ``seeded`` ينفذ مهمة الاستخراج كما يفعل العامل."""
     app = create_app()
     app.state.db_settings = database.app
     app.state.licensing = Licensing()
     app.state.frameworks = service(tmp_path, FakeExtractor())
+    app.state.database = database  # لـ drain في seeded
     return TestClient(app, base_url="https://testserver")
 
 
@@ -57,20 +60,23 @@ def upload(http, path, data, name, **params):
     return http.post(path, content=data, headers=headers, params=params)
 
 
-def seeded(http, org):
-    """إطار منشور بنسخة 1 ومسودة 2 فيها بند مقترح من نموذج، وإطار فارغ للاستخراج."""
+def seeded(http, org, database=None):
+    """إطار منشور بنسخة 1 (نشرها غير مستورده، Q-260) ومسودة 2، وإطار فيه بنود مقترحة من نموذج."""
     _as(http, org.admin())
     body = upload(http, "/frameworks/import", f.xlsx(), "منظومة.xlsx").json()
     fid = body["framework_id"]
+    _as(http, f.publisher(org))
     assert http.post(f"/frameworks/{fid}/publish", json={"version_no": 1}).status_code == 200
+    _as(http, org.admin())
     assert http.post(f"/frameworks/{fid}/versions").status_code == 201
     version = http.get(f"/frameworks/{fid}/versions/2").json()
     leaf = next(n for n in version["nodes"] if n["code"] == "1.11.2")
     empty = http.post(
         "/frameworks", json={"code": "EMPTY", "framework_type": "custom", "name_ar": "فارغ"}
     ).json()["framework"]["id"]
-    pending = upload(http, f"/frameworks/{empty}/import/document", docx(["x"]), "d.docx").json()
-    assert pending["llm_assisted"] is True
+    pending = upload(http, f"/frameworks/{empty}/import/document", docx(["x"]), "d.docx")
+    assert pending.status_code == 202 and pending.json()["status"] == "queued"
+    assert drain(http.app.state.database, org, http.app.state.frameworks) == ["succeeded"]
     draft = http.get(f"/frameworks/{empty}/versions/1").json()
     return {"fid": fid, "leaf": leaf["id"], "empty": empty, "pending": draft["nodes"][0]["id"]}
 
@@ -152,13 +158,17 @@ def test_admin_operations_succeed(http, orgs):
         "rubric": 200,
         "import": 200,
         "extract": 409,
-        "publish": 422,
+        "publish": 409,
     }
     for operation in OPERATIONS:
         response = call(http, operation, ids)
         assert response.status_code == expected[operation], (operation, response.json())
+    detail = call(http, "publish", ids).json()["detail"]  # فتح النسخة 2 فلا ينشرها (Q-260)
+    assert detail["code"] == "separation_of_duties"
+    _as(http, f.publisher(a))
     detail = call(http, "publish", ids).json()["detail"]
     assert detail["code"] == "invalid" and detail["message"].startswith("النسخة غير قابلة للنشر")
+    _as(http, a.admin())
     assert call(http, "extract", ids).json()["detail"]["code"] == "draft_not_empty"
 
 
@@ -199,29 +209,20 @@ def test_errors_are_arabic(http, orgs):
     assert http.get(f"/frameworks/{fid}/versions/9").json()["detail"] == "لا نسخة بهذا الرقم"
     assert http.patch(f"/criteria/{missing}", json={}).json()["detail"] == "لا بند بهذا المعرّف"
     assert http.get("/frameworks/not-a-uuid").status_code == 422
-    http.app.state.frameworks = service_pending(http)
     response = upload(http, f"/frameworks/{ids['empty']}/import/document", docx(["x"]), "d.docx")
     assert response.status_code == 409  # مسودة فيها بنود
     other = http.post(
         "/frameworks", json={"code": "PEND", "framework_type": "custom", "name_ar": "معلق"}
     ).json()["framework"]["id"]
-    response = upload(http, f"/frameworks/{other}/import/document", docx(["x"]), "d.docx")
-    assert response.status_code == 503
-    assert response.json()["detail"]["code"] == "drafting_pending"
-    http.app.state.frameworks = service_without_extractor(http)
+    http.app.state.frameworks = service_without_queue(http)
     response = upload(http, f"/frameworks/{other}/import/document", docx(["x"]), "d.docx")
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "extraction_unavailable"
 
 
-def service_pending(http):
+def service_without_queue(http):
     current = http.app.state.frameworks
-    return type(current)(current.files, current.settings, FakeExtractor(status="pending"))
-
-
-def service_without_extractor(http):
-    current = http.app.state.frameworks
-    return type(current)(current.files, current.settings)
+    return type(current)(current.files, current.settings, current.extractor)
 
 
 def test_capability_refused_and_expired_licence(http, orgs, tmp_path):
