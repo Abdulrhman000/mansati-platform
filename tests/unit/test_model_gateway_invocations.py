@@ -119,8 +119,10 @@ def test_contract_carries_the_real_adapter_class_and_1_1_fields(adapter_class):
     validate("model-invocation", doc)
 
 
-def test_contract_schema_is_1_1_0():
-    assert load_schema("model-invocation")["x-version"] == "1.1.0"
+def test_contract_schema_is_1_x_from_1_1_0():
+    """1.1.0 (T-009) فما بعده بإضافات MINOR، ومنها 1.2.0 (``framework_extraction``، T-104-cont)."""
+    version = tuple(int(x) for x in load_schema("model-invocation")["x-version"].split("."))
+    assert (1, 1, 0) <= version < (2, 0, 0)
     audit = tuple(int(x) for x in load_schema("audit-event")["x-version"].split("."))
     assert (1, 6, 0) <= audit < (2, 0, 0)  # model.blocked_by_g2 منذ 1.6.0؛ الإضافات MINOR
 

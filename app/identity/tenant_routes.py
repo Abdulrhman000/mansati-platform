@@ -24,7 +24,7 @@ class SettingsOut(BaseModel):
     """``null`` = UTC."""
     sovereign_adapters: list[str]
     market: str | None
-    """``ae`` أو ``sa`` (قيد migrations/0036)؛ ``null`` لمستأجر قائم قبل ضبط السوق، وبوابة النص لا
+    """``ae`` أو ``sa`` (قيد migrations/0035)؛ ``null`` لمستأجر قائم قبل ضبط السوق، وبوابة النص لا
     تعمل له حتى يُضبط."""
 
     @classmethod

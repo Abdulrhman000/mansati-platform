@@ -78,14 +78,15 @@ def _draft(outcome, text, **extra):
     }  # fmt: skip
 
 
-def test_draft_fields_wait_for_the_contract():
-    """draft-section 1.1.0 لا يضم الحقلين: لا يُكتبان، والمسودة تبقى صالحة."""
+def test_draft_fields_follow_the_applied_contract():
+    """draft-section 1.2.0 مطبَّق: الحقلان يُكتبان من إعداد المستأجر ويتحقق منهما العقد."""
     text = f"بلغ الرضا 86% {ev(KPI)}."
     outcome = api.run_gates(TENANT, text, Ledger(), Markets("ae"))
-    assert outcome.draft_fields() == {}
-    validate("draft-section", _draft(outcome, text, **outcome.draft_fields()))
+    fields = outcome.draft_fields()
+    assert fields["market"] == "ae" and fields["ruleset_version"]
+    validate("draft-section", _draft(outcome, text, **fields))
     with pytest.raises(ContractError):
-        validate("draft-section", _draft(outcome, text, market="ae"))
+        validate("draft-section", _draft(outcome, text, market="eg"))
 
 
 @pytest.mark.parametrize("market", ["ae", "sa"])

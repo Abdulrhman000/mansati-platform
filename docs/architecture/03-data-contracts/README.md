@@ -77,6 +77,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.18.0 | `framework.created`، و `framework.version_created`، و `framework.draft_updated`، و `framework.imported`، و `framework.import_rejected`، و `framework.extracted`، و `framework.node_reviewed` (T-104) | MINOR: توسيع enum |
 | `audit-event` | 1.19.0 | `evidence.created`، و `evidence.locked`، و `evidence.replaced`، و `evidence.personal_read` (T-106) | MINOR: توسيع enum |
 | `evidence-item` | 1.4.0 | `unit_id` و `replaces_id` و `superseded_by` اختيارية (نطاق الإدارة وسلسلة الاستبدال المُدقَّق، X-11، T-106) | MINOR: حقول اختيارية |
+| `audit-event` | 1.20.0 | `org.write_rejected` (T-101-cont2، Q-256)، و `framework.publish_rejected`، و `framework.extraction_queued`، و `framework.extraction_failed` (T-104-cont، Q-260، Q-263) | MINOR: توسيع enum |
+| `model-invocation` | 1.2.0 | `task_type` يضيف `framework_extraction` (استخراج بنية إطار من وثيقة عبر طابور المهام، T-104-cont، Q-263) | MINOR: توسيع enum |
+| `draft-section` | 1.2.0 | اختياريان: `market` (`ae`/`sa`، سوق المستأجر الذي فُحص به النص، Q-242) و `ruleset_version` (T-109-cont2) | MINOR: حقول اختيارية |
 | `policy-decision` | 1.0.0 (جديد) | سجل قرارات السياسة (C21، T-018-cont): معرّفات ورموز وبصمة المدخل فقط | عقد جديد |
 | `evidence-item` | 1.2.0 | PPTX في `media_type`؛ شكلا `document` و `table` في `extracted_metadata` (T-016) | MINOR: توسيع enum و oneOf |
 | `evidence-item` | 1.3.0 | اختيارية: `has_body` و `attachments_not_extracted` في `email`، و `encoding` في `table` (T-016-cont) | MINOR: حقول اختيارية |
@@ -93,6 +96,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | النوع | النسخة | المُصدِر | الحمولة |
 |---|---|---|---|
 | `org.graph_changed` | 1 | C2 (T-102، T-101-cont)، عند أي تغيير فعلي في الهيكل أو الاختصاصات أو الإجراءات أو RACI، باستيراد أو بواجهة كتابة | معرّفات العقد المتغيرة وأعدادها (ومنها `counts.<الكيان>.removed` اختيارياً)، و `raci_marked`، و `file_id` (فارغ لواجهات الكتابة) |
+| `framework.published` | 1 | C3 (T-104-cont)، في معاملة النشر نفسها عند نشر نسخة إطار بإنسان غير محرريها؛ مستهلكه C24 (إشارة فروق الأطر، T-209) | `framework_id` و `framework_code` و `framework_type` و `version_id` و `version_no` و `previous_version_no` (أو null لأول نشر) و `content_sha256` و `nodes` (العدد)؛ بلا عناوين ولا نصوص ولا أسماء أشخاص |
 
 ## عقود الإصدارات اللاحقة
 العقود أعلاه تحمل حقولاً اختيارية للإصدارات اللاحقة. مثال ذلك: `mandates` في الوحدة التنظيمية، و `framework_type` في البند، و `perimeter` في المهارة. إضافة هذه الحقول تغيير MINOR لا يكسر V1.0. الكيانات الجديدة في V1.1 فما بعد (RACI، الموصل، حدث القناة، سجل العائد، جلسة المتعامل) تُكتب مخططاتها في أول PR من إصدارها، وتشير إلى المنفذ الذي تدخل منه حسب [سجل المساءلة](../00-scope-accountability-ledger.md) §3.

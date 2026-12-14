@@ -203,8 +203,8 @@ def test_only_settings_manage_changes_the_market(database, http, orgs, role):
     assert after == (target if role is Role.SYSTEM_ADMIN else before)
 
 
-def test_tenant_from_before_0036_has_no_market_until_its_admin_sets_one(database, http):
-    """مستأجر قائم قبل الهجرة 0036: لا سوق مفترض (Q-242)."""
+def test_tenant_from_before_0035_has_no_market_until_its_admin_sets_one(database, http):
+    """مستأجر قائم قبل الهجرة 0035: لا سوق مفترض (Q-242)."""
     org = _org(database, "ts-legacy")
     with database.app_scope(org.id) as conn:
         conn.execute("UPDATE identity.tenants SET market = NULL WHERE id = %s", (org.id,))

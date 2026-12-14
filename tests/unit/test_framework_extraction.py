@@ -39,18 +39,19 @@ def with_extraction(chain=None):
     return doc
 
 
-def test_proposed_task_type_is_validated_but_inactive_until_the_contract_has_it():
-    assert TASK_TYPE in PROPOSED_TASK_TYPES and not gateway_ready()
+def test_extraction_task_type_is_active_once_model_invocation_1_2_has_it():
+    """``model-invocation`` 1.2.0 يضم النوع: يُفعَّل كغيره، ومدخله المعيب فشل مغلق."""
+    assert TASK_TYPE not in PROPOSED_TASK_TYPES and gateway_ready()
     config = parse_routing(with_extraction(), "development")
-    assert TASK_TYPE not in config.task_types  # لا يُفعَّل قبل model-invocation 1.2.0
+    assert TASK_TYPE in config.task_types
     broken = with_extraction([{"adapter": "nope", "model": "x"}])
-    with pytest.raises(RoutingConfigError):  # ومدخله المعيب فشل مغلق ولو كان معطلاً
+    with pytest.raises(RoutingConfigError):
         parse_routing(broken, "development")
     unknown = document()
     unknown["task_types"]["made_up"] = copy.deepcopy(ROUTE)
     with pytest.raises(RoutingConfigError, match="made_up"):
         parse_routing(unknown, "development")
-    assert TASK_TYPE not in load_routing("development").task_types
+    assert TASK_TYPE in load_routing("development").task_types
 
 
 def test_repository_routing_keeps_extraction_local_and_non_drafting(framework_cont):  # noqa: F811

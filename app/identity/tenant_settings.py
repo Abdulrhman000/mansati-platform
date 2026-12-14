@@ -11,7 +11,7 @@
   §3.7)؛ البوابة تقرؤها (``SovereignApprovals``) بدل ``approved_tenants`` في ملف التوجيه.
 - ``market``: سوق المستأجر ``ae`` أو ``sa`` (Q-242)؛ يُضبط عند التأهيل (``create_tenant``) وتقرؤه
   بوابة النص (``TenantMarkets``) فلا يمرره أحد يدوياً. لا يُمحى بعد ضبطه، و ``None`` لمستأجر قائم
-  قبل الهجرة 0036 لم يضبطه مديره بعد (والبوابة ترفض العمل له).
+  قبل الهجرة 0035 لم يضبطه مديره بعد (والبوابة ترفض العمل له).
 - كل تعديل غيّر شيئاً ← ``tenant.settings_updated`` (``audit-event`` 1.9.0) بأسماء الحقول المتغيرة؛
   تعديل لا يغيّر شيئاً ← لا كتابة ولا حدث. وتغيير السوق يحمل في الحدث نفسه القيمتين قبله وبعده
   (``market: {"from", "to"}``) لأنه يغيّر ما تحجبه البوابة.
@@ -33,7 +33,7 @@ from app.shared.db import DbSettings
 from app.shared.tenancy import Connection, tenant_scope
 
 FIELDS = ("timezone", "sovereign_adapters", "market")
-MARKETS = ("ae", "sa")  # قيد migrations/0036، ومثله ``Market`` في ``app.drafting.api``
+MARKETS = ("ae", "sa")  # قيد migrations/0035، ومثله ``Market`` في ``app.drafting.api``
 MAX_SOVEREIGN_ADAPTERS = 20  # قيد migrations/0021
 _ADAPTER_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,49}$")  # اسم المحول في model-routing.yaml
 

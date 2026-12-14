@@ -264,9 +264,10 @@ def _task(name: str, raw: object, adapters: Mapping[str, AdapterSpec]) -> TaskRo
     )
 
 
-PROPOSED_TASK_TYPES = frozenset({"framework_extraction"})
-"""أنواع مهام مقترحة في ``model-invocation`` 1.2.0 (T-104-cont، Q-263): مدخلها في الملف يُتحقق منه
-كاملاً، ولا يُفعَّل حتى يضمها العقد؛ بعد ضمها تُعامل كغيرها. أي نوع آخر خارج العقد فشل مغلق."""
+PROPOSED_TASK_TYPES: frozenset[str] = frozenset()
+"""أنواع مهام مقترحة لم يضمها عقد ``model-invocation`` بعد: مدخلها في الملف يُتحقق منه كاملاً، ولا
+يُفعَّل حتى يضمها العقد. فارغة منذ 1.2.0 (``framework_extraction``، T-104-cont، Q-263). أي نوع
+آخر خارج العقد فشل مغلق."""
 
 
 def contract_task_types() -> frozenset[str]:

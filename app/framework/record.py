@@ -52,7 +52,7 @@ class Version:
     published_at: datetime | None
     published_by: UUID | None
     editors: tuple[UUID, ...] = ()
-    """من أنشأ المسودة أو استوردها أو حرّرها (Q-260، migrations/0037): لا ينشرها أحد منهم."""
+    """من أنشأ المسودة أو استوردها أو حرّرها (Q-260، migrations/0036): لا ينشرها أحد منهم."""
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -200,7 +200,7 @@ def update_version(
 
 
 def touch(conn: Connection, version_id: UUID, by: UUID, now: datetime) -> None:
-    """يضيف ``by`` إلى محرري المسودة (Q-260). القائمة تكبر ولا تنقص (محفز 0037)."""
+    """يضيف ``by`` إلى محرري المسودة (Q-260). القائمة تكبر ولا تنقص (محفز 0036)."""
     conn.execute(
         "UPDATE framework.versions SET editors = CASE WHEN %s = ANY (editors) THEN editors"
         " ELSE editors || %s::uuid END, updated_at = %s WHERE id = %s",

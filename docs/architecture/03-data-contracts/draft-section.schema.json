@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:draft-section:v1",
-  "x-version": "1.1.0",
+  "x-version": "1.2.0",
   "title": "DraftSection",
   "description": "مسودة نص لمعيار فرعي. كل رقم في النص له إسناد إلى دليل approved. لا تصل إلى approved دون قرار مراجعة بشري.",
   "type": "object",
@@ -11,6 +11,8 @@
     "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
     "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
     "subcriterion_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
+    "market": { "type": "string", "enum": ["ae", "sa"], "description": "سوق المستأجر الذي فُحص به النص، من إعداده (Q-242)", "x-sensitivity": "internal" },
+    "ruleset_version": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9][a-z0-9.+-]*$", "description": "إصدار قواعد بوابة النص التي فُحص بها (الحزمة والادعاءات المطلقة وقائمة الأسماء ذات الأرقام)", "x-sensitivity": "internal" },
     "status": { "type": "string", "enum": ["requested", "generating", "gate_failed", "provenance_failed", "awaiting_review", "changes_requested", "approved"], "x-sensitivity": "internal" },
     "kind": { "const": "llm_assisted", "description": "تسمية صادقة لطبيعة المخرج (ADR-004)", "x-sensitivity": "public" },
     "text_ar": { "type": ["string", "null"], "maxLength": 20000, "description": "النص مع وسوم [[EV:<uuid>]] بعد كل رقم", "x-sensitivity": "confidential" },
