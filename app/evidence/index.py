@@ -213,6 +213,46 @@ class EvidenceIndex:
                 out.setdefault(node, {"requirements": {}, "periods": {}})["periods"][period] = ok
         return out
 
+    def coverage_facts(self, nodes: Sequence[NodeRef]) -> dict[str, dict[str, Any]]:
+        """كـ ``readiness`` لكن بمعرّفات الأدلة المعتمدة لا بأعدادها، لمحرك ``coverage.weighted``
+        (T-107؛ DS-10.R032): لكل بند ← متطلب ← (المعتمد، وما له خط أساس، وعدد المعلّق)، ولكل فترة
+        نتائج مطلوبة ← الأدلة المعتمدة التي تغطيها. الدليل الفرعي لا يستوفي متطلباً، والمعرّفات
+        مرتبة."""
+        status = pl.col("status")
+        current = pl.col("current")
+        rows = (
+            self.frame.filter(pl.col("parent_evidence_id").is_null())
+            .group_by("subcriterion_id", "requirement_id")
+            .agg(
+                pl.col("id").filter(current).sort().alias("approved"),
+                pl.col("id").filter(current & pl.col("has_baseline")).sort().alias("baseline"),
+                status.is_in(["draft", "submitted"]).sum().alias("pending"),
+            )
+            .rows()
+        )
+        out: dict[str, dict[str, Any]] = {}
+        for node, requirement, approved, baseline, pending in rows:
+            out.setdefault(node, {"requirements": {}, "periods": {}})["requirements"][
+                requirement
+            ] = (list(approved), list(baseline), int(pending))
+        dated = self.frame.filter(current)  # كـ ``readiness``: تاريخ الدليل الفرعي المعتمد يغطي
+        series = self.periods.join(self.frame.select("id", "subcriterion_id"), on="id")
+        for n in nodes:
+            node = str(n.id)
+            for period in n.results_periods:
+                start, end = period_bounds(period)
+                mine = pl.col("subcriterion_id") == node
+                ids = sorted(
+                    set(dated.filter(mine & pl.col("evidence_date").is_between(start, end))["id"])
+                    | set(
+                        series.filter(mine & (pl.col("start") >= start) & (pl.col("end") <= end))[
+                            "id"
+                        ]
+                    )
+                )
+                out.setdefault(node, {"requirements": {}, "periods": {}})["periods"][period] = ids
+        return out
+
 
 def context_messages(
     summary: Mapping[str, Any], refs: Sequence[Mapping[str, Any]]
