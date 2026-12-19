@@ -32,7 +32,7 @@ from app.evidence.model import (
     uuid_of,
 )
 from app.evidence.record import NewItem, Series
-from app.evidence.service import Lifecycle, _node
+from app.evidence.service import Lifecycle, _current_node, upload_day
 from app.integration.api import Table, read_tables
 from app.policy.api import Subject, require
 from app.shared.tenancy import Connection
@@ -77,12 +77,12 @@ class Kpi(Lifecycle):
         when = day(body.get("evidence_date"))
         now, tenant = self._clock(), subject.tenant_id
         with guarded(conn, tenant):
-            node = _node(conn, node_id)  # type: ignore[arg-type]
+            node = _current_node(conn, node_id)  # type: ignore[arg-type]
             self._check_link(conn, node, requirement, unit)
             require(
                 subject, "evidence.submit", self._resource(conn, subject, node.criterion_key, unit)
             )
-            if record.locked(conn, tenant, node.criterion_key, when):
+            if record.locked(conn, tenant, node.criterion_key, upload_day(when, now)):
                 raise LOCKED
             if baseline is not None:
                 self._source(conn, subject, baseline[2])
