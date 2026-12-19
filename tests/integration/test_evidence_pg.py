@@ -293,9 +293,9 @@ def test_department_scope_follows_the_unit_of_the_evidence(database, world, tmp_
         upload(database, world, s.png(), "a.png", who=dept)
     sector = person(org, Role.REVIEWER, f"unit:{units['S1']}")
     assert run(database, world["svc"].list_items, sector, {})["total"] == 1
-    assert run(database, world["svc"].get, dept, uuid.UUID(created["id"]))["unit_id"] == str(
-        units["S1.D1"]
-    )
+    assert run(database, world["svc"].get, dept, uuid.UUID(created["id"]))["evidence"][
+        "unit_id"
+    ] == str(units["S1.D1"])
 
 
 # --- القفل والبديل (X-11) ---
@@ -368,7 +368,11 @@ def test_locked_period_is_replaced_only_through_an_audited_event(
     done = run(database, svc.approve, person(org, Role.REVIEWER), new_id)
     assert set(done["superseded"]) == {str(old)}
     got = run(database, svc.get, person(org, Role.REVIEWER), old)
-    assert got["superseded_by"] == str(new_id) and got["counted"] is False and got["locked"]
+    assert (
+        got["evidence"]["superseded_by"] == str(new_id)
+        and got["counted"] is False
+        and got["locked"]
+    )
     details = audits(database, org, "evidence.replaced")[0][1]
     assert details["replaces"] == str(old) and details["criterion_key"] == KEY
     assert audits(database, org, "evidence.locked")[0][1] == {

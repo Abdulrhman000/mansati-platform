@@ -1,8 +1,9 @@
 """الواجهة العامة لسياق audit: ما يستورده غيره من السياقات (لا الوحدات الداخلية).
 
 أحداث النطاق (C18، T-102d): ``define_event`` يعرّف نوعاً في سجل الأحداث، و ``publish_event`` يكتبه
-في معاملة الكتابة (Outbox). الاستيراد داخل الدالتين: ``app.audit.events`` يستورد هذه الواجهة نفسها
-(وسياقات تستوردها)، فاستيراده هنا عند التحميل يصنع حلقة.
+في معاملة الكتابة (Outbox)، و ``subscribe_event`` يسجل معالج سياق يستهلكه (T-106-cont). الاستيراد
+داخل الدوال: ``app.audit.events`` يستورد هذه الواجهة نفسها (وسياقات تستوردها)، فاستيراده هنا عند
+التحميل يصنع حلقة.
 
 طابور المهام (C13، T-104-cont): ``register_job`` يسجل نوع مهمة لسياق في ``REGISTRY`` الذي ينفذه
 العامل، و ``enqueue_job`` يدرجها في معاملة المستدعي. الاستيراد داخلهما للسبب نفسه.
@@ -29,6 +30,7 @@ __all__ = [
     "enqueue_job",
     "publish_event",
     "register_job",
+    "subscribe_event",
     "verify",
 ]
 
@@ -38,6 +40,13 @@ def define_event(name: str, payload_model: type[BaseModel], *, schema_version: i
     from app.audit.events import EVENTS
 
     EVENTS.define(name, payload_model, schema_version=schema_version)
+
+
+def subscribe_event(name: str, event_types: list[str], handler: Callable[[Any, Any], None]) -> None:
+    """يسجل مشتركاً في سجل الأحداث مرة واحدة لكل اسم؛ المعالج يتلقى ``EventContext`` و ``Event``."""
+    from app.audit.events import EVENTS
+
+    EVENTS.subscribe(name, event_types, handler)
 
 
 def publish_event(

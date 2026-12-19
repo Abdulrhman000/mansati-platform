@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import replace
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -39,7 +40,7 @@ from app.evidence.model import (
     uuid_of,
 )
 from app.evidence.record import Item, NewItem
-from app.framework.api import FrameworkNotFound, NodeRef, locate
+from app.framework.api import FrameworkNotFound, NodeRef, locate, published
 from app.integration.api import FileRejected, ImportResult
 from app.organization.api import unit_path
 from app.policy.api import Subject, require
@@ -51,6 +52,21 @@ def _node(conn: Connection, node_id: UUID) -> NodeRef:
         return locate(conn, node_id)
     except FrameworkNotFound as exc:
         raise EvidenceNotFound(str(exc)) from exc
+
+
+def _current_node(conn: Connection, node_id: UUID) -> NodeRef:
+    """البند لربط جديد: من آخر نسخة منشورة، وإلا بقي الدليل على نسخة تجاوزها الإطار (Q-275)."""
+    node = _node(conn, node_id)
+    if published(conn, node.framework_id)[0].version_id != node.version_id:
+        raise EvidenceConflict(
+            "outdated_node", "البند من نسخة سابقة للإطار؛ اربط الدليل ببند النسخة المنشورة الأخيرة"
+        )
+    return node
+
+
+def upload_day(when: date | None, now: datetime) -> date:
+    """يوم الدليل للقفل: تاريخه، وإلا يوم رفعه بتوقيت UTC (Q-277)."""
+    return when or now.astimezone(UTC).date()
 
 
 class Lifecycle(Base):
@@ -120,11 +136,13 @@ class Lifecycle(Base):
         result: ImportResult | None = None
         created: list[tuple[UUID, ImportResult]] = []
         with guarded(conn, tenant):
-            node = _node(conn, node_id)
+            node = _current_node(conn, node_id) if old is None else _node(conn, node_id)
             self._check_link(conn, node, requirement, unit)
             action = "evidence.submit" if old is None else "evidence.replace"
             require(subject, action, self._resource(conn, subject, node.criterion_key, unit))
-            if old is None and record.locked(conn, tenant, node.criterion_key, when):
+            if old is None and record.locked(
+                conn, tenant, node.criterion_key, upload_day(when, now)
+            ):
                 raise LOCKED
             system = Subject.for_system(tenant, subject.license_state)
             try:

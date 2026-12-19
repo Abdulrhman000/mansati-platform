@@ -9,7 +9,8 @@
 ``evidence.metadata_extracted`` و ``kpi.updated`` فتُكتب دائماً في معاملة التغيير. المقترحة
 (``.pr/``) ``evidence.created`` و ``evidence.personal_read`` تُكتب حين يضمها العقد (``audit_wired``)؛
 أما ``evidence.locked`` و ``evidence.replaced`` فشرط للفعل نفسه: لا قفل ولا إحلال بلا حدث مُدقَّق
-(X-11)، فيُرفضان (409) حتى يضمهما العقد.
+(X-11)، فيُرفضان (409) حتى يضمهما العقد. وكذلك ``evidence.unlocked`` و ``evidence.review_confirmed``،
+و ``evidence.carried`` شرط لاشتراك النقل نفسه (T-106-cont، ``app.evidence.carry``).
 """
 
 from __future__ import annotations
@@ -40,6 +41,11 @@ LOCKED_ACTION, REPLACED, PERSONAL_READ_ACTION = (
     "evidence.locked",
     "evidence.replaced",
     "evidence.personal_read",
+)
+UNLOCKED, CARRIED, REVIEWED = (
+    "evidence.unlocked",
+    "evidence.carried",
+    "evidence.review_confirmed",
 )
 KPI_UPDATED = "kpi.updated"
 PERSONAL_READ = "evidence.personal.read"

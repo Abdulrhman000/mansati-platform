@@ -138,3 +138,43 @@ def framework_cont(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-106-cont (Q-275، Q-277) ---
+EVIDENCE_ACTIONS = ("evidence.unlocked", "evidence.carried", "evidence.review_confirmed")
+"""مقترح ``audit-event`` (بعد 1.20.0): .pr/phase-a-evidence-cont-contracts.md."""
+
+
+def _evidence_audit(schema: dict) -> None:  # type: ignore[type-arg]
+    enum = schema["properties"]["action"]["enum"]
+    enum.extend(a for a in EVIDENCE_ACTIONS if a not in enum)
+
+
+def _evidence_audit_absent(schema: dict) -> None:  # type: ignore[type-arg]
+    enum = schema["properties"]["action"]["enum"]
+    enum[:] = [a for a in enum if a not in EVIDENCE_ACTIONS]
+
+
+def _evidence_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change) -> Path:  # type: ignore[no-untyped-def]
+    folder = tmp_path / "contracts-t106c"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    _edit(folder, "audit-event", change)
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    _clear()
+    return folder
+
+
+@pytest.fixture
+def evidence_cont(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود وفيها الأحداث المقترحة."""
+    yield _evidence_folder(tmp_path, monkeypatch, _evidence_audit)
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def evidence_cont_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بلا الأحداث المقترحة (قبل الضم)، فتبقى اختبارات الفشل المغلق صحيحة بعده."""
+    yield _evidence_folder(tmp_path, monkeypatch, _evidence_audit_absent)
+    monkeypatch.undo()
+    _clear()

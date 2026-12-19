@@ -7,6 +7,10 @@
 - ``POST /evidence/{id}/replace`` (``evidence.replace``): بديل لدليل معتمد بالحقول نفسها.
 - ``GET /evidence`` (مصفى ومقصور على النطاق) و ``GET /evidence/{id}``.
 - ``POST /evidence/locks`` (``evidence.lock``): ``{"framework_id", "criterion", "period"}``.
+- ``POST /evidence/locks/release`` (``evidence.unlock``): الحقول نفسها و ``reason_ar`` إلزامي.
+- ``POST /evidence/{id}/link`` (``evidence.link``): ``{"subcriterion_id", "requirement_id",
+  "unit_id"}`` ← دليل ``draft`` بالملف نفسه بلا رفع.
+- ``POST /evidence/{id}/review`` (``evidence.approve``): تأكيد صلاحية دليل تغيّر بنده أو حُذف.
 - ``GET /evidence/readiness?framework_id=`` و ``GET /evidence/summary?criterion=``
   (``evidence.read``).
 - ``POST /kpi-series`` و ``GET /kpi-series/{id}`` و ``POST /kpi-series/{id}/values`` و
@@ -148,6 +152,12 @@ def lock(request: Request, subject: SubjectDep, conn: ConnDep, body: Json) -> di
     return out
 
 
+@router.post("/evidence/locks/release")
+def unlock(request: Request, subject: SubjectDep, conn: ConnDep, body: Json) -> dict[str, Any]:
+    out: dict[str, Any] = _call(_service(request).unlock, conn, subject, body, client_ip(request))
+    return out
+
+
 @router.get("/evidence/{item_id}")
 def get_evidence(
     item_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
@@ -178,6 +188,26 @@ def reject(
 ) -> dict[str, Any]:
     out: dict[str, Any] = _call(
         _service(request).reject, conn, subject, item_id, body.get("reason_ar"), client_ip(request)
+    )
+    return out
+
+
+@router.post("/evidence/{item_id}/link", status_code=status.HTTP_201_CREATED)
+def link(
+    item_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: Json
+) -> dict[str, Any]:
+    out: dict[str, Any] = _call(
+        _service(request).link, conn, subject, item_id, body, client_ip(request)
+    )
+    return out
+
+
+@router.post("/evidence/{item_id}/review")
+def confirm_review(
+    item_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    out: dict[str, Any] = _call(
+        _service(request).confirm_review, conn, subject, item_id, client_ip(request)
     )
     return out
 
