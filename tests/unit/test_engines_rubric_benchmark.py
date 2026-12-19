@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from decimal import Decimal
+from uuid import UUID
+
 import pytest
 
 from app.engines.api import InvalidEngineInput
 from app.engines.benchmark import BenchmarkGap
 from app.engines.port import validate_inputs
-from app.engines.rubric import MaturityRubric
+from app.engines.rubric import MaturityRubric, framework_inputs
+from app.framework.api import leaf_weights
 from app.framework.packs import PACKS_DIR, load
 from tests.engine_helpers import a2, compute, hashes, ids
 
@@ -94,7 +99,7 @@ def test_stated_weights_stars_and_levels():
         lambda d: d["rubric"]["bands"][1].update(low="0"),  # تداخل نطاقين
         lambda d: d.update(weights=[{"attribute": "A", "weight": "1"}]),
         lambda d: d.update(weights=[{"attribute": a, "weight": "0"} for a in "ABCDEFGHI"]),
-        lambda d: d.update(aggregation="formula"),  # T-105-cont
+        lambda d: d.update(aggregation="formula"),  # المسطرة بلا معادلة
     ],
 )
 def test_invalid_rubric_inputs_are_rejected(change):
@@ -109,6 +114,107 @@ def test_rubric_order_does_not_change_the_hashes(monkeypatch):
     flipped = {**data, "scores": list(reversed(data["scores"]))}
     assert hashes(RUBRIC_ENGINE, data) == hashes(RUBRIC_ENGINE, flipped)
     assert len(a2(monkeypatch, RUBRIC_ENGINE, data)) == 1
+
+
+def test_inputs_without_formula_keep_their_recorded_hashes():
+    """بصمتان ثابتتان من قبل ``dimensions`` و ``formula``: السجلات السابقة يُعاد إنتاجها (A2)."""
+    data = {"scope": "PIN:1",
+            "rubric": {"attributes": [{"code": "X", "label_ar": "س"},
+                                      {"code": "Y", "label_ar": "ص"}],
+                       "stars": [{"stars": 1, "min_score": "20"}]},
+            "scores": [{"attribute": "X", "score": "80", "evidence_item_ids": [EV[0]]},
+                       {"attribute": "Y", "score": "0"}],
+            "weights": [{"attribute": "X", "weight": "3"},
+                        {"attribute": "Y", "weight": "1"}]}  # fmt: skip
+    assert hashes(RUBRIC_ENGINE, data) == (
+        "1bf69335fbf7c7c821aa4c09462bd27d918527f6edd434e8b4d02680ac4cf269",
+        "ea8f872c11d9bfb88e3b72a487c5123460d1862dcb61eb179813ee5c59ed9225",
+    )
+
+
+# --- درجة المبادرة من معادلة الحزمة (T-105-cont؛ Q-271، Q-272) ---
+
+SI_SCORES = {"A.1": "3", "A.2": "2.5", "A.3": "4", "B.1": "3.5", "B.2": "2", "C.1": "1",
+             "C.2": "0", "C.3": "4"}  # fmt: skip
+
+
+def initiative(index: int = 0):
+    pack = load(PACKS_DIR / "adaep-collaborative-initiatives-2026", 10)
+    draft = pack.frameworks[index].parsed.draft
+    assert draft is not None
+    return draft, pack.summary()["owner_confirmation_required"]
+
+
+def initiative_inputs(scores: dict[str, str], index: int = 0, **change) -> dict:
+    draft, confirm = initiative(index)
+    draft = replace(draft, **change)
+    cited = {c: (Decimal(s), [UUID(EV[i])] if s != "0" else [])
+             for i, (c, s) in enumerate(sorted(scores.items()))}  # fmt: skip
+    return framework_inputs("ADGCI-2026-SI", draft, cited, owner_confirmation_required=confirm)
+
+
+def test_an_initiative_score_is_computed_from_the_pack_data():
+    out, keys = compute(RUBRIC_ENGINE, initiative_inputs(SI_SCORES))
+    # A = .35×3 + .40×2.5 + .25×4 = 3.05؛ B = .45×3.5 + .55×2 = 2.675؛ C = .4×1 + .3×0 + .3×4 = 1.6
+    # 100 × (.30×3.05 + .50×2.675 + .20×1.6) ÷ 4 = 100 × 2.5725 ÷ 4 = 64.3125
+    assert out["score"] == "64.31"
+    assert "formula:weighted_sum" in keys and out["weights_rule"] == "stated"
+    assert out["provisional"]  # أوزان الدليل بانتظار تأكيد المالك (Q-270)
+    assert out["level"] is None and all(a["band"] is None for a in out["attributes"])
+    weights = {a["attribute"]: a["weight"] for a in out["attributes"]}
+    assert weights["A.1"] == "10.50" and weights["B.2"] == "27.50"
+    assert len(out["evidence_item_ids"]) == 7  # كل درجة موجبة بدليلها
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+@pytest.mark.parametrize(("point", "score"), [("0", "0.00"), ("2", "50.00"), ("4", "100.00")])
+def test_every_category_spans_0_to_100(index, point, score):
+    leaves = leaf_weights(initiative(index)[0].nodes)
+    assert sum(leaves.values()) == 100
+    data = initiative_inputs(dict.fromkeys(leaves, point), index)
+    assert compute(RUBRIC_ENGINE, data)[0]["score"] == score
+
+
+def test_the_formula_and_weights_come_from_the_data_not_the_engine():
+    draft, _ = initiative()
+    half = replace(draft.rubric.formula, multiplier=Decimal(50))
+    data = initiative_inputs(SI_SCORES, rubric=replace(draft.rubric, formula=half))
+    assert compute(RUBRIC_ENGINE, data)[0]["score"] == "32.16"  # 32.15625
+    swap = {"A": Decimal(50), "B": Decimal(30)}
+    nodes = tuple(replace(n, weight=swap.get(n.code, n.weight)) for n in draft.nodes)
+    data = initiative_inputs(SI_SCORES, nodes=nodes)
+    assert compute(RUBRIC_ENGINE, data)[0]["score"] == "66.19"  # 100 × 2.6475 ÷ 4 = 66.1875
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda d: d["scores"][0].update(score="2.7"),  # ليست على خطوة 0.5
+        lambda d: d["scores"][0].update(score="4.5"),
+        lambda d: d["scores"].pop(),  # بند بلا درجة
+        lambda d: d["scores"][0].update(attribute="A"),  # معيار لا بند طرفي
+        lambda d: d["scores"][0].update(evidence_item_ids=[]),
+        lambda d: d.pop("weights"),
+        lambda d: d.pop("aggregation"),  # معادلة لا يحل محلها المتوسط صامتاً
+        lambda d: d["rubric"]["formula"].update(divisor="0"),
+        lambda d: d["rubric"]["formula"].update(kind="python"),
+    ],
+)
+def test_invalid_formula_inputs_are_rejected(change):
+    data = initiative_inputs(SI_SCORES)
+    change(data)
+    with pytest.raises(InvalidEngineInput):
+        validate_inputs(RUBRIC_ENGINE, data)
+
+
+def test_a_framework_without_a_formula_has_no_formula_inputs():
+    draft = load(PACKS_DIR / "adaep-model-2026-v2", 10).frameworks[0].parsed.draft
+    with pytest.raises(ValueError, match="بلا معادلة"):
+        framework_inputs("ADAEP", draft, {}, owner_confirmation_required=True)
+
+
+def test_initiative_score_is_reproducible(monkeypatch):
+    assert len(a2(monkeypatch, RUBRIC_ENGINE, initiative_inputs(SI_SCORES))) == 1
 
 
 # --- benchmark.gap ---

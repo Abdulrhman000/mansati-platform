@@ -311,6 +311,43 @@
     "by": "D",
     "capped": "I"
    }
+  ],
+  "dimensions": [
+   {
+    "node_code": null,
+    "code": "plan",
+    "label_ar": "التخطيط",
+    "label_en": "Plan",
+    "attributes": "A,B"
+   },
+   {
+    "node_code": null,
+    "code": "implement",
+    "label_ar": "التنفيذ",
+    "label_en": "Implement",
+    "attributes": "C"
+   },
+   {
+    "node_code": null,
+    "code": "check",
+    "label_ar": "التحقق",
+    "label_en": "Check",
+    "attributes": "D,E"
+   },
+   {
+    "node_code": null,
+    "code": "improve",
+    "label_ar": "التحسين",
+    "label_en": "Improve",
+    "attributes": "F"
+   },
+   {
+    "node_code": null,
+    "code": "outcomes",
+    "label_ar": "النتائج",
+    "label_en": "Outcomes",
+    "attributes": "G,H,I"
+   }
   ]
  }
 }

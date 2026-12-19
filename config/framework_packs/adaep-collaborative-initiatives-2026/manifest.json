@@ -1,7 +1,7 @@
 {
  "format_version": 1,
  "pack_id": "adaep-collaborative-initiatives-2026",
- "pack_version": "1.0.0",
+ "pack_version": "1.1.0",
  "kind": "reference",
  "framework_type": "award",
  "title_ar": "دليل جوائز التميز للمبادرات المشتركة في حكومة أبوظبي 2026",
@@ -36,13 +36,6 @@
    "code": "ADGCI-2026-SI",
    "category": "strategic_impact",
    "scoring": {
-    "expression": "100 * (weighted(A) + weighted(B) + weighted(C)) / 4",
-    "criteria": [
-     "A",
-     "B",
-     "C"
-    ],
-    "scale_max": "4",
     "printed": [
      {
       "language": "en",
@@ -67,14 +60,6 @@
    "code": "ADGCI-2026-DAI",
    "category": "digital_ai",
    "scoring": {
-    "expression": "100 * (weighted(A) + weighted(B) + weighted(C) + weighted(D)) / 4",
-    "criteria": [
-     "A",
-     "B",
-     "C",
-     "D"
-    ],
-    "scale_max": "4",
     "printed": [
      {
       "language": "en",
@@ -104,14 +89,6 @@
    "code": "ADGCI-2026-CF",
    "category": "community_family",
    "scoring": {
-    "expression": "100 * (weighted(A) + weighted(B) + weighted(C) + weighted(D)) / 4",
-    "criteria": [
-     "A",
-     "B",
-     "C",
-     "D"
-    ],
-    "scale_max": "4",
     "printed": [
      {
       "language": "en",
@@ -183,9 +160,6 @@
   ]
  },
  "scale": {
-  "min": "0",
-  "max": "4",
-  "step": "0.5",
   "labels": [
    {
     "label_ar": "غير ناجحة",
@@ -232,7 +206,7 @@
  "scoring_notes": [
   "'Score = A x B' is printed on the first page of every English scorecard (not only Strategic Impact) and on no Arabic page; its meaning is not defined in the guide.",
   "The Arabic formulas omit '100 x' except on p.19; the Arabic pages 15 and 18 repeat the A+B+C formula inside the four-criterion scorecards.",
-  "Formulas are data; the engine does not evaluate them (contract proposal in .pr)."
+  "The formula and the score scale are data in each framework file (sheet 'formula'); the engine computes 100 x sum(weight x score) / 4 from them. 'scoring.printed' keeps the printed texts as provenance only, and 'Score = A x B' is not computed (Q-271)."
  ],
  "eligibility": {
   "min_partner_entities": 2,

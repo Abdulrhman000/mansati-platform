@@ -1,7 +1,7 @@
 {
  "format_version": 1,
  "pack_id": "adaep-model-2026-v2",
- "pack_version": "1.0.0",
+ "pack_version": "1.1.0",
  "kind": "reference",
  "framework_type": "award",
  "title_ar": "منظومة أبوظبي للأداء والتميز الحكومي 2026، الإصدار الثاني",
@@ -53,52 +53,6 @@
     25
    ]
   },
-  "dimensions": [
-   {
-    "code": "plan",
-    "label_ar": "التخطيط",
-    "label_en": "Plan",
-    "attributes": [
-     "A",
-     "B"
-    ]
-   },
-   {
-    "code": "implement",
-    "label_ar": "التنفيذ",
-    "label_en": "Implement",
-    "attributes": [
-     "C"
-    ]
-   },
-   {
-    "code": "check",
-    "label_ar": "التحقق",
-    "label_en": "Check",
-    "attributes": [
-     "D",
-     "E"
-    ]
-   },
-   {
-    "code": "improve",
-    "label_ar": "التحسين",
-    "label_en": "Improve",
-    "attributes": [
-     "F"
-    ]
-   },
-   {
-    "code": "outcomes",
-    "label_ar": "النتائج",
-    "label_en": "Outcomes",
-    "attributes": [
-     "G",
-     "H",
-     "I"
-    ]
-   }
-  ],
   "attributes_en": {
    "A": "Appropriate information on all stakeholders' requirements, best practices, future foresight, and the ecosystem form the basis of the plan",
    "B": "The plan is aligned with mandate and strategy",
