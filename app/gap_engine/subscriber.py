@@ -11,8 +11,7 @@ from typing import Any
 from uuid import UUID
 
 from app.audit.api import enqueue_job, subscribe_event
-from app.engines.api import coverage_inputs
-from app.engines.jobs import JOB_TYPE, RunPayload, register_source
+from app.engines.api import RUN_JOB, RunPayload, coverage_inputs, register_source
 from app.evidence.api import EvidenceIndex, IndexSettings
 from app.framework.api import PUBLISHED_EVENT, FrameworkPublished, published
 from app.gap_engine.sources import own_evidence
@@ -33,7 +32,7 @@ def on_published(ctx: Any, event: Any) -> None:
     payload: FrameworkPublished = event.payload
     job = RunPayload(engine_id="coverage.weighted", source=SOURCE, ref=UUID(payload.framework_id),
                      triggered_by="event")  # fmt: skip
-    enqueue_job(ctx.conn, ctx.tenant_id, JOB_TYPE, job, now=ctx.now)
+    enqueue_job(ctx.conn, ctx.tenant_id, RUN_JOB, job, now=ctx.now)
 
 
 register_source(SOURCE, framework_coverage)

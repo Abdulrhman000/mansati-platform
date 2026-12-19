@@ -4,6 +4,8 @@
 from app.engines.catalog import V1_ENGINES, register_v1, v1_hub
 from app.engines.coverage import CoverageOutput
 from app.engines.hub import DECISION_AUDIT_ACTION, EngineHub, EngineVersionMismatch, Replay
+from app.engines.jobs import JOB_TYPE as RUN_JOB
+from app.engines.jobs import RunPayload, register_source
 from app.engines.numbers import Amount, EvidenceIds, Frozen, Key, natural_key, sorted_by, union
 from app.engines.port import (
     Engine,
@@ -40,7 +42,9 @@ __all__ = [
     "InvalidEngineInput",
     "InvalidEngineOutput",
     "Key",
+    "RUN_JOB",
     "Replay",
+    "RunPayload",
     "UnknownEngine",
     "V1_ENGINES",
     "WeightedSum",
@@ -49,6 +53,7 @@ __all__ = [
     "coverage_inputs",
     "natural_key",
     "org_graph",
+    "register_source",
     "register_v1",
     "rubric_inputs",
     "sorted_by",
