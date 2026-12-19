@@ -97,13 +97,13 @@ class Decisions(Lifecycle):
         now, tenant = self._clock(), subject.tenant_id
         superseded: list[UUID] = []
         with guarded(conn, tenant):
+            # الأصل يُقفل قبل الدليل: ترتيب الإنشاء نفسه في نقل النسخ (``carry``)، فلا قفل متبادل
+            peek = record.item(conn, item_id)
+            origin = peek.linked_from_id or peek.replaces_id
+            before = None if origin is None else record.item(conn, origin, lock=True)
             it = record.item(conn, item_id, lock=True)
+            source = None if it.linked_from_id is None else before
             action = "evidence.approve" if status == "approved" else "evidence.reject"
-            source = (
-                None
-                if it.linked_from_id is None
-                else record.item(conn, it.linked_from_id, lock=True)
-            )
             self._require_other_hands(conn, subject, action, it, source)
             if it.status != "submitted":
                 raise EvidenceConflict("not_submitted", "يُبت في الدليل المرسل فقط")
