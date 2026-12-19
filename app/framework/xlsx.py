@@ -7,7 +7,7 @@
 
 - **الإطار** (إلزامية، سطر واحد): الرمز والاسم والنوع.
 - **البنود** (إلزامية): الرمز والعنوان والنوع ورمز الأصل والوزن، واختيارياً الترتيب ورقم البند
-  وفترات النتائج (مفصولة بفواصل).
+  وفترات النتائج (مفصولة بفواصل) ونية المعيار والإلزام (إلزامي أو إرشادي؛ CR-004 البند 2).
 - **متطلبات الأدلة**، و **الخصائص**، و **نطاقات التغطية**، و **السقوف**، و **النجوم**، و
   **المستويات** (اختيارية): المسطرة؛ عمود «رمز البند» الفارغ = مسطرة الإطار، وغيره مسطرة ذلك البند.
 
@@ -29,6 +29,7 @@ from app.framework.model import (
     HUNDRED,
     MAX_CLAUSE,
     MAX_DESCRIPTION,
+    MAX_INTENT,
     MAX_TITLE,
     PERIOD,
     WEIGHT,
@@ -57,6 +58,8 @@ KIND_VALUES = {
 EVIDENCE_VALUES = {"document": "document", "وثيقة": "document", "مستند": "document",
                    "kpi_series": "kpi_series", "مؤشر": "kpi_series",
                    "سلسلة مؤشر": "kpi_series"}  # fmt: skip
+OBLIGATION_VALUES = {"mandatory": "mandatory", "إلزامي": "mandatory", "advisory": "advisory",
+                     "إرشادي": "advisory"}  # fmt: skip
 BOOLS = {"نعم": True, "yes": True, "true": True, "1": True, "لا": False, "no": False,
          "false": False, "0": False}  # fmt: skip
 
@@ -87,7 +90,9 @@ SHEETS: Mapping[str, tuple[str, tuple[str, ...], tuple[Column, ...]]] = {
         Column("weight", ("الوزن", "weight"), "decimal", True),
         Column("ordinal", ("الترتيب", "ordinal"), "int"),
         Column("clause_ref", ("رقم البند", "clause_ref"), "text", limit=MAX_CLAUSE),
-        Column("results_periods", ("فترات النتائج", "results_periods"), "periods"))),
+        Column("results_periods", ("فترات النتائج", "results_periods"), "periods"),
+        Column("intent_ar", ("نية المعيار", "intent_ar"), "text", limit=MAX_INTENT),
+        Column("obligation", ("الإلزام", "obligation"), "obligation"))),
     "evidence": ("متطلبات الأدلة", ("evidence",), (
         Column("node_code", ("رمز البند", "node_code"), "code", True),
         Column("description_ar", ("الوصف", "description_ar"), "text", True, MAX_DESCRIPTION),
@@ -166,6 +171,7 @@ def _value(column: Column, raw: str) -> tuple[Any, str | None]:
         "kind": (KIND_VALUES, "محور أو معيار أو معيار فرعي أو متطلب أو مسرّع أو نتيجة"),
         "evidence": (EVIDENCE_VALUES, "وثيقة أو مؤشر"),
         "bool": (BOOLS, "نعم أو لا"),
+        "obligation": (OBLIGATION_VALUES, "إلزامي أو إرشادي"),
     }  # fmt: skip
     table, hint = choices[kind]
     key = raw.casefold()
@@ -230,7 +236,8 @@ def read_row(
 def node_of(row: Row, ordinal: int, evidence: Sequence[EvidenceRequirement] = ()) -> Node:
     return Node(row["code"], row["title_ar"], row["kind"], row["parent_code"], row["weight"],
                 ordinal if row["ordinal"] is None else row["ordinal"], row["title_en"],
-                row["clause_ref"], row["results_periods"] or (), tuple(evidence))  # fmt: skip
+                row["clause_ref"], row["results_periods"] or (), tuple(evidence),
+                intent_ar=row["intent_ar"], obligation=row["obligation"])  # fmt: skip
 
 
 def parse(tables: Sequence[Table], max_depth: int) -> Parsed:

@@ -224,3 +224,33 @@ def test_review_pending_lists_unreviewed_model_nodes():
 )
 def test_every_framework_type_is_data(framework_type):
     assert parse(f.minimal_rows("T", framework_type)).issues == []
+
+
+# --- نية المعيار والإلزام (T-108؛ CR-004 البند 2، framework-criterion 1.4.0) ---
+
+
+def obligation_rows(value="إرشادي", intent="أن يرى المقيّم أثراً مقيساً"):
+    rows = f.minimal_rows("OB")
+    rows["البنود"] = [[*r, "", ""] for r in rows["البنود"]]
+    rows["البنود"][0][-2:] = ["نية المعيار", "الإلزام"]
+    rows["البنود"][2][-2:] = [intent, value]
+    return rows
+
+
+def test_intent_and_obligation_are_read_and_absent_means_unspecified():
+    parsed = parse(obligation_rows())
+    nodes = {n.code: n for n in parsed.draft.nodes}
+    assert parsed.issues == []
+    assert nodes["1.1"].obligation == "advisory" and nodes["1.1"].intent_ar.startswith("أن يرى")
+    assert nodes["1.2"].obligation is None and nodes["1.2"].intent_ar is None
+    assert "إلزامي أو إرشادي" in messages(parse(obligation_rows("ربما")))[0]
+    assert "2000" in messages(parse(obligation_rows(intent="س" * 2001)))[0]
+
+
+def test_unspecified_fields_stay_out_of_the_content_so_old_digests_hold():
+    nodes = {n.code: n for n in parse(obligation_rows()).draft.nodes}
+    assert not {"intent_ar", "obligation"} & set(nodes["1.2"].content())
+    assert nodes["1.1"].content()["obligation"] == "advisory"
+    plain = parse(f.minimal_rows("OB")).draft
+    assert parse(obligation_rows("", "")).draft.digest("methodology") == plain.digest("methodology")
+    assert parse(obligation_rows()).draft.digest("methodology") != plain.digest("methodology")

@@ -695,7 +695,7 @@ class FrameworkService:
         issues: list[Issue] = []
         texts = {k: None if body.get(k) is None else str(body[k])
                  for k in ("code", "title_ar", "title_en", "kind", "parent_code", "weight",
-                           "ordinal", "clause_ref")}  # fmt: skip
+                           "ordinal", "clause_ref", "intent_ar", "obligation")}  # fmt: skip
         periods = body.get("results_periods")
         texts["results_periods"] = ",".join(map(str, periods)) if periods else None
         row = read_row("nodes", texts, 0, issues, "الطلب")
@@ -765,7 +765,8 @@ def _body(node: Node) -> dict[str, Any]:
     return {"code": node.code, "title_ar": node.title_ar, "title_en": node.title_en,
             "kind": node.kind, "parent_code": node.parent_code, "weight": str(node.weight),
             "ordinal": node.ordinal, "clause_ref": node.clause_ref,
-            "results_periods": list(node.results_periods)}  # fmt: skip
+            "results_periods": list(node.results_periods), "intent_ar": node.intent_ar,
+            "obligation": node.obligation}  # fmt: skip
 
 
 def _draft(ver: Version, stored: Sequence[Stored]) -> Draft:
@@ -814,6 +815,6 @@ def _docs(fw: record.Framework, ver: Version, stored: Sequence[Stored]) -> list[
             "star_scale": node_scale or (scale if fw.framework_type == "star_rating" else None),
             "title_en": n.title_en, "ordinal": n.ordinal, "parent_code": n.parent_code,
             "llm_assisted": n.llm_assisted, "review_status": n.review_status,
-            "rubric": _rubric(n.rubric),
+            "rubric": _rubric(n.rubric), "intent_ar": n.intent_ar, "obligation": n.obligation,
         })  # fmt: skip
     return out

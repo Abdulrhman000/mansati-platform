@@ -46,6 +46,9 @@ class NodeRef:
     parent_code: str | None = None
     weight: Decimal = Decimal(0)
     """وزن البند بين إخوته وأصله: لمحرك التغطية الموزونة (T-107)."""
+    intent_ar: str | None = None
+    obligation: str | None = None
+    """نية المعيار وإلزامه لمحرك الفجوات (T-108، CR-004 البند 2)؛ ``None`` غير محدد."""
 
 
 def criterion_key(framework_code: str, criterion_code: str) -> str:
@@ -74,7 +77,8 @@ def _ref(fw: record.Framework, ver: record.Version, by_code: Mapping[str, Stored
     )
     key = criterion_key(fw.code, criterion_code(by_code, n.code))
     return NodeRef(stored.id, fw.id, fw.code, ver.id, ver.version_no, n.code, n.kind, n.title_ar,
-                   key, n.results_periods, requirements, n.parent_code, n.weight)  # fmt: skip
+                   key, n.results_periods, requirements, n.parent_code, n.weight, n.intent_ar,
+                   n.obligation)  # fmt: skip
 
 
 def locate(conn: Connection, node_id: UUID) -> NodeRef:

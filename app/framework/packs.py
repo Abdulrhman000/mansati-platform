@@ -272,7 +272,8 @@ def contract_docs(code: str, framework_type: str, draft: Draft) -> list[dict[str
                "star_scale": scale if framework_type == "star_rating" else None,
                "title_en": n.title_en, "ordinal": n.ordinal, "parent_code": n.parent_code,
                "llm_assisted": False, "review_status": "not_required",
-               "rubric": None if n.rubric is None else n.rubric.as_dict()}  # fmt: skip
+               "rubric": None if n.rubric is None else n.rubric.as_dict(),
+               "intent_ar": n.intent_ar, "obligation": n.obligation}  # fmt: skip
         docs.append({k: v for k, v in doc.items() if k in props})
     return docs
 
