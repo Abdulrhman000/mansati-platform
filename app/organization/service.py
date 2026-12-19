@@ -58,6 +58,7 @@ IMPORTED_ACTION = "org.imported"
 PERSONAL_READ = "org.personal.read"
 PERSONAL_READ_ACTION = "org.personal_read"
 POSITION = "organization-position"
+PERSON = "person-profile"
 MANDATE_SAVED = "org.mandate_saved"
 SOP_SAVED = "org.sop_saved"
 RACI_SAVED = "org.raci_saved"
@@ -209,6 +210,7 @@ class OrgService:
                     {**details, **counts, "raci_marked": marked}, now)  # fmt: skip
         if marked or any(w.created or w.updated or w.removed for w in written.values()):
             after_snap = record.load(conn, subject.tenant_id)
+            _check_written(old, after, after_snap)
             payload = GraphChanged(
                 file_id=_str(file_id), counts={k: Counts(**v) for k, v in counts.items()},
                 units=_touched(old.units, after.units, after_snap.units),
@@ -384,7 +386,10 @@ class OrgService:
     ) -> dict[str, Any]:  # fmt: skip
         """الرسم كله، أو شجرة ``root`` (الوحدة وما تحتها، ووظائفها وأشخاصها، وعلاقاتها البينية).
         الوحدات غير النشطة ووظائفها خارجه ما لم يُطلب ``include_inactive`` (Q-237). أسماء الأشخاص
-        ``***`` لمن لا يملك ``org.personal.read`` (Q-235)، وكشفها يُدقَّق خلف العقد."""
+        ``***`` لمن لا يملك ``org.personal.read`` (Q-235)، وكشفها يُدقَّق خلف العقد.
+
+        بلا تحقق من العقد لكل عنصر هنا (Q-273: كان أغلب زمن القراءة)؛ كل صف تُحقق منه عند كتابته
+        (``_check_written``)."""
         snap, resource = self._read(conn, subject, root, lambda s: _known(s.units, root))
         units = [u for u in snap.units.values() if include_inactive or _active(u)]
         if root is not None:
@@ -399,15 +404,15 @@ class OrgService:
                  for a, k, b in sorted(snap.links, key=str)
                  if a in unit_ids and b in unit_ids]  # fmt: skip
         unmask = authorize(subject, PERSONAL_READ, resource).allowed
-        docs = [snap.doc(p, "person-profile") for p in _sorted(people)]
+        docs = [snap.doc(p) for p in _sorted(people)]
         if unmask and docs and audit_wired(PERSONAL_READ_ACTION):
             with tenant_scope(conn, subject.tenant_id):
                 self._audit(conn, subject, ip, PERSONAL_READ_ACTION, _str(root),
                             {"count": len(docs), "subtree": root is not None},
                             self._clock())  # fmt: skip
         return {
-            "units": [snap.unit_doc(u) for u in _sorted(units)],
-            "positions": [snap.doc(p, POSITION) for p in _sorted(positions)],
+            "units": [snap.unit_doc(u, checked=False) for u in _sorted(units)],
+            "positions": [snap.doc(p) for p in _sorted(positions)],
             "people": docs if unmask else [mask_personal(d) for d in docs],
             "links": links,
             "masked": not unmask,
@@ -492,6 +497,20 @@ def _path(snap: Snapshot, unit: UUID | None) -> tuple[str, ...] | None:
     if unit is None:
         return None
     return tuple(str(u.id) for u in _chain(_by_id(snap.units), unit, "parent_id"))
+
+
+def _check_written(old: Graph, after: Graph, snap: Snapshot) -> None:
+    """الوحدات والوظائف والأشخاص المُنشأة والمُحدَّثة تطابق عقودها كما حُفظت، قبل اعتماد المعاملة:
+    مخالفة العقد تلغي الكتابة كلها، فلا تحتاج قراءة الرسم فحص كل عنصر (Q-273)."""
+    for units in changed(old.units, after.units):
+        for code in units:
+            snap.unit_doc(snap.units[code])
+    for positions in changed(old.positions, after.positions):
+        for code in positions:
+            snap.doc(snap.positions[code], POSITION)
+    for people in changed(old.people, after.people):
+        for code in people:
+            snap.doc(snap.people[code], PERSON)
 
 
 def _active(unit: Row) -> bool:

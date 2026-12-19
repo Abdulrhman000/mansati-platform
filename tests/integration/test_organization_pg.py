@@ -19,6 +19,7 @@ from app.integration.api import (
     FileStore,
     ImportLimits,
 )
+from app.organization import record
 from app.organization.record import OrgNotFound
 from app.organization.service import (
     IMPORTED_ACTION,
@@ -30,7 +31,7 @@ from app.organization.service import (
 )
 from app.policy.api import CapabilityDecision, Grant, PermissionDenied, Role, Subject
 from app.shared.config import load_defaults
-from app.shared.contracts import validate
+from app.shared.contracts import ContractError, validate
 from tests import org_samples as o
 from tests.integration.test_auth_pg import _org
 
@@ -262,3 +263,50 @@ def test_people_without_position_appear_in_full_graph_only(database, svc, orgs):
     assert "E-FREE" not in {
         p["code"] for p in read(database, svc, a.admin(), "graph", root)["people"]
     }
+
+
+# --- التحقق من العقد عند الكتابة لا عند قراءة الرسم (Q-273، T-105-cont) ---
+
+
+def test_graph_read_does_not_validate_each_item_and_items_still_match(database, svc, orgs):
+    a, _ = orgs
+    do_import(database, svc, a.admin(), o.org_xlsx(o.org_rows(1, 2, 2)))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(record, "validate", _refuse)
+        graph = read(database, svc, a.admin())
+    for name, contract in (("units", "organization-unit"), ("people", "person-profile"),
+                           ("positions", "organization-position")):  # fmt: skip
+        assert graph[name]
+        for doc in graph[name]:
+            validate(contract, doc)
+
+
+def test_a_write_outside_the_contract_is_rolled_back(database, svc, orgs, monkeypatch):
+    a, _ = orgs
+    monkeypatch.setattr(record, "validate", _refuse)
+    with pytest.raises(ContractError):
+        do_import(database, svc, a.admin(), o.org_xlsx(o.org_rows(1, 2, 2)))
+    assert counts(database, a) == (0, 0, 0, 0)
+
+
+@pytest.mark.parametrize("contract", ["organization-unit", "organization-position",
+                                      "person-profile"])  # fmt: skip
+def test_created_and_updated_rows_are_validated_on_write(
+    database, svc, orgs, monkeypatch, contract
+):
+    a, _ = orgs
+    seen = []
+    monkeypatch.setattr(record, "validate", lambda name, doc: seen.append((name, doc["code"])))
+    rows = o.org_rows(1, 2, 2)
+    do_import(database, svc, a.admin(), o.org_xlsx(rows))
+    assert [c for n, c in seen if n == contract]
+    seen.clear()
+    sheet = {"organization-unit": "الوحدات", "organization-position": "الوظائف",
+             "person-profile": "الأشخاص"}[contract]  # fmt: skip
+    rows[sheet][1][1] = "اسم جديد"
+    do_import(database, svc, a.admin(), o.org_xlsx(rows))
+    assert seen == [(contract, rows[sheet][1][0])]  # المتغير وحده
+
+
+def _refuse(contract, _doc):
+    raise ContractError(contract, [])
