@@ -17,8 +17,11 @@ DS-06.R007، DS-01.R005).
 بأربع خانات نصف للأعلى (§4).
 
 **فترات النتائج** لا تغيّر الرقم: الفترة غير المغطاة نقص ``incomplete_results_period`` والبند غير
-مكتمل (``complete = false``) [افتراض: سؤال في وصف الـ PR]. البند المكتمل مُقاس بلا نقص، وأبناؤه
+مكتمل (``complete = false``) (Q-284). البند المكتمل مُقاس بلا نقص، وأبناؤه
 مكتملون؛ فالبند غير المقاس غير مكتمل.
+
+**ترتيب المخرج** طبيعي بالرمز (``1.2`` قبل ``1.10``؛ Q-284 البند 10، منذ الإصدار 1.1.0). ترتيب لقطة
+المدخل نصي كما كان، فبصمة المدخل لم تتغير؛ سجلات 1.0.0 تُعاد بإصدارها لا بهذا.
 
 **الإسناد** (CLAUDE.md §3.1): كل بند يحمل معرّفات الأدلة المعتمدة التي بُني عليها رقمه (متطلباته
 وأبنائه المقاسين)، والتغطية الكلية كذلك. ترتيب أنواع الفجوات وتجميعها في ``coverage-result`` لـ C5
@@ -41,6 +44,7 @@ from app.engines.numbers import (
     Frozen,
     Ratio,
     Weight,
+    natural_key,
     ratio,
     sorted_by,
     union,
@@ -159,7 +163,7 @@ def _requirement(r: RequirementFacts) -> tuple[bool, list[UUID], Produced | None
 
 class CoverageWeighted(Engine[CoverageInputs, CoverageOutput]):
     engine_id = "coverage.weighted"
-    version = "1.0.0"
+    version = "1.1.0"  # 1.1.0: ترتيب بنود المخرج طبيعي (Q-284 البند 10)
     determinism = "exact"
     inputs_model = CoverageInputs
     outputs_model = CoverageOutput
@@ -217,7 +221,7 @@ class CoverageWeighted(Engine[CoverageInputs, CoverageOutput]):
         output = CoverageOutput(
             framework_version_id=inputs.framework_version_id,
             coverage=None if total is None else ratio(total),
-            nodes=[out[n.code] for n in inputs.nodes],
+            nodes=[out[c] for c in sorted(out, key=natural_key)],
             evidence_item_ids=union(cited[r.code] for r in measured),
         )
         return EngineResult(output, _rationale(output, out))
@@ -225,5 +229,6 @@ class CoverageWeighted(Engine[CoverageInputs, CoverageOutput]):
 
 def _rationale(output: CoverageOutput, nodes: Mapping[str, NodeOut]) -> tuple[str, ...]:
     """البنود غير المستوفاة بأنواع نقصها، بترتيب الرمز: العوامل الحاكمة للرقم."""
-    keys = [f"{code}:{s.type}" for code, n in sorted(nodes.items()) for s in n.shortfalls]
+    keys = [f"{code}:{s.type}" for code, n in sorted(nodes.items(), key=lambda i: natural_key(i[0]))
+            for s in n.shortfalls]  # fmt: skip
     return tuple(dict.fromkeys(keys))

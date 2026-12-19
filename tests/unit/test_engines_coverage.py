@@ -203,3 +203,14 @@ def test_output_gap_types_stay_open_for_c5_extensions():
                          evidence_item_ids=[]).status == "partial"  # fmt: skip
     schema = CoverageWeighted.describe()["outputs_schema"]
     assert "enum" not in str(schema["$defs"]["ShortfallOut"]["properties"]["type"])
+
+
+def test_output_nodes_are_in_natural_order():
+    """Q-284 البند 10: ``1.2`` قبل ``1.10``، و ``2`` قبل ``10``، ومفاتيح التبرير كذلك."""
+    codes = ["1.10", "10", "1.2", "2", "1"]
+    nodes = [{"node_id": n, "code": c, "kind": "criterion", "weight": "1",
+              "requirements": [{"requirement_id": r, "weight": "1"}]}
+             for n, r, c in zip(NODE, REQ, codes, strict=False)]  # fmt: skip
+    out, keys = compute(ENGINE, {**snapshot(), "nodes": nodes})
+    assert [n["code"] for n in out["nodes"]] == ["1", "1.2", "1.10", "2", "10"]
+    assert [k.partition(":")[0] for k in keys] == ["1", "1.2", "1.10", "2", "10"]
