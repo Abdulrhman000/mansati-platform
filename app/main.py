@@ -45,6 +45,7 @@ from app.identity.sso_routes import router as sso_router
 from app.identity.tenant_routes import router as tenant_router
 from app.integration.api import ConnectorError, FileImport, FileStore, ImportLimits
 from app.organization.api import OrgService, OrgSettings
+from app.organization.reconciliation_routes import router as reconciliation_router
 from app.organization.routes import router as org_router
 from app.policy import decision_log
 from app.policy.api import CapabilityService
@@ -146,4 +147,5 @@ def create_app() -> FastAPI:
     app.include_router(org_router)
     app.include_router(framework_router)
     app.include_router(evidence_router)
+    app.include_router(reconciliation_router)
     return app
