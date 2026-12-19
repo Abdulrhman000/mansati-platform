@@ -78,6 +78,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.19.0 | `evidence.created`، و `evidence.locked`، و `evidence.replaced`، و `evidence.personal_read` (T-106) | MINOR: توسيع enum |
 | `evidence-item` | 1.4.0 | `unit_id` و `replaces_id` و `superseded_by` اختيارية (نطاق الإدارة وسلسلة الاستبدال المُدقَّق، X-11، T-106) | MINOR: حقول اختيارية |
 | `audit-event` | 1.20.0 | `org.write_rejected` (T-101-cont2، Q-256)، و `framework.publish_rejected`، و `framework.extraction_queued`، و `framework.extraction_failed` (T-104-cont، Q-260، Q-263) | MINOR: توسيع enum |
+| `audit-event` | 1.21.0 | `evidence.unlocked`، و `evidence.carried`، و `evidence.review_confirmed` (T-106-cont، Q-275، Q-277) | MINOR: توسيع enum |
 | `model-invocation` | 1.2.0 | `task_type` يضيف `framework_extraction` (استخراج بنية إطار من وثيقة عبر طابور المهام، T-104-cont، Q-263) | MINOR: توسيع enum |
 | `draft-section` | 1.2.0 | اختياريان: `market` (`ae`/`sa`، سوق المستأجر الذي فُحص به النص، Q-242) و `ruleset_version` (T-109-cont2) | MINOR: حقول اختيارية |
 | `framework-criterion` | 1.4.0 | اختياريان: `intent_ar` (نية المعيار) و `obligation` (`mandatory`/`advisory`/null، والغائب يُعامل إلزامياً) (CR-004 البند 2، قبل T-108) | MINOR: حقول اختيارية |
@@ -98,7 +99,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | النوع | النسخة | المُصدِر | الحمولة |
 |---|---|---|---|
 | `org.graph_changed` | 1 | C2 (T-102، T-101-cont)، عند أي تغيير فعلي في الهيكل أو الاختصاصات أو الإجراءات أو RACI، باستيراد أو بواجهة كتابة | معرّفات العقد المتغيرة وأعدادها (ومنها `counts.<الكيان>.removed` اختيارياً)، و `raci_marked`، و `file_id` (فارغ لواجهات الكتابة) |
-| `framework.published` | 1 | C3 (T-104-cont)، في معاملة النشر نفسها عند نشر نسخة إطار بإنسان غير محرريها؛ مستهلكه C24 (إشارة فروق الأطر، T-209) | `framework_id` و `framework_code` و `framework_type` و `version_id` و `version_no` و `previous_version_no` (أو null لأول نشر) و `content_sha256` و `nodes` (العدد)؛ بلا عناوين ولا نصوص ولا أسماء أشخاص |
+| `framework.published` | 1 | C3 (T-104-cont)، في معاملة النشر نفسها عند نشر نسخة إطار بإنسان غير محرريها؛ مستهلكاه C24 (إشارة فروق الأطر، T-209) و C4 (نقل الأدلة بالرمز، T-106-cont) | `framework_id` و `framework_code` و `framework_type` و `version_id` و `version_no` و `previous_version_no` (أو null لأول نشر) و `content_sha256` و `nodes` (العدد)؛ بلا عناوين ولا نصوص ولا أسماء أشخاص |
 
 ## عقود الإصدارات اللاحقة
 العقود أعلاه تحمل حقولاً اختيارية للإصدارات اللاحقة. مثال ذلك: `mandates` في الوحدة التنظيمية، و `framework_type` في البند، و `perimeter` في المهارة. إضافة هذه الحقول تغيير MINOR لا يكسر V1.0. الكيانات الجديدة في V1.1 فما بعد (RACI، الموصل، حدث القناة، سجل العائد، جلسة المتعامل) تُكتب مخططاتها في أول PR من إصدارها، وتشير إلى المنفذ الذي تدخل منه حسب [سجل المساءلة](../00-scope-accountability-ledger.md) §3.
