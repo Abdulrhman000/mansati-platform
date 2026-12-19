@@ -2,7 +2,9 @@
 السياقات الأخرى (T-107) لـ C5 (T-108) وغيره."""
 
 from app.engines.catalog import V1_ENGINES, register_v1, v1_hub
+from app.engines.coverage import CoverageOutput
 from app.engines.hub import DECISION_AUDIT_ACTION, EngineHub, EngineVersionMismatch, Replay
+from app.engines.numbers import Amount, EvidenceIds, Frozen, Key, natural_key, sorted_by, union
 from app.engines.port import (
     Engine,
     EngineBudgetExceeded,
@@ -13,12 +15,15 @@ from app.engines.port import (
     InvalidEngineInput,
     InvalidEngineOutput,
     UnknownEngine,
+    canonical_json,
 )
 from app.engines.record import DecisionRecord, DecisionRecordNotFound
 from app.engines.sources import analytics_rows, coverage_inputs, org_graph, rubric_inputs
 from app.engines.trial import WeightedSum
 
 __all__ = [
+    "Amount",
+    "CoverageOutput",
     "DECISION_AUDIT_ACTION",
     "DecisionRecord",
     "DecisionRecordNotFound",
@@ -30,16 +35,23 @@ __all__ = [
     "EngineResult",
     "EngineSettings",
     "EngineVersionMismatch",
+    "EvidenceIds",
+    "Frozen",
     "InvalidEngineInput",
     "InvalidEngineOutput",
+    "Key",
     "Replay",
     "UnknownEngine",
     "V1_ENGINES",
     "WeightedSum",
     "analytics_rows",
+    "canonical_json",
     "coverage_inputs",
+    "natural_key",
     "org_graph",
     "register_v1",
     "rubric_inputs",
+    "sorted_by",
+    "union",
     "v1_hub",
 ]

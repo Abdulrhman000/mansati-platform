@@ -1,0 +1,323 @@
+"""محرك الفجوات ``gap.detect`` (C5 خلف S4، T-108؛ DS-03.R026، DS-06.R007، DS-07.R007، DS-01.R005؛
+CR-004 البندان 1 و 2).
+
+حتمي بلا نموذج لغوي: يقارن القائم بمتطلب الإطار، وكل فجوة بنوعها وشدتها والسجلات التي جاءت منها.
+
+| النوع | القاعدة |
+|---|---|
+| ``missing_evidence`` و ``unapproved_evidence`` و ``incomplete_results_period`` | نقص التغطية كما حسبه ``coverage.weighted``؛ الفترة الناقصة لا تخفض الرقم (Q-284) |
+| ``kpi_without_baseline`` | نقص المتطلب الذي يشترط خط أساس، وكل مؤشر قائم بلا خط أساس |
+| ``kpi_without_methodology`` | مؤشر قائم لم تُوثق معادلته ومصدره: فجوة لا رقم |
+| ``undocumented_practice`` | إجراء أو اختصاص قائم غير مربوط ببند، أو دليل معتمد لبند ليس في النسخة المنشورة |
+| ``partial_practice`` | بند استوفى بعض متطلباته لا كلها (``requirements``)، أو ادعاء أدلته المعتمدة لا تغطي كل وحدات نطاقه (``scope``) |
+| ``unsupported_claim`` | ادعاء لا دليل معتمداً له (``no_approved_evidence``)، أو متطلب كل ما قُدِّم له مرفوض (``rejected_evidence``) |
+| ``existence_without_effectiveness`` | بند له دليل ممارسة معتمد (ملف): إما مؤشراته المعتمدة لم يتحسن أي منها في آخر ``trend_periods`` فترات (``not_improving``)، أو يطلب الإطار نتائج ولا مؤشر معتمداً بقيم (``no_results``) |
+
+- **غير المقاس** (بند بلا متطلبات أدلة): تغطيته ``null`` لا صفر، ولا فجوة تغطية له (Q-284 البند 3).
+- **الإلزام:** الغائب إلزامي. الإرشادي أخف بدرجة، و ``violation = false`` فلا يُعرض مخالفة. الممارسة
+  غير الموثقة ليست مخالفة.
+- **الترتيب** أولوية: المخالفات أولاً، ثم الشدة، ثم رمز البند طبيعياً، ثم النوع.
+- **المعرّف** ``uuid5`` من نسخة الإطار والنوع والموضع؛ لا يتغير بإعادة التشغيل ولا بتغير الشدة أو
+  السبب أو الأدلة، فتُتابَع الفجوة عبر التشغيلات. نسخة إطار جديدة = معرّفات جديدة.
+- **الإسناد:** ``evidence_item_ids`` للمعتمد وحده؛ المعلّق والمرفوض في ``sources`` مرجعاً لا سنداً.
+"""  # noqa: E501 - جدول القواعد
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
+from functools import partial
+from typing import Annotated, Literal, cast
+from uuid import UUID, uuid5
+
+from pydantic import Field
+
+from app.engines.api import Engine, EngineResult, EvidenceIds, Frozen, natural_key, union
+from app.gap_engine.facts import (
+    Code,
+    CriterionFacts,
+    EvidenceFacts,
+    GapInputs,
+    KpiFacts,
+    KpiValue,
+    Obligation,
+)
+
+GapType = Literal[
+    "missing_evidence", "unapproved_evidence", "incomplete_results_period", "kpi_without_baseline",
+    "kpi_without_methodology", "undocumented_practice", "partial_practice", "unsupported_claim",
+    "existence_without_effectiveness",
+]  # fmt: skip
+"""ما يُنتجه هذا الإصدار. ``maturity_below_target`` و ``capability_missing`` و
+``risk_above_threshold`` (02 C5) في العقد، ومصادرها في مهامها."""
+Severity = Literal["high", "medium", "low"]
+Reason = Literal[
+    "requirements", "scope", "no_approved_evidence", "rejected_evidence", "not_improving",
+    "no_results",
+]  # fmt: skip
+SourceKind = Literal["framework_node", "evidence_requirement", "results_period", "evidence_item",
+                     "kpi_series", "sop", "mandate", "claim", "organization_unit"]  # fmt: skip
+NAMESPACE = UUID("6f0b7a52-5c1e-5d0f-9a57-0c5d3e1b7a10")
+LEVELS: tuple[Severity, ...] = ("high", "medium", "low")
+SEVERITY: dict[GapType, Severity] = {
+    "missing_evidence": "high", "unsupported_claim": "high",
+    "unapproved_evidence": "medium", "incomplete_results_period": "medium",
+    "kpi_without_baseline": "medium", "kpi_without_methodology": "medium",
+    "partial_practice": "medium", "existence_without_effectiveness": "medium",
+    "undocumented_practice": "low",
+}  # fmt: skip
+"""شدة الفجوة على بند إلزامي [افتراض: سؤال في وصف الـ PR]."""
+
+
+class Source(Frozen):
+    kind: SourceKind
+    ref: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class Gap(Frozen):
+    id: UUID
+    type: GapType
+    severity: Severity
+    violation: bool
+    obligation: Obligation | None
+    """الإلزام الفعلي للبند؛ ``None`` لفجوة على الإطار كله بلا بند."""
+    node_id: UUID | None
+    node_code: Code | None
+    criterion_key: str | None
+    requirement_id: UUID | None = None
+    period: str | None = None
+    subject: str | None = None
+    """ما خصّ الفجوة غير المتطلب والفترة: مفتاح ممارسة أو ادعاء أو دليل."""
+    reason: Reason | None = None
+    intent_ar: str | None = None
+    sources: Annotated[list[Source], Field(min_length=1)]
+    evidence_item_ids: EvidenceIds
+
+
+class GapOutput(Frozen):
+    framework_version_id: UUID
+    gaps: list[Gap]
+    by_type: dict[GapType, int]
+
+
+def period_key(period: str) -> tuple[int, int]:
+    """(نهاية الفترة بالشهور، طولها): ترتيب زمني، والطول يميز السنة من النصف والربع والشهر."""
+    year, _, part = period.partition("-")
+    if not part:
+        end, length = 12, 12
+    elif part[0] in "HQ":
+        length = 6 if part[0] == "H" else 3
+        end = int(part[1]) * length
+    else:
+        end, length = int(part), 1
+    return int(year) * 12 + end, length
+
+
+def _for(requirement: UUID, e: EvidenceFacts) -> bool:
+    return e.requirement_id == requirement
+
+
+def improved(direction: str, values: Sequence[KpiValue], window: int) -> bool | None:
+    """هل تحسن المؤشر بين أول وآخر فترة من آخر ``window`` فترات بطول آخر فترة نفسه؛ ``None`` إن لم
+    تكفِ القيم للحكم. قيم بأطوال مختلفة (سنة وربع) لا تُقارن."""
+    ordered = sorted(values, key=lambda v: period_key(v.period))
+    if ordered:
+        length = period_key(ordered[-1].period)[1]
+        ordered = [v for v in ordered if period_key(v.period)[1] == length][-window:]
+    if len(ordered) < window:
+        return None
+    first, last = ordered[0].value, ordered[-1].value
+    return last > first if direction == "higher_is_better" else last < first
+
+
+Ref = tuple[SourceKind, object]
+
+
+class _Detector:
+    """تشغيل واحد: فهارس اللقطة، ثم قاعدة لكل مصدر تضيف إلى ``found``."""
+
+    def __init__(self, inputs: GapInputs) -> None:
+        self.inputs = inputs
+        self.version = inputs.coverage.framework_version_id
+        self.nodes = {c.code: c for c in inputs.criteria}
+        self.kpis = {k.evidence_item_id: k for k in inputs.kpis}
+        self.items = {e.evidence_item_id: e for e in inputs.evidence}
+        self.at: dict[UUID, list[EvidenceFacts]] = {}
+        for e in inputs.evidence:
+            self.at.setdefault(e.node_id, []).append(e)
+        self.found: list[Gap] = []
+
+    def add(
+        self, type_: GapType, node: CriterionFacts | None, sources: Iterable[Ref], *,
+        requirement: UUID | None = None, period: str | None = None, subject: str | None = None,
+        reason: Reason | None = None, cited: Iterable[UUID] = (),
+    ) -> None:  # fmt: skip
+        obligation: Obligation | None = None
+        severity = SEVERITY[type_]
+        if node is not None:
+            obligation = node.obligation or "mandatory"
+            if obligation == "advisory":
+                severity = LEVELS[min(LEVELS.index(severity) + 1, len(LEVELS) - 1)]
+        place = (self.version, type_, None if node is None else node.code, requirement, period,
+                 subject)  # fmt: skip
+        refs = [] if node is None else [Source(kind="framework_node", ref=str(node.node_id))]
+        refs += [Source(kind=k, ref=str(r)) for k, r in sources]
+        self.found.append(Gap(
+            id=uuid5(NAMESPACE, "|".join("-" if p is None else str(p) for p in place)),
+            type=type_, severity=severity, obligation=obligation,
+            violation=obligation == "mandatory" and type_ != "undocumented_practice",
+            node_id=None if node is None else node.node_id,
+            node_code=None if node is None else node.code,
+            criterion_key=None if node is None else node.criterion_key,
+            intent_ar=None if node is None else node.intent_ar, requirement_id=requirement,
+            period=period, subject=subject, reason=reason, sources=refs,
+            evidence_item_ids=union([cited]),
+        ))  # fmt: skip
+
+    def ids(
+        self, node: CriterionFacts, status: str, keep: Callable[[EvidenceFacts], bool]
+    ) -> list[UUID]:
+        return [e.evidence_item_id for e in self.at.get(node.node_id, [])
+                if e.status == status and keep(e)]  # fmt: skip
+
+    def coverage(self) -> None:
+        """نواقص التغطية، والممارسة الجزئية بمتطلبات البند نفسه (الأصل لا يكرر فجوات أبنائه)."""
+        for out in self.inputs.coverage.nodes:
+            node = self.nodes[out.code]
+            met = {r.requirement_id: r for r in out.requirements}
+            for s in out.shortfalls:
+                type_ = cast(GapType, s.type)  # نمط مفتوح في المحرك؛ نموذج ``Gap`` يتحقق منه
+                if s.requirement_id is None:
+                    self.add(type_, node, [("results_period", s.period)], period=s.period)
+                    continue
+                r = s.requirement_id
+                pending = self.ids(node, "pending", partial(_for, r))
+                cited = met[r].evidence_item_ids
+                self.add(type_, node, [("evidence_requirement", r),
+                                       *(("evidence_item", i) for i in (*cited, *pending))],
+                         requirement=r, cited=cited)  # fmt: skip
+            done = [r for r in out.requirements if r.satisfied]
+            if done and len(done) < len(out.requirements):
+                open_ = [r.requirement_id for r in out.requirements if not r.satisfied]
+                cited = union(r.evidence_item_ids for r in done)
+                self.add("partial_practice", node, [("evidence_requirement", i) for i in open_],
+                         reason="requirements", cited=cited)  # fmt: skip
+
+    def rejected(self) -> None:
+        """متطلب (أو بند) كل ما قُدِّم له مرفوض: ادعاء قُدِّم ولم يسنده دليل معتمد ولا معلّق."""
+        for node in self.nodes.values():
+            groups: dict[UUID | None, list[EvidenceFacts]] = {}
+            for e in self.at.get(node.node_id, []):
+                groups.setdefault(e.requirement_id, []).append(e)
+            for requirement, items in sorted(groups.items(), key=lambda g: str(g[0])):
+                if all(e.status == "rejected" for e in items):
+                    refs: list[Ref] = [("evidence_item", e.evidence_item_id) for e in items]
+                    self.add("unsupported_claim", node, refs, requirement=requirement,
+                             reason="rejected_evidence")  # fmt: skip
+
+    def claims(self) -> None:
+        for claim in self.inputs.claims:
+            node = self.nodes[claim.node_code]
+            known = [self.items[i] for i in claim.evidence_item_ids if i in self.items]
+            cited = [e for e in known if e.status == "approved"]
+            ids = [e.evidence_item_id for e in cited]
+            refs: list[Ref] = [("claim", claim.claim_key)]
+            refs += [("evidence_item", i) for i in claim.evidence_item_ids]
+            if not cited:
+                self.add("unsupported_claim", node, refs, subject=f"claim:{claim.claim_key}",
+                         reason="no_approved_evidence")  # fmt: skip
+                continue
+            covered = {e.unit_id for e in cited}
+            open_units = [u for u in claim.scope_unit_ids if u not in covered]
+            if open_units:
+                refs += [("organization_unit", u) for u in open_units]
+                self.add("partial_practice", node, refs, subject=f"claim:{claim.claim_key}",
+                         reason="scope", cited=ids)  # fmt: skip
+
+    def kpi_definitions(self) -> None:
+        """مؤشر قائم (معتمد أو معلّق) بلا خط أساس أو بلا منهجية. ما أعلنته التغطية لمتطلبه
+        لا يتكرر."""
+        told = {g.requirement_id for g in self.found if g.type == "kpi_without_baseline"}
+        for node in self.nodes.values():
+            for e in self.at.get(node.node_id, []):
+                kpi = self.kpis.get(e.evidence_item_id)
+                if kpi is None or e.status not in ("approved", "pending"):
+                    continue
+                refs: list[Ref] = [
+                    ("kpi_series", kpi.series_id), ("evidence_item", e.evidence_item_id),
+                ]  # fmt: skip
+                cited = [e.evidence_item_id] if e.status == "approved" else []
+                subject = f"evidence:{e.evidence_item_id}"
+                if not kpi.has_baseline and e.requirement_id not in told:
+                    self.add("kpi_without_baseline", node, refs, requirement=e.requirement_id,
+                             subject=subject, cited=cited)  # fmt: skip
+                if not kpi.methodology_documented:
+                    self.add("kpi_without_methodology", node, refs, requirement=e.requirement_id,
+                             subject=subject, cited=cited)  # fmt: skip
+
+    def effectiveness(self) -> None:
+        for node in self.nodes.values():
+            exists = self.ids(node, "approved", lambda e: e.kind == "file")
+            series = [self.kpis[i] for i in self.ids(node, "approved", lambda e: e.kind != "file")
+                      if i in self.kpis and self.kpis[i].values]  # fmt: skip
+            if not exists:
+                continue
+            trends = [improved(k.direction, k.values, self.inputs.trend_periods) for k in series]
+            judged = [t for t in trends if t is not None]
+            if judged and not any(judged):
+                self._ineffective(node, exists, series, "not_improving")
+            expects = node.results_periods or any(r.type == "kpi_series" for r in node.requirements)
+            if not series and expects:
+                self._ineffective(node, exists, [], "no_results")
+
+    def _ineffective(
+        self, node: CriterionFacts, exists: list[UUID], series: list[KpiFacts], reason: Reason
+    ) -> None:
+        cited = [*exists, *(k.evidence_item_id for k in series)]
+        refs: list[Ref] = [("kpi_series", k.series_id) for k in series]
+        refs += [("evidence_item", i) for i in cited]
+        self.add("existence_without_effectiveness", node, refs, reason=reason, cited=cited)
+
+    def practices(self) -> None:
+        for p in self.inputs.practices:
+            kind, _, code = p.practice.partition(":")
+            source: SourceKind = "sop" if kind == "sop" else "mandate"
+            if p.candidate_node_codes:
+                for c in p.candidate_node_codes:
+                    if c not in p.linked_node_codes:
+                        self.add("undocumented_practice", self.nodes[c], [(source, code)],
+                                 subject=p.practice)  # fmt: skip
+            elif not set(p.linked_node_codes) & set(self.nodes):
+                self.add("undocumented_practice", None, [(source, code)], subject=p.practice)
+        known = {c.node_id for c in self.inputs.criteria}
+        for e in self.inputs.evidence:
+            if e.node_id not in known and e.status == "approved":
+                i = e.evidence_item_id
+                self.add("undocumented_practice", None, [("evidence_item", i)],
+                         subject=f"evidence:{i}", cited=[i])  # fmt: skip
+
+
+def priority(gap: Gap) -> tuple[object, ...]:
+    return (not gap.violation, LEVELS.index(gap.severity), gap.node_code is None,
+            natural_key(gap.node_code or ""), gap.type, str(gap.requirement_id), gap.period or "",
+            gap.subject or "")  # fmt: skip
+
+
+class GapDetect(Engine[GapInputs, GapOutput]):
+    engine_id = "gap.detect"
+    version = "1.0.0"
+    determinism = "exact"
+    inputs_model = GapInputs
+    outputs_model = GapOutput
+
+    def compute(self, inputs: GapInputs, seed: int | None) -> EngineResult[GapOutput]:
+        run = _Detector(inputs)
+        for rule in (run.coverage, run.rejected, run.claims, run.kpi_definitions,
+                     run.effectiveness, run.practices):  # fmt: skip
+            rule()
+        gaps = sorted(run.found, key=priority)
+        counts = Counter(g.type for g in gaps)
+        output = GapOutput(framework_version_id=run.version, gaps=gaps,
+                           by_type={t: counts[t] for t in sorted(counts)})  # fmt: skip
+        keys = dict.fromkeys(f"{g.node_code or '*'}:{g.type}" for g in gaps)
+        return EngineResult(output, tuple(keys))
