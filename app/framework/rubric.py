@@ -8,12 +8,16 @@
 - **النجوم** (``stars``): مستوى نجوم بأدنى درجة موزونة، والسقف ``max_stars`` (عقد
   ``framework-criterion.star_scale``)؛ إلزامية لإطار ``star_rating``.
 - **المستويات** (``levels``): مستويات نضج بدرجة ووصف.
+- **الأبعاد** (``dimensions``): تجميع الخصائص، مثل «التخطيط» = A و B في بطاقة أبوظبي (Q-272).
+- **المعادلة** (``formula``): معاملات ``multiplier × Σ(الوزن × الدرجة) ÷ divisor`` ومقياس الدرجة
+  (Q-272)؛ بلاها الدرجة متوسط موزون من 0 إلى 100. بيانات منظمة لا نص يُقيَّم.
 
 الحساب هنا تعريف المسطرة لا تشغيل التقييم (محرك ``maturity.rubric`` في T-107).
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
@@ -22,7 +26,11 @@ from typing import Any
 from app.framework.issues import Issue
 
 PART_AR = {"attributes": "الخصائص", "bands": "نطاقات التغطية", "caps": "السقوف",
-           "stars": "النجوم", "levels": "المستويات"}  # fmt: skip
+           "stars": "النجوم", "levels": "المستويات", "dimensions": "الأبعاد",
+           "formula": "المعادلة"}  # fmt: skip
+WEIGHTED_SUM = "weighted_sum"
+FORMULA_KINDS = (WEIGHTED_SUM,)
+_DECIMAL = re.compile(r"^\d{1,3}(\.\d{1,4})?$")  # النمط العشري في framework-criterion
 MAX_STARS = 7  # سقف صلب في framework-criterion.star_scale.max_stars
 ZERO, HUNDRED = Decimal(0), Decimal(100)
 
@@ -63,22 +71,73 @@ class Level:
 
 
 @dataclass(frozen=True)
+class Dimension:
+    code: str
+    label_ar: str
+    attributes: tuple[str, ...]
+    label_en: str | None = None
+
+
+@dataclass(frozen=True)
+class Formula:
+    """``multiplier × Σ(الوزن × الدرجة) ÷ divisor``، والوزن نسبة من مجموع الأوزان، والدرجة على
+    المقياس من ``scale_min`` إلى ``scale_max`` بخطوة ``step`` (إن ذُكرت)."""
+
+    kind: str
+    multiplier: Decimal
+    divisor: Decimal
+    scale_min: Decimal
+    scale_max: Decimal
+    step: Decimal | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"kind": self.kind, "multiplier": _d(self.multiplier), "divisor": _d(self.divisor),
+                "scale_min": _d(self.scale_min), "scale_max": _d(self.scale_max),
+                "step": None if self.step is None else _d(self.step)}  # fmt: skip
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Formula:
+        if data["kind"] not in FORMULA_KINDS:
+            raise ValueError("نوع معادلة غير معروف")
+        step = data.get("step")
+        return cls(data["kind"], _number(data["multiplier"]), _number(data["divisor"]),
+                   _number(data["scale_min"]), _number(data["scale_max"]),
+                   None if step is None else _number(step))  # fmt: skip
+
+    def on_scale(self, value: Decimal) -> bool:
+        """هل الدرجة ضمن المقياس وعلى إحدى خطواته؟"""
+        return self.scale_min <= value <= self.scale_max and (
+            self.step is None or (value - self.scale_min) % self.step == ZERO
+        )
+
+
+@dataclass(frozen=True)
 class Rubric:
     attributes: tuple[Attribute, ...] = ()
     bands: tuple[Band, ...] = ()
     caps: tuple[Cap, ...] = ()
     stars: tuple[Star, ...] = ()
     levels: tuple[Level, ...] = ()
+    dimensions: tuple[Dimension, ...] = ()
+    formula: Formula | None = None
 
     @property
     def empty(self) -> bool:
-        return not (self.attributes or self.bands or self.caps or self.stars or self.levels)
+        return self == Rubric()
 
     @property
     def max_stars(self) -> int | None:
         return max((s.stars for s in self.stars), default=None)
 
     def as_dict(self) -> dict[str, Any]:
+        """``dimensions`` و ``formula`` يُكتبان حين يُذكران فقط، فبصمات النسخ السابقة لا تتغير."""
+        extra: dict[str, Any] = {}
+        if self.dimensions:
+            extra["dimensions"] = [
+                {"code": d.code, "label_ar": d.label_ar, "label_en": d.label_en,
+                 "attributes": list(d.attributes)} for d in self.dimensions]  # fmt: skip
+        if self.formula is not None:
+            extra["formula"] = self.formula.as_dict()
         return {
             "attributes": [{"code": a.code, "label_ar": a.label_ar} for a in self.attributes],
             "bands": [{"code": b.code, "label_ar": b.label_ar, "low": _d(b.low),
@@ -88,6 +147,7 @@ class Rubric:
                       for s in self.stars],
             "levels": [{"code": lv.code, "label_ar": lv.label_ar, "score": _d(lv.score),
                         "description_ar": lv.description_ar} for lv in self.levels],
+            **extra,
         }  # fmt: skip
 
     @classmethod
@@ -101,6 +161,9 @@ class Rubric:
                   for s in data.get("stars", ())),
             tuple(Level(lv["code"], lv["label_ar"], Decimal(lv["score"]), lv.get("description_ar"))
                   for lv in data.get("levels", ())),
+            tuple(Dimension(d["code"], d["label_ar"], tuple(d["attributes"]), d.get("label_en"))
+                  for d in data.get("dimensions", ())),
+            None if data.get("formula") is None else Formula.from_dict(data["formula"]),
         )  # fmt: skip
 
     def star_scale(self) -> dict[str, Any] | None:
@@ -114,6 +177,12 @@ class Rubric:
 
 def _d(value: Decimal) -> str:
     return format(value.normalize(), "f")
+
+
+def _number(raw: Any) -> Decimal:
+    if not _DECIMAL.match(str(raw)):
+        raise ValueError("عدد عشري غير صالح في المعادلة")
+    return Decimal(str(raw))
 
 
 Where = Callable[[str, int], tuple[str, int]]
@@ -162,6 +231,9 @@ def check_rubric(rubric: Rubric, framework_type: str | None, where: Where) -> li
     if not issues and _cyclic(rubric.caps):
         add("caps", 0, "cap_cycle", "السقوف تكوّن دورة")
     _check_stars(rubric, add)
+    _check_dimensions(rubric, add)
+    if rubric.formula is not None:
+        _check_formula(rubric.formula, rubric.levels, add)
     if framework_type == "star_rating" and not rubric.stars:
         add(
             "stars",
@@ -191,6 +263,44 @@ def _check_stars(rubric: Rubric, add: Callable[[str, int, str, str], None]) -> N
                                        or star.min_score <= previous.min_score):  # fmt: skip
             add("stars", i, "stars_order", "مستويات النجوم تصاعدية في العدد وأدنى الدرجة معاً")
         previous = star
+
+
+def _check_dimensions(rubric: Rubric, add: Callable[[str, int, str, str], None]) -> None:
+    """كل بُعد بخاصية واحدة على الأقل، وخصائصه معرّفة، ولا خاصية في بُعدين."""
+    _unique(add, "dimensions", [d.code for d in rubric.dimensions])
+    known = {a.code for a in rubric.attributes}
+    used: set[str] = set()
+    for i, dimension in enumerate(rubric.dimensions):
+        if not dimension.attributes:
+            add("dimensions", i, "dimension_empty", f"البعد {dimension.code} بلا خصائص")
+        for code in dimension.attributes:
+            if code not in known:
+                add("dimensions", i, "unknown_attribute",
+                    f"البعد {dimension.code} يشير إلى خاصية غير معرّفة {code}")  # fmt: skip
+            elif code in used:
+                add("dimensions", i, "attribute_repeated",
+                    f"الخاصية {code} مذكورة في الأبعاد أكثر من مرة")  # fmt: skip
+            used.add(code)
+
+
+def _check_formula(
+    formula: Formula, levels: tuple[Level, ...], add: Callable[[str, int, str, str], None]
+) -> None:
+    """معاملات موجبة، ومقياس صحيح بخطوات تصل إلى أعلاه، وأعلى درجة لا تتجاوز 100."""
+    f = formula
+    if f.multiplier <= ZERO or f.divisor <= ZERO:
+        add("formula", 0, "formula_factor", "المضاعف والمقسوم عليه في المعادلة أكبر من صفر")
+    elif f.multiplier * f.scale_max > HUNDRED * f.divisor:
+        add("formula", 0, "formula_range", "أعلى درجة تعطيها المعادلة أكبر من 100")
+    if f.scale_min >= f.scale_max:
+        add("formula", 0, "formula_scale", "أدنى المقياس أصغر من أعلاه")
+    elif f.step is not None and (f.step <= ZERO or not f.on_scale(f.scale_max)):
+        add("formula", 0, "formula_step", "خطوة المقياس موجبة وتقسمه بلا باقٍ")
+    else:
+        for level in levels:
+            if not f.on_scale(level.score):
+                add("formula", 0, "formula_level",
+                    f"درجة المستوى {level.code} ليست على مقياس المعادلة")  # fmt: skip
 
 
 def _cyclic(caps: tuple[Cap, ...]) -> bool:

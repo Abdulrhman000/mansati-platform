@@ -9,7 +9,8 @@
 - **البنود** (إلزامية): الرمز والعنوان والنوع ورمز الأصل والوزن، واختيارياً الترتيب ورقم البند
   وفترات النتائج (مفصولة بفواصل).
 - **متطلبات الأدلة**، و **الخصائص**، و **نطاقات التغطية**، و **السقوف**، و **النجوم**، و
-  **المستويات** (اختيارية): المسطرة؛ عمود «رمز البند» الفارغ = مسطرة الإطار، وغيره مسطرة ذلك البند.
+  **المستويات**، و **الأبعاد** (خصائص كل بُعد مفصولة بفواصل)، و **المعادلة** (سطر واحد لكل مسطرة)
+  (اختيارية): المسطرة؛ عمود «رمز البند» الفارغ = مسطرة الإطار، وغيره مسطرة ذلك البند.
 
 **الفحص** بأرقام الأسطر ورسائل عربية: السطر وحده أولاً (الإلزامي والصيغ والقيم)، ثم النسخة كاملة
 (``model.check``: البنية والأوزان والمسطرة). الملف كله أو لا شيء: أي خطأ ← لا كتابة.
@@ -37,7 +38,18 @@ from app.framework.model import (
     Node,
     check,
 )
-from app.framework.rubric import PART_AR, Attribute, Band, Cap, Level, Rubric, Star
+from app.framework.rubric import (
+    PART_AR,
+    WEIGHTED_SUM,
+    Attribute,
+    Band,
+    Cap,
+    Dimension,
+    Formula,
+    Level,
+    Rubric,
+    Star,
+)
 from app.integration.api import Table
 
 TYPES = {
@@ -59,6 +71,7 @@ EVIDENCE_VALUES = {"document": "document", "وثيقة": "document", "مستند
                    "سلسلة مؤشر": "kpi_series"}  # fmt: skip
 BOOLS = {"نعم": True, "yes": True, "true": True, "1": True, "لا": False, "no": False,
          "false": False, "0": False}  # fmt: skip
+FORMULA_VALUES = {"weighted_sum": WEIGHTED_SUM, "مجموع موزون": WEIGHTED_SUM}
 
 
 @dataclass(frozen=True)
@@ -114,8 +127,20 @@ SHEETS: Mapping[str, tuple[str, tuple[str, ...], tuple[Column, ...]]] = {
         Column("label_ar", ("الوصف", "label_ar"), "text", True),
         Column("score", ("الدرجة", "score"), "decimal", True),
         Column("description_ar", ("الشرح", "description_ar"), "text", limit=MAX_DESCRIPTION))),
+    "dimensions": ("الأبعاد", ("dimensions",), (
+        _NODE_REF, Column("code", _RCODE, "fcode", True),
+        Column("label_ar", ("الوصف", "label_ar"), "text", True),
+        Column("label_en", ("الوصف بالإنجليزية", "label_en"), "text"),
+        Column("attributes", ("الخصائص", "attributes"), "fcodes", True))),
+    "formula": ("المعادلة", ("formula",), (
+        _NODE_REF, Column("kind", ("النوع", "kind"), "formula", True),
+        Column("multiplier", ("المضاعف", "multiplier"), "decimal", True),
+        Column("divisor", ("المقسوم عليه", "divisor"), "decimal", True),
+        Column("scale_min", ("أدنى المقياس", "scale_min"), "decimal", True),
+        Column("scale_max", ("أعلى المقياس", "scale_max"), "decimal", True),
+        Column("step", ("الخطوة", "step"), "decimal"))),
 }  # fmt: skip
-RUBRIC_PARTS = ("attributes", "bands", "caps", "stars", "levels")
+RUBRIC_PARTS = ("attributes", "bands", "caps", "stars", "levels", "dimensions", "formula")
 Row = dict[str, Any]
 
 
@@ -160,12 +185,17 @@ def _value(column: Column, raw: str) -> tuple[Any, str | None]:
         periods = tuple(p.strip() for p in raw.replace("،", ",").split(",") if p.strip())
         bad = [p for p in periods if not PERIOD.match(p)]
         return (periods, None) if not bad else (None, "سنوات مثل 2024 أو 2024-Q2 أو 2024-H1")
+    if kind == "fcodes":
+        found = tuple(p.strip() for p in raw.replace("،", ",").split(",") if p.strip())
+        valid = bool(found) and all(FRAMEWORK_CODE.match(p) for p in found)
+        return (found, None) if valid else (None, "رموز خصائص مفصولة بفواصل مثل A,B")
     choices: Mapping[str, tuple[Mapping[str, Any], str]] = {
         "type": (TYPES, "جائزة أو جائزة داخلية أو تصنيف نجوم أو تصفير البيروقراطية أو معيار أيزو "
                         "أو منهجية أو مخصص"),
         "kind": (KIND_VALUES, "محور أو معيار أو معيار فرعي أو متطلب أو مسرّع أو نتيجة"),
         "evidence": (EVIDENCE_VALUES, "وثيقة أو مؤشر"),
         "bool": (BOOLS, "نعم أو لا"),
+        "formula": (FORMULA_VALUES, "مجموع موزون"),
     }  # fmt: skip
     table, hint = choices[kind]
     key = raw.casefold()
@@ -294,6 +324,10 @@ def _rubrics(
         "caps": lambda r: Cap(r["by"], r["capped"]),
         "stars": lambda r: Star(r["stars"], r["min_score"], r["label_ar"]),
         "levels": lambda r: Level(r["code"], r["label_ar"], r["score"], r["description_ar"]),
+        "dimensions": lambda r: Dimension(r["code"], r["label_ar"], r["attributes"],
+                                          r["label_en"]),
+        "formula": lambda r: Formula(r["kind"], r["multiplier"], r["divisor"], r["scale_min"],
+                                     r["scale_max"], r["step"]),
     }  # fmt: skip
     for part in RUBRIC_PARTS:
         for line, r in rows[part]:
@@ -302,10 +336,16 @@ def _rubrics(
                 issues.append(Issue(PART_AR[part], line, "unknown_node",
                                     f"رمز البند {owner} غير موجود في البنود"))  # fmt: skip
                 continue
+            if part == "formula" and (owner, part) in lines:
+                issues.append(Issue(PART_AR[part], line, "formula_rows",
+                                    "معادلة واحدة لكل مسطرة"))  # fmt: skip
+                continue
             parts.setdefault(owner, {}).setdefault(part, []).append(build[part](r))
             lines.setdefault((owner, part), []).append(line)
-    rubrics = {owner: Rubric(**{p: tuple(v) for p, v in found.items()})
-               for owner, found in parts.items()}  # fmt: skip
+    rubrics = {}
+    for owner, found in parts.items():
+        formula = found.pop("formula", [None])[0]
+        rubrics[owner] = Rubric(**{p: tuple(v) for p, v in found.items()}, formula=formula)
     return rubrics, lines
 
 

@@ -24,12 +24,14 @@ from typing import Any
 
 from app.framework.issues import Issue
 from app.framework.model import KINDS, Draft, dec, ordered
+from app.framework.rubric import Rubric
 from app.framework.xlsx import KIND_VALUES, SHEETS, TYPES, Parsed, parse
 from app.integration.api import Table
-from app.shared.contracts import ContractError, load_schema, validate
+from app.shared.contracts import ContractError, list_contracts, load_schema, validate
 
 PACKS_DIR = Path(__file__).resolve().parents[2] / "config" / "framework_packs"
 ONTOLOGY_PACK = "domain-ontology"
+MANIFEST_CONTRACT = "framework-pack-manifest"
 FORMAT_VERSION = 1
 MANIFEST = "manifest.json"
 REQUIRED = ("format_version", "pack_id", "pack_version", "kind", "framework_type", "title_ar",
@@ -151,6 +153,11 @@ def check(pack: Pack, ontology: Ontology) -> list[Issue]:
     if issues:
         return issues
     issues += _manifest(pack, ontology, where)
+    if MANIFEST_CONTRACT in list_contracts():  # مقترح T-105-cont: يُفحص به حين يضمه المعماري
+        try:
+            validate(MANIFEST_CONTRACT, m)
+        except ContractError as exc:
+            issues.append(Issue(where, 0, "manifest_contract", str(exc)[:500]))
     used: set[str] = set()
     for fw in pack.frameworks:
         issues += _framework(pack, fw, ontology, used)
@@ -224,6 +231,9 @@ def _framework(pack: Pack, fw: PackFramework, ontology: Ontology, used: set[str]
         issues.append(Issue(where, 0, "code_mismatch", "رمز الإطار في الملف لا يطابق البيان"))
     if ftype != pack.manifest["framework_type"] or ftype not in ontology.types:
         issues.append(Issue(where, 0, "type_mismatch", "نوع الإطار لا يطابق البيان أو الأنطولوجيا"))
+    if "scoring" in fw.meta and (draft.rubric is None or draft.rubric.formula is None):
+        issues.append(Issue(where, 0, "formula_missing",
+                            "البيان يذكر معادلة مطبوعة ولا معادلة في بيانات الإطار"))  # fmt: skip
     used.update(relations(draft))
     codes = {n.code for n in draft.nodes}
     for tag, values in ontology.tags.items():
@@ -272,9 +282,17 @@ def contract_docs(code: str, framework_type: str, draft: Draft) -> list[dict[str
                "star_scale": scale if framework_type == "star_rating" else None,
                "title_en": n.title_en, "ordinal": n.ordinal, "parent_code": n.parent_code,
                "llm_assisted": False, "review_status": "not_required",
-               "rubric": None if n.rubric is None else n.rubric.as_dict()}  # fmt: skip
+               "rubric": contract_rubric(n.rubric)}  # fmt: skip
         docs.append({k: v for k, v in doc.items() if k in props})
     return docs
+
+
+def contract_rubric(rubric: Rubric | None) -> dict[str, Any] | None:
+    """مسطرة العقدة بالأجزاء التي يضمها العقد المحمَّل (``dimensions`` و ``formula`` منذ 1.5.0)."""
+    if rubric is None:
+        return None
+    known = load_schema("framework-criterion")["properties"]["rubric"]["properties"]
+    return {k: v for k, v in rubric.as_dict().items() if k in known}
 
 
 def arabic_texts(pack: Pack) -> Iterable[tuple[str, str]]:
@@ -297,6 +315,8 @@ def arabic_texts(pack: Pack) -> Iterable[tuple[str, str]]:
                 yield f"{label}: band {b.code}", b.label_ar
             for lv in rubric.levels:
                 yield f"{label}: level {lv.code}", lv.label_ar
+            for d in rubric.dimensions:
+                yield f"{label}: dimension {d.code}", d.label_ar
             for s in rubric.stars:
                 if s.label_ar:
                     yield f"{label}: stars {s.stars}", s.label_ar

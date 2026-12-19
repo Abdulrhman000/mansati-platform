@@ -59,7 +59,7 @@ from app.framework.model import (
     diff,
     review_pending,
 )
-from app.framework.packs import PACKS_DIR, Pack, drafts, load_all, validate_all
+from app.framework.packs import PACKS_DIR, Pack, contract_rubric, drafts, load_all, validate_all
 from app.framework.record import FrameworkNotFound, Stored, Version
 from app.framework.refs import criterion_code, criterion_key
 from app.framework.rubric import Rubric
@@ -814,6 +814,6 @@ def _docs(fw: record.Framework, ver: Version, stored: Sequence[Stored]) -> list[
             "star_scale": node_scale or (scale if fw.framework_type == "star_rating" else None),
             "title_en": n.title_en, "ordinal": n.ordinal, "parent_code": n.parent_code,
             "llm_assisted": n.llm_assisted, "review_status": n.review_status,
-            "rubric": _rubric(n.rubric),
+            "rubric": contract_rubric(n.rubric),
         })  # fmt: skip
     return out

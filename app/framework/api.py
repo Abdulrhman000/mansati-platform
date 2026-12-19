@@ -5,7 +5,7 @@ from app.framework.events import PUBLISHED_EVENT, FrameworkPublished
 from app.framework.extract import Extractor, GatewayExtractor, Proposal, gateway_ready
 from app.framework.jobs import JOB_TYPE as EXTRACTION_JOB
 from app.framework.jobs import ExtractPayload, configure
-from app.framework.model import FRAMEWORK_TYPES, KINDS, Draft, Node
+from app.framework.model import FRAMEWORK_TYPES, KINDS, Draft, Node, leaf_weights
 from app.framework.packs import Pack, PackError
 from app.framework.record import FrameworkNotFound
 from app.framework.refs import NodeRef, Requirement, criterion_key, locate, published
@@ -52,6 +52,7 @@ __all__ = [
     "criterion_key",
     "enqueue_extraction",
     "gateway_ready",
+    "leaf_weights",
     "locate",
     "published",
     "valid_packs",
