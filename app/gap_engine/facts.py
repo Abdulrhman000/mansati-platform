@@ -52,6 +52,8 @@ class EvidenceFacts(Frozen):
     requirement_id: UUID | None = None
     unit_id: UUID | None = None
     kind: Literal["file", "kpi_series"] = "file"
+    sub_evidence: bool = False
+    """مرفق مستخرج: يُستشهد به في ادعاء، ولا يستوفي متطلباً ولا يُعد ممارسة (كما في التغطية)."""
 
 
 class KpiValue(Frozen):

@@ -1,0 +1,104 @@
+"""بناء لقطة ``gap.detect`` من واجهات السياقات العامة، قراءةً فقط (C5، T-108؛ DS-03.R026،
+DS-06.R007، DS-10.R032).
+
+- **الإطار:** بنود آخر نسخة منشورة (``framework.api.published``) بإلزامها ونيتها.
+- **الأدلة:** فهرس البيانات الوصفية (``evidence.api.EvidenceIndex``) لأدلة هذا الإطار، بلا محتوى.
+- **المؤشرات:** وثائق ``kpi-series`` كما يعيدها سجل الأدلة. ``methodology`` الغائبة من الوثيقة (لا
+  يحفظها C4 بعد) غير موثقة، فهي فجوة.
+- **الممارسات:** الإجراءات والاختصاصات في الوحدات النشطة من الرسم التنظيمي (``organization.api``)،
+  وما ربطه بها إنسان (``practice_links``). اختصاص تنفذه خطوة إجراء يمثله الإجراء، فلا يتكرر.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from typing import Any
+
+import polars as pl
+
+from app.evidence.api import EvidenceIndex
+from app.framework.api import NodeRef
+from app.organization.api import Graph
+
+METHODOLOGY = ("formula_ar", "source_ar")  # kpi-series 1.1.0: الإلزامي في methodology
+
+
+def own_evidence(index: EvidenceIndex, framework_code: str) -> EvidenceIndex:
+    """أدلة معايير هذا الإطار (كل نسخه): مفتاح المعيار ``<رمز الإطار>:<رمز المعيار>``."""
+    return index.restrict([k for k in index.keys() if k.startswith(f"{framework_code}:")])
+
+
+def criteria_facts(nodes: Sequence[NodeRef]) -> list[dict[str, Any]]:
+    return [
+        {"node_id": str(n.id), "code": n.code, "kind": n.kind, "criterion_key": n.criterion_key,
+         "obligation": n.obligation, "intent_ar": n.intent_ar,
+         "results_periods": list(n.results_periods),
+         "requirements": [{"requirement_id": str(r.id), "type": r.type}
+                          for r in n.requirements]}
+        for n in nodes
+    ]  # fmt: skip
+
+
+def evidence_facts(index: EvidenceIndex) -> list[dict[str, Any]]:
+    status = (
+        pl.when(pl.col("current")).then(pl.lit("approved"))
+        .when(pl.col("status") == "approved").then(pl.lit("superseded"))
+        .when(pl.col("status") == "rejected").then(pl.lit("rejected"))
+        .otherwise(pl.lit("pending"))
+    )  # fmt: skip
+    return index.frame.select(
+        pl.col("id").alias("evidence_item_id"), status.alias("status"),
+        pl.col("subcriterion_id").alias("node_id"), "requirement_id", "unit_id",
+        pl.when(pl.col("kind") == "kpi_series").then(pl.lit("kpi_series"))
+        .otherwise(pl.lit("file")).alias("kind"),
+        pl.col("parent_evidence_id").is_not_null().alias("sub_evidence"),
+    ).sort("evidence_item_id").to_dicts()  # fmt: skip
+
+
+def documented(methodology: object) -> bool:
+    """منهجية موثقة: معادلة ومصدر غير فارغين (``kpi-series`` 1.1.0)."""
+    if not isinstance(methodology, Mapping):
+        return False
+    return all(str(methodology.get(f) or "").strip() for f in METHODOLOGY)
+
+
+def kpi_facts(docs: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """``docs``: معرّف دليل السلسلة ← وثيقة ``kpi-series``."""
+    return [
+        {"evidence_item_id": evidence_id, "series_id": d["id"], "direction": d["direction"],
+         "has_baseline": d.get("baseline") is not None,
+         "methodology_documented": documented(d.get("methodology")),
+         "values": [{"period": v["period"], "value": v["value"]} for v in d["values"]]}
+        for evidence_id, d in docs.items()
+    ]  # fmt: skip
+
+
+def practice_facts(graph: Graph, links: Iterable[tuple[str, str]]) -> list[dict[str, Any]]:
+    linked: dict[str, set[str]] = {}
+    for practice, code in links:
+        linked.setdefault(practice, set()).add(code)
+    active = {c for c, u in graph.units.items() if u.status != "inactive"}
+    sops = {c for c, s in graph.sops.items() if s.unit_code in active}
+    implemented = {s.mandate_code for s in graph.steps.values() if s.sop_code in sops}
+    found = [f"sop:{c}" for c in sops]
+    found += [f"mandate:{c}" for c, m in graph.mandates.items()
+              if m.unit_code in active and c not in implemented]  # fmt: skip
+    return [{"practice": p, "linked_node_codes": sorted(linked.get(p, ()))} for p in sorted(found)]
+
+
+def live_kpis(index: EvidenceIndex) -> list[str]:
+    """معرّفات أدلة السلاسل المعتمدة الحالية والمعلّقة: ما تُقرأ وثيقته."""
+    live = pl.col("current") | pl.col("status").is_in(["draft", "submitted"])
+    rows = index.frame.filter((pl.col("kind") == "kpi_series") & live).sort("id")
+    return list(rows["id"])
+
+
+def gap_inputs(
+    nodes: Sequence[NodeRef], coverage: Mapping[str, Any], index: EvidenceIndex, *,
+    kpis: Mapping[str, Mapping[str, Any]], graph: Graph, links: Collection[tuple[str, str]],
+    claims: Sequence[Mapping[str, Any]], trend_periods: int,
+) -> dict[str, Any]:  # fmt: skip
+    return {"coverage": dict(coverage), "criteria": criteria_facts(nodes),
+            "evidence": evidence_facts(index), "kpis": kpi_facts(kpis),
+            "practices": practice_facts(graph, links), "claims": [dict(c) for c in claims],
+            "trend_periods": trend_periods}  # fmt: skip

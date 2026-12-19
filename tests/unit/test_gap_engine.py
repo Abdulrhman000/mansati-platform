@@ -280,3 +280,12 @@ def test_inconsistent_snapshots_are_refused(broken):
         inputs["trend_periods"] = 1
     with pytest.raises(InvalidEngineInput):
         validate_inputs(ENGINE, inputs)
+
+
+def test_sub_evidence_neither_meets_a_requirement_nor_counts_as_a_practice():
+    """مرفق مستخرج معتمد: كما في التغطية؛ لكنه سند صالح لادعاء ذكره."""
+    inputs = World().node("1").item(0, "gone").item(1, "1").inputs()
+    for e in inputs["evidence"]:
+        e["sub_evidence"] = True
+    inputs["claims"] = [{"claim_key": "c1", "node_code": "1", "evidence_item_ids": [EV[1]]}]
+    assert compute(ENGINE, inputs)[0]["gaps"] == []

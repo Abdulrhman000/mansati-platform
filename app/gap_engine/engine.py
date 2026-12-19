@@ -143,7 +143,7 @@ class _Detector:
         self.kpis = {k.evidence_item_id: k for k in inputs.kpis}
         self.items = {e.evidence_item_id: e for e in inputs.evidence}
         self.at: dict[UUID, list[EvidenceFacts]] = {}
-        for e in inputs.evidence:
+        for e in (i for i in inputs.evidence if not i.sub_evidence):
             self.at.setdefault(e.node_id, []).append(e)
         self.found: list[Gap] = []
 
@@ -290,8 +290,8 @@ class _Detector:
             elif not set(p.linked_node_codes) & set(self.nodes):
                 self.add("undocumented_practice", None, [(source, code)], subject=p.practice)
         known = {c.node_id for c in self.inputs.criteria}
-        for e in self.inputs.evidence:
-            if e.node_id not in known and e.status == "approved":
+        for e in (i for n, items in self.at.items() if n not in known for i in items):
+            if e.status == "approved":
                 i = e.evidence_item_id
                 self.add("undocumented_practice", None, [("evidence_item", i)],
                          subject=f"evidence:{i}", cited=[i])  # fmt: skip
