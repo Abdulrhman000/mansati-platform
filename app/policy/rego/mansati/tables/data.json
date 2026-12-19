@@ -83,6 +83,9 @@
     "framework.manage": "write",
     "framework.publish": "write",
     "framework.read": "read",
+    "gap.link": "write",
+    "gap.read": "read",
+    "gap.run": "task_start",
     "imported_file.read": "read",
     "job.run.export": "export",
     "job.run.other": "write",
@@ -116,6 +119,9 @@
       "evidence.read",
       "evidence.replace",
       "framework.read",
+      "gap.link",
+      "gap.read",
+      "gap.run",
       "org.read"
     ],
     "evidence_contributor": [
@@ -123,6 +129,7 @@
       "evidence.read",
       "evidence.submit",
       "framework.read",
+      "gap.read",
       "org.read"
     ],
     "reviewer": [
@@ -135,6 +142,8 @@
       "evidence.read",
       "evidence.reject",
       "framework.read",
+      "gap.read",
+      "gap.run",
       "org.read"
     ],
     "system_admin": [
@@ -173,7 +182,7 @@
       "user.update"
     ]
   },
-  "revision": "1.11.0",
+  "revision": "1.13.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"

@@ -50,13 +50,14 @@ EXPECTED = {
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
         "org.read", "framework.read", "evidence.lock", "evidence.replace",
+        "gap.read", "gap.run", "gap.link",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
-                                "framework.read"},
+                                "framework.read", "gap.read"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "draft.read", "draft.review", "audit.read", "org.read", "framework.read",
-        "evidence.personal.read",
+        "evidence.personal.read", "gap.read", "gap.run",
     },
 }  # fmt: skip
 
