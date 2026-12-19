@@ -7,6 +7,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+# إصلاحات حزم Alpine الصادرة بعد بناء الصورة الأساسية (A9، Q-287)، كما في الصورتين الأخريين.
+RUN apk upgrade --no-cache
+
 WORKDIR /srv
 
 # التثبيت من القفل بالبصمات فقط (Q-04): كل تبعية مباشرة ومتعدية بإصدار وبصمة، ولا حل تبعيات هنا.
