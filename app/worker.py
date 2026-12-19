@@ -8,6 +8,7 @@
 Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api``.
 ومهمة ``framework.extract_document`` (T-104-cont) بخدمة الأطر وبوابة النماذج، تُبنى عند أول مهمة
 (``_framework_extraction``) فلا يمنع إعداد البوابة إقلاع العامل؛ تعذّر بنائها يعيد المهمة لاحقاً.
+ومهمة ``engines.run`` والمشتركون في الأحداث من ``app/subscribers.py`` (T-108).
 إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
 ``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
 الطابور من ``config/defaults.toml`` (P-01)، لا ثوابت في الكود.
@@ -101,7 +102,8 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
-    from app.audit.events import BUS, dispatch_in
+    from app import subscribers
+    from app.audit.events import BUS, EVENTS, dispatch_in
     from app.audit.events.retry import BlockedRetry
     from app.audit.jobs import REGISTRY, JobSettings, JobWorker
     from app.commercial.api import LicenseService
@@ -112,6 +114,8 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     settings = JobSettings.from_defaults()
     BUS.install(REGISTRY)
     licensing = LicenseService.from_env()  # الرخصة لكل مهمة بفئتها (Q-71)
+    subscribers.install(EVENTS)  # كل مشترك في مكان واحد (Q-206)
+    subscribers.configure_engines(licensing)  # مهمة engines.run (Q-150)
     log_settings = decision_log.WriterSettings.from_defaults()
     pre_steps = [
         dispatch_in(BUS, REGISTRY, settings),

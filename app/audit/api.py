@@ -27,8 +27,10 @@ __all__ = [
     "check_chain",
     "define_event",
     "enqueue_job",
+    "permanent_failure",
     "publish_event",
     "register_job",
+    "subscribe_event",
     "verify",
 ]
 
@@ -52,6 +54,13 @@ def publish_event(
     return published.id
 
 
+def subscribe_event(
+    registry: Any, name: str, event_types: tuple[str, ...], handler: Callable[[Any, Any], None]
+) -> None:
+    """يسجل مشتركاً في ``registry`` (``EVENTS`` في العامل وأداة المشغّل؛ Q-206)."""
+    registry.subscribe(name, event_types, handler)
+
+
 def register_job(
     name: str, payload_model: type[BaseModel], handler: Callable[[Any, Any], None], *,
     max_attempts: int | None = None,
@@ -72,3 +81,10 @@ def enqueue_job(
 
     return enqueue(conn, REGISTRY, JobSettings.from_defaults(), tenant_id, job_type, payload,
                    now=now).job_id  # fmt: skip
+
+
+def permanent_failure(message: str) -> Exception:
+    """استثناء يرفعه معالج مهمة أو حدث لفشل لا تصلحه الإعادة: تنتقل المهمة إلى dead فوراً."""
+    from app.audit.jobs import PermanentJobError
+
+    return PermanentJobError(message)

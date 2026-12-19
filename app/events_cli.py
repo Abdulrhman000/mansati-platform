@@ -11,7 +11,8 @@
 - ``skip <المشترك> --seq <الرأس> [--apply]``: تخطي الرأس.
 - ``reset <المشترك> --to <seq> [--allow-replay] [--apply]``: نقل المؤشر.
 
-التغيير **تجربة** بلا ``--apply`` (لا يُثبَّت شيء). بدور التطبيق ومتغيرات البيئة نفسها لـ ``worker``.
+التغيير **تجربة** بلا ``--apply`` (لا يُثبَّت شيء). بدور التطبيق ومتغيرات البيئة نفسها لـ ``worker``،
+وبالمشتركين أنفسهم (``app/subscribers.py``، Q-206).
 قرارات السياسة تُكتب في سجل القرارات قبل الخروج.
 """
 
@@ -140,9 +141,12 @@ def flush_decisions(conn: Connection) -> None:
 def main(argv: Sequence[str] | None = None) -> int:  # pragma: no cover - غلاف العملية
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     args = parse_args(argv)
+    from app import subscribers
+    from app.audit.events import EVENTS
     from app.commercial.api import LicenseService
     from app.shared.db import DbSettings
 
+    subscribers.install(EVENTS)  # القائمة نفسها التي يوصل إليها العامل (Q-206)
     licensing = LicenseService.from_env()
     with DbSettings.from_env("app").connect() as conn:
         try:
