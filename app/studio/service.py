@@ -1,0 +1,437 @@
+"""خدمة المصنع (C22، T-114؛ DS-03.R001، DS-03.R008، DS-03.R009، DS-03.R028، DS-09.R001، DS-09.R003).
+
+المسار: هدف أو إطار ← أسئلة السياسة ← ميثاق وخطة ← فحوص المحمّل ← تشغيل جاف وتقرير 80/15/5 ← ختم
+وتقديم ← موافقة كل مشرف ← اعتماد الإدارة ← نشر.
+
+- **لا مسار حول السجل:** ``AgentRegistry.check_template`` عند الاختبار، ثم ``register`` و
+  ``transition("deploy")`` عند النشر بصلاحيتيهما، فتبقى R1 إلى R3 والحصة والمشرف النشط و L0 كما هي.
+  النشر كله أو لا شيء. المصنع يُنشئ وكلاء جدداً ولا يعدّل قائماً.
+- **القرار بشري:** ``_human`` يرفض فاعل النظام قبل أي خطوة تغيّر، والقاعدة تلزم مستخدماً حقيقياً.
+  معتمد الإدارة ليس محرراً للمسودة ولا مشرفاً على عضو فيها (409 ``separation_of_duties``).
+- **أي تعديل** يعيد المسودة إلى ``draft`` ويمحو تقريرها، والمختوم لا يُعدَّل إلا بعد رفضه.
+- **النموذج** (``propose``) نص مقترح في مهمة طابور، يقبله إنسان أو يرفضه.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
+from datetime import datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+from app.agents.api import AgentRegistry, AgentRejected, Team, autonomy_names
+from app.audit.api import Actor, append
+from app.framework.api import FrameworkNotFound, published
+from app.gap_engine.api import GapConflict, GapNotFound, GapService
+from app.organization.api import OrgService, current_graph
+from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
+from app.shared.tenancy import Connection, tenant_scope
+from app.studio import documents, dryrun, plan, record
+from app.studio.approval import ApprovalSteps
+from app.studio.base import StudioRejected, StudioSettings, utcnow, with_editor
+from app.studio.blueprints import Blueprint, classify, load
+from app.studio.jobs import ProposePayload
+from app.studio.proposal import Gate, Heartbeat, Proposer, gateway_ready, overlay, parse
+from app.studio.record import Build
+
+ADVISOR_DOMAIN = "excellence"
+EDITABLE = ("draft", "tested", "rejected")
+Enqueue = Callable[[Connection, UUID, ProposePayload, datetime], UUID]
+
+
+class ProposalPending(Exception):  # noqa: N818 - اسم الحالة
+    """كل محول متعذر الآن (A8): الطابور يعيد المهمة."""
+
+
+class StudioService(ApprovalSteps):
+    def __init__(
+        self, registry: AgentRegistry, settings: StudioSettings, *,
+        gaps: GapService | None = None, org: OrgService | None = None,
+        blueprints: Mapping[str, Blueprint] | None = None, queue: Enqueue | None = None,
+        proposer: Proposer | None = None, gate: Gate | None = None,
+        clock: Callable[[], datetime] = utcnow,
+    ) -> None:  # fmt: skip
+        self.registry, self.settings = registry, settings
+        self.gaps, self.org, self.queue = gaps, org, queue
+        self.proposer, self.gate, self._clock = proposer, gate, clock
+        self.blueprints = dict(blueprints if blueprints is not None else load())
+
+    # --- القراءة ---
+
+    def reference(self, subject: Subject) -> dict[str, Any]:
+        require(subject, "studio.read", self._resource(subject))
+        return {
+            "stages": [{"id": k, "name_ar": v} for k, v in documents.STAGES.items()],
+            "autonomy": autonomy_names(),
+            "domains": [{"id": b.id, "name_ar": b.domain.name_ar,
+                         "has_team": b.domain.team is not None,
+                         "subtasks": [t.model_dump() for t in b.domain.subtasks]}
+                        for b in self.blueprints.values()],
+            "case_decisions": documents.decision_options(),
+        }  # fmt: skip
+
+    def list_builds(
+        self, conn: Connection, subject: Subject, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        require(subject, "studio.read", self._resource(subject))
+        self._contracts()
+        with tenant_scope(conn, subject.tenant_id):
+            return [self._view(conn, subject, b) for b in record.recent(conn, limit)]
+
+    def get(self, conn: Connection, subject: Subject, build_id: UUID) -> dict[str, Any]:
+        """``studio.read``، أو مشرف على عضو فيها بصلاحية ``studio.supervise`` على وحدته."""
+        with tenant_scope(conn, subject.tenant_id):
+            decision = authorize(subject, "studio.read", self._resource(subject, build_id))
+            if not decision.allowed:
+                try:
+                    self._supervises(conn, subject, record.load(conn, build_id))
+                except record.BuildNotFound as exc:
+                    raise PermissionDenied(decision) from exc
+            self._contracts()
+            return self._view(conn, subject, record.load(conn, build_id))
+
+    # --- البناء ---
+
+    def create_from_goal(
+        self, conn: Connection, subject: Subject, goal: str, supervisor_id: UUID, *,
+        domain: str | None = None, subtasks: Sequence[str] | None = None, ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """جملة هدف ← مسودة. المجال من كلمات الهدف حتمياً، أو يختاره الإنسان إن التبس."""
+        self._design(subject)
+        goal = goal.strip()
+        if domain is None:
+            found = classify(goal, self.blueprints)
+            if len(found) != 1:
+                raise StudioRejected(
+                    "domain_unclear",
+                    "المجال غير واضح من الهدف؛ اختره من القائمة",
+                    "invalid",
+                    candidates=found or list(self.blueprints),
+                )
+            [domain] = found
+        blueprint = self._blueprint(domain)
+        body = {"goal_ar": goal, "framework": None, "facts": [], "deferred": [],
+                "members": plan.goal_team(blueprint, goal)}  # fmt: skip
+        return self._create(conn, subject, "goal", blueprint, body, subtasks, supervisor_id, ip)
+
+    def create_advisor(
+        self, conn: Connection, subject: Subject, framework_id: UUID, supervisor_id: UUID,
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """قالب الاستشاري المؤسسي من آخر تشغيل فجوات والهيكل، بصلاحيات المصمم نفسه."""
+        self._design(subject)
+        if self.gaps is None or self.org is None:
+            raise StudioRejected("unavailable", "الفجوات أو الهيكل غير مهيأ", "unavailable")
+        blueprint = self._blueprint(ADVISOR_DOMAIN)
+        try:
+            view = self.gaps.latest(conn, subject, framework_id)
+        except GapNotFound as exc:
+            raise StudioRejected("no_gap_run", str(exc)) from exc
+        except GapConflict as exc:
+            raise StudioRejected(exc.code, exc.message) from exc
+        if view["partial"]:
+            require(subject, "gap.run", Resource("gap", subject.tenant_id))
+            raise StudioRejected("partial_view", "يلزم نطاق المؤسسة كلها لقراءة الفجوات")
+        if view["stale"]:
+            raise StudioRejected("gaps_stale", "نُشرت نسخة أحدث من الإطار؛ أعد تشغيل الفجوات")
+        with tenant_scope(conn, subject.tenant_id):
+            nodes = self._nodes(conn, framework_id)
+        snapshot = plan.GapSnapshot(view["gaps"], {
+            n.code: n.criterion_key.rsplit(":", 1)[-1] for n in nodes}, view["practice_links"],
+            self._practice_units(conn, subject))  # fmt: skip
+        members, deferred = plan.advisor_team(blueprint, snapshot, self.settings.max_members)
+        body = {
+            "goal_ar": f"استشاري مؤسسي لإطار {nodes[0].framework_code}",
+            "framework": {"framework_id": str(framework_id),
+                          "version_id": str(nodes[0].version_id),
+                          "code": nodes[0].framework_code, "gap_run_id": view["run_id"],
+                          "gaps_computed_at": view["computed_at"]},
+            "facts": self._facts(view, members), "members": members, "deferred": deferred,
+        }  # fmt: skip
+        return self._create(conn, subject, "institutional_advisor", blueprint, body, None,
+                            supervisor_id, ip)  # fmt: skip
+
+    def update(
+        self, conn: Connection, subject: Subject, build_id: UUID, *,
+        answers: Mapping[str, str] | None = None, decisions: Mapping[str, str] | None = None,
+        subtasks: Sequence[str] | None = None, members: Sequence[Mapping[str, Any]] = (),
+        adopt_recommended: bool = False, ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """تعديل بشري: إجابات (أو اعتماد الموصى به لما لم يُجب عنه بضغطة)، وقرارات
+        حالات كشفها التشغيل الجاف، ومهام، وحقول أعضاء (``skills`` و ``supervisor_user_id``
+        و ``name_ar`` و ``goal_ar``)."""
+        self._design(subject)
+        with tenant_scope(conn, subject.tenant_id):
+            b = self._editable(conn, build_id)
+            blueprint, body = self._blueprint(b.domain), dict(b.body)
+            for key, value in (answers or {}).items():
+                question = blueprint.question(key)
+                if question is None or question.option(value) is None:
+                    raise StudioRejected("unknown_answer", "سؤال أو خيار خارج القائمة", "invalid")
+            for key, value in (decisions or {}).items():
+                if key not in body["open_cases"] or value not in dryrun.DECISIONS:
+                    raise StudioRejected("unknown_case", "القرار لحالة كشفها التشغيل الجاف وحدها",
+                                         "invalid")  # fmt: skip
+            adopted = {q.id: q.recommended for q in blueprint.domain.questions
+                       if adopt_recommended and q.id not in body["answers"]}  # fmt: skip
+            answers = {**adopted, **(answers or {})}
+            body["answers"] = {**body["answers"], **answers}
+            body["decisions"] = {**body["decisions"], **(decisions or {})}
+            body["members"] = _merge(body["members"], members)
+            if subtasks is not None:
+                body["subtasks"] = list(subtasks)
+            changed = self._draft(b, body, blueprint, subject)
+            details: dict[str, object] = {"answers": sorted(answers),
+                                          "decisions": sorted(decisions or {}),
+                                          "members": [m["key"] for m in members]}  # fmt: skip
+            return self._save(conn, subject, changed, "studio.build_updated", details, ip)
+
+    # --- الفحوص والتشغيل الجاف ---
+
+    def test(
+        self, conn: Connection, subject: Subject, build_id: UUID, ip: str | None = None
+    ) -> dict[str, Any]:
+        """فحوص المحمّل لكل عضو ثم المحاكاة. رفض عضو يُدقَّق في السجل ويوقف كل شيء."""
+        self._design(subject)
+        with tenant_scope(conn, subject.tenant_id):
+            b = self._editable(conn, build_id)
+        blueprint = self._blueprint(b.domain)
+        missing = [q.id for q in blueprint.domain.questions if q.id not in b.body["answers"]]
+        if missing:
+            raise StudioRejected("questions_open", "أجب عن أسئلة السياسة قبل التشغيل الجاف",
+                                 "invalid", questions=missing)  # fmt: skip
+        if not b.body["members"]:
+            raise StudioRejected(
+                "no_approved_skills", "لا مهارات معتمدة لهذا المجال في الكتالوج بعد", "invalid"
+            )
+        teams = {m["key"]: self._check(conn, subject, b, m, ip) for m in b.body["members"]}
+        facts = [dryrun.CriterionFact(**f) for f in b.body["facts"]]
+        with tenant_scope(conn, subject.tenant_id):
+            current = self._editable(conn, build_id)
+            if (current.body, current.status) != (b.body, b.status):
+                raise StudioRejected("changed", "تغيرت المسودة أثناء الفحص؛ أعد المحاولة")
+            draft = self._draft(current, current.body, blueprint, subject)
+            if b.status == "rejected":  # المرفوض يعود مسودة قبل أن يُختبر
+                record.save(conn, draft)
+            body = draft.body
+            report = dryrun.simulate(blueprint, body["answers"], body["decisions"], teams,
+                                     self.settings.targets, facts)  # fmt: skip
+            opened = sorted({*body["decisions"], *report["unresolved"]})
+            tested = replace(draft, status="tested",
+                             body={**body, "dry_run": report, "open_cases": opened})  # fmt: skip
+            details = {"counts": report["counts"], "within_targets": report["within_targets"],
+                       "unresolved": len(report["unresolved"])}  # fmt: skip
+            return self._save(conn, subject, tested, "studio.dry_run_completed", details, ip)
+
+    # --- مقترح النموذج ---
+
+    def request_proposal(
+        self, conn: Connection, subject: Subject, build_id: UUID, ip: str | None = None
+    ) -> dict[str, Any]:
+        """طلب جديد يحل محل سابقه: المهمة السابقة تُهمل قبل أن تستدعي نموذجاً."""
+        self._design(subject)
+        if not gateway_ready():
+            raise StudioRejected("contract_pending", "نوع مهمة النموذج غير مضموم إلى العقد بعد")
+        if self.queue is None:
+            raise StudioRejected("unavailable", "طابور المقترحات غير مهيأ", "unavailable")
+        with tenant_scope(conn, subject.tenant_id):
+            b, now = self._editable(conn, build_id), self._clock()
+            payload = ProposePayload(build_id=b.id, proposal_id=uuid4(),
+                                     requested_by=subject.user_id, ip=ip)  # fmt: skip
+            self.queue(conn, subject.tenant_id, payload, now)
+            changed = replace(b, proposal=_proposal(payload.proposal_id, "queued"), updated_at=now)
+            return self._save(conn, subject, changed, "studio.proposal_queued",
+                              {"proposal_id": str(payload.proposal_id)}, ip)  # fmt: skip
+
+    def run_proposal(
+        self, conn: Connection, tenant_id: UUID, payload: ProposePayload, *,
+        heartbeat: Heartbeat | None = None,
+    ) -> str:  # fmt: skip
+        """في العامل: نص النموذج ← مقترح ``pending_review`` أو فشل برمزه. لا يمس الميثاق."""
+        if self.proposer is None or self.gate is None:
+            raise StudioRejected("unavailable", "لا مقترح مهيأ في العامل", "unavailable")
+        with tenant_scope(conn, tenant_id):
+            b = record.load(conn, payload.build_id)
+        if not _awaits(b, payload.proposal_id):
+            return "discarded"
+        blueprint = self._blueprint(b.domain)
+        reply = self.proposer.propose(tenant_id, blueprint, b.body["charter"]["goal_ar"],
+                                      heartbeat=heartbeat)  # fmt: skip
+        if reply.status == "drafting_pending":
+            raise ProposalPending(reply.message or "الصياغة معلقة مؤقتاً")
+        value: dict[str, Any] | None = None
+        code: str | None = reply.code or "refused"
+        if reply.status == "generated" and reply.text is not None:
+            value, code = parse(reply.text, blueprint)
+            if value is not None:
+                code = self.gate(tenant_id, _joined(value))
+        ready = value is not None and code is None
+        with tenant_scope(conn, tenant_id):
+            b = record.load(conn, payload.build_id, for_update=True)
+            if not _awaits(b, payload.proposal_id):
+                return "discarded"
+            result = _proposal(payload.proposal_id, "pending_review" if ready else "failed",
+                               value if ready else None, code, reply.invocation_id)  # fmt: skip
+            now = self._clock()
+            record.save(conn, replace(b, proposal=result, updated_at=now))
+            action = "studio.proposal_ready" if ready else "studio.proposal_failed"
+            append(conn, tenant_id=tenant_id, actor=Actor("system", "studio.proposer"),
+                   action=action, resource_type="agent_build", resource_id=str(b.id),
+                   outcome="success" if ready else "failure", now=now,
+                   details={"proposal_id": str(payload.proposal_id), "code": code,
+                            "requested_by": str(payload.requested_by),
+                            "invocation_id": result["invocation_id"]})  # fmt: skip
+        return "pending_review" if ready else str(code)
+
+    def decide_proposal(
+        self, conn: Connection, subject: Subject, build_id: UUID, accept: bool,
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        self._design(subject)
+        with tenant_scope(conn, subject.tenant_id):
+            b = self._editable(conn, build_id)
+            if b.proposal is None or b.proposal["status"] != "pending_review":
+                raise StudioRejected("no_proposal", "لا مقترح بانتظار قرارك")
+            status = "accepted" if accept else "rejected"
+            changed = replace(b, proposal={**b.proposal, "status": status},
+                              updated_at=self._clock())  # fmt: skip
+            if accept:
+                body = {**b.body, "overlay": overlay(b.body["overlay"] or {}, b.proposal["text"]),
+                        "subtasks": b.proposal["text"]["subtasks"]}  # fmt: skip
+                changed = self._draft(changed, body, self._blueprint(b.domain), subject)
+            return self._save(
+                conn,
+                subject,
+                changed,
+                "studio.proposal_decided",
+                {"proposal_id": b.proposal["id"], "decision": status},
+                ip,
+            )
+
+    # --- الداخل ---
+
+    def _check(
+        self, conn: Connection, subject: Subject, b: Build, member: Mapping[str, Any],
+        ip: str | None,
+    ) -> Team:  # fmt: skip
+        try:
+            return self.registry.check_template(
+                conn, subject, self._template(b, member, "TMP-000"), ip
+            )
+        except AgentRejected as exc:
+            raise StudioRejected(exc.code, f"{member['name_ar']}: {exc.message}", "invalid",
+                                 member=member["key"], rule=exc.rule, skill=exc.skill,
+                                 upgrade_tier=exc.upgrade_tier) from exc  # fmt: skip
+
+    def _create(
+        self, conn: Connection, subject: Subject, source: str, blueprint: Blueprint,
+        body: Mapping[str, Any], subtasks: Sequence[str] | None, supervisor_id: UUID,
+        ip: str | None,
+    ) -> dict[str, Any]:  # fmt: skip
+        now = self._clock()
+        full = {**body, "answers": {}, "decisions": {}, "overlay": None, "dry_run": None,
+                "open_cases": [],
+                "subtasks": None if subtasks is None else list(subtasks),
+                "members": [{**m, "supervisor_user_id": str(supervisor_id)}
+                            for m in body["members"]]}  # fmt: skip
+        b = Build(uuid4(), source, blueprint.id, "draft", full, None, (subject.user_id,), 0, None,
+                  subject.user_id, now, now)  # fmt: skip
+        b = self._draft(b, full, blueprint, subject)
+        with tenant_scope(conn, subject.tenant_id):
+            record.insert(conn, subject.tenant_id, b)
+            details = {"source": source, "domain": blueprint.id, "members": len(b.body["members"]),
+                       "deferred": len(b.body["deferred"])}  # fmt: skip
+            self._audit(conn, subject, ip, "studio.build_created", b.id, details)
+            return self._view(conn, subject, b)
+
+    def _draft(
+        self, b: Build, body: Mapping[str, Any], blueprint: Blueprint, subject: Subject
+    ) -> Build:
+        """مسودة بميثاقها المعاد بناؤه وبلا تقرير، والمحرر في قائمة المحررين."""
+        titles = {c.id: c.title_ar for c in blueprint.cases}
+        titles |= {f"criterion_{f['code']}": f"المعيار {f['code']}" for f in body["facts"]}
+        try:
+            charter = documents.charter(blueprint, body["goal_ar"], body["subtasks"],
+                                        body["overlay"], body["answers"], body["decisions"],
+                                        titles)  # fmt: skip
+        except KeyError as exc:
+            raise StudioRejected("unknown_subtask", "مهمة فرعية خارج قائمة المجال",
+                                 "invalid") from exc  # fmt: skip
+        return replace(b, status="draft", body={**body, "charter": charter, "dry_run": None},
+                       seal=None, updated_at=self._clock(), submitted_by=None, submitted_at=None,
+                       editors=with_editor(b.editors, subject.user_id))  # fmt: skip
+
+    def _editable(self, conn: Connection, build_id: UUID) -> Build:
+        b = record.load(conn, build_id, for_update=True)
+        if b.status not in EDITABLE:
+            raise StudioRejected("sealed", "الفرقة مختومة أو منشورة؛ لا تُعدَّل")
+        return b
+
+    @staticmethod
+    def _nodes(conn: Connection, framework_id: UUID) -> list[Any]:
+        try:
+            return list(published(conn, framework_id))
+        except FrameworkNotFound as exc:  # pragma: no cover - آخر تشغيل فجوات يثبت النشر
+            raise StudioRejected("no_gap_run", str(exc)) from exc
+
+    def _practice_units(self, conn: Connection, subject: Subject) -> dict[str, plan.UnitRef]:
+        """الممارسة ← وحدتها النشطة (``org.read`` للمصمم؛ الوحدات غير النشطة خارج الرسم)."""
+        if self.org is None:  # pragma: no cover - المستدعي فحصه
+            return {}
+        docs = self.org.graph(conn, subject)["units"]
+        units = {u["code"]: plan.UnitRef(u["id"], u["code"], u["name_ar"]) for u in docs}
+        with tenant_scope(conn, subject.tenant_id):
+            graph = current_graph(conn, subject.tenant_id)
+        owned = [(f"sop:{s.code}", s.unit_code) for s in graph.sops.values()]
+        owned += [(f"mandate:{m.code}", m.unit_code) for m in graph.mandates.values()]
+        return {p: units[c] for p, c in owned if c in units}
+
+    @staticmethod
+    def _facts(
+        view: Mapping[str, Any], members: Sequence[Mapping[str, Any]]
+    ) -> list[dict[str, Any]]:
+        by_code = {c: m["key"] for m in members for c in m["criterion_codes"]}
+        counts: dict[str, int] = {}
+        for gap in view["gaps"]:
+            if gap["criterion_key"] is not None:
+                code = gap["criterion_key"].rsplit(":", 1)[-1]
+                counts[code] = counts.get(code, 0) + 1
+        return [{"code": c["code"], "measured": c["coverage"] is not None,
+                 "gaps": counts.get(c["code"], 0),
+                 "member": by_code.get(c["code"], members[0]["key"])}
+                for c in view["coverage"]["criteria"]]  # fmt: skip
+
+
+MEMBER_FIELDS = frozenset({"key", "skills", "supervisor_user_id", "name_ar", "goal_ar"})
+"""ما يغيّره الإنسان في العضو؛ التسكين والمعايير وسبب الاستدعاء من البيانات، والنضج من السجل."""
+
+
+def _merge(
+    members: Sequence[Mapping[str, Any]], edits: Sequence[Mapping[str, Any]]
+) -> list[dict[str, Any]]:  # fmt: skip
+    by_key = {e["key"]: e for e in edits}
+    if set(by_key) - {m["key"] for m in members} or any(set(e) - MEMBER_FIELDS for e in edits):
+        raise StudioRejected("unknown_member", "عضو أو حقل خارج الخطة", "invalid")
+    return [{**m, **{k: v if k == "skills" else str(v)
+                     for k, v in by_key.get(m["key"], {}).items()}} for m in members]  # fmt: skip
+
+
+def _awaits(b: Build, proposal_id: UUID) -> bool:
+    return (b.status in EDITABLE and b.proposal is not None and b.proposal["status"] == "queued"
+            and b.proposal["id"] == str(proposal_id))  # fmt: skip
+
+
+def _proposal(
+    proposal_id: UUID, status: str, text: Mapping[str, Any] | None = None,
+    code: str | None = None, invocation_id: UUID | None = None,
+) -> dict[str, Any]:  # fmt: skip
+    return {"id": str(proposal_id), "status": status, "text": None if text is None else dict(text),
+            "code": code, "llm_assisted": True,
+            "invocation_id": None if invocation_id is None else str(invocation_id)}  # fmt: skip
+
+
+def _joined(value: Mapping[str, Any]) -> str:
+    parts = [value["persona_ar"], *value["steps_ar"], *value["constraints_ar"],
+             *value["failure_criteria_ar"]]  # fmt: skip
+    return "\n".join(parts)
