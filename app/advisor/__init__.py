@@ -1,6 +1,6 @@
 """السياق 15: Advisor Runtime (docs/architecture/01-bounded-contexts.md §1).
 
-هيكل فقط في T-001؛ المكونات تُبنى في مهامها من 05-builder-handoff.md.
+C23 (T-115): العدستان، والمهارات المخضرمة الخمس، ورادار الفجوات، وصندوق المقترحات.
 """
 
 from app.shared.context import ContextInfo

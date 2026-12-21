@@ -73,7 +73,6 @@ CREATE TABLE advisor.radar_state (
     tenant_id    uuid        NOT NULL REFERENCES identity.tenants (id),
     subject_id   uuid        NOT NULL,
     framework_id uuid        NOT NULL,
-    severity     text        CHECK (severity IN ('high', 'medium', 'low')),
     present      boolean     NOT NULL,
     proposal_id  uuid        NOT NULL,
     run_id       uuid        NOT NULL,
@@ -161,5 +160,5 @@ GRANT USAGE ON SCHEMA advisor TO mansati_app;
 GRANT SELECT, INSERT ON advisor.proposals, advisor.proposal_decisions, advisor.radar_state
     TO mansati_app;
 GRANT UPDATE (status, superseded_by, updated_at) ON advisor.proposals TO mansati_app;
-GRANT UPDATE (framework_id, severity, present, proposal_id, run_id, seen_at)
+GRANT UPDATE (framework_id, present, proposal_id, run_id, seen_at)
     ON advisor.radar_state TO mansati_app;
