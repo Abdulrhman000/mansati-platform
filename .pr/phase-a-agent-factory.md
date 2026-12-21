@@ -8,7 +8,23 @@ T-114: المصنع من هدف إلى وكيل (C22، DS-03): المستكشف�
 
 > **ترتيب الدمج:** الهجرة 0042 تلي 0040 (T-111) و 0041 (T-103). قبلهما يرفض `migrate.discover` الفجوة في الترقيم، فاختُبر الفرع محلياً باسم مؤقت `0040_studio.sql` والمثبَّت في الـ commit هو 0042. لا تعتمد الهجرة على 0040 ولا 0041.
 
-@@COMMITS@@
+| الالتزام | المحتوى | أسطر غير الاختبارات | أسطر الاختبارات |
+|---|---|---|---|
+| `062cdd5` | T-114a: excellence skill manifests, autonomy display names (CR-004 8a), registry template check without saving, skills in the image (DS-03.R015, DS-03.R016, DS-09.R001) | 173 | 27 |
+| `a82d636` | T-114b: blueprint loader with the 80/15/5 structure enforced at load, factory settings (DS-03.R007, DS-03.R008, DS-03.R009) | 379 | 0 |
+| `f8d36ed` | T-114c: excellence domain blueprint (DS-03.R007, DS-03.R008) | 210 | 0 |
+| `6c6f16f` | T-114d: HR domain blueprint and finance domain blueprint (DS-03.R007) | 324 | 0 |
+| `a5edb2a` | T-114e: customer service domain blueprint (DS-03.R007) | 162 | 0 |
+| `4869c1e` | T-114f: deterministic team plan with invocation reasons and the pure dry run report (C22; DS-03.R028, DS-09.R003, CR-004 8c) | 300 | 0 |
+| `7d1e263` | T-114g: migration 0042, builds and append-only approvals with database guards for seal, duties and human hands (C22; DS-09.R001) | 302 | 0 |
+| `f91d46c` | T-114h: contract proposals, charter and plan documents, model text proposal through the gateway (C22, C9; DS-03.R001) | 302 | 0 |
+| `7cd3a8d` | T-114i: seal, supervisor and management approval, deployment through the agent registry only (C22, C16; DS-09.R001, DS-03.R015) | 344 | 0 |
+| `3030ba7` | T-114j: studio service: goal, institutional advisor, answers, dry run, model proposal (C22; DS-03.R001, DS-03.R008, DS-03.R028) | 437 | 0 |
+| `a14ec82` | T-114k: /studio routes and wiring in the api and the worker (C22) | 247 | 10 |
+| `d6fc5e5` | T-114l: factory tests: blueprints, plan, dry run without effects, full approved flow, guards, isolation, permission matrix (C22) | 0 | 1208 |
+| `40007ab` | T-114m: mark the absolute-claim sample used by the text gate test | 0 | 1 |
+| `96abdfe` | T-114n: a newer blueprint reopens changed questions and drops removed cases instead of failing (C22) | 4 | 14 |
+| `55d5c62` | T-114o: status row in 05 and PR description | 0 | 0 |
 
 ## معرّفات DS المتأثرة (إلزامي)
 - **DS-03.R001:** جملة هدف ← شخصية وخطوات وقيود ومعايير فشل بلا موجّه يكتبه العميل.
@@ -64,7 +80,10 @@ T-114: المصنع من هدف إلى وكيل (C22، DS-03): المستكشف�
 - `tests/unit/test_studio.py`: القوالب المخالفة (12 حالة)، والتصنيف، والخطة، والتقرير، والمقترح المغلق، والتصنيف `confidential` عبر البوابة الفعلية بمحولات محقونة.
 - `tests/integration/test_studio_pg.py`: مسارا القبول، وعدم الأثر، ورفض المسودة اليتيمة (R1)، والحصة، والمشرف، والنظام، وفصل الأيدي، وقيود القاعدة، والعزل، ومصفوفة الصلاحيات، والحجب قبل العقد، والمهمة، والواجهة.
 - `tests/rego/authz_test.rego`: ثلاثة اختبارات للإجراءات الجديدة.
-@@RESULTS@@
+- **الحزمة كاملة على PostgreSQL و OPA** (بعد دمج `origin/main`): 7012 نجح، و 0 فشل، و 0 تخطٍّ، والتغطية 99.07%. ملفات `app/studio` بين 98% و 100%. شُغّلت والهجرة باسمها المؤقت 0040. بعدها تغيرت صياغة أرقام النسخ في ملف المقترحات وفي `05` وحدها.
+- اختبارات Rego: 47/47. و `ruff` و `mypy` وفحوص الحزمة والقفل والادعاءات والمواصفات نجحت.
+- **لم أبنِ صورة الحاوية:** `COPY skills` مثبت باختبار نصي على `docker/python.Dockerfile` وحده.
+- تغليف العامل (`_studio_proposals`) خارج التغطية كنظيره للأطر؛ المهمة نفسها مختبرة بخدمة محقونة.
 
 ## افتراضات وأسئلة
 1. **[افتراض] وضع التنفيذ:** الوكيل يُنشر بـ `execution_mode = dry_run` لأنه `L0` (محاكاة). متى ينتقل إلى `live`: عند ترقية L1 أم بقرار مستقل؟
