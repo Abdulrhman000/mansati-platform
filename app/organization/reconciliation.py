@@ -193,7 +193,8 @@ class Reconciliation:
 
 
 def _retired(entry: Mapping[str, Any]) -> bool:
-    return entry["evidence"]["status"] == "rejected" or entry["superseded_by"] is not None
+    doc = entry["evidence"]
+    return doc["status"] == "rejected" or doc["superseded_by"] is not None
 
 
 def _source(
@@ -207,7 +208,7 @@ def _source(
         counted=entry["counted"],
         evidence_date=doc["evidence_date"],
         criterion_key=entry["criterion_key"],
-        unit_id=entry["unit_id"],
+        unit_id=doc["unit_id"],
         kpi_series_id=series,
         cited_evidence_id=cited,
     )
