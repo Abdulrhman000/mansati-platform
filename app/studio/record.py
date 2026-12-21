@@ -1,0 +1,118 @@
+"""جداول المصنع ``studio.*`` (هجرة 0042، T-114): قراءة وكتابة فقط، داخل ``tenant_scope`` المستدعي.
+القواعد في الخدمة، ومفروضة مرة ثانية بمحفزات القاعدة."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+from psycopg.types.json import Jsonb
+
+from app.shared.tenancy import Connection
+
+_SELECT = (
+    "SELECT id, source, domain, status, body, proposal, editors, revision, seal, created_by,"
+    " created_at, updated_at, submitted_by, submitted_at, deployed_by, deployed_at, agent_ids"
+    " FROM studio.builds"
+)
+_ONE = _SELECT + " WHERE id = %s"
+
+
+class BuildNotFound(LookupError):  # noqa: N818 - اسم الحالة
+    """لا مسودة فرقة بهذا المعرّف في المستأجر."""
+
+
+@dataclass(frozen=True)
+class Build:
+    id: UUID
+    source: str
+    domain: str
+    status: str
+    body: dict[str, Any]
+    proposal: dict[str, Any] | None
+    editors: tuple[UUID, ...]
+    revision: int
+    seal: str | None
+    created_by: UUID
+    created_at: datetime
+    updated_at: datetime
+    submitted_by: UUID | None = None
+    submitted_at: datetime | None = None
+    deployed_by: UUID | None = None
+    deployed_at: datetime | None = None
+    agent_ids: dict[str, str] | None = None
+
+    @property
+    def supervisors(self) -> set[UUID]:
+        return {UUID(m["supervisor_user_id"]) for m in self.body["members"]}
+
+
+@dataclass(frozen=True)
+class Approval:
+    kind: str
+    decision: str
+    reason: str | None
+    decided_by: UUID
+    decided_at: datetime
+
+
+def insert(conn: Connection, tenant_id: UUID, b: Build) -> None:
+    conn.execute(
+        "INSERT INTO studio.builds (tenant_id, id, source, domain, status, body, editors,"
+        " created_by, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (tenant_id, b.id, b.source, b.domain, b.status, Jsonb(b.body), list(b.editors),
+         b.created_by, b.created_at, b.updated_at),
+    )  # fmt: skip
+
+
+def load(conn: Connection, build_id: UUID, *, for_update: bool = False) -> Build:
+    query = _ONE + (" FOR UPDATE" if for_update else "")
+    row = conn.execute(query, (build_id,)).fetchone()
+    if row is None:
+        raise BuildNotFound("لا مسودة فرقة بهذا المعرّف")
+    return _build(row)
+
+
+def recent(conn: Connection, limit: int) -> list[Build]:
+    rows = conn.execute(_SELECT + " ORDER BY updated_at DESC, id LIMIT %s", (limit,)).fetchall()
+    return [_build(r) for r in rows]
+
+
+def _build(row: Any) -> Build:
+    values = list(row)
+    values[6] = tuple(values[6])
+    return Build(*values)
+
+
+def save(conn: Connection, b: Build) -> None:
+    conn.execute(
+        "UPDATE studio.builds SET domain = %s, status = %s, body = %s, proposal = %s, editors = %s,"
+        " revision = %s, seal = %s, updated_at = %s, submitted_by = %s, submitted_at = %s,"
+        " deployed_by = %s, deployed_at = %s, agent_ids = %s WHERE id = %s",
+        (b.domain, b.status, Jsonb(b.body), None if b.proposal is None else Jsonb(b.proposal),
+         list(b.editors), b.revision, b.seal, b.updated_at, b.submitted_by, b.submitted_at,
+         b.deployed_by, b.deployed_at, None if b.agent_ids is None else Jsonb(b.agent_ids), b.id),
+    )  # fmt: skip
+
+
+def approvals(conn: Connection, b: Build) -> list[Approval]:
+    """قرارات المراجعة الحالية وحدها: قرار على مراجعة سابقة لا يسري."""
+    rows = conn.execute(
+        "SELECT kind, decision, reason, decided_by, decided_at FROM studio.approvals"
+        " WHERE build_id = %s AND revision = %s ORDER BY decided_at, id",
+        (b.id, b.revision),
+    ).fetchall()
+    return [Approval(*r) for r in rows]
+
+
+def approve(
+    conn: Connection, tenant_id: UUID, b: Build, kind: str, decision: str, reason: str | None,
+    by: UUID, now: datetime,
+) -> None:  # fmt: skip
+    conn.execute(
+        "INSERT INTO studio.approvals (tenant_id, id, build_id, revision, seal, kind, decision,"
+        " reason, decided_by, decided_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (tenant_id, uuid4(), b.id, b.revision, b.seal, kind, decision, reason, by, now),
+    )

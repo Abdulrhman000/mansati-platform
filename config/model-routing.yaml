@@ -50,6 +50,16 @@ task_types:
       - adapter: local
         model: local-instruct
 
+  agent_charter:
+    # مقترح نص ميثاق لوكيل (C22، T-114) في مهمة على الطابور؛ نص عربي للمستخدم، فيلزمه نموذج معتمد في
+    # G2، ومحلي فقط لأن هدف الجهة داخلي. لا يُفعَّل حتى يضم عقد model-invocation النوع.
+    timeout_seconds: 120
+    reasoning_effort: medium
+    arabic_drafting: true
+    fallback_chain:
+      - adapter: local
+        model: local-instruct
+
   g2_evaluation:
     # أداة G2 (T-010): probe يستدعي كل مرشح بعينه بنص public، فالسلسلة هنا لا تحدد إلا المهلة
     # والجهد. arabic_drafting: true كي لا يصبح هذا النوع عبر generate منفذاً لصياغة بنموذج غير معتمد.

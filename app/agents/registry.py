@@ -7,6 +7,8 @@ DS-09.R001، DS-12.R005، DS-12.R014).
   (المعرّف والمستأجر والحالة والإصدار والوقت) ويتحقق منه بعقد ``agent-definition``، ثم: النضج
   ``L0`` (لا يتغير إلا بحدث ``PromotionApproved`` من C24)، والمشرف مستخدم **نشط من المستأجر نفسه**،
   ثم المحمّل (``check_team``). النجاح ← الحالة ``validated``.
+- **``check_template``**: فحوص ``register`` نفسها بلا كتابة تعريف، لمسودة المصنع (C22، T-114): يعيد
+  ``Team`` أو يرفض بالقاعدة نفسها. لا يغني عن ``register`` ولا عن ``deploy``، فكل منهما يعيدها.
 - **``transition(..., "deploy")``** (``agent.manage``): من ``validated`` أو ``suspended``؛
   يعيد فحص المشرف والمحمّل
   (الاستحقاق قد تغيّر)، ثم حصة ``active_agents`` من الاستحقاق الفعلي (15 / 50 / غير محدود): الوكيل
@@ -127,20 +129,8 @@ class AgentRegistry:
     ) -> AgentDefinition:
         tenant_id = subject.tenant_id
         require(subject, "agent.register", Resource("agent", tenant_id))
-        if FILLED & set(template):
-            raise AgentRejected("field_not_allowed", "حقول يملؤها السجل لا القالب")
         now = self._clock()
-        doc = {"maturity_level": "L0", **template, "id": str(uuid4()),
-               "tenant_id": str(tenant_id), "status": "validated", "version": 1,
-               "created_at": record.format_timestamp(now)}  # fmt: skip
-        try:
-            validate("agent-definition", doc)
-        except ContractError as exc:
-            raise AgentRejected("contract", str(exc)) from exc
-        if doc["maturity_level"] != "L0":
-            raise AgentRejected("maturity_not_earned", "النضج يُكتسب ببوابة الترقية لا بالقالب",
-                                rule="maturity")  # fmt: skip
-        agent = AgentDefinition.from_contract(doc, now)
+        agent = self._build(tenant_id, template, now)
         try:
             with self._denials(conn, subject, ip, agent.id), tenant_scope(conn, tenant_id):
                 self._check(conn, agent)
@@ -153,6 +143,32 @@ class AgentRegistry:
             message = "الكود المؤسسي مستخدم في المستأجر"
             raise AgentRejected("code_taken", message, "conflict") from exc
         return agent
+
+    def check_template(
+        self, conn: Connection, subject: Subject, template: Mapping[str, Any], ip: str | None = None
+    ) -> Team:
+        """فحوص ``register`` على مسودة المصنع بلا حفظ (``studio.design``)؛ الرفض يُدقَّق مثله."""
+        require(subject, "studio.design", Resource("agent", subject.tenant_id))
+        agent = self._build(subject.tenant_id, template, self._clock())
+        with (self._denials(conn, subject, ip, agent.id),
+              tenant_scope(conn, subject.tenant_id)):  # fmt: skip
+            return self._check(conn, agent)
+
+    @staticmethod
+    def _build(tenant_id: UUID, template: Mapping[str, Any], now: datetime) -> AgentDefinition:
+        if FILLED & set(template):
+            raise AgentRejected("field_not_allowed", "حقول يملؤها السجل لا القالب")
+        doc = {"maturity_level": "L0", **template, "id": str(uuid4()),
+               "tenant_id": str(tenant_id), "status": "validated", "version": 1,
+               "created_at": record.format_timestamp(now)}  # fmt: skip
+        try:
+            validate("agent-definition", doc)
+        except ContractError as exc:
+            raise AgentRejected("contract", str(exc)) from exc
+        if doc["maturity_level"] != "L0":
+            raise AgentRejected("maturity_not_earned", "النضج يُكتسب ببوابة الترقية لا بالقالب",
+                                rule="maturity")  # fmt: skip
+        return AgentDefinition.from_contract(doc, now)
 
     def deploy(self, conn: Connection, subject: Subject, agent_id: UUID) -> AgentDefinition:
         return self.transition(conn, subject, agent_id, "deploy")
@@ -213,10 +229,10 @@ class AgentRegistry:
         return check_team(agent.to_contract(), self.catalog, settings=self._settings,
                           entitled=entitled, tools=self._tools)  # fmt: skip
 
-    def _check(self, conn: Connection, a: AgentDefinition) -> None:
+    def _check(self, conn: Connection, a: AgentDefinition) -> Team:
         self._supervisor(conn, a.supervisor_user_id)
         try:
-            self._team(a)
+            return self._team(a)
         except LoadRejected as exc:
             raise AgentRejected.of(exc) from exc
 

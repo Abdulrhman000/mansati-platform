@@ -47,6 +47,7 @@ EXPECTED = {
         "org.read", "org.import", "org.manage", "org.personal.read",
         "org.lexicon.manage", "org.persona.manage", "org.persona.approve",
         "framework.read", "framework.manage", "framework.extract", "framework.publish",
+        "studio.read", "studio.design", "studio.approve", "studio.supervise",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -54,13 +55,15 @@ EXPECTED = {
         "org.read", "framework.read", "evidence.lock", "evidence.replace",
         "evidence.unlock",
         "gap.read", "gap.run", "gap.link", "org.lesson.record",
+        "studio.read", "studio.design", "studio.supervise",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
-                                "framework.read", "gap.read", "org.lesson.record"},
+                                "framework.read", "gap.read", "studio.supervise",
+                                "org.lesson.record"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "draft.read", "draft.review", "audit.read", "org.read", "framework.read",
-        "evidence.personal.read", "gap.read", "gap.run",
+        "evidence.personal.read", "gap.read", "gap.run", "studio.read", "studio.supervise",
         "org.lexicon.approve", "org.lesson.approve",
     },
 }  # fmt: skip

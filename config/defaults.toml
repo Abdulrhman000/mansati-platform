@@ -550,6 +550,44 @@ unit = "skills"
 status = "تقدير"
 source = "00 سجل المساءلة §الفرق محدودة النطاق: لكل حزمة فرقة من 4–7 مهارات دقيقة بمدخلات ومخرجات منمطة؛ الحد الأعلى 7، و DS-03.R015 (لا تكديس) [تقدير]"
 
+# --- مصنع الوكلاء (C22، T-114؛ DS-03.R008، DS-03.R009) ---
+
+[studio.explorer.min_questions]
+value = 3
+unit = "questions"
+status = "قرار"
+source = "DS-03.R008 (3 إلى 5 أسئلة اختيار من متعدد)"
+
+[studio.explorer.max_questions]
+value = 5
+unit = "questions"
+status = "قرار"
+source = "DS-03.R008 (3 إلى 5 أسئلة اختيار من متعدد)"
+
+[studio.safety_net.auto_min_percent]
+value = 80
+unit = "percent"
+status = "تقدير"
+source = "02 C22 و DS-03.R009: الحالات المغطاة آلياً؛ النسبة تقديرية تُقاس فعلياً، والخروج عنها يلزمه إقرار مسبب من معتمد الإدارة [تقدير]"
+
+[studio.safety_net.escalate_max_percent]
+value = 5
+unit = "percent"
+status = "تقدير"
+source = "02 C22 و DS-03.R009: الحالات التي تُصعَّد؛ والباقي (15%) تحتاج مراجعة [تقدير]"
+
+[studio.team.max_members]
+value = 7
+unit = "agents"
+status = "تقدير"
+source = "00 سجل المساءلة §الفرق محدودة النطاق مثالاً: الاستشاري وستة متخصصين، وما زاد يُذكر مؤجلاً ولا يُحذف بصمت [تقدير]"
+
+[studio.proposal.max_tokens]
+value = 1500
+unit = "tokens"
+status = "تقدير"
+source = "DS-03.R010 (سقف توكنز لمخرج مهيكل): مقترح شخصية وخطوات وقيود لميثاق واحد [تقدير]"
+
 # --- نقطة القرار بـ OPA (C21، T-018a، DS-11.R010) ---
 # تجاوز المهلة رفض (فشل مغلق). مهلة القرار فوق هدف p95 ≤ 10ms في C21 بهامش للشبكة الداخلية.
 
