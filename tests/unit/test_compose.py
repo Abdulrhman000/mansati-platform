@@ -112,6 +112,7 @@ def test_only_migrate_holds_owner_credentials():
 def test_python_image_ships_the_migrations():
     dockerfile = (ROOT / "docker/python.Dockerfile").read_text(encoding="utf-8")
     assert "COPY migrations ./migrations" in dockerfile
+    assert "COPY skills ./skills" in dockerfile  # كتالوج المهارات عند الإقلاع (T-114)
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert "migrations" not in ignore
 

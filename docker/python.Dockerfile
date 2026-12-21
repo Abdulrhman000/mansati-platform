@@ -23,6 +23,8 @@ RUN pip install --require-hashes --no-deps -r requirements.lock \
 
 COPY app ./app
 COPY config ./config
+# ملفات وصف المهارات (T-114): app/agents/manifest.py يقرأ الكتالوج من هذا المسار عند الإقلاع.
+COPY skills ./skills
 # عقود البيانات (T-004): app/shared/contracts.py يحمّلها من هذا المسار، لا من الشبكة.
 COPY docs/architecture/03-data-contracts ./docs/architecture/03-data-contracts
 # هجرات SQL المرقّمة (T-005): تطبّقها خدمة migrate عبر app/shared/migrate.py.

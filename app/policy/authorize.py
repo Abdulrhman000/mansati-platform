@@ -145,6 +145,11 @@ class Decision:
 # محرك الفجوات (C5، T-108؛ DS-06.R007): ``gap.read`` لمن يقرأ الأدلة وبنطاقه، و ``gap.run`` (تشغيل
 # على الإطار كله، فالمورد بلا معيار ويلزمه نطاق المستأجر) لمالك المعيار والمراجع، و ``gap.link``
 # (ربط إجراء أو اختصاص ببند) لمالك المعيار في معياره [افتراض، سؤال في وصف PR].
+# مصنع الوكلاء (C22، T-114؛ DS-03.R028): ``studio.design`` (بناء الفرقة وتشغيلها الجاف وتقديمها) لمدير
+# النظام ومالك المعيار، و ``studio.approve`` (اعتماد الإدارة) لمدير النظام وحده، و
+# ``studio.supervise`` (اعتماد المشرف) لكل دور، والخدمة تقصره على مشرف العضو نفسه وبنطاق وحدته.
+# النشر بلا إجراء جديد: ``agent.register`` و ``agent.manage`` في السجل. لا شيء منها لفاعل النظام
+# [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -181,16 +186,21 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "framework.manage",
             "framework.extract",
             "framework.publish",
+            "studio.read",
+            "studio.design",
+            "studio.approve",
+            "studio.supervise",
         }
     ),
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link"}
+        | {"studio.read", "studio.design", "studio.supervise"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
-        | {"gap.read"}
+        | {"gap.read", "studio.supervise"}
     ),
     Role.REVIEWER: frozenset(
         {
@@ -206,6 +216,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "draft.read",
             "draft.review",
             "audit.read",
+            "studio.read",
+            "studio.supervise",
         }
     ),
 }
@@ -242,6 +254,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "evidence.lock": _W, "evidence.unlock": _W, "evidence.replace": _W,
     "evidence.personal.read": _R,
     "gap.read": _R, "gap.run": Operation.TASK_START, "gap.link": _W,
+    "studio.read": _R, "studio.design": _W, "studio.approve": _W, "studio.supervise": _W,
     "draft.approve": _W, "draft.review": _W, "draft.request": Operation.TASK_START,
     "model.generate": Operation.TASK_START,
     "engine.run": Operation.TASK_START, "decision_record.read": _R,

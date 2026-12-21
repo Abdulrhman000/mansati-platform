@@ -1,0 +1,21 @@
+{
+  "id": "excellence.gap_detection",
+  "version": "1.0.0",
+  "pack": "excellence",
+  "kind": "deterministic",
+  "lens": "platform",
+  "perimeter": "core",
+  "stage": "review",
+  "engine_ref": "gap.detect",
+  "inputs_schema": "urn:mansati:contracts:coverage-result:v1",
+  "outputs_schema": "urn:mansati:contracts:gap:v1",
+  "allowed_tools": [],
+  "data_scope": "framework_gaps",
+  "max_tokens_per_run": null,
+  "requires_human_approval": false,
+  "autonomy_max": "L1",
+  "activation": "pipeline",
+  "requires_capability": "excellence.draft",
+  "signature": null,
+  "owner": "excellence-pack"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "excellence.evidence_coverage",
+  "version": "1.0.0",
+  "pack": "excellence",
+  "kind": "deterministic",
+  "lens": "platform",
+  "perimeter": "core",
+  "stage": "think",
+  "engine_ref": "coverage.weighted",
+  "inputs_schema": "urn:mansati:contracts:evidence-item:v1",
+  "outputs_schema": "urn:mansati:contracts:coverage-result:v1",
+  "allowed_tools": [],
+  "data_scope": "approved_evidence_metadata",
+  "max_tokens_per_run": null,
+  "requires_human_approval": false,
+  "autonomy_max": "L1",
+  "activation": "pipeline",
+  "requires_capability": "excellence.draft",
+  "signature": null,
+  "owner": "excellence-pack"
+}

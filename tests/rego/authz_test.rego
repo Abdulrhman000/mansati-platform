@@ -279,3 +279,25 @@ test_gap_link_is_the_owners_in_scope if {
 	decide(req("gap.link", [reviewer_c12], "active", "1.2")).code == "no_grant"
 	decide(req("gap.link", [owner_c12], "expired", "FW:1.2")).allowed == false
 }
+
+# مصنع الوكلاء (C22، T-114؛ الحزمة 1.16.0): التصميم لمدير النظام ومالك المعيار بنطاق المستأجر، واعتماد
+# الإدارة لمدير النظام وحده، واعتماد المشرف لكل دور؛ ولا شيء منها لفاعل النظام.
+test_studio_design_and_approval_by_role if {
+	decide(req("studio.design", [owner], "active", null)).granted == "criterion_owner:tenant"
+	decide(req("studio.design", [owner_c12], "active", null)).code == "no_grant"
+	decide(req("studio.approve", [admin], "active", null)).granted == "system_admin:tenant"
+	decide(req("studio.approve", [owner], "active", null)).code == "no_grant"
+	decide(req("studio.approve", [admin], "expired", null)).allowed == false
+	decide(req("studio.read", [admin], "expired", null)).allowed == true
+}
+
+test_studio_is_never_the_system_actors if {
+	every action in ["studio.read", "studio.design", "studio.approve", "studio.supervise"] {
+		decide(sys_req(action, "active")).allowed == false
+	}
+}
+
+test_studio_supervise_follows_the_unit if {
+	decide(in_unit(req("studio.supervise", [reader_dept], "active", null), [dept])).allowed == true
+	decide(req("studio.supervise", [reader_dept], "active", null)).code == "no_grant"
+}

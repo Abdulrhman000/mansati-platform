@@ -1,6 +1,7 @@
 """الواجهة العامة لسياق agents (C16، S2، S9): ما يستورده غيره من السياقات (المصنع T-114، والمنسق،
 وبوابة النضج T-208)."""
 
+from app.agents.autonomy import autonomy_display, autonomy_names
 from app.agents.loader import LoaderSettings, Team, check_team
 from app.agents.manifest import LoadRejected, SkillCatalog, SkillManifest
 from app.agents.record import AgentDefinition, AgentNotFound
@@ -17,6 +18,8 @@ __all__ = [
     "SkillManifest",
     "Team",
     "audit_wired",
+    "autonomy_display",
+    "autonomy_names",
     "check_team",
     "suspend_supervised",
 ]

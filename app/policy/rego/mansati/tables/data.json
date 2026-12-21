@@ -102,6 +102,10 @@
     "settings.read": "read",
     "sso.provider.manage": "write",
     "sso.provider.read": "read",
+    "studio.approve": "write",
+    "studio.design": "write",
+    "studio.read": "read",
+    "studio.supervise": "write",
     "user.create": "write",
     "user.invitation.issue": "write",
     "user.mfa.reset": "write",
@@ -124,7 +128,10 @@
       "gap.link",
       "gap.read",
       "gap.run",
-      "org.read"
+      "org.read",
+      "studio.design",
+      "studio.read",
+      "studio.supervise"
     ],
     "evidence_contributor": [
       "criterion.read",
@@ -132,7 +139,8 @@
       "evidence.submit",
       "framework.read",
       "gap.read",
-      "org.read"
+      "org.read",
+      "studio.supervise"
     ],
     "reviewer": [
       "audit.read",
@@ -146,7 +154,9 @@
       "framework.read",
       "gap.read",
       "gap.run",
-      "org.read"
+      "org.read",
+      "studio.read",
+      "studio.supervise"
     ],
     "system_admin": [
       "agent.manage",
@@ -175,6 +185,10 @@
       "settings.read",
       "sso.provider.manage",
       "sso.provider.read",
+      "studio.approve",
+      "studio.design",
+      "studio.read",
+      "studio.supervise",
       "user.create",
       "user.invitation.issue",
       "user.mfa.reset",
@@ -184,7 +198,7 @@
       "user.update"
     ]
   },
-  "revision": "1.13.0",
+  "revision": "1.16.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"
