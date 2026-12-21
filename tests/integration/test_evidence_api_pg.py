@@ -37,7 +37,7 @@ SCOPES = {
 }
 ROLES = [None, *Role]
 READS = ["get", "summary", "readiness", "series"]
-SUBMITS = ["create", "submit", "kpi_create", "kpi_values", "kpi_import"]
+SUBMITS = ["create", "submit", "kpi_create", "kpi_values", "kpi_import", "kpi_methodology"]
 DECIDES = ["approve", "reject", "review"]
 OWNS = ["replace", "link", "lock", "unlock"]
 HOLDS = {
@@ -155,6 +155,9 @@ def call(setup, operation, ids):
                 [["period", "value", "source_evidence_item_id"], ["2030", "7", ids["approved"]]]
             )
             return send(http, f"/kpi-series/{ids['series']}/import", csv, "v.csv")
+        case "kpi_methodology":
+            method = {"methodology": {"formula_ar": "أ ÷ ب", "source_ar": "نظام"}}
+            return http.put(f"/kpi-series/{ids['series']}/methodology", json=method)
         case "review":
             return http.post(f"/evidence/{ids['approved']}/review")
         case "link":

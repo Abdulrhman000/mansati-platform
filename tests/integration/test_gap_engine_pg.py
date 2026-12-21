@@ -79,7 +79,7 @@ def audits(database, org, action):
                             " WHERE action = %s ORDER BY seq", (action,)).fetchall()  # fmt: skip
 
 
-def kpi(database, world, values, code="3.1", baseline=True):
+def kpi(database, world, values, code="3.1", baseline=True, methodology=None):
     org, svc = world["org"], world["svc"]
     who = person(org, Role.EVIDENCE_CONTRIBUTOR)
     source = str(approved(database, world, code=code))
@@ -87,6 +87,8 @@ def kpi(database, world, values, code="3.1", baseline=True):
             "unit": "percent", "direction": "higher_is_better"}  # fmt: skip
     if baseline:
         body["baseline"] = {"period": "2022", "value": "70", "source_evidence_item_id": source}
+    if methodology is not None:
+        body["methodology"] = methodology
     series = run(database, svc.create_series, who, body)
     run(database, svc.add_values, who, uuid.UUID(series["id"]),
         {"values": [{"period": p, "value": v, "source_evidence_item_id": source}
@@ -370,6 +372,35 @@ def test_engine_job_failures_that_a_retry_cannot_fix_are_permanent(database, wor
         engine_jobs.handle(None, payload())
     with pytest.raises(ValueError, match="مسجل مسبقاً"):
         engine_jobs.register_source(SOURCE, framework_coverage)
+
+
+# --- منهجية المؤشر من سجل الأدلة (T-106-cont2، Q-291 البند 2) ---
+
+
+def test_a_kpi_with_documented_methodology_raises_no_methodology_gap(database, world, proposed_gap):
+    """القبول: مؤشر بمنهجية لا يظهر فجوة ``kpi_without_methodology``؛ وما وُثق بعد الاعتماد كذلك."""
+    method = {"formula_ar": "الراضون ÷ المستجيبون", "source_ar": "نظام الاستبيان"}
+    documented = kpi(database, world, {"2024": "70", "2025": "75"}, methodology=method)
+    later = kpi(database, world, {"2024": "70", "2025": "75"}, code="1.1.1")
+    view = detect(database, world)
+    flagged = {s["ref"] for g in of(view, "kpi_without_methodology") for s in g["sources"]
+               if s["kind"] == "kpi_series"}  # fmt: skip
+    assert documented["id"] not in flagged and later["id"] in flagged
+    who = person(world["org"], Role.EVIDENCE_CONTRIBUTOR)
+    run(database, world["svc"].set_methodology, who, uuid.UUID(later["id"]),
+        {"methodology": method})  # fmt: skip
+    again = detect(database, world)
+    assert not of(again, "kpi_without_methodology")
+
+
+def test_review_flags_reach_the_engine_without_a_personal_read(
+    database, world, tmp_path, relay, proposed_gap
+):
+    seed(database, world)
+    publish_next(database, world, tmp_path)
+    relay()
+    detect(database, world)
+    assert audits(database, world["org"], "evidence.personal_read") == []
 
 
 # --- أعلام سجل الأدلة بعد نسخة إطار تالية (T-106-cont، Q-289) ---
