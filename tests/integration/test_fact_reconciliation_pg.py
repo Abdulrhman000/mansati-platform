@@ -20,6 +20,7 @@ from tests.evidence_helpers import (
     proposed_evidence_audit,  # noqa: F401 - مثبّت
 )
 from tests.integration.test_evidence_api_pg import ROLES, SCOPES, _as, send, setup  # noqa: F401
+from tests.proposed_contracts import evidence_cont  # noqa: F401 - مثبّت
 
 PATH = "/org/reconciliation"
 
