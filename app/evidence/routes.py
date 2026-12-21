@@ -14,7 +14,7 @@
 - ``GET /evidence/readiness?framework_id=`` و ``GET /evidence/summary?criterion=``
   (``evidence.read``).
 - ``POST /kpi-series`` و ``GET /kpi-series/{id}`` و ``POST /kpi-series/{id}/values`` و
-  ``POST /kpi-series/{id}/import`` (CSV أو XLSX).
+  ``POST /kpi-series/{id}/import`` (CSV أو XLSX)، و ``PUT /kpi-series/{id}/methodology``.
 
 الأخطاء بالعربية: 422 للمدخل والملف المرفوض، و 409 للحالة (ليس مسودة، فترة مقفلة، بديل بلا تدقيق)،
 و 404 لما ليس في مستأجر الفاعل، و 403 بلا منحة، و 503 حين لا خدمة.
@@ -258,6 +258,16 @@ def add_values(
 ) -> dict[str, Any]:
     out: dict[str, Any] = _call(
         _service(request).add_values, conn, subject, series_id, body, client_ip(request)
+    )
+    return out
+
+
+@router.put("/kpi-series/{series_id}/methodology")
+def set_methodology(
+    series_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: Json
+) -> dict[str, Any]:
+    out: dict[str, Any] = _call(
+        _service(request).set_methodology, conn, subject, series_id, body, client_ip(request)
     )
     return out
 

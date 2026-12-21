@@ -15,6 +15,10 @@
 
 لا قرار اعتماد هنا: الحالة وقرار صاحبها لا يتغيران. النقل لا يغير محتوى الدليل ولا فترته، فالقفل لا
 يمنعه. الأثر idempotent: الحدث القديم بعد نشر أحدث لا ينقل شيئاً، وما نُقل صار على آخر نسخة.
+
+**الحفظ المتزامن مع النشر (Q-289 البند 10):** الرفع والربط وإنشاء السلسلة يفحصون البند تحت قفل
+الإطار المشترك حتى نهاية معاملتهم، والمشترك يأخذه حصرياً قبل أن يقرأ؛ فالدليل الذي فُحص بنده قبل
+النشر يُنقل مع غيره ولا يبقى على النسخة السابقة حتى النشر التالي.
 """
 
 from __future__ import annotations
@@ -46,6 +50,8 @@ def on_published(ctx: Any, event: Any) -> None:
     """معالج الحدث: في معاملة التوصيل، فالنقل والتدقيق وتقدم المؤشر يثبتون معاً أو لا شيء."""
     conn, tenant = ctx.conn, ctx.tenant_id
     framework_id = UUID(event.payload.framework_id)
+    # ينتظر كل حفظ فحص بنده قبل النشر ولم يُثبَّت بعد، فيراه وينقله (Q-289 البند 10)
+    record.hold_framework(conn, framework_id, exclusive=True)
     nodes = published(conn, framework_id)
     version_no = nodes[0].version_no
     if version_no != event.payload.version_no:

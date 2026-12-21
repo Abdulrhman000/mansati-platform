@@ -192,11 +192,29 @@ def item_locked(conn: Connection, tenant_id: UUID, it: Item) -> bool:
 
 
 def lock_day(conn: Connection, tenant_id: UUID, it: Item) -> date | None:
+    return day_of(conn, tenant_id, it.evidence_date, it.created_at, it.linked_from_id)
+
+
+def day_of(
+    conn: Connection,
+    tenant_id: UUID,
+    when: date | None,
+    at: datetime,
+    linked_from: UUID | None = None,
+) -> date | None:
+    """يوم القفل (``evidence.lock_day``، 0039): التاريخ، وإلا يوم ``at`` بمنطقة المستأجر الزمنية
+    (Q-289 البند 8)؛ القاعدة والكود يحسبانه بالدالة نفسها."""
     row = conn.execute(
-        "SELECT evidence.lock_day(%s, %s, %s, %s)",
-        (tenant_id, it.evidence_date, it.created_at, it.linked_from_id),
+        "SELECT evidence.lock_day(%s, %s, %s, %s)", (tenant_id, when, at, linked_from)
     ).fetchone()
     return None if row is None else row[0]
+
+
+def hold_framework(conn: Connection, framework_id: UUID, exclusive: bool = False) -> None:
+    """قفل معاملة على الإطار يسلسل الحفظ مع نقل الأدلة إلى نسخته الجديدة (Q-289 البند 10): الحفظ
+    مشترك فلا يحجب حفظاً، والنقل حصري فينتظر كل حفظ بدأ قبله ثم يراه."""
+    fn = "pg_advisory_xact_lock" if exclusive else "pg_advisory_xact_lock_shared"
+    conn.execute(f"SELECT {fn}(hashtext('evidence.framework:' || %s))", (str(framework_id),))
 
 
 def release_lock(
@@ -350,6 +368,23 @@ def flagged(conn: Connection, framework_id: UUID, keys: Collection[str]) -> list
     return [(r[0], int(r[1])) for r in rows]
 
 
+_REVIEW_FLAGS = (  # شرط ثابت بلا قيم من المستخدم
+    "SELECT id, criterion_key, unit_id, ARRAY(SELECT c.outcome FROM evidence.carries c"  # noqa: S608
+    " WHERE c.evidence_id = items.id AND c.outcome <> 'carried' AND c.resolved_at IS NULL"
+    " ORDER BY c.to_version_no) || CASE WHEN EXISTS (SELECT 1 FROM evidence.items o"
+    " WHERE o.id = items.linked_from_id AND o.superseded_by IS NOT NULL)"
+    " THEN ARRAY['source_replaced'] ELSE '{}'::text[] END FROM evidence.items"
+    f" WHERE status <> 'rejected' AND superseded_by IS NULL AND {NEEDS_REVIEW}"
+    " ORDER BY created_at, id"
+)
+
+
+def review_flags(conn: Connection) -> list[tuple[UUID, str, UUID | None, list[str]]]:
+    """(الدليل، مفتاح معياره، وحدته، أسباب مراجعته المفتوحة بترتيب ``reviews``) لكل دليل حي
+    موسوم، باستعلام واحد بلا عنوان ولا وصف."""
+    return [(r[0], r[1], r[2], list(r[3])) for r in conn.execute(_REVIEW_FLAGS).fetchall()]
+
+
 def resolve_reviews(
     conn: Connection, item_id: UUID, by: UUID, now: datetime, outcomes: Sequence[str]
 ) -> list[str]:
@@ -365,6 +400,27 @@ def resolve_reviews(
 
 
 @dataclass(frozen=True)
+class Methodology:
+    """منهجية المؤشر (``kpi-series`` 1.1.0)."""
+
+    formula_ar: str
+    source_ar: str
+    scope_ar: str | None = None
+    sample_ar: str | None = None
+    owner_unit_id: UUID | None = None
+
+    def document(self) -> dict[str, Any]:
+        unit = self.owner_unit_id
+        return {
+            "formula_ar": self.formula_ar,
+            "source_ar": self.source_ar,
+            "scope_ar": self.scope_ar,
+            "sample_ar": self.sample_ar,
+            "owner_unit_id": None if unit is None else str(unit),
+        }
+
+
+@dataclass(frozen=True)
 class Series:
     id: UUID
     name_ar: str
@@ -374,13 +430,35 @@ class Series:
     baseline_period: str | None
     baseline_value: str | None
     baseline_evidence_id: UUID | None
+    methodology: Methodology | None = None
+
+
+_METHODOLOGY = 5  # أعمدة methodology_* (0039)
+_SERIES = (
+    "SELECT id, name_ar, unit, direction, target, baseline_period, baseline_value,"
+    " baseline_evidence_id, methodology_formula_ar, methodology_source_ar, methodology_scope_ar,"
+    " methodology_sample_ar, methodology_owner_unit_id FROM evidence.kpi_series"
+)
+
+
+def _methodology_row(m: Methodology | None) -> tuple[Any, ...]:
+    if m is None:
+        return (None,) * _METHODOLOGY
+    return (m.formula_ar, m.source_ar, m.scope_ar, m.sample_ar, m.owner_unit_id)
+
+
+def _series(row: Sequence[Any]) -> Series:
+    m = None if row[8] is None else Methodology(*row[8:13])
+    return Series(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], m)
 
 
 def insert_series(conn: Connection, tenant_id: UUID, s: Series, by: UUID, now: datetime) -> None:
     conn.execute(
         "INSERT INTO evidence.kpi_series (tenant_id, id, name_ar, unit, direction, target,"
-        " baseline_period, baseline_value, baseline_evidence_id, created_by, created_at)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        " baseline_period, baseline_value, baseline_evidence_id, created_by, created_at,"
+        " methodology_formula_ar, methodology_source_ar, methodology_scope_ar,"
+        " methodology_sample_ar, methodology_owner_unit_id)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (
             tenant_id,
             s.id,
@@ -393,19 +471,36 @@ def insert_series(conn: Connection, tenant_id: UUID, s: Series, by: UUID, now: d
             s.baseline_evidence_id,
             by,
             now,
+            *_methodology_row(s.methodology),
         ),
     )
 
 
+def set_methodology(conn: Connection, series_id: UUID, m: Methodology) -> None:
+    conn.execute(
+        "UPDATE evidence.kpi_series SET methodology_formula_ar = %s, methodology_source_ar = %s,"
+        " methodology_scope_ar = %s, methodology_sample_ar = %s, methodology_owner_unit_id = %s"
+        " WHERE id = %s",
+        (*_methodology_row(m), series_id),
+    )
+
+
 def series(conn: Connection, series_id: UUID) -> Series:
-    row = conn.execute(
-        "SELECT id, name_ar, unit, direction, target, baseline_period, baseline_value,"
-        " baseline_evidence_id FROM evidence.kpi_series WHERE id = %s",
-        (series_id,),
-    ).fetchone()
-    if row is None:
+    found = series_many(conn, [series_id])
+    if not found:
         raise EvidenceNotFound("لا سلسلة مؤشر بهذا المعرّف")
-    return Series(*row)
+    return found[0]
+
+
+def series_many(conn: Connection, series_ids: Collection[UUID]) -> list[Series]:
+    """السلاسل الموجودة من ``series_ids`` باستعلام واحد (لا يُعاد ما ليس في المستأجر)."""
+    rows = conn.execute(f"{_SERIES} WHERE id = ANY(%s)", (list(series_ids),)).fetchall()
+    return [_series(r) for r in rows]
+
+
+def series_items(conn: Connection, series_ids: Collection[UUID]) -> list[Item]:
+    """أدلة السلاسل ``series_ids`` باستعلام واحد."""
+    return items(conn, "kpi_series_id = ANY(%s)", (list(series_ids),))
 
 
 def series_item(conn: Connection, series_id: UUID, lock: bool = False) -> Item:

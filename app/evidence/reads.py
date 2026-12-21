@@ -4,6 +4,8 @@
   (معيار، وحدة)، وما لا تغطيه منحه لا يُعد ولا يُعاد (صفر تسرب).
   الصفحة وحدها يُفك عنوانها وبياناتها الوصفية.
 - ``get``: دليل بأدلته الفرعية، وقيم سلسلته إن كان مؤشراً.
+- ``series`` و ``series_batch``: السلسلة بصيغة ``kpi-series`` 1.1.0 (بمنهجيتها)، واحدة أو دفعة.
+- ``review_flags``: أعلام المراجعة وحدها للمستهلكين (محرك الفجوات)، بلا فك ولا تدقيق قراءة شخصية.
 - ``summary`` و ``context``: مجاميع معيار من الفهرس (Code-to-Data) بلا ملف خام.
 - ``readiness``: قائمة جاهزية اليوم الأول (X-11) لآخر نسخة منشورة من إطار: لكل بند متطلباته بعدد
   المعتمد والمعلّق والمرفوض، وتغطية فترات النتائج المطلوبة، وأقفاله، وعدد أدلته الموسومة للمراجعة؛ و
@@ -18,7 +20,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 from uuid import UUID
 
@@ -100,32 +102,81 @@ class Reads(Base):
             "counted": it.current,
         }
 
+    def series_batch(
+        self, conn: Connection, subject: Subject, series_ids: Collection[UUID]
+    ) -> dict[str, dict[str, Any]]:
+        """قراءة دفعة (Q-292 البند 4): ``series`` لكل معرّف باستعلامات ثابتة العدد. معرّف السلسلة ←
+        النتيجة نفسها؛ سلسلة غير موجودة أو خارج النطاق ترفض الدفعة كلها كما ترفض ``series``."""
+        wanted = list(dict.fromkeys(series_ids))
+        with tenant_scope(conn, subject.tenant_id):
+            found = {it.kpi_series_id: it for it in record.series_items(conn, wanted)}
+            missing = [s for s in wanted if s not in found]
+            if missing:
+                raise EvidenceNotFound("لا سلسلة مؤشر بهذا المعرّف")
+            for sid in wanted:
+                it = found[sid]
+                require(subject, "evidence.read", self._item_resource(conn, subject, it))
+            docs = self._series_docs(conn, subject, wanted)
+        return {
+            str(sid): {
+                "series": docs[sid],
+                "evidence_id": str(found[sid].id),
+                "status": found[sid].status,
+                "counted": found[sid].current,
+            }
+            for sid in wanted
+        }
+
+    def review_flags(self, conn: Connection, subject: Subject) -> dict[str, list[str]]:
+        """أعلام المراجعة المفتوحة وحدها (Q-291 البند 13): معرّف الدليل ← أسبابه (``changed``
+        و ``removed`` و ``moved`` و ``source_replaced``) كما في ``review`` لـ ``needs_review=1``،
+        لما في نطاق ``evidence.read`` للفاعل. بلا فك عنوان ولا بيانات شخصية، فلا تدقيق قراءة
+        شخصية."""
+        with tenant_scope(conn, subject.tenant_id):
+            rows = record.review_flags(conn)
+            rights = {
+                (key, unit): authorize(
+                    subject, "evidence.read", self._resource(conn, subject, key, unit)
+                ).allowed
+                for key, unit in {(r[1], r[2]) for r in rows}
+            }
+        return {str(item): reasons for item, key, unit, reasons in rows if rights[(key, unit)]}
+
     def _series_doc(self, conn: Connection, subject: Subject, it: Item) -> dict[str, Any]:
         assert it.kpi_series_id is not None  # noqa: S101
-        s = record.series(conn, it.kpi_series_id)
-        values = [
-            {"period": p, "value": v, "source_evidence_item_id": str(src)}
-            for _, p, v, src in record.values(conn, [s.id])
-        ]
-        baseline = (
-            None
-            if s.baseline_value is None
-            else {
-                "period": s.baseline_period,
-                "value": s.baseline_value,
-                "source_evidence_item_id": str(s.baseline_evidence_id),
+        return self._series_docs(conn, subject, [it.kpi_series_id])[it.kpi_series_id]
+
+    def _series_docs(
+        self, conn: Connection, subject: Subject, series_ids: Collection[UUID]
+    ) -> dict[UUID, dict[str, Any]]:
+        values: dict[UUID, list[dict[str, str]]] = {}
+        for sid, p, v, src in record.values(conn, series_ids):
+            values.setdefault(sid, []).append(
+                {"period": p, "value": v, "source_evidence_item_id": str(src)}
+            )
+        out: dict[UUID, dict[str, Any]] = {}
+        for s in record.series_many(conn, series_ids):
+            baseline = (
+                None
+                if s.baseline_value is None
+                else {
+                    "period": s.baseline_period,
+                    "value": s.baseline_value,
+                    "source_evidence_item_id": str(s.baseline_evidence_id),
+                }
+            )
+            out[s.id] = {
+                "id": str(s.id),
+                "tenant_id": str(subject.tenant_id),
+                "name_ar": s.name_ar,
+                "unit": s.unit,
+                "direction": s.direction,
+                "baseline": baseline,
+                "target": s.target,
+                "methodology": None if s.methodology is None else s.methodology.document(),
+                "values": values.get(s.id, []),
             }
-        )
-        return {
-            "id": str(s.id),
-            "tenant_id": str(subject.tenant_id),
-            "name_ar": s.name_ar,
-            "unit": s.unit,
-            "direction": s.direction,
-            "baseline": baseline,
-            "target": s.target,
-            "values": values,
-        }
+        return out
 
     # --- الفهرس (Code-to-Data) ---
 

@@ -83,6 +83,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/kpi-series/{series_id}",
         "/kpi-series/{series_id}/values",
         "/kpi-series/{series_id}/import",
+        "/kpi-series/{series_id}/methodology",
     }
 
 

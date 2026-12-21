@@ -89,6 +89,9 @@ class EvidenceSettings:
         )
 
 
+_BUSY = EvidenceConflict(
+    "framework_busy", "تزامن الحفظ مع نقل الأدلة إلى نسخة إطار منشورة للتو؛ أعد المحاولة"
+)
 _RESTRICTED = EvidenceConflict(
     "state_refused", "رفضت القاعدة التغيير: الدليل مقفل أو حالته لا تسمح أو مصدره غير معتمد"
 )
@@ -102,6 +105,8 @@ def guarded(conn: Connection, tenant_id: UUID) -> Iterator[Connection]:
             yield conn
     except psycopg.errors.RestrictViolation as exc:
         raise _RESTRICTED from exc
+    except psycopg.errors.DeadlockDetected as exc:  # قفل الإطار مع قفل سلسلة التدقيق (Q-289)
+        raise _BUSY from exc
 
 
 class Base:

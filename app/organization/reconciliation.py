@@ -161,9 +161,12 @@ class Reconciliation:
             raise ReconciliationInvalid(
                 "too_many_series", f"سلاسل المؤشرات أكثر من الحد ({self.settings.max_series})"
             )
+        docs = self.ledger.series_batch(
+            conn, subject, [UUID(e["evidence"]["kpi_series_id"]) for e in entries]
+        )
         for entry in entries:
             series_id = entry["evidence"]["kpi_series_id"]
-            doc = self.ledger.series(conn, subject, UUID(series_id))["series"]
+            doc = docs[series_id]["series"]
             points = [("kpi_value", v) for v in doc["values"]]
             if doc["baseline"] is not None:
                 points.append(("kpi_baseline", doc["baseline"]))
