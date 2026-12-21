@@ -7,8 +7,13 @@
 - **المصدر:** كل قيمة (وخط الأساس) ``source_evidence_item_id`` لدليل **ملف معتمد** غير مُحَل في
   المستأجر نفسه **وفي نطاق قراءة الفاعل** (لا يُربط ما لا يُرى). المصدر غير المعتمد لا يدخل.
 
-التدقيق ``kpi.updated`` (في العقد) بالعملية (``created`` أو ``values_added`` أو ``imported``)
-والعدد.
+- **المنهجية** (``kpi-series`` 1.1.0، Q-291 البند 2): المعادلة والمصدر إلزاميان فيها، والنطاق
+  والعينة والوحدة المالكة اختيارية، والوحدة من هيكل المستأجر نفسه. تُحفظ مع الإنشاء أو بعده
+  (``set_methodology``، ``evidence.submit``) في أي حالة حية للسلسلة ما لم تُقفل فترتها: غيابها فجوة
+  ``kpi_without_methodology``، والسلسلة المعتمدة قبل هذه الميزة لا سبيل آخر لتوثيقها. لا محو لها.
+
+التدقيق ``kpi.updated`` (في العقد) بالعملية (``created`` أو ``values_added`` أو ``imported`` أو
+``methodology_set``) والعدد أو الحقول.
 """
 
 from __future__ import annotations
@@ -31,9 +36,10 @@ from app.evidence.model import (
     text,
     uuid_of,
 )
-from app.evidence.record import NewItem, Series
+from app.evidence.record import Methodology, NewItem, Series
 from app.evidence.service import Lifecycle, _current_node, upload_day
 from app.integration.api import Table, read_tables
+from app.organization.api import unit_path
 from app.policy.api import Subject, require
 from app.shared.tenancy import Connection
 
@@ -50,6 +56,35 @@ def _choice(value: object, field: str, allowed: Sequence[str]) -> str:
     if not isinstance(value, str) or value not in allowed:
         raise EvidenceInvalid(f"invalid_{field}", f"الحقل {field} من: {'، '.join(allowed)}")
     return value
+
+
+METHODOLOGY_FIELDS = ("formula_ar", "source_ar", "scope_ar", "sample_ar", "owner_unit_id")
+MAX_FORMULA, MAX_METHOD_TEXT = 1000, 300
+
+
+def _methodology(raw: object, required: bool = False) -> Methodology | None:
+    if raw is None and not required:
+        return None
+    if not isinstance(raw, Mapping):
+        raise EvidenceInvalid("invalid_methodology", "methodology كائن فيه المعادلة والمصدر")
+    unknown = sorted(set(raw) - set(METHODOLOGY_FIELDS))
+    if unknown:
+        raise EvidenceInvalid(
+            "invalid_methodology", f"حقول غير معروفة في methodology: {', '.join(unknown)}"
+        )
+    return Methodology(
+        text(raw.get("formula_ar"), "formula_ar", MAX_FORMULA) or "",
+        text(raw.get("source_ar"), "source_ar", MAX_METHOD_TEXT) or "",
+        text(raw.get("scope_ar"), "scope_ar", MAX_METHOD_TEXT, False),
+        text(raw.get("sample_ar"), "sample_ar", MAX_METHOD_TEXT, False),
+        uuid_of(raw.get("owner_unit_id"), "owner_unit_id"),
+    )
+
+
+def _check_owner(conn: Connection, m: Methodology | None) -> None:
+    """الوحدة المالكة من هيكل المستأجر الحالي (RLS)؛ لا وحدة لمستأجر آخر."""
+    if m is not None and m.owner_unit_id is not None and unit_path(conn, m.owner_unit_id) is None:
+        raise EvidenceInvalid("invalid_owner_unit_id", "الوحدة المالكة غير موجودة في الهيكل")
 
 
 def _value(raw: Mapping[str, Any]) -> tuple[str, str, UUID]:
@@ -75,19 +110,22 @@ class Kpi(Lifecycle):
         unit = uuid_of(body.get("unit_id"), "unit_id")
         description = text(body.get("description_ar"), "description_ar", MAX_DESCRIPTION, False)
         when = day(body.get("evidence_date"))
+        methodology = _methodology(body.get("methodology"))
         now, tenant = self._clock(), subject.tenant_id
         with guarded(conn, tenant):
             node = _current_node(conn, node_id)  # type: ignore[arg-type]
             self._check_link(conn, node, requirement, unit)
+            _check_owner(conn, methodology)
             require(
                 subject, "evidence.submit", self._resource(conn, subject, node.criterion_key, unit)
             )
-            if record.locked(conn, tenant, node.criterion_key, upload_day(when, now)):
+            if record.locked(conn, tenant, node.criterion_key, upload_day(conn, tenant, when, now)):
                 raise LOCKED
             if baseline is not None:
                 self._source(conn, subject, baseline[2])
+            period, value, source = baseline or (None, None, None)
             series = Series(
-                uuid4(), name, unit_kind, direction, target, *(baseline or (None, None, None))
+                uuid4(), name, unit_kind, direction, target, period, value, source, methodology
             )
             record.insert_series(conn, tenant, series, subject.user_id, now)
             item = NewItem(
@@ -158,6 +196,37 @@ class Kpi(Lifecycle):
         tables = read_tables(data, name, self.files.limits)
         rows = _parse(tables[0] if tables else Table("", ()), self.settings.max_reported_errors)
         return self._write(conn, subject, series_id, rows, "imported", (data, name), ip)
+
+    def set_methodology(
+        self,
+        conn: Connection,
+        subject: Subject,
+        series_id: UUID,
+        body: object,
+        ip: str | None = None,
+    ) -> dict[str, Any]:
+        """يحفظ منهجية السلسلة كاملة بدل السابقة (``evidence.submit`` على دليلها)."""
+        raw = body.get("methodology") if isinstance(body, Mapping) else None
+        methodology = _methodology(raw, required=True)
+        assert methodology is not None  # noqa: S101 - required
+        now = self._clock()
+        with guarded(conn, subject.tenant_id):
+            it = record.series_item(conn, series_id, lock=True)
+            require(subject, "evidence.submit", self._item_resource(conn, subject, it))
+            if it.status == "rejected" or it.superseded_by is not None:
+                raise EvidenceConflict("series_retired", "السلسلة مرفوضة أو حل محلها بديل")
+            if record.item_locked(conn, subject.tenant_id, it):
+                raise LOCKED
+            _check_owner(conn, methodology)
+            before = record.series(conn, series_id).methodology
+            record.set_methodology(conn, series_id, methodology)
+            new = methodology.document()
+            old = {} if before is None else before.document()
+            changed = [f for f in METHODOLOGY_FIELDS if old.get(f) != new[f]]
+            if changed:
+                details = {"op": "methodology_set", "fields": changed}
+                self._audit(conn, subject, ip, KPI_UPDATED, series_id, details, now, "kpi_series")
+        return {"id": str(series_id), "methodology": new, "changed": changed}
 
     def _write(
         self,
