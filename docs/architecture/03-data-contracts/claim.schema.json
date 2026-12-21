@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:claim:v1",
+  "x-version": "1.0.0",
+  "title": "Claim",
+  "description": "ادعاء في سجل الادعاء (CR-004 البند 3): حكم من سبعة أجزاء على بند إطار، ودرجة إثبات يحسبها محرك claim.proof من الأدلة المعتمدة وحدها. إلحاقي: لا يُعدل بعد كتابته.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "draft_id",
+    "framework_version_id",
+    "node_id",
+    "node_code",
+    "criterion_key",
+    "requirement_ar",
+    "statement_ar",
+    "evidence_item_ids",
+    "sufficiency_ar",
+    "limits_ar",
+    "assessment_ar",
+    "recommendation_ar",
+    "proof_degree",
+    "decision_record_id",
+    "entity_wide",
+    "scope_unit_ids",
+    "kind",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "draft_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "المسودة التي كُتب معها الادعاء",
+      "x-sensitivity": "internal"
+    },
+    "framework_version_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "node_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "node_code": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z.]{1,20}$",
+      "x-sensitivity": "internal"
+    },
+    "criterion_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "x-sensitivity": "internal"
+    },
+    "requirement_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "1: المتطلب، من الإطار",
+      "x-sensitivity": "confidential"
+    },
+    "statement_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "2: الادعاء",
+      "x-sensitivity": "confidential"
+    },
+    "evidence_item_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "uniqueItems": true,
+      "description": "3: الدليل: أدلة معتمدة للبند نفسه",
+      "x-sensitivity": "internal"
+    },
+    "sufficiency_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "4: تحليل الكفاية، حتمي من خطوات claim.proof",
+      "x-sensitivity": "confidential"
+    },
+    "limits_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "5: حدود الاستنتاج، حتمية من أول درجة لم تتحقق",
+      "x-sensitivity": "confidential"
+    },
+    "assessment_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "6: التقييم",
+      "x-sensitivity": "confidential"
+    },
+    "recommendation_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "7: التوصية",
+      "x-sensitivity": "confidential"
+    },
+    "proof_degree": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "exists",
+        "applied",
+        "effective",
+        "results",
+        "attributed_impact",
+        null
+      ],
+      "description": "أعلى درجة تسندها الأدلة المعتمدة؛ null: لا دليل معتمداً، والبوابة تحجب الجملة",
+      "x-sensitivity": "internal"
+    },
+    "decision_record_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "سجل قرار claim.proof الذي حسب الدرجة (decision-record)",
+      "x-sensitivity": "internal"
+    },
+    "entity_wide": {
+      "type": "boolean",
+      "description": "يعمم على الجهة كلها",
+      "x-sensitivity": "internal"
+    },
+    "scope_unit_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "uniqueItems": true,
+      "description": "الوحدات التي يشملها الادعاء؛ فارغة: لا نطاق معلناً",
+      "x-sensitivity": "internal"
+    },
+    "kind": {
+      "const": "llm_assisted",
+      "description": "صياغة الادعاء والتقييم والتوصية بمساعدة نموذج؛ الدرجة حتمية",
+      "x-sensitivity": "public"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    }
+  }
+}

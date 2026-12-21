@@ -76,8 +76,8 @@ def _key(path):
 # --- المخططات نفسها ---
 
 
-def test_twenty_four_contracts_are_discovered():
-    assert len(NAMES) == 24
+def test_twenty_five_contracts_are_discovered():
+    assert len(NAMES) == 25
 
 
 @pytest.mark.parametrize("name", NAMES)

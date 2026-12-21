@@ -1,34 +1,119 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:draft-section:v1",
-  "x-version": "1.2.0",
+  "x-version": "1.3.0",
   "title": "DraftSection",
   "description": "مسودة نص لمعيار فرعي. كل رقم في النص له إسناد إلى دليل approved. لا تصل إلى approved دون قرار مراجعة بشري.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "tenant_id", "subcriterion_id", "status", "kind", "evidence_item_ids", "requested_by", "created_at"],
+  "required": [
+    "id",
+    "tenant_id",
+    "subcriterion_id",
+    "status",
+    "kind",
+    "evidence_item_ids",
+    "requested_by",
+    "created_at"
+  ],
   "properties": {
-    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
-    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
-    "subcriterion_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
-    "market": { "type": "string", "enum": ["ae", "sa"], "description": "سوق المستأجر الذي فُحص به النص، من إعداده (Q-242)", "x-sensitivity": "internal" },
-    "ruleset_version": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9][a-z0-9.+-]*$", "description": "إصدار قواعد بوابة النص التي فُحص بها (الحزمة والادعاءات المطلقة وقائمة الأسماء ذات الأرقام)", "x-sensitivity": "internal" },
-    "status": { "type": "string", "enum": ["requested", "generating", "gate_failed", "provenance_failed", "awaiting_review", "changes_requested", "approved"], "x-sensitivity": "internal" },
-    "kind": { "const": "llm_assisted", "description": "تسمية صادقة لطبيعة المخرج (ADR-004)", "x-sensitivity": "public" },
-    "text_ar": { "type": ["string", "null"], "maxLength": 20000, "description": "النص مع وسوم [[EV:<uuid>]] بعد كل رقم", "x-sensitivity": "confidential" },
-    "evidence_item_ids": { "type": "array", "items": { "type": "string", "format": "uuid" }, "uniqueItems": true, "description": "الأدلة التي دخلت السياق", "x-sensitivity": "internal" },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "subcriterion_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "market": {
+      "type": "string",
+      "enum": [
+        "ae",
+        "sa"
+      ],
+      "description": "سوق المستأجر الذي فُحص به النص، من إعداده (Q-242)",
+      "x-sensitivity": "internal"
+    },
+    "ruleset_version": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[a-z0-9][a-z0-9.+-]*$",
+      "description": "إصدار قواعد بوابة النص التي فُحص بها (الحزمة والادعاءات المطلقة وقائمة الأسماء ذات الأرقام)",
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "requested",
+        "generating",
+        "gate_failed",
+        "provenance_failed",
+        "awaiting_review",
+        "changes_requested",
+        "approved"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "kind": {
+      "const": "llm_assisted",
+      "description": "تسمية صادقة لطبيعة المخرج (ADR-004)",
+      "x-sensitivity": "public"
+    },
+    "text_ar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 20000,
+      "description": "النص مع وسوم [[EV:<uuid>]] بعد كل رقم",
+      "x-sensitivity": "confidential"
+    },
+    "evidence_item_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "uniqueItems": true,
+      "description": "الأدلة التي دخلت السياق",
+      "x-sensitivity": "internal"
+    },
     "citations": {
       "type": "array",
       "x-sensitivity": "confidential",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["number_text", "offset", "evidence_item_id", "verified"],
+        "required": [
+          "number_text",
+          "offset",
+          "evidence_item_id",
+          "verified"
+        ],
         "properties": {
-          "number_text": { "type": "string", "maxLength": 50 },
-          "offset": { "type": "integer", "minimum": 0 },
-          "evidence_item_id": { "type": "string", "format": "uuid" },
-          "verified": { "type": "boolean", "description": "نتيجة المدقق الرقمي" }
+          "number_text": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "evidence_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "نتيجة المدقق الرقمي"
+          }
         }
       }
     },
@@ -38,17 +123,70 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["rule_id", "severity", "message_ar"],
+        "required": [
+          "rule_id",
+          "severity",
+          "message_ar"
+        ],
         "properties": {
-          "rule_id": { "type": "string", "pattern": "^(TG|PC)-\\d{3}$", "description": "TG بوابة النص، PC المدقق الرقمي" },
-          "severity": { "type": "string", "enum": ["block", "warn"] },
-          "message_ar": { "type": "string", "maxLength": 500 },
-          "offset": { "type": ["integer", "null"], "minimum": 0 },
-          "end_offset": { "type": ["integer", "null"], "minimum": 0 },
-          "pack_rule_id": { "type": ["string", "null"], "pattern": "^[A-R]\\d{2}$", "description": "بند حزمة الأسلوب (مثل Q89)" },
-          "category": { "type": ["string", "null"], "pattern": "^[A-R]$", "description": "فئة الحزمة A–R" },
-          "alternative_ar": { "type": ["string", "null"], "maxLength": 500, "description": "بديل مقترح؛ لا يُطبَّق آلياً" },
-          "needs_review": { "type": "boolean", "description": "يحتاج حكماً بشرياً ولا يحجب" }
+          "rule_id": {
+            "type": "string",
+            "pattern": "^(TG|PC)-\\d{3}$",
+            "description": "TG بوابة النص، PC المدقق الرقمي"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "block",
+              "warn"
+            ]
+          },
+          "message_ar": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "end_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "pack_rule_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-R]\\d{2}$",
+            "description": "بند حزمة الأسلوب (مثل Q89)"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-R]$",
+            "description": "فئة الحزمة A–R"
+          },
+          "alternative_ar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "description": "بديل مقترح؛ لا يُطبَّق آلياً"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "description": "يحتاج حكماً بشرياً ولا يحجب"
+          }
         }
       }
     },
@@ -56,33 +194,306 @@
       "type": "array",
       "x-sensitivity": "internal",
       "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^[A-R]\\d{2}$" },
+      "items": {
+        "type": "string",
+        "pattern": "^[A-R]\\d{2}$"
+      },
       "description": "بنود الحزمة بلا مفتاح بحث، تُراجع بشرياً في كل تقرير (TG-005)"
     },
-    "model_invocation_id": { "type": ["string", "null"], "format": "uuid", "x-sensitivity": "internal" },
-    "requested_by": { "type": "string", "format": "uuid", "x-sensitivity": "personal" },
+    "model_invocation_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "requested_by": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "personal"
+    },
     "review": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": false,
-      "required": ["decision", "reviewer_id", "decided_at"],
+      "required": [
+        "decision",
+        "reviewer_id",
+        "decided_at"
+      ],
       "x-sensitivity": "internal",
       "properties": {
-        "decision": { "type": "string", "enum": ["approve", "request_changes"] },
-        "reviewer_id": { "type": "string", "format": "uuid" },
-        "notes_ar": { "type": ["string", "null"], "maxLength": 2000 },
-        "decided_at": { "type": "string", "format": "date-time" }
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "request_changes"
+          ]
+        },
+        "reviewer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "notes_ar": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     },
-    "created_at": { "type": "string", "format": "date-time", "x-sensitivity": "internal" }
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "document_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,59}$",
+      "description": "نوع المستند في مصفوفة السجل (C26)",
+      "x-sensitivity": "internal"
+    },
+    "register": {
+      "type": "string",
+      "enum": [
+        "top_leadership",
+        "department_head",
+        "executive_staff",
+        "customer"
+      ],
+      "description": "سجل الجمهور الذي كُتبت به (Q-288 البند 6)",
+      "x-sensitivity": "internal"
+    },
+    "situation": {
+      "type": "string",
+      "enum": [
+        "achievement",
+        "early_warning",
+        "request",
+        "escalation"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "register_matrix_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "إصدار مصفوفة السجل التي أعطت النصوص",
+      "x-sensitivity": "internal"
+    },
+    "framework_version_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "نسخة الإطار التي كُتبت عليها المسودة",
+      "x-sensitivity": "internal"
+    },
+    "summary_ar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 600,
+      "description": "المستوى الأول من الشرح: سطر واحد",
+      "x-sensitivity": "confidential"
+    },
+    "reasoning_steps": {
+      "type": "array",
+      "maxItems": 30,
+      "description": "المستوى الثاني: خطوات الاستدلال، ولكل خطوة مرجع واحد على الأقل",
+      "x-sensitivity": "confidential",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text_ar",
+          "refs"
+        ],
+        "properties": {
+          "text_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "refs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "evidence_item",
+                    "decision_record",
+                    "claim"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "claim_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "uniqueItems": true,
+      "description": "ادعاءات المسودة (claim)",
+      "x-sensitivity": "internal"
+    },
+    "sentences": {
+      "type": "array",
+      "description": "إسناد كل جملة في text_ar",
+      "x-sensitivity": "internal",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "offset",
+          "end_offset",
+          "kind",
+          "claim_ids",
+          "evidence_item_ids",
+          "decision_record_ids"
+        ],
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end_offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "judgement",
+              "fact",
+              "heading"
+            ]
+          },
+          "claim_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "evidence_item_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "decision_record_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "evidence_changed",
+          "framework_changed"
+        ]
+      },
+      "description": "محسوبة عند القراءة: تغير دليل مُسنَد إليه، أو نُشرت نسخة إطار أحدث. المعلّمة لا تُعتمد",
+      "x-sensitivity": "internal"
+    },
+    "invalidated": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "at"
+      ],
+      "properties": {
+        "reason": {
+          "const": "market_changed"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "أبطلها تغيير سوق المستأجر (Q-285)؛ لا تُعتمد حتى تُفحص بقواعد السوق الجديد",
+      "x-sensitivity": "internal"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "يزيد بكل توليد أو تحرير؛ القرار يذكر النسخة التي قرأها المراجع",
+      "x-sensitivity": "internal"
+    }
   },
   "allOf": [
     {
-      "if": { "properties": { "status": { "const": "approved" } } },
-      "then": {
-        "required": ["review", "text_ar", "citations"],
+      "if": {
         "properties": {
-          "review": { "type": "object", "properties": { "decision": { "const": "approve" } } },
-          "citations": { "items": { "properties": { "verified": { "const": true } } } }
+          "status": {
+            "const": "approved"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "review",
+          "text_ar",
+          "citations"
+        ],
+        "properties": {
+          "review": {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "const": "approve"
+              }
+            }
+          },
+          "citations": {
+            "items": {
+              "properties": {
+                "verified": {
+                  "const": true
+                }
+              }
+            }
+          }
         }
       }
     }
