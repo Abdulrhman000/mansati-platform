@@ -222,15 +222,8 @@ class GapService:
         return nodes
 
     def _review(self, conn: Connection, subject: Subject) -> dict[str, list[str]]:
-        """أعلام المراجعة المفتوحة من سجل الأدلة (``needs_review=1``) بصلاحية الفاعل."""
-        size, offset, out = self.evidence.settings.max_limit, 0, {}
-        while True:
-            page = self.evidence.list_items(conn, subject, {"needs_review": "1"}, size, offset)
-            for entry in page["items"]:
-                out[entry["evidence"]["id"]] = [r["reason"] for r in entry["review"]]
-            offset += size
-            if offset >= page["total"]:
-                return out
+        """أعلام المراجعة المفتوحة من سجل الأدلة بصلاحية الفاعل، بلا فك ولا قراءة شخصية."""
+        return self.evidence.review_flags(conn, subject)
 
     @staticmethod
     def _links(conn: Connection, framework_id: UUID) -> list[tuple[str, str]]:
