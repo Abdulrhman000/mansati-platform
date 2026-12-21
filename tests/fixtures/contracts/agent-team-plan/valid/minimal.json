@@ -1,0 +1,158 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "tenant_id": "00000000-0000-4000-8000-000000000002",
+  "source": "goal",
+  "status": "draft",
+  "revision": 1,
+  "seal": null,
+  "framework": null,
+  "charter": {
+    "domain": "excellence",
+    "domain_name_ar": "التميز المؤسسي",
+    "blueprint_version": "1.0.0",
+    "goal_ar": "متابعة فجوات الأدلة",
+    "persona_ar": "خبير تميز مؤسسي",
+    "steps_ar": [
+      "يراجع الفجوات"
+    ],
+    "constraints_ar": [],
+    "failure_criteria_ar": [
+      "توصية بلا دليل"
+    ],
+    "subtasks": [
+      {
+        "id": "review_gaps",
+        "title_ar": "مراجعة الفجوات"
+      }
+    ],
+    "tools": [],
+    "dimensions": [
+      {
+        "id": "evidence",
+        "title_ar": "الأدلة",
+        "class": "builtin",
+        "rule_ar": "دليل معتمد فقط",
+        "angle": null
+      }
+    ],
+    "questions": [
+      {
+        "id": "question_1",
+        "title_ar": "سؤال",
+        "text_ar": "ما الخيار المناسب؟",
+        "angle": "operations",
+        "options": [
+          {
+            "id": "first",
+            "label_ar": "الأول",
+            "recommended": true
+          },
+          {
+            "id": "second",
+            "label_ar": "الثاني",
+            "recommended": false
+          }
+        ],
+        "answer": null
+      },
+      {
+        "id": "question_2",
+        "title_ar": "سؤال",
+        "text_ar": "ما الخيار المناسب؟",
+        "angle": "risk",
+        "options": [
+          {
+            "id": "first",
+            "label_ar": "الأول",
+            "recommended": true
+          },
+          {
+            "id": "second",
+            "label_ar": "الثاني",
+            "recommended": false
+          }
+        ],
+        "answer": null
+      },
+      {
+        "id": "question_3",
+        "title_ar": "سؤال",
+        "text_ar": "ما الخيار المناسب؟",
+        "angle": "legal",
+        "options": [
+          {
+            "id": "first",
+            "label_ar": "الأول",
+            "recommended": true
+          },
+          {
+            "id": "second",
+            "label_ar": "الثاني",
+            "recommended": false
+          }
+        ],
+        "answer": null
+      }
+    ],
+    "llm_assisted": false
+  },
+  "members": [],
+  "deferred": [],
+  "dry_run": null,
+  "proposal": null,
+  "stages": [
+    {
+      "id": "goal",
+      "name_ar": "مرحلة",
+      "state": "done"
+    },
+    {
+      "id": "discovery",
+      "name_ar": "مرحلة",
+      "state": "current"
+    },
+    {
+      "id": "charter",
+      "name_ar": "مرحلة",
+      "state": "pending"
+    },
+    {
+      "id": "checks",
+      "name_ar": "مرحلة",
+      "state": "pending"
+    },
+    {
+      "id": "dry_run",
+      "name_ar": "مرحلة",
+      "state": "pending"
+    },
+    {
+      "id": "signature",
+      "name_ar": "مرحلة",
+      "state": "pending"
+    },
+    {
+      "id": "supervisor_approval",
+      "name_ar": "مرحلة",
+      "state": "pending"
+    },
+    {
+      "id": "management_approval",
+      "name_ar": "مرحلة",
+      "state": "pending"
+    },
+    {
+      "id": "deployment",
+      "name_ar": "مرحلة",
+      "state": "pending"
+    }
+  ],
+  "approvals": [],
+  "created_by": "00000000-0000-4000-8000-000000000003",
+  "created_at": "2026-12-21T08:00:00+00:00",
+  "updated_at": "2026-12-21T08:00:00+00:00",
+  "submitted_by": null,
+  "submitted_at": null,
+  "deployed_by": null,
+  "deployed_at": null
+}

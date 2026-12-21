@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:audit-event:v1",
-  "x-version": "1.24.0",
+  "x-version": "1.25.0",
   "title": "AuditEvent",
   "description": "حدث في سجل تدقيق إلحاقي بسلسلة تجزئة: hash = sha256(prev_hash || canonical_json(الحدث دون hash)).",
   "type": "object",
@@ -189,7 +189,19 @@
         "agent.load_rejected",
         "policy.engine_unavailable",
         "audit.exported",
-        "audit.personal_read"
+        "audit.personal_read",
+        "studio.build_created",
+        "studio.build_updated",
+        "studio.proposal_queued",
+        "studio.proposal_ready",
+        "studio.proposal_failed",
+        "studio.proposal_decided",
+        "studio.dry_run_completed",
+        "studio.submitted",
+        "studio.approved",
+        "studio.rejected",
+        "studio.deployed",
+        "studio.deploy_rejected"
       ],
       "x-sensitivity": "internal"
     },

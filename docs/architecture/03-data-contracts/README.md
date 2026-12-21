@@ -36,6 +36,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [coverage-result.schema.json](coverage-result.schema.json) | نتيجة التغطية والفجوات | Readiness & Gap Engine |
 | [draft-section.schema.json](draft-section.schema.json) | مسودة قسم بإسناداتها | Drafting & Quality |
 | [claim.schema.json](claim.schema.json) | ادعاء بأجزائه السبعة ودرجة إثباته وسجل قرارها | Drafting & Quality |
+| [agent-charter.schema.json](agent-charter.schema.json) | ميثاق الوكيل من المصنع: الشخصية والخطوات والقيود والأبعاد بفئاتها والأسئلة | Agent Studio |
+| [agent-team-plan.schema.json](agent-team-plan.schema.json) | خطة الفرقة: الأعضاء وسبب الاستدعاء والتشغيل الجاف والختم والقرارات | Agent Studio |
 | [audit-event.schema.json](audit-event.schema.json) | حدث تدقيق | Audit & Governance |
 | [domain-event.schema.json](domain-event.schema.json) | غلاف حدث نطاق (Outbox) | Audit & Governance (C18) |
 | [license-claims.schema.json](license-claims.schema.json) | حمولة الرخصة الموقعة | Commercial (C11) |
@@ -97,6 +99,10 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `claim` | 1.0.0 | عقد جديد: سجل الادعاء بسبعة أجزاء وخمس درجات إثبات (T-111، CR-004 البند 3) | جديد |
 | `draft-section` | 1.3.0 | السجل والموقف وإصدار المصفوفة ونوع المستند، ونسخة الإطار، و `summary_ar` و `reasoning_steps` و `claim_ids` و `sentences`، و `flags` و `invalidated` و `revision` (T-111) | MINOR: حقول اختيارية |
 | `audit-event` | 1.24.0 | `draft.invalidated` (T-111، Q-285) | MINOR: توسيع enum |
+| `agent-charter` | 1.0.0 | عقد جديد: ميثاق الوكيل من المصنع (C22، T-114) | جديد |
+| `agent-team-plan` | 1.0.0 | عقد جديد: خطة الفرقة و `invocation_reason` وتقرير التشغيل الجاف والختم والقرارات (C22، T-114) | جديد |
+| `audit-event` | 1.25.0 | 12 إجراء `studio.*` (T-114) | MINOR: توسيع enum |
+| `model-invocation` | 1.3.0 | `task_type` يضيف `agent_charter` (T-114) | MINOR: توسيع enum |
 | `model-invocation` | 1.2.0 | `task_type` يضيف `framework_extraction` (استخراج بنية إطار من وثيقة عبر طابور المهام، T-104-cont، Q-263) | MINOR: توسيع enum |
 | `draft-section` | 1.2.0 | اختياريان: `market` (`ae`/`sa`، سوق المستأجر الذي فُحص به النص، Q-242) و `ruleset_version` (T-109-cont2) | MINOR: حقول اختيارية |
 | `framework-criterion` | 1.4.0 | اختياريان: `intent_ar` (نية المعيار) و `obligation` (`mandatory`/`advisory`/null، والغائب يُعامل إلزامياً) (CR-004 البند 2، قبل T-108) | MINOR: حقول اختيارية |

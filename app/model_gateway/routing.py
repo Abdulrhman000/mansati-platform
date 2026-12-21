@@ -264,10 +264,10 @@ def _task(name: str, raw: object, adapters: Mapping[str, AdapterSpec]) -> TaskRo
     )
 
 
-PROPOSED_TASK_TYPES: frozenset[str] = frozenset({"agent_charter"})
+PROPOSED_TASK_TYPES: frozenset[str] = frozenset()
 """أنواع مهام مقترحة لم يضمها عقد ``model-invocation`` بعد: مدخلها في الملف يُتحقق منه كاملاً، ولا
-يُفعَّل حتى يضمها العقد. ``agent_charter`` (T-114، C22) حتى يضمه العقد. أي نوع آخر خارج العقد فشل
-مغلق."""
+يُفعَّل حتى يضمها العقد. فارغة الآن: ضم العقد 1.3.0 ``agent_charter`` (Q-296). أي نوع آخر خارج العقد
+فشل مغلق."""
 
 
 def contract_task_types() -> frozenset[str]:

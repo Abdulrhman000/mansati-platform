@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:agent-charter:v1",
+  "x-version": "1.0.0",
+  "title": "AgentCharter",
+  "description": "ميثاق وكيل من جملة هدف (C22؛ DS-03.R001، DS-03.R009): يكتبه المصنع من قالب المجال وإجابات الإنسان، والعميل لا يكتب موجّهاً. كل بُعد من فئة واحدة: ثابت أو سياسة أو مكتشف.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "domain",
+    "domain_name_ar",
+    "blueprint_version",
+    "goal_ar",
+    "persona_ar",
+    "steps_ar",
+    "constraints_ar",
+    "failure_criteria_ar",
+    "subtasks",
+    "tools",
+    "dimensions",
+    "questions",
+    "llm_assisted"
+  ],
+  "properties": {
+    "domain": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,39}$",
+      "x-sensitivity": "internal"
+    },
+    "domain_name_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "x-sensitivity": "internal"
+    },
+    "blueprint_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "نسخة القالب المشترك والمجال",
+      "x-sensitivity": "internal"
+    },
+    "goal_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "جملة الهدف كما كتبها المستخدم",
+      "x-sensitivity": "internal"
+    },
+    "persona_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "x-sensitivity": "internal"
+    },
+    "steps_ar": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "minItems": 1,
+      "maxItems": 10,
+      "x-sensitivity": "internal"
+    },
+    "constraints_ar": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "maxItems": 10,
+      "description": "قيود إضافية فوق الأبعاد؛ لا تلغي بُعداً ثابتاً",
+      "x-sensitivity": "internal"
+    },
+    "failure_criteria_ar": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "minItems": 1,
+      "maxItems": 10,
+      "x-sensitivity": "internal"
+    },
+    "subtasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title_ar"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,39}$"
+          },
+          "title_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "minItems": 1,
+      "description": "من القائمة المغلقة للمجال (DS-03.R002)",
+      "x-sensitivity": "internal"
+    },
+    "tools": {
+      "type": "array",
+      "maxItems": 0,
+      "description": "لا أدوات قبل V1.1",
+      "x-sensitivity": "internal"
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title_ar",
+          "class",
+          "rule_ar",
+          "angle"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9_.]{1,60}$"
+          },
+          "title_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "class": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "policy",
+              "discovered"
+            ]
+          },
+          "rule_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "angle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "operations",
+              "risk",
+              "experience",
+              "legal",
+              null
+            ]
+          }
+        }
+      },
+      "minItems": 1,
+      "description": "builtin لا يُسأل عنه العميل؛ policy إجابة سؤال؛ discovered قرار حالة كشفها التشغيل الجاف",
+      "x-sensitivity": "internal"
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title_ar",
+          "text_ar",
+          "angle",
+          "options",
+          "answer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,39}$"
+          },
+          "title_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "text_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "angle": {
+            "type": "string",
+            "enum": [
+              "operations",
+              "risk",
+              "experience",
+              "legal"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "label_ar",
+                "recommended"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                },
+                "label_ar": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "recommended": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "minItems": 2,
+            "maxItems": 5
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          }
+        }
+      },
+      "minItems": 3,
+      "maxItems": 5,
+      "description": "من 3 إلى 5 أسئلة اختيار من متعدد (DS-03.R008)",
+      "x-sensitivity": "internal"
+    },
+    "llm_assisted": {
+      "type": "boolean",
+      "description": "قَبِل إنسان نصاً اقترحه نموذج",
+      "x-sensitivity": "internal"
+    }
+  }
+}

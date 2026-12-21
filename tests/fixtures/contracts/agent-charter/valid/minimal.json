@@ -1,0 +1,90 @@
+{
+  "domain": "excellence",
+  "domain_name_ar": "التميز المؤسسي",
+  "blueprint_version": "1.0.0",
+  "goal_ar": "متابعة فجوات الأدلة",
+  "persona_ar": "خبير تميز مؤسسي",
+  "steps_ar": [
+    "يراجع الفجوات"
+  ],
+  "constraints_ar": [],
+  "failure_criteria_ar": [
+    "توصية بلا دليل"
+  ],
+  "subtasks": [
+    {
+      "id": "review_gaps",
+      "title_ar": "مراجعة الفجوات"
+    }
+  ],
+  "tools": [],
+  "dimensions": [
+    {
+      "id": "evidence",
+      "title_ar": "الأدلة",
+      "class": "builtin",
+      "rule_ar": "دليل معتمد فقط",
+      "angle": null
+    }
+  ],
+  "questions": [
+    {
+      "id": "question_1",
+      "title_ar": "سؤال",
+      "text_ar": "ما الخيار المناسب؟",
+      "angle": "operations",
+      "options": [
+        {
+          "id": "first",
+          "label_ar": "الأول",
+          "recommended": true
+        },
+        {
+          "id": "second",
+          "label_ar": "الثاني",
+          "recommended": false
+        }
+      ],
+      "answer": null
+    },
+    {
+      "id": "question_2",
+      "title_ar": "سؤال",
+      "text_ar": "ما الخيار المناسب؟",
+      "angle": "risk",
+      "options": [
+        {
+          "id": "first",
+          "label_ar": "الأول",
+          "recommended": true
+        },
+        {
+          "id": "second",
+          "label_ar": "الثاني",
+          "recommended": false
+        }
+      ],
+      "answer": null
+    },
+    {
+      "id": "question_3",
+      "title_ar": "سؤال",
+      "text_ar": "ما الخيار المناسب؟",
+      "angle": "legal",
+      "options": [
+        {
+          "id": "first",
+          "label_ar": "الأول",
+          "recommended": true
+        },
+        {
+          "id": "second",
+          "label_ar": "الثاني",
+          "recommended": false
+        }
+      ],
+      "answer": null
+    }
+  ],
+  "llm_assisted": false
+}

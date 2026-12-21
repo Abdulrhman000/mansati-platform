@@ -1,0 +1,742 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:agent-team-plan:v1",
+  "x-version": "1.0.0",
+  "title": "AgentTeamPlan",
+  "description": "خطة فرقة من المصنع (C22): ميثاقها وأعضاؤها وسبب استدعاء كل منهم وتقرير التشغيل الجاف وختمها وقراراتها البشرية. لا نشر بلا موافقة كل مشرف واعتماد الإدارة.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "source",
+    "status",
+    "revision",
+    "seal",
+    "framework",
+    "charter",
+    "members",
+    "deferred",
+    "dry_run",
+    "proposal",
+    "stages",
+    "approvals",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "submitted_by",
+    "submitted_at",
+    "deployed_by",
+    "deployed_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "goal",
+        "institutional_advisor"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "tested",
+        "submitted",
+        "rejected",
+        "deployed"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "تزيد مع كل تقديم؛ القرار مربوط بها",
+      "x-sensitivity": "internal"
+    },
+    "seal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 على الخطة كاملة وهوية من ختمها",
+      "x-sensitivity": "internal"
+    },
+    "framework": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "framework_id",
+        "version_id",
+        "code",
+        "gap_run_id",
+        "gaps_computed_at"
+      ],
+      "properties": {
+        "framework_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "gap_run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "gaps_computed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "مصدر الاستشاري المؤسسي؛ null لفرقة من هدف",
+      "x-sensitivity": "internal"
+    },
+    "charter": {
+      "$ref": "urn:mansati:contracts:agent-charter:v1",
+      "x-sensitivity": "internal"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "lens",
+          "name_ar",
+          "goal_ar",
+          "pack",
+          "skills",
+          "unit",
+          "criterion_codes",
+          "invocation_reason",
+          "autonomy",
+          "supervisor_user_id",
+          "agent_id"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,39}$"
+          },
+          "lens": {
+            "type": "string",
+            "enum": [
+              "macro",
+              "micro"
+            ]
+          },
+          "name_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "goal_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "pack": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,39}$"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            },
+            "minItems": 1
+          },
+          "unit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "code",
+              "name_ar"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "name_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "criterion_codes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            }
+          },
+          "invocation_reason": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "text_ar",
+              "gap_ids"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "macro_synthesis",
+                  "open_gaps_in_unit",
+                  "open_gaps_in_criterion",
+                  "goal_request"
+                ]
+              },
+              "text_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "gap_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "description": "سبب استدعاء هذا الخبير (CR-004 البند 8 (ج))"
+          },
+          "autonomy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "level",
+              "mode",
+              "label_ar"
+            ],
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "L0"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "simulation"
+                ]
+              },
+              "label_ar": {
+                "type": "string",
+                "enum": [
+                  "محاكاة"
+                ]
+              }
+            },
+            "description": "كل وكيل يبدأ L0؛ الاسم عرض (CR-004 البند 8 (أ))"
+          },
+          "supervisor_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "x-sensitivity": "personal"
+          },
+          "agent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "description": "فارغة لمجال بلا مهارات معتمدة؛ لا تُختبر ولا تُقدَّم",
+      "x-sensitivity": "internal"
+    },
+    "deferred": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_code",
+          "criterion_codes",
+          "gap_ids"
+        ],
+        "properties": {
+          "unit_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "criterion_codes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            }
+          },
+          "gap_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "description": "ما زاد على حد الفرقة",
+      "x-sensitivity": "internal"
+    },
+    "dry_run": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "execution_mode",
+        "executed",
+        "total",
+        "counts",
+        "shares_percent",
+        "targets_percent",
+        "within_targets",
+        "builtin_dimension_percent",
+        "unresolved",
+        "cases"
+      ],
+      "properties": {
+        "execution_mode": {
+          "const": "dry_run"
+        },
+        "executed": {
+          "const": false
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "auto",
+            "review",
+            "escalate"
+          ],
+          "properties": {
+            "auto": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "review": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "escalate": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "shares_percent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "auto",
+            "review",
+            "escalate"
+          ],
+          "properties": {
+            "auto": {
+              "type": "string",
+              "pattern": "^(100|[0-9]{1,2})\\.[0-9]$"
+            },
+            "review": {
+              "type": "string",
+              "pattern": "^(100|[0-9]{1,2})\\.[0-9]$"
+            },
+            "escalate": {
+              "type": "string",
+              "pattern": "^(100|[0-9]{1,2})\\.[0-9]$"
+            }
+          }
+        },
+        "targets_percent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "auto_min",
+            "escalate_max"
+          ],
+          "properties": {
+            "auto_min": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "escalate_max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "within_targets": {
+          "type": "boolean"
+        },
+        "builtin_dimension_percent": {
+          "type": "string",
+          "pattern": "^(100|[0-9]{1,2})\\.[0-9]$"
+        },
+        "unresolved": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9_.]{1,60}$"
+          }
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title_ar",
+              "source",
+              "member",
+              "dimension",
+              "outcome",
+              "rule_ar",
+              "resolved",
+              "intended_actions",
+              "executed"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9_.]{1,60}$"
+              },
+              "title_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "synthetic",
+                  "historical"
+                ]
+              },
+              "member": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{1,39}$"
+              },
+              "dimension": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 40
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "review",
+                  "escalate"
+                ]
+              },
+              "rule_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "resolved": {
+                "type": "boolean"
+              },
+              "intended_actions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "skill",
+                    "stage",
+                    "action_ar",
+                    "requires_human_approval"
+                  ],
+                  "properties": {
+                    "skill": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "think",
+                        "review",
+                        "execute",
+                        "improve"
+                      ]
+                    },
+                    "action_ar": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "requires_human_approval": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "executed": {
+                "const": false
+              }
+            }
+          },
+          "minItems": 1
+        }
+      },
+      "description": "تقرير 80/15/5؛ null بعد أي تعديل",
+      "x-sensitivity": "internal"
+    },
+    "proposal": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "text",
+        "code",
+        "llm_assisted",
+        "invocation_id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "pending_review",
+            "failed",
+            "accepted",
+            "rejected"
+          ]
+        },
+        "text": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 60
+        },
+        "llm_assisted": {
+          "const": true
+        },
+        "invocation_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "description": "نص اقترحه نموذج؛ لا يدخل الميثاق إلا بقبول إنسان",
+      "x-sensitivity": "internal"
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name_ar",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "goal",
+              "discovery",
+              "charter",
+              "checks",
+              "dry_run",
+              "signature",
+              "supervisor_approval",
+              "management_approval",
+              "deployment"
+            ]
+          },
+          "name_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "current",
+              "pending",
+              "rejected"
+            ]
+          }
+        }
+      },
+      "minItems": 9,
+      "maxItems": 9,
+      "x-sensitivity": "internal"
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "decision",
+          "reason",
+          "decided_by",
+          "decided_at"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "supervisor",
+              "management"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "decided_by": {
+            "type": "string",
+            "format": "uuid",
+            "x-sensitivity": "personal"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "x-sensitivity": "internal"
+    },
+    "created_by": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "personal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "submitted_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "x-sensitivity": "personal"
+    },
+    "submitted_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "deployed_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "x-sensitivity": "personal"
+    },
+    "deployed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    }
+  }
+}
