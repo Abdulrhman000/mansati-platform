@@ -8,7 +8,7 @@
 
 **السبب (CR-004 البند 3، DS-01.R004، DS-01.R005، DS-05.R008):** كل جملة حكم مربوطة بـ `claim_id`، والحكم من سبعة أجزاء ودرجة إثبات من خمس تحسبها `claim.proof`.
 
-**التوافق:** عقد جديد، لا مستهلك سابق. عدد العقود يصير 22 (`tests/unit/test_contracts.py::test_twenty_one_contracts_are_discovered`).
+**التوافق:** عقد جديد، لا مستهلك سابق. تضيف T-103 ثلاثة عقود قبله (24)، فيصير العدد 25؛ يُحدَّث اختبار العدد في `tests/unit/test_contracts.py`.
 
 ```json claim
 {
@@ -234,7 +234,7 @@
       "string",
       "null"
     ],
-    "maxLength": 300,
+    "maxLength": 600,
     "description": "المستوى الأول من الشرح: سطر واحد",
     "x-sensitivity": "confidential"
   },
@@ -400,7 +400,7 @@
 
 **التوافق:** كلها اختيارية، فالوثائق السابقة صالحة. `gate_findings.rule_id` بلا تغيير: الرموز الجديدة TG-030 إلى TG-041 داخل النمط القائم.
 
-## 3. `audit-event` 1.22.0 ← **1.23.0** (MINOR: توسيع `enum` الإجراء)
+## 3. `audit-event` 1.23.0 ← **1.24.0** (MINOR: توسيع `enum` الإجراء)
 
 ```json audit-actions
 [
@@ -408,7 +408,7 @@
 ]
 ```
 
-يُكتب مرة لكل تغيير سوق أبطل مسودات، بالتفاصيل `{reason, drafts, from, to}`. قد يقترح بانٍ موازٍ الرقم 1.23.0 نفسه؛ الترقيم للمعماري.
+يُكتب مرة لكل تغيير سوق أبطل مسودات، بالتفاصيل `{reason, drafts, from, to}`. الرقم 1.23.0 لمقترح T-103 الذي يسبقه.
 
 ## 4. README العقود
 
@@ -423,5 +423,5 @@
 ```text
 | `claim` | 1.0.0 | عقد جديد: سجل الادعاء بسبعة أجزاء وخمس درجات إثبات (T-111، CR-004 البند 3) | جديد |
 | `draft-section` | 1.3.0 | السجل والموقف وإصدار المصفوفة ونوع المستند، ونسخة الإطار، و `summary_ar` و `reasoning_steps` و `claim_ids` و `sentences`، و `flags` و `invalidated` و `revision` (T-111) | MINOR: حقول اختيارية |
-| `audit-event` | 1.23.0 | `draft.invalidated` (T-111، Q-285) | MINOR: توسيع enum |
+| `audit-event` | 1.24.0 | `draft.invalidated` (T-111، Q-285) | MINOR: توسيع enum |
 ```

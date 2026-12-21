@@ -260,7 +260,7 @@ def without_gap_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     _clear()
 
 
-# --- T-111: claim 1.0.0 و draft-section 1.3.0 و audit-event 1.23.0 ---
+# --- T-111: claim 1.0.0 و draft-section 1.3.0 و audit-event 1.24.0 ---
 DRAFTING_PROPOSAL = ROOT / ".pr" / "phase-a-drafting-contracts.md"
 CLAIM_EXAMPLE = PROPOSED / "claim-valid.json"
 

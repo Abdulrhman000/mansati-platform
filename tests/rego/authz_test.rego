@@ -280,7 +280,7 @@ test_gap_link_is_the_owners_in_scope if {
 	decide(req("gap.link", [owner_c12], "expired", "FW:1.2")).allowed == false
 }
 
-# الصياغة (C6، T-111؛ الحزمة 1.14.0): المالك يطلب ويقرأ ويعتمد، والمراجع يبت دون تعديل، وكلاهما بفصل المهام؛
+# الصياغة (C6، T-111؛ الحزمة 1.15.0): المالك يطلب ويقرأ ويعتمد، والمراجع يبت دون تعديل، وكلاهما بفصل المهام؛
 # لا شيء منها لمدير النظام ولا لفاعل النظام.
 written_by(action, grant, criterion, author) := json.patch(req(action, [grant], "active", criterion), [{"op": "replace", "path": "/context/submitted_by", "value": author}])
 
