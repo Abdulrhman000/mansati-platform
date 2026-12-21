@@ -8,6 +8,7 @@ T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``�
 نوع مهمته، T-104-cont)؛ T-105:
 ``/framework-packs`` بـ ``enabled_packs`` من خدمة القدرات؛ T-106: ``/evidence`` و ``/kpi-series``
 (مثل ``/org``)، ومنفذ ``EvidenceLookup`` للمدقق الرقمي في ``app.state.evidence_lookup`` (Q-233).
+T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ الصياغة نفسها مهمة في العامل).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
 الرخصة (C11، T-007): الإقلاع يتحقق منها (``lifespan``)، ورخصة غير صالحة ← لا إقلاع. وكتالوج الباقات
@@ -21,6 +22,7 @@ T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``�
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from uuid import UUID
 
 from fastapi import FastAPI
 from fastapi.telemetry import TelemetryConfig
@@ -30,6 +32,10 @@ from app.agents.routes import router as agents_router
 from app.audit.routes import router as audit_router
 from app.commercial.licensing.routes import router as license_router
 from app.commercial.licensing.service import LicenseService
+from app.drafting.base import DraftSettings, Ports
+from app.drafting.ledger import DraftClaims
+from app.drafting.routes import router as drafting_router
+from app.drafting.service import DraftingService, invalidate
 from app.evidence.api import EvidenceService, EvidenceSettings, LedgerLookup
 from app.evidence.routes import router as evidence_router
 from app.framework.api import (
@@ -41,6 +47,7 @@ from app.framework.api import (
 from app.framework.routes import router as framework_router
 from app.gap_engine.api import GapService, GapSettings
 from app.gap_engine.routes import router as gap_router
+from app.identity.api import TenantMarkets, on_market_change
 from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
@@ -88,9 +95,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "evidence", None) is None and app.state.org is not None:
         app.state.evidence = EvidenceService(app.state.org.files, EvidenceSettings.from_defaults())
     if getattr(app.state, "gaps", None) is None and getattr(app.state, "evidence", None):
-        app.state.gaps = GapService(app.state.evidence, GapSettings.from_defaults())
+        app.state.gaps = GapService(
+            app.state.evidence, GapSettings.from_defaults(), claims=DraftClaims()
+        )
     if getattr(app.state, "evidence_lookup", None) is None:  # منفذ المدقق الرقمي (Q-233)
         app.state.evidence_lookup = LedgerLookup(lambda: _db(app).connect())
+    on_market_change("drafting", invalidate)  # تغيير السوق يبطل المسودات في معاملته (Q-285)
+    if getattr(app.state, "drafting", None) is None and getattr(app.state, "evidence", None):
+        app.state.drafting = _drafting(app)
     writer = _decision_writer(app)
     try:
         yield
@@ -108,6 +120,23 @@ def _org_service(app: FastAPI) -> OrgService | None:
         return None
     files = FileImport(ImportLimits.from_defaults(), store, app.state.capabilities)
     return OrgService(files, OrgSettings.from_defaults())
+
+
+class _Markets:
+    """``TenantMarkets`` بإعدادات القاعدة وقت الاستدعاء، كـ ``evidence_lookup``."""
+
+    def __init__(self, app: FastAPI) -> None:
+        self._app = app
+
+    def market(self, tenant_id: UUID) -> str | None:
+        return TenantMarkets(_db(self._app)).market(tenant_id)
+
+
+def _drafting(app: FastAPI) -> DraftingService:
+    """خدمة الصياغة (C6، T-111) بلا بوابة نماذج: الاستدعاء في العامل وحده."""
+    ports = Ports(app.state.evidence, app.state.evidence_lookup, _Markets(app),
+                  org=app.state.org, gaps=app.state.gaps)  # fmt: skip
+    return DraftingService(ports, DraftSettings.from_defaults())
 
 
 def _db(app: FastAPI) -> DbSettings:
@@ -152,5 +181,6 @@ def create_app() -> FastAPI:
     app.include_router(framework_router)
     app.include_router(evidence_router)
     app.include_router(gap_router)
+    app.include_router(drafting_router)
     app.include_router(reconciliation_router)
     return app

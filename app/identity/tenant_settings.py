@@ -20,7 +20,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cache
 from typing import Any
@@ -35,12 +35,20 @@ from app.shared.tenancy import Connection, tenant_scope
 FIELDS = ("timezone", "sovereign_adapters", "market")
 MARKETS = ("ae", "sa")  # قيد migrations/0035، ومثله ``Market`` في ``app.drafting.api``
 MAX_SOVEREIGN_ADAPTERS = 20  # قيد migrations/0021
+MarketHook = Callable[[Connection, UUID, Actor, str | None, str | None], None]
+_market_hooks: dict[str, MarketHook] = {}
 _ADAPTER_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,49}$")  # اسم المحول في model-routing.yaml
 
 
 @cache
 def _zones() -> frozenset[str]:
     return frozenset(available_timezones())
+
+
+def on_market_change(name: str, hook: MarketHook) -> None:
+    """خطاف يعمل في معاملة تغيير السوق نفسها بعد حدثه (T-111، Q-285: إبطال المسودات)؛ واحد لكل
+    اسم. خطأ فيه يلغي التغيير كله. يتلقى السوق قبل التغيير وبعده."""
+    _market_hooks[name] = hook
 
 
 class SettingsInvalid(ValueError):
@@ -127,6 +135,9 @@ def update_settings(
     append(conn, tenant_id=subject.tenant_id, actor=actor, action="tenant.settings_updated",
            resource_type="tenant_settings", resource_id=str(subject.tenant_id),
            details=details)  # fmt: skip
+    if "market" in changed:
+        for hook in _market_hooks.values():
+            hook(conn, subject.tenant_id, actor, current.market, new.market)
     return new, changed
 
 
