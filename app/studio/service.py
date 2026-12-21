@@ -197,7 +197,8 @@ class StudioService(ApprovalSteps):
         with tenant_scope(conn, subject.tenant_id):
             b = self._editable(conn, build_id)
         blueprint = self._blueprint(b.domain)
-        missing = [q.id for q in blueprint.domain.questions if q.id not in b.body["answers"]]
+        missing = [q.id for q in blueprint.domain.questions
+                   if q.option(b.body["answers"].get(q.id, "")) is None]  # fmt: skip
         if missing:
             raise StudioRejected("questions_open", "أجب عن أسئلة السياسة قبل التشغيل الجاف",
                                  "invalid", questions=missing)  # fmt: skip
@@ -351,6 +352,8 @@ class StudioService(ApprovalSteps):
         """مسودة بميثاقها المعاد بناؤه وبلا تقرير، والمحرر في قائمة المحررين."""
         titles = {c.id: c.title_ar for c in blueprint.cases}
         titles |= {f"criterion_{f['code']}": f"المعيار {f['code']}" for f in body["facts"]}
+        decisions = {k: v for k, v in body["decisions"].items() if k in titles}
+        body = {**body, "decisions": decisions}  # حالة حذفها إصدار أحدث من القالب تسقط معه
         try:
             charter = documents.charter(blueprint, body["goal_ar"], body["subtasks"],
                                         body["overlay"], body["answers"], body["decisions"],

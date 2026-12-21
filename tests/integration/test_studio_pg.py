@@ -466,6 +466,20 @@ def test_blueprint_change_forces_a_new_dry_run(database, cast, proposed_studio, 
     newer = replace(c.studio.blueprints["excellence"], version="9.9.9")
     monkeypatch.setitem(c.studio.blueprints, "excellence", newer)
     assert rejected(None, database, c.studio.submit, c.designer, build).code == "blueprint_changed"
+    domain = newer.domain  # إصدار حذف حالة قُررت وغيّر خيارات سؤال: يُسأل عنه من جديد
+    first = domain.questions[0]
+    options = tuple(o.model_copy(update={"id": f"{o.id}_new"}) for o in first.options)
+    asked = first.model_copy(update={"options": options, "recommended": options[0].id})
+    changed = domain.model_copy(update={"questions": (asked, *domain.questions[1:])})
+    cases = tuple(x for x in newer.cases if x.id != "shared_evidence")
+    monkeypatch.setitem(c.studio.blueprints, "excellence",
+                        replace(newer, domain=changed, cases=cases))  # fmt: skip
+    err = rejected(None, database, c.studio.test, c.designer, build)
+    assert err.code == "questions_open" and err.extra["questions"] == [first.id]
+    run(database, c.studio.update, c.designer, build, answers={first.id: options[0].id})
+    view = run(database, c.studio.test, c.designer, build)
+    assert view["dry_run"]["unresolved"] == []
+    assert "shared_evidence" not in {d["id"] for d in view["charter"]["dimensions"]}
 
 
 # --- قواعد القاعدة نفسها ---
