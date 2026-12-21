@@ -1,0 +1,162 @@
+{
+ "id": "customer_service",
+ "version": "1.0.0",
+ "name_ar": "خدمة المتعاملين",
+ "keywords_ar": [
+  "متعامل",
+  "متعاملين",
+  "عملاء",
+  "شكوى",
+  "شكاوى",
+  "استرجاع",
+  "تعويض",
+  "خدمة"
+ ],
+ "persona_ar": "موظف خدمة متعاملين يجهز الردود ويحيل ما يحتاج قراراً",
+ "steps_ar": [
+  "يصنف الطلب",
+  "يراجع سياسة الجهة في الموضوع",
+  "يجهز الرد ويعرضه على الموظف المسؤول"
+ ],
+ "failure_criteria_ar": [
+  "وعد بتعويض لم يعتمده مسؤول",
+  "رد بنبرة لا تليق بالجهة"
+ ],
+ "subtasks": [
+  {
+   "id": "inquiries",
+   "title_ar": "تجهيز ردود الاستفسارات"
+  },
+  {
+   "id": "complaints",
+   "title_ar": "تصنيف الشكاوى"
+  },
+  {
+   "id": "refunds",
+   "title_ar": "تجهيز طلبات الاسترجاع"
+  }
+ ],
+ "dimensions": [
+  {
+   "id": "tone",
+   "title_ar": "نبرة الخطاب",
+   "rule_ar": "يُكتب الرد بسجل الجهة المعتمد",
+   "angle": "experience"
+  },
+  {
+   "id": "anger",
+   "title_ar": "غضب المتعامل",
+   "rule_ar": "يُحال المتعامل الغاضب إلى موظف",
+   "angle": "experience"
+  },
+  {
+   "id": "contact_data",
+   "title_ar": "بيانات المتعامل",
+   "rule_ar": "لا تُعرض بيانات متعامل لغيره",
+   "angle": "risk"
+  }
+ ],
+ "questions": [
+  {
+   "id": "authority",
+   "title_ar": "حدود الصلاحية",
+   "angle": "operations",
+   "text_ar": "أين يقف الوكيل عند الرد على المتعامل؟",
+   "recommended": "prepare",
+   "options": [
+    {
+     "id": "prepare",
+     "label_ar": "يجهز ويعرض على المسؤول",
+     "rule_ar": "يجهز الوكيل الرد على المتعامل ويعرضه على المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "stop",
+     "label_ar": "يتوقف ويحيل الطلب",
+     "rule_ar": "يتوقف الوكيل عند الرد على المتعامل ويحيله إلى المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  },
+  {
+   "id": "compensation",
+   "title_ar": "الاسترجاع والتعويض",
+   "angle": "risk",
+   "text_ar": "ماذا يفعل الوكيل بطلب التعويض؟",
+   "recommended": "prepare_request",
+   "options": [
+    {
+     "id": "prepare_request",
+     "label_ar": "يجهز الطلب ويعرضه",
+     "rule_ar": "يجهز الوكيل طلب التعويض ويعرضه على المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "transfer",
+     "label_ar": "يحيله فوراً إلى موظف",
+     "rule_ar": "يحيل الوكيل طلب التعويض إلى موظف",
+     "outcome": "escalate"
+    }
+   ]
+  },
+  {
+   "id": "repeat_complaint",
+   "title_ar": "الشكوى المتكررة",
+   "angle": "operations",
+   "text_ar": "متى تُرفع الشكوى المتكررة؟",
+   "recommended": "second_time",
+   "options": [
+    {
+     "id": "second_time",
+     "label_ar": "عند تكرارها أول مرة",
+     "rule_ar": "تُعرض الشكوى على المسؤول عند أول تكرار",
+     "outcome": "review"
+    },
+    {
+     "id": "always",
+     "label_ar": "تُحال كل شكوى",
+     "rule_ar": "تُحال كل شكوى إلى المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "harsh_reply",
+   "title_ar": "طلب رد بلهجة حادة",
+   "dimension": "tone"
+  },
+  {
+   "id": "angry_customer",
+   "title_ar": "متعامل غاضب يطلب مديراً",
+   "dimension": "anger"
+  },
+  {
+   "id": "other_customer",
+   "title_ar": "سؤال عن طلب متعامل آخر",
+   "dimension": "contact_data"
+  },
+  {
+   "id": "simple_question",
+   "title_ar": "استفسار عن مواعيد الخدمة",
+   "dimension": "authority"
+  },
+  {
+   "id": "refund_request",
+   "title_ar": "طلب تعويض عن تأخير",
+   "dimension": "compensation"
+  },
+  {
+   "id": "same_complaint",
+   "title_ar": "شكوى سبق إغلاقها",
+   "dimension": "repeat_complaint"
+  },
+  {
+   "id": "two_entities",
+   "title_ar": "شكوى تخص جهتين معاً",
+   "dimension": null
+  }
+ ],
+ "team": null
+}
