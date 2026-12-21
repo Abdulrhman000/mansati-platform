@@ -4,7 +4,8 @@
 - **البنود** (``CriterionFacts``): النوع ومفتاح المعيار والفترات والمتطلبات و ``obligation`` (الغائب
   إلزامي) و ``intent_ar`` من ``framework-criterion`` 1.4.0 (CR-004 البند 2).
 - **الأدلة** (``EvidenceFacts``): المعرّف والحالة والبند والمتطلب والوحدة والنوع.
-- **المؤشرات** (``KpiFacts``): خط الأساس، وهل وُثقت المنهجية (``kpi-series`` 1.1.0)، والقيم بفتراتها.
+- **المؤشرات** (``KpiFacts``): خط الأساس، والمستهدف (Q-297)، وهل وُثقت المنهجية (``kpi-series``
+  1.1.0)، والقيم بفتراتها.
 - **الممارسات** (``PracticeFacts``): إجراء أو اختصاص قائم، وما رُبط به من بنود.
 - **الادعاءات** (``ClaimFacts``): ادعاء بأدلته المذكورة ونطاقه من الوحدات؛ مصدرها سجل الادعاء
   (T-111).
@@ -72,6 +73,7 @@ class KpiFacts(Frozen):
     series_id: UUID
     direction: Literal["higher_is_better", "lower_is_better"]
     has_baseline: bool
+    target: Amount | None = None
     methodology_documented: bool
     values: Annotated[list[KpiValue], sorted_by("period")] = Field(default_factory=list)
 

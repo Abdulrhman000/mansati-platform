@@ -8,14 +8,20 @@ CR-004 البندان 1 و 2).
 | ``missing_evidence`` و ``unapproved_evidence`` و ``incomplete_results_period`` | نقص التغطية كما حسبه ``coverage.weighted``؛ الفترة الناقصة لا تخفض الرقم (Q-284) |
 | ``kpi_without_baseline`` | نقص المتطلب الذي يشترط خط أساس، وكل مؤشر قائم بلا خط أساس |
 | ``kpi_without_methodology`` | مؤشر قائم لم تُوثق معادلته ومصدره: فجوة لا رقم |
-| ``undocumented_practice`` | إجراء أو اختصاص قائم غير مربوط ببند، أو دليل معتمد لبند ليس في النسخة المنشورة (``removed`` أو ``moved`` حين وسمه نقل الأدلة) |
+| ``undocumented_practice`` | إجراء أو اختصاص قائم غير مربوط ببند، أو دليل معتمد لبند ليس في النسخة المنشورة (``removed`` أو ``moved`` حين وسمه نقل الأدلة). شدتها أدناه |
 | ``partial_practice`` | بند استوفى بعض متطلباته لا كلها (``requirements``)، أو ادعاء أدلته المعتمدة لا تغطي كل وحدات نطاقه (``scope``) |
 | ``unsupported_claim`` | ادعاء لا دليل معتمداً له (``no_approved_evidence``)، أو متطلب كل ما قُدِّم له مرفوض (``rejected_evidence``) |
-| ``existence_without_effectiveness`` | بند له دليل ممارسة معتمد (ملف): إما مؤشراته المعتمدة لم يتحسن أي منها في آخر ``trend_periods`` فترات (``not_improving``)، أو يطلب الإطار نتائج ولا مؤشر معتمداً بقيم (``no_results``) |
+| ``existence_without_effectiveness`` | بند له دليل ممارسة معتمد (ملف): إما مؤشراته المعتمدة لا فعال بينها: لم يتحسن أي منها في آخر ``trend_periods`` فترات ولم يبلغ مستهدفه (``not_improving``)، أو يطلب الإطار نتائج ولا مؤشر معتمداً بقيم (``no_results``) |
 
 - **غير المقاس** (بند بلا متطلبات أدلة): تغطيته ``null`` لا صفر، ولا فجوة تغطية له (Q-284 البند 3).
 - **الإلزام:** الغائب إلزامي. الإرشادي أخف بدرجة، و ``violation = false`` فلا يُعرض مخالفة. الممارسة
   غير الموثقة ليست مخالفة.
+- **شدة الممارسة غير الموثقة** (Q-297 البند 2): بلا توثيق لا يثبت أنها ليست ادعاء، فهي ``high``؛ و
+  ``medium`` إن كان للبند المرشح مؤشر معتمد له قيمة مقيسة، لأن الأرقام لا تثبت الممارسة كلها. ممارسة
+  بلا بند مرشح لا أرقام لها. الأساس ظاهر: المؤشرات في ``sources`` و ``evidence_item_ids``، وغيابها
+  يعني لا أرقام. الدليل المعتمد الذي حُذف بنده أو انتقل موثق، فيبقى ``low``.
+- **المؤشر الفعال** (Q-297 البند 3): تحسن، أو بلغت آخر قيمة له مستهدفه ولو ثبت أو ساء اتجاهه؛ فقد
+  يكون بلغ أقصى تحسين ممكن. إنذار الاتجاه السيئ لمؤشر عند مستهدفه من T-115 لا من هنا.
 - **الترتيب** أولوية: المخالفات أولاً، ثم الشدة، ثم رمز البند طبيعياً، ثم النوع.
 - **المعرّف** ``uuid5`` من نسخة الإطار والنوع والموضع؛ لا يتغير بإعادة التشغيل ولا بتغير الشدة أو
   السبب أو الأدلة، فتُتابَع الفجوة عبر التشغيلات. نسخة إطار جديدة = معرّفات جديدة.
@@ -26,6 +32,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
+from decimal import Decimal
 from functools import partial
 from typing import Annotated, Literal, cast
 from uuid import UUID, uuid5
@@ -64,9 +71,12 @@ SEVERITY: dict[GapType, Severity] = {
     "unapproved_evidence": "medium", "incomplete_results_period": "medium",
     "kpi_without_baseline": "medium", "kpi_without_methodology": "medium",
     "partial_practice": "medium", "existence_without_effectiveness": "medium",
-    "undocumented_practice": "low",
+    "undocumented_practice": "high",
 }  # fmt: skip
-"""شدة الفجوة على بند إلزامي [افتراض: سؤال في وصف الـ PR]."""
+"""شدة الفجوة على بند إلزامي [افتراض: سؤال في وصف الـ PR]. الممارسة غير الموثقة (Q-297) ``high``
+بلا أرقام معتمدة، وتخففها قاعدتها إلى ``MEASURED`` أو ``DOCUMENTED``."""
+MEASURED: Severity = "medium"
+DOCUMENTED: Severity = "low"
 
 
 class Source(Frozen):
@@ -130,6 +140,14 @@ def improved(direction: str, values: Sequence[KpiValue], window: int) -> bool | 
     return last > first if direction == "higher_is_better" else last < first
 
 
+def reached(direction: str, target: Decimal | None, values: Sequence[KpiValue]) -> bool:
+    """هل بلغت آخر قيمة مقيسة المستهدف؟ بلا مستهدف أو بلا قيمة: لا."""
+    if target is None or not values:
+        return False
+    last = max(values, key=lambda v: period_key(v.period)).value
+    return last >= target if direction == "higher_is_better" else last <= target
+
+
 Ref = tuple[SourceKind, object]
 
 
@@ -151,9 +169,11 @@ class _Detector:
         self, type_: GapType, node: CriterionFacts | None, sources: Iterable[Ref], *,
         requirement: UUID | None = None, period: str | None = None, subject: str | None = None,
         reason: Reason | None = None, cited: Iterable[UUID] = (),
+        severity: Severity | None = None,
     ) -> None:  # fmt: skip
+        """``severity``: شدتها على بند إلزامي إن خالفت ``SEVERITY``."""
         obligation: Obligation | None = None
-        severity = SEVERITY[type_]
+        severity = severity or SEVERITY[type_]
         if node is not None:
             obligation = node.obligation or "mandatory"
             if obligation == "advisory":
@@ -255,16 +275,20 @@ class _Detector:
                     self.add("kpi_without_methodology", node, refs, requirement=e.requirement_id,
                              subject=subject, cited=cited)  # fmt: skip
 
+    def measured(self, node: CriterionFacts) -> list[KpiFacts]:
+        """مؤشرات البند المعتمدة التي لها قيمة مقيسة."""
+        return [self.kpis[i] for i in self.ids(node, "approved", lambda e: e.kind != "file")
+                if i in self.kpis and self.kpis[i].values]  # fmt: skip
+
     def effectiveness(self) -> None:
         for node in self.nodes.values():
             exists = self.ids(node, "approved", lambda e: e.kind == "file")
-            series = [self.kpis[i] for i in self.ids(node, "approved", lambda e: e.kind != "file")
-                      if i in self.kpis and self.kpis[i].values]  # fmt: skip
+            series = self.measured(node)
             if not exists:
                 continue
             trends = [improved(k.direction, k.values, self.inputs.trend_periods) for k in series]
-            judged = [t for t in trends if t is not None]
-            if judged and not any(judged):
+            effective = any(trends) or any(reached(k.direction, k.target, k.values) for k in series)
+            if not effective and any(t is not None for t in trends):
                 self._ineffective(node, exists, series, "not_improving")
             expects = node.results_periods or any(r.type == "kpi_series" for r in node.requirements)
             if not series and expects:
@@ -284,9 +308,14 @@ class _Detector:
             source: SourceKind = "sop" if kind == "sop" else "mandate"
             if p.candidate_node_codes:
                 for c in p.candidate_node_codes:
-                    if c not in p.linked_node_codes:
-                        self.add("undocumented_practice", self.nodes[c], [(source, code)],
-                                 subject=p.practice)  # fmt: skip
+                    if c in p.linked_node_codes:
+                        continue
+                    numbers = self.measured(self.nodes[c])
+                    refs: list[Ref] = [(source, code)]
+                    refs += [("kpi_series", k.series_id) for k in numbers]
+                    self.add("undocumented_practice", self.nodes[c], refs, subject=p.practice,
+                             cited=[k.evidence_item_id for k in numbers],
+                             severity=MEASURED if numbers else None)  # fmt: skip
             elif not set(p.linked_node_codes) & set(self.nodes):
                 self.add("undocumented_practice", None, [(source, code)], subject=p.practice)
         known = {c.node_id for c in self.inputs.criteria}
@@ -295,7 +324,8 @@ class _Detector:
                 i = e.evidence_item_id
                 flag = next((f for f in ("moved", "removed") if f in e.review), None)
                 self.add("undocumented_practice", None, [("evidence_item", i)],
-                         subject=f"evidence:{i}", cited=[i], reason=flag)  # fmt: skip
+                         subject=f"evidence:{i}", cited=[i], reason=flag,
+                         severity=DOCUMENTED)  # fmt: skip
 
 
 def priority(gap: Gap) -> tuple[object, ...]:
@@ -306,7 +336,7 @@ def priority(gap: Gap) -> tuple[object, ...]:
 
 class GapDetect(Engine[GapInputs, GapOutput]):
     engine_id = "gap.detect"
-    version = "1.0.0"
+    version = "1.1.0"
     determinism = "exact"
     inputs_model = GapInputs
     outputs_model = GapOutput

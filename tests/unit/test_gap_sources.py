@@ -50,13 +50,21 @@ def test_methodology_needs_a_formula_and_a_source(methodology, expected):
     assert sources.documented(methodology) is expected
 
 
+def test_the_target_reaches_the_facts_and_may_be_absent():
+    """Q-297 البند 3: المستهدف في اللقطة، فيُحكم ببلوغه."""
+    doc = {"id": "s", "direction": "higher_is_better", "baseline": None, "values": []}
+    facts = sources.kpi_facts({"a": {**doc, "target": "90"}, "b": doc})
+    assert [f["target"] for f in facts] == ["90", None]
+
+
 def test_evidence_status_comes_from_the_index_columns():
     rows = [("a", "approved", True, None, "file"), ("b", "approved", False, None, "file"),
             ("c", "rejected", False, None, "file"), ("d", "submitted", False, "a", "email"),
             ("e", "draft", False, None, "kpi_series")]  # fmt: skip
     frame = pl.DataFrame(
         [{"id": i, "status": s, "current": c, "parent_evidence_id": p, "kind": k,
-          "subcriterion_id": "n", "requirement_id": None, "unit_id": None}
+          "subcriterion_id": "n", "requirement_id": None, "unit_id": None,
+          "kpi_series_id": f"s-{i}" if k == "kpi_series" else None}
          for i, s, c, p, k in rows]
     )  # fmt: skip
     facts = sources.evidence_facts(NS(frame=frame))
@@ -64,7 +72,7 @@ def test_evidence_status_comes_from_the_index_columns():
                                             "pending"]  # fmt: skip
     assert [f["sub_evidence"] for f in facts] == [False, False, False, True, False]
     assert [f["kind"] for f in facts] == ["file"] * 4 + ["kpi_series"]
-    assert sources.live_kpis(NS(frame=frame)) == ["e"]
+    assert sources.live_kpis(NS(frame=frame)) == {"e": "s-e"}
     flagged = sources.evidence_facts(NS(frame=frame), {"a": ["source_replaced", "moved"]})
     assert [f["review"] for f in flagged][:2] == [["moved"], []]
 

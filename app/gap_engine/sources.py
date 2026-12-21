@@ -3,8 +3,8 @@ DS-06.R007، DS-10.R032).
 
 - **الإطار:** بنود آخر نسخة منشورة (``framework.api.published``) بإلزامها ونيتها.
 - **الأدلة:** فهرس البيانات الوصفية (``evidence.api.EvidenceIndex``) لأدلة هذا الإطار، بلا محتوى.
-- **المؤشرات:** وثائق ``kpi-series`` كما يعيدها سجل الأدلة. ``methodology`` الغائبة من الوثيقة (لا
-  يحفظها C4 بعد) غير موثقة، فهي فجوة.
+- **المؤشرات:** وثائق ``kpi-series`` 1.1.0 من سجل الأدلة بقراءة دفعة (``series_batch``، Q-293)،
+  بلا عنوان الدليل ولا وصفه. ``methodology`` يحفظها C4، ومؤشر بلا معادلة ومصدر موثقين فجوة.
 - **الممارسات:** الإجراءات والاختصاصات في الوحدات النشطة من الرسم التنظيمي (``organization.api``)،
   وما ربطه بها إنسان (``practice_links``). اختصاص تنفذه خطوة إجراء يمثله الإجراء، فلا يتكرر.
 """
@@ -75,7 +75,7 @@ def kpi_facts(docs: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
     """``docs``: معرّف دليل السلسلة ← وثيقة ``kpi-series``."""
     return [
         {"evidence_item_id": evidence_id, "series_id": d["id"], "direction": d["direction"],
-         "has_baseline": d.get("baseline") is not None,
+         "has_baseline": d.get("baseline") is not None, "target": d.get("target"),
          "methodology_documented": documented(d.get("methodology")),
          "values": [{"period": v["period"], "value": v["value"]} for v in d["values"]]}
         for evidence_id, d in docs.items()
@@ -95,11 +95,11 @@ def practice_facts(graph: Graph, links: Iterable[tuple[str, str]]) -> list[dict[
     return [{"practice": p, "linked_node_codes": sorted(linked.get(p, ()))} for p in sorted(found)]
 
 
-def live_kpis(index: EvidenceIndex) -> list[str]:
-    """معرّفات أدلة السلاسل المعتمدة الحالية والمعلّقة: ما تُقرأ وثيقته."""
+def live_kpis(index: EvidenceIndex) -> dict[str, str]:
+    """دليل السلسلة ← معرّف السلسلة، للمعتمدة الحالية والمعلّقة: ما تُقرأ وثيقته."""
     live = pl.col("current") | pl.col("status").is_in(["draft", "submitted"])
     rows = index.frame.filter((pl.col("kind") == "kpi_series") & live).sort("id")
-    return list(rows["id"])
+    return dict(zip(rows["id"], rows["kpi_series_id"], strict=True))
 
 
 def gap_inputs(

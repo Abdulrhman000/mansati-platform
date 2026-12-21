@@ -46,10 +46,10 @@ class World:
 
     def kpi(self, i: int, code: str, values: dict[str, str] | None = None, *, baseline: bool = True,
             methodology: bool = True, direction: str = "higher_is_better", series: int = 0,
-            **item: Any) -> World:  # fmt: skip
+            target: str | None = None, **item: Any) -> World:  # fmt: skip
         self.item(i, code, kind="kpi_series", **item)
         self.kpis.append({"evidence_item_id": EV[i], "series_id": SERIES[series],
-                          "direction": direction, "has_baseline": baseline,
+                          "direction": direction, "has_baseline": baseline, "target": target,
                           "methodology_documented": methodology,
                           "values": [{"period": p, "value": v}
                                      for p, v in (values or {}).items()]})  # fmt: skip

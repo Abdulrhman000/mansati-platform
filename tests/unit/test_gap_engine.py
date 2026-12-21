@@ -4,12 +4,13 @@
 from __future__ import annotations
 
 import random
+from decimal import Decimal
 
 import pytest
 
 from app.engines.api import InvalidEngineInput, natural_key
 from app.engines.port import validate_inputs
-from app.gap_engine.engine import GapDetect, improved, period_key
+from app.gap_engine.engine import GapDetect, improved, period_key, reached
 from app.gap_engine.facts import KpiValue
 from tests.engine_helpers import a2, compute, hashes, ids
 from tests.gap_samples import EV, NODE, REQ, SERIES, UNIT, World
@@ -167,6 +168,84 @@ def test_existence_without_results_where_the_framework_asks_for_them():
     assert gaps(World().node("1", "document").item(0, "1", req=0)) == []  # الإطار لا يطلب نتائج
     only_kpi = World().node("1", periods=("2025",)).kpi(0, "1", FLAT, date="2025")
     assert gaps(only_kpi) == []  # نتائج بلا دليل ممارسة: ليست وجوداً بلا فاعلية
+
+
+# --- المؤشر الذي بلغ مستهدفه فعال (Q-297 البند 3) ---
+
+AT_TARGET = {"2023": "90", "2024": "90", "2025": "90"}
+
+
+@pytest.mark.parametrize(
+    ("values", "target", "direction", "gap"),
+    [
+        (AT_TARGET, "90", "higher_is_better", False),  # ثابت عند مستهدفه
+        (AT_TARGET, "91", "higher_is_better", True),
+        (AT_TARGET, None, "higher_is_better", True),
+        ({"2023": "99", "2024": "96", "2025": "92"}, "90", "higher_is_better", False),  # يسوء فوقه
+        ({"2023": "95", "2024": "91", "2025": "89"}, "90", "higher_is_better", True),  # نزل عنه
+        ({"2023": "2", "2024": "2", "2025": "2"}, "2", "lower_is_better", False),
+        ({"2023": "2", "2024": "2", "2025": "3"}, "2", "lower_is_better", True),
+    ],
+)
+def test_a_kpi_whose_latest_value_reached_its_target_is_effective(values, target, direction, gap):
+    world = World().node("1").item(0, "1")
+    world.kpi(1, "1", values, target=target, direction=direction)
+    found = gaps(world)
+    assert [g["reason"] for g in found] == (["not_improving"] if gap else [])
+
+
+def test_one_kpi_at_its_target_is_enough_even_with_few_periods():
+    world = World().node("1").item(0, "1").kpi(1, "1", FLAT)
+    assert len(gaps(world)) == 1
+    world.kpi(2, "1", {"2025": "90"}, target="90", series=1)
+    assert gaps(world) == []
+
+
+def test_reaching_a_target_needs_a_target_and_a_value():
+    value = [KpiValue(period="2025", value="9")]
+    assert reached("higher_is_better", Decimal(9), value)
+    assert not reached("higher_is_better", None, value)
+    assert not reached("lower_is_better", Decimal(9), [])
+
+
+# --- شدة الممارسة غير الموثقة (Q-297 البند 2) ---
+
+
+@pytest.mark.parametrize(
+    ("numbers", "obligation", "severity"),
+    [
+        ("approved", None, "medium"), ("approved", "advisory", "low"),
+        ("none", None, "high"), ("none", "advisory", "medium"),
+        ("pending", None, "high"),  # أرقام لم تُعتمد
+        ("empty", None, "high"),  # مؤشر معتمد بلا قيمة
+        ("elsewhere", None, "high"),  # أرقام بند آخر
+    ],
+)  # fmt: skip
+def test_severity_of_an_undocumented_practice_follows_the_approved_numbers(
+    numbers, obligation, severity
+):
+    world = World().node("1", obligation=obligation).node("2")
+    if numbers != "none":
+        world.kpi(0, "2" if numbers == "elsewhere" else "1",
+                  {} if numbers == "empty" else {"2025": "90"},
+                  status="pending" if numbers == "pending" else "approved")  # fmt: skip
+    world.practices = [{"practice": "sop:SOP-1", "candidate_node_codes": ["1"]}]
+    [gap] = of(gaps(world), "undocumented_practice")
+    assert (gap["severity"], gap["violation"]) == (severity, False)
+    # الأساس ظاهر: المؤشرات في المصادر والسند، أو لا شيء
+    based = numbers == "approved"
+    assert refs(gap, "kpi_series") == ([SERIES[0]] if based else [])
+    assert gap["evidence_item_ids"] == ([EV[0]] if based else [])
+
+
+def test_a_practice_without_a_candidate_is_high_and_moved_evidence_stays_low():
+    inputs = World().node("1").kpi(0, "1", {"2025": "90"}).item(1, "gone").inputs()
+    inputs["practices"] = [{"practice": "sop:SOP-1"}]
+    for flags in ([], ["moved"], ["removed"]):
+        inputs["evidence"][1]["review"] = flags
+        found = of(compute(ENGINE, inputs)[0]["gaps"], "undocumented_practice")
+        assert [(g["subject"], g["severity"], g["violation"]) for g in found] == [
+            ("sop:SOP-1", "high", False), (f"evidence:{EV[1]}", "low", False)]  # fmt: skip
 
 
 def test_period_order_and_window():

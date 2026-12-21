@@ -42,12 +42,13 @@ FIELDS: Mapping[str, Any] = {
     "evidence_date": pl.Date,
     "parent_evidence_id": pl.String,
     "has_baseline": pl.Boolean,
+    "kpi_series_id": pl.String,
 }
 _ROWS = """
 SELECT i.id::text, i.criterion_key, i.subcriterion_id::text, i.requirement_id::text,
        i.unit_id::text, i.kind, i.media_type, i.size_bytes, i.status,
        i.status = 'approved' AND i.superseded_by IS NULL, i.evidence_date,
-       i.parent_evidence_id::text, s.baseline_value IS NOT NULL
+       i.parent_evidence_id::text, s.baseline_value IS NOT NULL, i.kpi_series_id::text
   FROM evidence.items i LEFT JOIN evidence.kpi_series s ON s.id = i.kpi_series_id
  ORDER BY i.criterion_key, i.created_at, i.id
 """

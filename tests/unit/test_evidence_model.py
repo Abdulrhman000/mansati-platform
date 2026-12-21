@@ -136,6 +136,7 @@ def _row(key="FW:1.1", status="approved", current=True, media="image/png"):
         date(2025, 1, 1),
         None,
         False,
+        None,
     )
 
 
