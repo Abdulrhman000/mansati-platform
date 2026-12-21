@@ -14,7 +14,8 @@
   ومنحة بنطاق معيار تغطي موارد ذلك المعيار فقط، ومنحة بنطاق إدارة (وحدة تنظيمية) تغطي موارد الوحدة
   وما تحتها فقط (Q-180، Q-240؛ DS-02.R001 البندان 1 و 4): المستدعي يمرر ``Resource.unit_path``
   (وحدة المورد ثم آباؤها حتى القطاع) من الرسم المحفوظ وقت الطلب، فتغيّر الهيكل يسري على القرار فوراً.
-- فصل المهام: من رفع الدليل لا يعتمده ولا يرفضه (``context["submitted_by"]``).
+- فصل المهام: من رفع الدليل لا يعتمده ولا يرفضه، ومن طلب المسودة أو حررها لا يبت فيها
+  (``context["submitted_by"]``).
 - **حالة الرخصة (C11، Q-59، Q-80، Q-71؛ T-014-cont):** لكل إجراء فئة عملية (``ACTION_OPERATIONS``)،
   ويُقبل فقط إن سمحت بها حالة رخصة مستأجر الفاعل (``ENFORCEMENT``): في ``expired`` و
   ``clock_rollback`` القراءة والتدقيق والتصدير وتجديد الرخصة (ومهام الاحتفاظ) وحدها، وفي ``invalid``
@@ -145,6 +146,8 @@ class Decision:
 # محرك الفجوات (C5، T-108؛ DS-06.R007): ``gap.read`` لمن يقرأ الأدلة وبنطاقه، و ``gap.run`` (تشغيل
 # على الإطار كله، فالمورد بلا معيار ويلزمه نطاق المستأجر) لمالك المعيار والمراجع، و ``gap.link``
 # (ربط إجراء أو اختصاص ببند) لمالك المعيار في معياره [افتراض، سؤال في وصف PR].
+# الصياغة (C6، T-111؛ ADR-003 §4): مالك المعيار يطلب المسودة ويحررها (``draft.request``) ويقرؤها
+# ويعتمدها (``draft.approve``)، والمراجع يقرأ ويبت دون تعديل (``draft.review``)؛ وكلاهما بفصل المهام.
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -185,6 +188,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     ),
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
+        | {"draft.read"}
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link"}
     ),
@@ -223,7 +227,9 @@ SYSTEM_SAFETY_ACTIONS = frozenset({"agent.suspend"})
 # البند 1): من يُمنح إدارة يدير هيكلها. منحة المستأجر أو المعيار لا تملكها إلا بدور يملكها.
 DEPARTMENT_ACTIONS = frozenset({"org.manage"})
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS | DEPARTMENT_ACTIONS
-SEPARATION_OF_DUTIES = frozenset({"evidence.approve", "evidence.reject"})
+SEPARATION_OF_DUTIES = frozenset(
+    {"evidence.approve", "evidence.reject", "draft.approve", "draft.review"}
+)
 
 _R, _W = Operation.READ, Operation.WRITE
 # فئة العملية لكل إجراء (C11): ما لا يغيّر حالة READ، والتغيير WRITE، والتجديد LICENSE_RENEW.
@@ -273,7 +279,7 @@ LICENSE_MESSAGES: Mapping[str, str] = {
 
 DENIAL_REASONS: Mapping[str, str] = {
     "cross_tenant": "المورد لمستأجر آخر",
-    "separation_of_duties": "فصل المهام: من رفع الدليل لا يبتّ فيه",
+    "separation_of_duties": "فصل المهام: من رفع الدليل أو كتب المسودة لا يبتّ فيه",
     "no_grant": "لا منحة تغطي الإجراء في هذا النطاق",
 }
 # أسباب الرفض حين يتعذر القرار نفسه (فشل مغلق). الرمز بين القوسين للسجلات والدعم،
