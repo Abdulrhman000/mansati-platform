@@ -3,6 +3,7 @@
 from app.gap_engine.engine import GapDetect, GapType, Severity, improved, period_key
 from app.gap_engine.facts import KpiValue
 from app.gap_engine.service import (
+    ClaimSource,
     GapConflict,
     GapNotFound,
     GapService,
@@ -12,6 +13,7 @@ from app.gap_engine.service import (
 )
 
 __all__ = [
+    "ClaimSource",
     "GapConflict",
     "GapDetect",
     "GapNotFound",

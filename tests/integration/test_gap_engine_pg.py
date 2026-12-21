@@ -160,9 +160,17 @@ def test_a_rerun_of_the_gap_record_reproduces_its_hash(database, world, proposed
     assert len(_criteria(record)) == len(view["coverage"]["criteria"])
 
 
-def test_claims_reach_the_engine_from_the_caller(database, world, proposed_gap):
-    claims = [{"claim_key": "draft-1", "node_code": "1.1.1", "evidence_item_ids": []}]
-    [gap] = of(detect(database, world, claims=claims), "unsupported_claim")
+def test_claims_reach_the_engine_from_the_claim_ledger(database, world, proposed_gap):
+    """المصدر سجل الادعاء (T-111، Q-291 البند 4) لا المستدعي؛ والمسودات في test_drafting_pg."""
+
+    class Ledger:
+        def claims(self, conn, framework_id, codes):
+            assert framework_id == world["framework_id"] and "1.1.1" in codes
+            return [{"claim_key": "draft-1", "node_code": "1.1.1", "evidence_item_ids": []}]
+
+    world["gaps"] = GapService(world["svc"], GapSettings.from_defaults(), clock=lambda: T0,
+                               claims=Ledger())  # fmt: skip
+    [gap] = of(detect(database, world), "unsupported_claim")
     assert gap["subject"] == "claim:draft-1" and gap["criterion_key"] == KEY
 
 
