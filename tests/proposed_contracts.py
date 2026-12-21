@@ -258,3 +258,55 @@ def without_gap_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-114: agent-charter 1.0.0 و agent-team-plan 1.0.0 و audit-event و model-invocation ---
+STUDIO_PROPOSAL = ROOT / ".pr" / "phase-a-agent-factory-contracts.md"
+STUDIO_CONTRACTS = ("agent-charter", "agent-team-plan")
+
+
+def studio_block(name: str) -> Any:
+    text = STUDIO_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+
+def _extend(folder: Path, contract: str, field_name: str, block: str) -> None:
+    def change(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"][field_name]["enum"]
+        enum.extend(v for v in studio_block(block) if v not in enum)
+
+    _edit(folder, contract, change)
+
+
+@pytest.fixture
+def proposed_studio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-114؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    for name in STUDIO_CONTRACTS:
+        target = folder / f"{name}.schema.json"
+        if not target.exists():
+            target.write_text(json.dumps(studio_block(name), ensure_ascii=False), encoding="utf-8")
+    _extend(folder, "audit-event", "action", "audit-actions")
+    _extend(folder, "model-invocation", "task_type", "task-types")
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_studio_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    for name in STUDIO_CONTRACTS:
+        (folder / f"{name}.schema.json").unlink(missing_ok=True)
+
+    def drop(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["task_type"]["enum"]
+        enum[:] = [v for v in enum if v not in studio_block("task-types")]
+
+    _edit(folder, "model-invocation", drop)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
