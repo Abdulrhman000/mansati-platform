@@ -280,7 +280,7 @@ test_gap_link_is_the_owners_in_scope if {
 	decide(req("gap.link", [owner_c12], "expired", "FW:1.2")).allowed == false
 }
 
-# المعرفة المؤسسية (C2، T-103؛ الحزمة 1.15.0): القاموس يحرره مدير النظام ويعتمده المراجع، والدرس
+# المعرفة المؤسسية (C2، T-103؛ الحزمة 1.14.0): القاموس يحرره مدير النظام ويعتمده المراجع، والدرس
 # يسجله من يعمل على الملف ويعتمده المراجع، والملف القيادي لمدير النظام وحده؛ ولا شيء لفاعل النظام.
 test_lexicon_is_drafted_by_the_admin_and_approved_by_the_reviewer if {
 	decide(req("org.lexicon.manage", [admin], "active", null)).granted == "system_admin:tenant"

@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:executive-persona:v1",
+  "x-version": "1.0.0",
+  "title": "ExecutivePersona",
+  "description": "الملف القيادي (C2، T-103؛ DS-05.R005، G-12): تفضيلات قراءة صريحة لشخص في الرسم المؤسسي، وافق عليها صاحبها أو مكتبه. لا استنتاج: null تعني «لم يُذكر».",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "entry_id",
+    "version",
+    "status",
+    "created_at",
+    "decided_at",
+    "closed_at",
+    "reason_ar",
+    "preferences",
+    "approval_source"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "معرّف النسخة",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "entry_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "الشخص نفسه (person-profile.id)",
+      "x-sensitivity": "internal"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "superseded",
+        "retired"
+      ],
+      "description": "لا يسري إلا approved، باعتماد إنسان غير محرر النسخة",
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "decided_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "closed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "reason_ar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "سبب الرفض أو السحب",
+      "x-sensitivity": "personal"
+    },
+    "preferences": {
+      "description": "كائن التفضيلات، أو *** لمن لا يملك كشف البيانات الشخصية",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "depth",
+            "max_lines",
+            "red_green_figures",
+            "comparisons",
+            "legal_risks",
+            "delivery_ar",
+            "preferred_phrases_ar",
+            "avoided_phrases_ar"
+          ],
+          "properties": {
+            "depth": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "brief",
+                "detailed",
+                null
+              ]
+            },
+            "max_lines": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 200
+            },
+            "red_green_figures": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "comparisons": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "legal_risks": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "delivery_ar": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "preferred_phrases_ar": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "avoided_phrases_ar": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            }
+          }
+        },
+        {
+          "const": "***"
+        }
+      ],
+      "x-sensitivity": "personal"
+    },
+    "approval_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "owner",
+        "office",
+        null
+      ],
+      "description": "من وافق: صاحب الملف أو مكتبه، كما يقر المعتمِد",
+      "x-sensitivity": "internal"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "rejected",
+              "retired"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "decided_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "rejected",
+              "retired"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason_ar": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "retired"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "approval_source": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

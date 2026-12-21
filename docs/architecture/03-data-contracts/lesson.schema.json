@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:lesson:v1",
+  "x-version": "1.0.0",
+  "title": "Lesson",
+  "description": "درس مستفاد (C2، T-103؛ DS-02.R007، X-19): مبادرة سابقة بنتيجتها، أو ملاحظة مقيم، أو عدم مطابقة في الأيزو، بأسبابها ومصدرها.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "entry_id",
+    "version",
+    "status",
+    "created_at",
+    "decided_at",
+    "closed_at",
+    "reason_ar",
+    "lesson_kind",
+    "outcome",
+    "title_ar",
+    "description_ar",
+    "reasons_ar",
+    "recommendation_ar",
+    "period",
+    "source_ar",
+    "source_evidence_item_id",
+    "unit_id"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "معرّف النسخة",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "entry_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "ثابت عبر نسخ الدرس",
+      "x-sensitivity": "internal"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "superseded",
+        "retired"
+      ],
+      "description": "لا يسري إلا approved، باعتماد إنسان غير محرر النسخة",
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "decided_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "closed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "reason_ar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "سبب الرفض أو السحب",
+      "x-sensitivity": "confidential"
+    },
+    "lesson_kind": {
+      "type": "string",
+      "enum": [
+        "initiative",
+        "assessor_note",
+        "iso_nonconformity"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "outcome": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "succeeded",
+        "stalled",
+        null
+      ],
+      "description": "للمبادرة وحدها، وإلزامية لها",
+      "x-sensitivity": "internal"
+    },
+    "title_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "x-sensitivity": "confidential"
+    },
+    "description_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "x-sensitivity": "confidential"
+    },
+    "reasons_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "x-sensitivity": "confidential"
+    },
+    "recommendation_ar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 2000,
+      "x-sensitivity": "confidential"
+    },
+    "period": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\d{4}(-(Q[1-4]|H[12]|0[1-9]|1[0-2]))?$",
+      "x-sensitivity": "internal"
+    },
+    "source_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "مصدر الدرس كما يذكره مسجله؛ يُعرض مع التنبيه",
+      "x-sensitivity": "confidential"
+    },
+    "source_evidence_item_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "دليل المصدر إن وُجد؛ معتمد عند اعتماد الدرس",
+      "x-sensitivity": "internal"
+    },
+    "unit_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "rejected",
+              "retired"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "decided_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "rejected",
+              "retired"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason_ar": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "lesson_kind": {
+            "const": "initiative"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "outcome": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "outcome": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

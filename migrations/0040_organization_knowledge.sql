@@ -1,4 +1,4 @@
--- 0041 (T-103): المعرفة المؤسسية (C2: executive_persona و lexicon_entry و lesson؛ DS-02.R007، DS-05.R005).
+-- 0040 (T-103): المعرفة المؤسسية (C2: executive_persona و lexicon_entry و lesson؛ DS-02.R007، DS-05.R005).
 --   - صف لكل **نسخة** من مدخل: التعديل نسخة جديدة pending، ولا تسري إلا باعتماد إنسان غير محررها
 --     (القيد decided_by <> created_by). المعتمد يبقى سارياً حتى تُعتمد نسخة أحدث (superseded) أو يُسحب
 --     (retired). نسخة معتمدة واحدة ونسخة معلقة واحدة لكل مدخل.

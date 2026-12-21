@@ -1,0 +1,21 @@
+{
+  "id": "3f2b0c1e-5a6d-4c7e-8f90-112233445561",
+  "tenant_id": "3f2b0c1e-5a6d-4c7e-8f90-112233445562",
+  "entry_id": "3f2b0c1e-5a6d-4c7e-8f90-112233445563",
+  "version": 1,
+  "status": "approved",
+  "created_at": "2026-12-21T09:00:00+00:00",
+  "decided_at": "2026-12-21T10:00:00+00:00",
+  "closed_at": null,
+  "reason_ar": null,
+  "lesson_kind": "initiative",
+  "outcome": "stalled",
+  "title_ar": "توحيد نماذج الطلبات",
+  "description_ar": "مبادرة لتوحيد نماذج الطلبات بين الإدارات",
+  "reasons_ar": "لم يُحدد مالك للنموذج الموحد",
+  "recommendation_ar": null,
+  "period": "2025",
+  "source_ar": "محضر إغلاق المبادرة",
+  "source_evidence_item_id": null,
+  "unit_id": null
+}

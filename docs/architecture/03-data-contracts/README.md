@@ -25,6 +25,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [organization-position.schema.json](organization-position.schema.json) | وظيفة في وحدة بخط رفعها | Organization |
 | [person-profile.schema.json](person-profile.schema.json) | شخص بوظيفته ومستواه القيادي (الاسم شخصي) | Organization |
 | [organization-sop.schema.json](organization-sop.schema.json) | دليل إجراء بخطواته وتصنيفها و RACI (R واحد، A واحد على الأقل) وعلامات المراجعة | Organization |
+| [lexicon-entry.schema.json](lexicon-entry.schema.json) | مدخل القاموس المؤسسي: مصطلح وتعريفه ومرادفاته | Organization |
+| [lesson.schema.json](lesson.schema.json) | درس مستفاد بأسبابه ومصدره | Organization |
+| [executive-persona.schema.json](executive-persona.schema.json) | الملف القيادي: تفضيلات صريحة (شخصية) | Organization |
 | [framework-criterion.schema.json](framework-criterion.schema.json) | معيار أو معيار فرعي | Framework Catalog |
 | [framework-pack-manifest.schema.json](framework-pack-manifest.schema.json) | بيان حزمة مرجعية: المصادر وبصماتها، والإصدار، وحالة الأوزان | Framework Catalog |
 | [gap.schema.json](gap.schema.json) | فجوة بنوعها وشدتها وسجلات مصدرها | Readiness & Gap Engine |
@@ -86,6 +89,10 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `gap` | 1.0.0 (جديد) | فجوة حتمية بنوعها وشدتها وسجلات مصدرها ومعرّف ثابت، ومنها الأنواع الأربعة في CR-004 (T-108) | عقد جديد |
 | `coverage-result` | 1.1.0 | `null` لغير المقاس، و `decision_record_id` و `coverage` الكلية، و `code` و `evidence_item_ids` و `gaps` للمعيار، و `gap_id` و `period` للفجوة، و `requirement_id` اختياري، وأنواع الفجوات كعقد `gap` (T-108، Q-284). `null` تغيير لقارئ يفترض رقماً دائماً؛ لا مستهلك خارجي بعد | MINOR: حقول اختيارية وتوسيع |
 | `audit-event` | 1.22.0 | `gap.detected`، و `gap.practice_linked`، و `gap.practice_unlinked` (T-108) | MINOR: توسيع enum |
+| `lexicon-entry` | 1.0.0 (جديد) | مصطلح مؤسسي معتمد بتعريفه ومرادفاته (T-103) | عقد جديد |
+| `lesson` | 1.0.0 (جديد) | درس مستفاد بنتيجته وأسبابه ومصدره (T-103) | عقد جديد |
+| `executive-persona` | 1.0.0 (جديد) | تفضيلات قراءة صريحة لقيادي، وافق عليها صاحبها أو مكتبه (T-103) | عقد جديد |
+| `audit-event` | 1.23.0 | `org.lexicon_saved`، و `org.lexicon_decided`، و `org.lesson_saved`، و `org.lesson_decided`، و `org.persona_saved`، و `org.persona_decided` (T-103) | MINOR: توسيع enum |
 | `model-invocation` | 1.2.0 | `task_type` يضيف `framework_extraction` (استخراج بنية إطار من وثيقة عبر طابور المهام، T-104-cont، Q-263) | MINOR: توسيع enum |
 | `draft-section` | 1.2.0 | اختياريان: `market` (`ae`/`sa`، سوق المستأجر الذي فُحص به النص، Q-242) و `ruleset_version` (T-109-cont2) | MINOR: حقول اختيارية |
 | `framework-criterion` | 1.4.0 | اختياريان: `intent_ar` (نية المعيار) و `obligation` (`mandatory`/`advisory`/null، والغائب يُعامل إلزامياً) (CR-004 البند 2، قبل T-108) | MINOR: حقول اختيارية |

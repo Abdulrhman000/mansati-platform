@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:lexicon-entry:v1",
+  "x-version": "1.0.0",
+  "title": "LexiconEntry",
+  "description": "مدخل القاموس المؤسسي للمستأجر (C2، T-103؛ DS-05.R005، G-12): مصطلح معتمد بتعريفه ومرادفاته المكتوبة صراحة. لا مرادف مستنتج.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "entry_id",
+    "version",
+    "status",
+    "created_at",
+    "decided_at",
+    "closed_at",
+    "reason_ar",
+    "term_ar",
+    "definition_ar",
+    "synonyms_ar"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "معرّف النسخة",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "entry_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "ثابت عبر نسخ المدخل",
+      "x-sensitivity": "internal"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "superseded",
+        "retired"
+      ],
+      "description": "لا يسري إلا approved، باعتماد إنسان غير محرر النسخة",
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "decided_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "closed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "reason_ar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "سبب الرفض أو السحب",
+      "x-sensitivity": "internal"
+    },
+    "term_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "x-sensitivity": "internal"
+    },
+    "definition_ar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "x-sensitivity": "internal"
+    },
+    "synonyms_ar": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "uniqueItems": true,
+      "x-sensitivity": "internal"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "rejected",
+              "retired"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "decided_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "rejected",
+              "retired"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason_ar": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}
