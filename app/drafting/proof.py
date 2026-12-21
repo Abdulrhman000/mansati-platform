@@ -7,18 +7,22 @@
 |---|---|
 | ``exists`` | دليل معتمد واحد على الأقل |
 | ``applied`` | مؤشر معتمد له قيمة مقيسة على الأقل؛ الوثيقة وحدها لا تثبت التطبيق [افتراض] |
-| ``effective`` | المؤشر نفسه تحسن في آخر ``trend_periods`` فترات (قاعدة ``gap.detect``) |
+| ``effective`` | المؤشر نفسه تحسن في آخر ``trend_periods`` فترات، أو بلغت آخر قيمة له مستهدفه ولو لم يتحسن (قاعدة ``gap.detect``، Q-297 البند 3) |
 | ``results`` | المؤشر نفسه له خط أساس ومستهدف، وآخر قيمة بلغت المستهدف |
 | ``attributed_impact`` | لا تُمنح آلياً: نسبة الأثر إلى الجهة تحتاج منهجية يقرها إنسان [افتراض] |
 
 ادعاء بلا دليل معتمد: ``degree = null``، والبوابة تحجب كل جملة تستند إليه.
-"""
+
+**الفاعلية ليست تحسناً:** سبب خطوة ``effective`` يفرق بين ``improving`` (كل مؤشراتها تحسنت) و
+``some_improving`` (بعضها) و ``target_reached`` (لا تحسن مقيساً). ``measured_improvement`` تقرؤه من مخرج
+سجل القرار لبوابة جملة الحكم، ومنه سجلات 1.0.0 التي كانت الفاعلية فيها تحسناً دائماً.
+"""  # noqa: E501 - جدول القواعد
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
@@ -34,15 +38,16 @@ from app.engines.api import (
     sorted_by,
     union,
 )
-from app.gap_engine.api import KpiValue, gap_hub, improved, period_key
+from app.gap_engine.api import KpiValue, gap_hub, improved, reached
 
 Degree = Literal["exists", "applied", "effective", "results", "attributed_impact"]
 DEGREES: tuple[Degree, ...] = ("exists", "applied", "effective", "results", "attributed_impact")
 Reason = Literal[
     "approved_evidence", "no_approved_evidence", "measured_values", "no_measured_values",
-    "improving", "not_improving", "too_few_periods", "target_met", "target_not_met",
-    "no_baseline_or_target", "attribution_needs_human_method",
+    "improving", "some_improving", "target_reached", "not_improving", "too_few_periods",
+    "target_met", "target_not_met", "no_baseline_or_target", "attribution_needs_human_method",
 ]  # fmt: skip
+IMPROVEMENT = frozenset({"improving", "some_improving"})
 
 
 class ProofKpi(Frozen):
@@ -81,10 +86,10 @@ class ProofOutput(Frozen):
     """درجات السلم بالترتيب حتى أول درجة لم تتحقق."""
 
 
-def _reached(kpi: ProofKpi) -> bool:
-    last = max(kpi.values, key=lambda v: period_key(v.period)).value
-    assert kpi.target is not None  # noqa: S101 - المستدعي صفّى
-    return last >= kpi.target if kpi.direction == "higher_is_better" else last <= kpi.target
+def measured_improvement(output: Mapping[str, Any]) -> bool:
+    """هل أثبت مخرج ``claim.proof`` تحسناً مقيساً، لا بلوغ المستهدف وحده؟ يقرأ 1.0.0 و 1.1.0."""
+    return any(s["degree"] == "effective" and s["met"] and s["reason"] in IMPROVEMENT
+               for s in output["steps"])  # fmt: skip
 
 
 def _ladder(inputs: ProofInputs) -> list[ProofStep]:
@@ -103,12 +108,15 @@ def _ladder(inputs: ProofInputs) -> list[ProofStep]:
                 "measured_values", "no_measured_values"):  # fmt: skip
         return steps
     trend = [(k, improved(k.direction, k.values, inputs.trend_periods)) for k in measured]
-    better = [k for k, up in trend if up]
-    why: Reason = "not_improving" if any(up is False for _, up in trend) else "too_few_periods"
-    if not step("effective", [k.evidence_item_id for k in better], "improving", why):
+    good = [(k, up) for k, up in trend if up or reached(k.direction, k.target, k.values)]
+    ups = [bool(up) for _, up in good]
+    yes: Reason = ("improving" if all(ups) else "some_improving" if any(ups) else
+                   "target_reached")  # fmt: skip
+    no: Reason = "not_improving" if any(up is False for _, up in trend) else "too_few_periods"
+    if not step("effective", [k.evidence_item_id for k, _ in good], yes, no):
         return steps
-    aimed = [k for k in better if k.has_baseline and k.target is not None]
-    met = [k.evidence_item_id for k in aimed if _reached(k)]
+    aimed = [k for k, _ in good if k.has_baseline and k.target is not None]
+    met = [k.evidence_item_id for k in aimed if reached(k.direction, k.target, k.values)]
     if step("results", met, "target_met", "target_not_met" if aimed else "no_baseline_or_target"):
         step("attributed_impact", [], "approved_evidence", "attribution_needs_human_method")
     return steps
@@ -116,7 +124,7 @@ def _ladder(inputs: ProofInputs) -> list[ProofStep]:
 
 class ClaimProof(Engine[ProofInputs, ProofOutput]):
     engine_id = "claim.proof"
-    version = "1.0.0"
+    version = "1.1.0"
     determinism = "exact"
     inputs_model = ProofInputs
     outputs_model = ProofOutput

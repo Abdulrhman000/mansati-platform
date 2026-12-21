@@ -95,12 +95,14 @@ def digest(lookup: EvidenceLookup, tenant_id: UUID, ids: Collection[UUID]) -> st
 
 
 def references(
-    claims: Sequence[ClaimRow], approved: Collection[UUID], records: Collection[UUID]
-) -> References:
-    """ادعاء فقد أحد أدلته اعتماده يصير بلا درجة: درجته حُسبت على سند لم يعد قائماً."""
+    claims: Sequence[ClaimRow], approved: Collection[UUID], records: Collection[UUID],
+    improved: Collection[UUID] = (),
+) -> References:  # fmt: skip
+    """ادعاء فقد أحد أدلته اعتماده يصير بلا درجة: درجته حُسبت على سند لم يعد قائماً. ``improved``:
+    الادعاءات التي أثبت سجل قرارها تحسناً مقيساً."""
     bases = {
         c.id: ClaimBasis(c.proof_degree if set(c.evidence_item_ids) <= set(approved) else None,
-                         c.entity_covered)
+                         c.entity_covered, c.id in improved)
         for c in claims
     }  # fmt: skip
     return References(bases, frozenset(approved),
@@ -142,13 +144,13 @@ def step_text(step: Mapping[str, Any]) -> str:
 
 def assess(
     tenant_id: UUID, content: Content, claims: Sequence[ClaimRow], records: Collection[UUID],
-    lookup: EvidenceLookup, markets: TenantMarkets,
+    lookup: EvidenceLookup, markets: TenantMarkets, *, improved: Collection[UUID],
 ) -> Assessment:  # fmt: skip
     market = tenant_market(markets, tenant_id)
     cited = cited_evidence(content, claims)
     facts = lookup.facts(tenant_id, cited) if cited else {}
     approved = {i for i, f in facts.items() if f.status == "approved"}
-    run = _Run(tenant_id, lookup, market, references(claims, approved, records))
+    run = _Run(tenant_id, lookup, market, references(claims, approved, records, improved))
     gates, judged = run.check(content.text_ar)
     run.check(content.summary_ar, "السطر الملخص")
     for n, step in enumerate(content.steps, start=1):

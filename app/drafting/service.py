@@ -132,7 +132,7 @@ class DraftingService(Generation):
             if len(summary) > MAX_SUMMARY or "\n" in summary:
                 raise DraftInvalid("invalid_summary", f"الملخص سطر واحد حتى {MAX_SUMMARY} محرف")
             content = Content(text, summary, tuple(old["reasoning_steps"]))
-            done = self._assess(conn, tenant, row, content)
+            done = self._assess(conn, subject, row, content)
             editors = row.editors if subject.user_id in row.editors else [
                 *row.editors, subject.user_id]  # fmt: skip
             record.update(
@@ -169,7 +169,7 @@ class DraftingService(Generation):
                 raise DraftConflict("not_awaiting_review", "المسودة ليست بانتظار المراجعة")
             content = record.content(conn, tenant, draft_id)
             if decision == "approve":
-                self._approvable(conn, tenant, row, content)
+                self._approvable(conn, subject, row, content)
             now = self._clock()
             record.update(
                 conn, tenant, draft_id, now,
@@ -227,19 +227,23 @@ class DraftingService(Generation):
             raise DraftConflict("revision_changed", "تغيرت المسودة بعد أن قرأتها؛ أعد قراءتها")
 
     def _assess(
-        self, conn: Connection, tenant: UUID, row: DraftRow, content: Content
+        self, conn: Connection, subject: Subject, row: DraftRow, content: Content
     ) -> Assessment:
+        tenant = subject.tenant_id
+        system = Subject.for_system(tenant, subject.license_state)
+        claims = record.claims(conn, tenant, row.id)
         records = {UUID(g["decision_record_id"])
                    for g in record.context(conn, tenant, row.id)["gaps"]}  # fmt: skip
         try:
-            return assess(tenant, content, record.claims(conn, tenant, row.id), records,
-                          self.ports.lookup, self.ports.markets)  # fmt: skip
+            return assess(tenant, content, claims, records, self.ports.lookup, self.ports.markets,
+                          improved=self._improved(conn, system, claims))  # fmt: skip
         except MarketNotSet as exc:
             raise DraftConflict("market_not_set", str(exc)) from exc
 
     def _approvable(
-        self, conn: Connection, tenant: UUID, row: DraftRow, content: Mapping[str, Any]
+        self, conn: Connection, subject: Subject, row: DraftRow, content: Mapping[str, Any]
     ) -> None:
+        tenant = subject.tenant_id
         if self._invalidated(tenant, row):
             raise DraftConflict(
                 "invalidated", "أبطل تغيير سوق المستأجر هذه المسودة؛ أعد فحصها بتحريرها"
@@ -248,7 +252,7 @@ class DraftingService(Generation):
             raise DraftConflict("stale", _STALE)
         again = Content(content["text_ar"], content["summary_ar"],
                         tuple(content["reasoning_steps"]))  # fmt: skip
-        if self._assess(conn, tenant, row, again).status != "awaiting_review":
+        if self._assess(conn, subject, row, again).status != "awaiting_review":
             raise DraftConflict("gates_failed", "النص لا يجتاز البوابات بقواعدها الحالية")
 
     def _invalidated(self, tenant: UUID, row: DraftRow) -> bool:
