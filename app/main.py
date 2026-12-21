@@ -53,6 +53,9 @@ from app.policy import decision_log
 from app.policy.api import CapabilityService
 from app.policy.capability.routes import router as capabilities_router
 from app.shared.db import DbSettings
+from app.studio.api import StudioService, StudioSettings
+from app.studio.api import enqueue as enqueue_proposal
+from app.studio.routes import router as studio_router
 
 TELEMETRY_OFF: TelemetryConfig = {
     "tracing": False,
@@ -89,6 +92,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.evidence = EvidenceService(app.state.org.files, EvidenceSettings.from_defaults())
     if getattr(app.state, "gaps", None) is None and getattr(app.state, "evidence", None):
         app.state.gaps = GapService(app.state.evidence, GapSettings.from_defaults())
+    if getattr(app.state, "studio", None) is None:  # قالب مجال مخالف ← BlueprintInvalid فلا إقلاع
+        app.state.studio = StudioService(
+            app.state.agents, StudioSettings.from_defaults(), org=app.state.org,
+            gaps=getattr(app.state, "gaps", None), queue=enqueue_proposal,
+        )  # fmt: skip
     if getattr(app.state, "evidence_lookup", None) is None:  # منفذ المدقق الرقمي (Q-233)
         app.state.evidence_lookup = LedgerLookup(lambda: _db(app).connect())
     writer = _decision_writer(app)
@@ -152,5 +160,6 @@ def create_app() -> FastAPI:
     app.include_router(framework_router)
     app.include_router(evidence_router)
     app.include_router(gap_router)
+    app.include_router(studio_router)
     app.include_router(reconciliation_router)
     return app

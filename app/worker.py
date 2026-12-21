@@ -131,6 +131,10 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
 
     if gateway_ready():  # نوع المهمة في عقد model-invocation (1.2.0)
         configure(_framework_extraction(licensing))
+    from app.studio import api as studio
+
+    if studio.gateway_ready():
+        studio.configure(_studio_proposals(licensing))
     jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, settings, licensing=licensing,
                      pre_steps=pre_steps)  # fmt: skip
     try:
@@ -157,6 +161,34 @@ def _framework_extraction(licensing: Any) -> Callable[[], Any]:  # pragma: no co
             files = FileImport(ImportLimits.from_defaults(), FileStore.from_env(), capabilities)
             extractor = GatewayExtractor(gateway, settings.max_tokens)
             built.append(FrameworkService(files, settings, extractor))
+        return built[0]
+
+    return provider
+
+
+def _studio_proposals(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلاف
+    """خدمة المصنع لمقترح الميثاق (T-114): بوابة النماذج وبوابة النص، تُبنى مرة عند أول مهمة."""
+    built: list[Any] = []
+
+    def provider() -> Any:
+        if not built:
+            from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
+            from app.identity.api import TenantMarkets
+            from app.model_gateway.api import ModelGateway
+            from app.policy.api import CapabilityService
+            from app.shared.config import load_defaults
+            from app.shared.db import DbSettings
+            from app.studio import api as studio
+
+            capabilities = CapabilityService.from_env(licensing)
+            tokens = int(load_defaults()["studio.proposal.max_tokens"].value)
+            gateway = ModelGateway.from_env(licensing, capabilities)
+            registry = AgentRegistry(SkillCatalog.load(), capabilities,
+                                     LoaderSettings.from_defaults())  # fmt: skip
+            built.append(studio.StudioService(
+                registry, studio.StudioSettings.from_defaults(),
+                proposer=studio.GatewayProposer(gateway, tokens),
+                gate=studio.text_gate(TenantMarkets(DbSettings.from_env("app")))))  # fmt: skip
         return built[0]
 
     return provider
