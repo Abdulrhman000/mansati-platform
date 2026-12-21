@@ -2,7 +2,8 @@
 
 - ``run`` (``gap.run`` بنطاق المستأجر): ``coverage.weighted`` ثم ``gap.detect`` على لقطة الإطار كله،
   بسجلي قرار في معاملة واحدة. السياق يصرّح للمستخدم ثم يشغّل المحركين بفاعل النظام (Q-80). وثائق
-  المؤشرات تُقرأ من سجل الأدلة بصلاحية المستخدم نفسه (``evidence.read``).
+  المؤشرات تُقرأ من سجل الأدلة بصلاحية المستخدم نفسه (``evidence.read``). ومعه الإنذار المبكر
+  (``kpi.early_warning``) وحدث ``gap.run_completed`` لرادار الفجوات في C23 (T-115).
 - ``latest`` (``gap.read``): آخر تشغيل. كل قارئ يرى فجوات معاييره؛ وفجوات الإطار كله (ممارسة غير
   مربوطة) والتغطية الكلية لمنحة المستأجر وحدها. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل.
 - ``link`` و ``unlink`` (``gap.link`` على معيار البند): ربط إنسان لإجراء أو اختصاص ببند.
@@ -20,13 +21,16 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
-from app.audit.api import Actor, append
-from app.engines.api import EngineHub, coverage_inputs, v1_hub
+from app.audit.api import Actor, append, publish_event
+from app.engines.api import DecisionRecord, EngineHub, coverage_inputs, v1_hub
 from app.evidence.api import EvidenceIndex, EvidenceService
 from app.framework.api import FrameworkNotFound, NodeRef, published
 from app.gap_engine.documents import coverage_document, gap_documents, wired
 from app.gap_engine.engine import GapDetect
+from app.gap_engine.events import RUN_COMPLETED_EVENT, GapRunCompleted
 from app.gap_engine.sources import gap_inputs, live_kpis, own_evidence
+from app.gap_engine.watch import ENGINE as WATCH
+from app.gap_engine.watch import KpiEarlyWarning, watched
 from app.organization.api import current_graph
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
@@ -77,9 +81,11 @@ def audit_wired(action: str) -> bool:
 
 
 def gap_hub(clock: Callable[[], datetime] | None = None) -> EngineHub:
-    """محركات V1.0 ومعها ``gap.detect`` (في سياقه، فلا يستورد مركز المحركات سياقاً فوقه)."""
+    """محركات V1.0 ومعها ``gap.detect`` و ``kpi.early_warning`` (في سياقهما، فلا يستورد
+    مركز المحركات سياقاً فوقه)."""
     hub = v1_hub(clock=clock)
     hub.register(GapDetect())
+    hub.register(KpiEarlyWarning())
     return hub
 
 
@@ -133,6 +139,8 @@ class GapService:
                        "by_type": gaps.output["by_type"], "coverage_record_id": str(coverage.id),
                        "gap_record_id": str(gaps.id)}  # fmt: skip
             self._audit(conn, subject, ip, "gap.detected", str(run_id), details, now)
+            self._announce(conn, subject, framework_id, nodes, run_id, gaps,
+                           self._watch(conn, system, index, kpis, nodes), now)  # fmt: skip
             return self._view(conn, subject, framework_id, nodes, run_id)
 
     def latest(self, conn: Connection, subject: Subject, framework_id: UUID) -> dict[str, Any]:
@@ -179,6 +187,33 @@ class GapService:
                         self._clock())  # fmt: skip
 
     # --- داخلي ---
+
+    def _watch(
+        self, conn: Connection, system: Subject, index: EvidenceIndex,
+        kpis: Mapping[str, Mapping[str, Any]], nodes: Sequence[NodeRef],
+    ) -> DecisionRecord | None:  # fmt: skip
+        """الإنذار المبكر على وثائق المؤشرات نفسها التي قرأها الطالب (Q-297، T-115)."""
+        rows = watched(index, kpis, nodes)
+        if not any(r["target"] is not None for r in rows):
+            return None
+        inputs = {"kpis": rows, "trend_periods": self.settings.trend_periods}
+        return self.hub.run(conn, system, WATCH, inputs, triggered_by="user")
+
+    @staticmethod
+    def _announce(
+        conn: Connection, subject: Subject, framework_id: UUID, nodes: Sequence[NodeRef],
+        run_id: UUID, gaps: DecisionRecord, watch: DecisionRecord | None, now: datetime,
+    ) -> None:  # fmt: skip
+        event = GapRunCompleted(
+            framework_id=str(framework_id), version_id=str(nodes[0].version_id),
+            run_id=str(run_id), gap_record_id=str(gaps.id),
+            watch_record_id=None if watch is None else str(watch.id),
+            gaps=len(gaps.output["gaps"]),
+            warnings=0 if watch is None else len(watch.output["warnings"]),
+        )  # fmt: skip
+        publish_event(conn, subject.tenant_id, RUN_COMPLETED_EVENT, event,
+                      aggregate=("gap_run", str(framework_id)),
+                      actor=Actor(type="user", id=str(subject.user_id)), now=now)  # fmt: skip
 
     def _view(
         self, conn: Connection, subject: Subject, framework_id: UUID, nodes: Sequence[NodeRef],
