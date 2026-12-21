@@ -258,3 +258,51 @@ def without_gap_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-103: lexicon-entry و lesson و executive-persona 1.0.0 و audit-event 1.23.0 ---
+KNOWLEDGE_PROPOSAL = ROOT / ".pr" / "phase-a-leadership-dictionary-lessons-contracts.md"
+KNOWLEDGE_CONTRACTS = ("lexicon-entry", "lesson", "executive-persona")
+
+
+def knowledge_block(name: str) -> Any:
+    """كتلة ``json <name>`` من نص المقترح نفسه: ما يُختبر هو ما يُقترح."""
+    text = KNOWLEDGE_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+
+@pytest.fixture
+def proposed_knowledge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-103؛ بلا أثر على ما ضمه المعماري."""
+    folder = tmp_path / "contracts-t103"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum.extend(a for a in knowledge_block("audit-actions") if a not in enum)
+
+    for name in KNOWLEDGE_CONTRACTS:
+        target = folder / f"{name}.schema.json"
+        if not target.exists():
+            text = json.dumps(knowledge_block(name), ensure_ascii=False)
+            target.write_text(text, encoding="utf-8")
+    _edit(folder, "audit-event", audit)
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_knowledge_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = tmp_path / "contracts-t103-before"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    for name in KNOWLEDGE_CONTRACTS:
+        (folder / f"{name}.schema.json").unlink(missing_ok=True)
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
