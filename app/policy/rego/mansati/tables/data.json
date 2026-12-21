@@ -50,6 +50,10 @@
     "agent.suspend"
   ],
   "operations": {
+    "advisor.proposal.decide": "write",
+    "advisor.proposal.raise": "write",
+    "advisor.proposal.read": "read",
+    "advisor.run": "task_start",
     "agent.manage": "write",
     "agent.read": "read",
     "agent.register": "write",
@@ -122,6 +126,9 @@
   },
   "permissions": {
     "criterion_owner": [
+      "advisor.proposal.decide",
+      "advisor.proposal.read",
+      "advisor.run",
       "criterion.read",
       "draft.approve",
       "draft.read",
@@ -142,6 +149,7 @@
       "studio.supervise"
     ],
     "evidence_contributor": [
+      "advisor.proposal.read",
       "criterion.read",
       "evidence.read",
       "evidence.submit",
@@ -152,6 +160,9 @@
       "studio.supervise"
     ],
     "reviewer": [
+      "advisor.proposal.decide",
+      "advisor.proposal.read",
+      "advisor.run",
       "audit.read",
       "criterion.read",
       "draft.read",
@@ -212,7 +223,7 @@
       "user.update"
     ]
   },
-  "revision": "1.16.0",
+  "revision": "1.17.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",
@@ -220,6 +231,7 @@
     "evidence.reject"
   ],
   "system_actions": [
+    "advisor.proposal.raise",
     "connector.import",
     "decision_record.read",
     "engine.run",
