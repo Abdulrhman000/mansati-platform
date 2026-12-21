@@ -824,3 +824,17 @@ value = 300
 unit = "seconds"
 status = "تقدير"
 source = "A8: مهلة إعادة الصياغة المعلقة حين لا تذكر بوابة النماذج وقت عودة المحول [تقدير]"
+
+# --- الاستشاري (C23، T-115؛ DS-03.R018، DS-09.R009) ---
+
+[advisor.issues.min_spread]
+value = 3
+unit = "items"
+status = "تقدير"
+source = "DS-09.R009 و DS-03.R018: أقل عدد بنود تتكرر فيها الفجوة نفسها، أو وحدات تتوقف على وحدة واحدة، لتُعد قضية تُرفع للإنسان [تقدير]"
+
+[advisor.skills.max_findings]
+value = 20
+unit = "proposals"
+status = "تقدير"
+source = "DS-03.R018: سقف مقترحات تشغيل مهارة واحد كي لا يُغرق الصندوق؛ وما زاد يعاد عدده في findings_not_raised [تقدير]"
