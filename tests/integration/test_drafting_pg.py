@@ -18,9 +18,10 @@ from app.drafting import jobs as drafting_jobs
 from app.drafting.base import DraftConflict, DraftInvalid
 from app.drafting.generate import DraftingUnavailable
 from app.drafting.ledger import DraftClaims
+from app.drafting.proof import ClaimProof
 from app.drafting.record import DraftNotFound
 from app.drafting.service import invalidate
-from app.gap_engine.api import GapService, GapSettings
+from app.gap_engine.api import GapService, GapSettings, gap_hub
 from app.identity import routes, tenant_settings
 from app.identity.api import on_market_change
 from app.main import create_app
@@ -167,6 +168,66 @@ def test_the_trace_links_text_to_records_and_evidence(database, world, proposed_
     assert [e["id"] for e in trace["evidence"]] == [str(item)]
     assert {g["decision_record_id"] for g in trace["gaps"]} <= {
         r["id"] for r in trace["decision_records"]}  # fmt: skip
+
+
+# --- «تحسن» يلزمه تحسن مقيس (Q-297 البند 3) ---
+
+FLAT_AT_TARGET = {"2023": "90", "2024": "90", "2025": "90"}
+RISING = {"2023": "70", "2024": "75", "2025": "82"}
+IMPROVED = "تحسنت النتيجة في الفترات الأخيرة [[CL:C1]]."
+
+
+def said(text):
+    return lambda context: output(context, text_ar=text)
+
+
+def test_a_draft_cannot_say_a_kpi_flat_at_its_target_improved(database, world, proposed_drafting):
+    """القبول: عند أول فحص، وعند التحرير، وعند إعادة الفحص للاعتماد."""
+    kpi(database, world, FLAT_AT_TARGET, code="1.1.1", target="90")
+    _, blocked, _ = drafted(database, world, said(IMPROVED))
+    assert blocked["draft"]["status"] == "gate_failed" and rules(blocked) == {"TG-037"}
+    [claim] = blocked["claims"]
+    assert claim["proof_degree"] == "results" and "بلا تحسن مقيس" in claim["sufficiency_ar"]
+
+    service, view, who = drafted(database, world, said("بلغ المستهدف في آخر فترة [[CL:C1]]."))
+    assert view["draft"]["status"] == "awaiting_review", view["draft"]["gate_findings"]
+    text = IMPROVED.replace("C1", view["claims"][0]["id"])
+    edited = run(database, service.edit, who, draft_id(view), {"text_ar": text, "revision": 1})
+    assert edited["draft"]["status"] == "gate_failed" and rules(edited) == {"TG-037"}
+
+
+def test_the_approval_recheck_reads_improvement_from_the_record(
+    database, world, proposed_drafting, monkeypatch
+):
+    """مسودة مرت قبل القاعدة (الفحص الأول لم يعرفها) لا تُعتمد بعدها."""
+    kpi(database, world, FLAT_AT_TARGET, code="1.1.1", target="90")
+    with monkeypatch.context() as patch:
+        patch.setattr("app.drafting.base.measured_improvement", lambda output: True)
+        service, view, _ = drafted(database, world, said(IMPROVED))
+    assert view["draft"]["status"] == "awaiting_review", view["draft"]["gate_findings"]
+    refused("gates_failed", decide, database, service, reviewer(world), view)
+
+
+@pytest.mark.parametrize("version", ["1.0.0", ClaimProof.version])
+def test_a_measured_improvement_may_be_said_whatever_version_proved_it(
+    database, world, proposed_drafting, version
+):
+    kpi(database, world, RISING, code="1.1.1", target="90")
+    service, _, _ = drafting(database, world, said(IMPROVED))
+    who, current = owner(world), service.hub
+    service.hub = gap_hub(world["clock"])
+    service.hub.register(type("Proof", (ClaimProof,), {"version": version})())
+    first = run(database, service.request, who, body(world))
+    work(database, world, service)
+    service.hub = current  # التحرير والاعتماد بالإصدار الحالي على سجل كتبه ``version``
+    view = run(database, service.get, who, draft_id(first))
+    assert view["draft"]["status"] == "awaiting_review", view["draft"]["gate_findings"]
+    records = run(database, service.trace, who, draft_id(view))["decision_records"]
+    assert [r["engine_version"] for r in records] == [version]
+    edited = run(database, service.edit, who, draft_id(view),
+                 {"text_ar": view["draft"]["text_ar"], "revision": 1})  # fmt: skip
+    assert edited["draft"]["status"] == "awaiting_review"
+    assert decide(database, service, reviewer(world), edited)["draft"]["status"] == "approved"
 
 
 # --- البوابات تحكم حالة المسودة ---

@@ -95,6 +95,23 @@ def test_invalid_values_are_unprocessable_and_write_nothing(database, http, body
     assert http.get(URL).json() == {"timezone": None, "sovereign_adapters": [], "market": "ae"}
 
 
+def test_a_zone_the_database_does_not_know_is_refused_when_saved(database, http, monkeypatch):
+    """Q-293 البند 1: tzdata التطبيق قد يسبق نسخة PostgreSQL؛ الرفض عند الحفظ برسالة واضحة."""
+    known = tenant_settings._zones()
+    monkeypatch.setattr(tenant_settings, "_zones", lambda: known | {"Mars/Olympus"})
+    org = _org(database, "ts-pgzone")
+    _as(http, org.admin())
+    response = http.patch(URL, json={"timezone": "Mars/Olympus", "market": "sa"})
+    assert response.status_code == 422 and "لا تعرفها قاعدة البيانات" in response.text
+    assert _events(database, org) == [] and http.get(URL).json()["market"] == "ae"
+    with database.app_scope(org.id) as conn:  # الرفض لا يُفسد معاملة المستدعي
+        actor = Actor(type="user", id=str(org.admin_id))
+        with pytest.raises(tenant_settings.SettingsInvalid):
+            tenant_settings.update_settings(conn, org.admin(), {"timezone": "Mars/Olympus"}, actor)
+        assert tenant_settings.read(conn, org.id).timezone is None
+    assert http.patch(URL, json={"timezone": "Asia/Dubai"}).status_code == 200
+
+
 def test_tenant_timezone_feeds_new_schedules(database, http):
     org = _org(database, "ts-zone")
     _as(http, org.admin())

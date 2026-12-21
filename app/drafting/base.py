@@ -11,7 +11,8 @@ from uuid import UUID
 from app.audit.api import Actor, append
 from app.commercial.api import LicenseState
 from app.drafting.api import EvidenceLookup, TenantMarkets
-from app.drafting.proof import drafting_hub
+from app.drafting.proof import drafting_hub, measured_improvement
+from app.drafting.record import ClaimRow
 from app.engines.api import EngineHub
 from app.evidence.api import EvidenceService
 from app.gap_engine.api import GapService
@@ -124,6 +125,18 @@ class Base:
     def _resource(subject: Subject, key: str | None, draft_id: UUID | None = None) -> Resource:
         return Resource(RESOURCE, subject.tenant_id, None if draft_id is None else str(draft_id),
                         criterion_id=key)  # fmt: skip
+
+    def _improved(
+        self, conn: Connection, system: Subject, claims: Sequence[ClaimRow]
+    ) -> frozenset[UUID]:
+        """الادعاءات التي أثبت سجل قرارها تحسناً مقيساً (Q-297): من السجل نفسه عند أول فحص والتحرير
+        والاعتماد، فلا نسخة ثانية تختلف عنه. سجل محرك أو ادعاء آخر: لا."""
+        records = [(c, self.hub.get(conn, system, c.decision_record_id)) for c in claims]
+        return frozenset(
+            c.id for c, r in records
+            if r.engine_id == "claim.proof" and r.output["claim_key"] == str(c.id)
+            and measured_improvement(r.output)
+        )  # fmt: skip
 
     def _audit(
         self, conn: Connection, tenant_id: UUID, actor: Actor, action: str, draft_id: UUID | None,

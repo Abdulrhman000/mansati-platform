@@ -4,7 +4,8 @@
 وقيم مؤشراتها، وفجوات البند من آخر تشغيل. المهمة لا تقرأ أوسع منها، وتُسقط منها ما فقد اعتماده.
 الحقول الشخصية مخفية دائماً، حتى لطالب يملك كشفها.
 
-``for_model``: ما يُرسل فعلاً. المستهدف لا يُرسل: ليس قيمة دليل يسندها المدقق الرقمي.
+``for_model``: ما يُرسل فعلاً. المستهدف لا يُرسل: ليس قيمة دليل يسندها المدقق الرقمي. ومع أعلى درجة لكل
+دليل ``measured_improvement``: هل يجوز وصفه بالتحسن (Q-297).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from app.drafting.base import Ports
-from app.drafting.proof import ClaimProof, ProofInputs
+from app.drafting.proof import ClaimProof, ProofInputs, measured_improvement
 from app.evidence.api import mask_personal
 from app.framework.api import NodeRef
 from app.gap_engine.api import GapConflict, GapNotFound
@@ -84,8 +85,9 @@ def snapshot(
     }  # fmt: skip
 
 
-def degree(evidence_id: UUID, item: Mapping[str, Any], trend_periods: int) -> str | None:
-    """درجة الدليل وحده بالمحرك نفسه: توجيه للنموذج لا حكم؛ درجة كل ادعاء تُحسب وتُسجل بعده."""
+def proof(evidence_id: UUID, item: Mapping[str, Any], trend_periods: int) -> dict[str, Any]:
+    """درجة الدليل وحده وتحسنه المقيس بالمحرك نفسه: توجيه للنموذج لا حكم؛ درجة كل ادعاء تُحسب
+    وتُسجل بعده."""
     k = item["kpi"]
     kpis = [] if k is None else [
         {"evidence_item_id": evidence_id, "direction": k["direction"], "target": k["target"],
@@ -93,7 +95,8 @@ def degree(evidence_id: UUID, item: Mapping[str, Any], trend_periods: int) -> st
     ]  # fmt: skip
     inputs = ProofInputs.model_validate({"claim_key": "single", "evidence_item_ids": [evidence_id],
                                          "kpis": kpis, "trend_periods": trend_periods})  # fmt: skip
-    return ClaimProof().compute(inputs, None).output.degree
+    output = ClaimProof().compute(inputs, None).output.model_dump(mode="json")
+    return {"max_degree": output["degree"], "measured_improvement": measured_improvement(output)}
 
 
 def approved_items(
@@ -108,7 +111,7 @@ def for_model(
     hidden = {"target", "has_baseline"}
     items = [
         {"id": str(i), "title_ar": e["title_ar"], "description_ar": e["description_ar"],
-         "max_degree": degree(i, e, trend_periods),
+         **proof(i, e, trend_periods),
          "covers_all_departments": bool(context["departments"])
          and set(context["departments"]) <= set(e["departments"]),
          "kpi": None if e["kpi"] is None else

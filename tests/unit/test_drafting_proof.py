@@ -8,7 +8,16 @@ import uuid
 import pytest
 from pydantic import ValidationError
 
-from app.drafting.proof import DEGREES, ClaimProof, ProofInputs, drafting_hub
+from app.drafting.context import for_model
+from app.drafting.ledger import REASON_AR
+from app.drafting.output import messages
+from app.drafting.proof import (
+    DEGREES,
+    ClaimProof,
+    ProofInputs,
+    drafting_hub,
+    measured_improvement,
+)
 from app.shared.contracts import ContractError, validate
 from tests.proposed_contracts import CLAIM_EXAMPLE, proposed_drafting  # noqa: F401
 
@@ -34,12 +43,20 @@ def prove(*kpis, evidence=(DOC, KPI)):
         ([], "exists", "no_measured_values"),
         ([kpi()], "exists", "no_measured_values"),
         ([kpi("70", "75")], "applied", "too_few_periods"),
-        ([kpi("90", "85", "80")], "applied", "not_improving"),
+        ([kpi("90", "85", "79")], "applied", "not_improving"),
         ([kpi("70", "72", "79")], "effective", "target_not_met"),
         ([kpi("70", "75", "85", baseline=False)], "effective", "no_baseline_or_target"),
         ([kpi("70", "75", "85", target=None)], "effective", "no_baseline_or_target"),
         ([kpi("70", "75", "85")], "results", "attribution_needs_human_method"),
         ([kpi("9", "7", "5", direction="lower_is_better", target="5")], "results",
+         "attribution_needs_human_method"),
+        # Q-297 البند 3: بلوغ المستهدف فاعلية بلا تحسن
+        ([kpi("80", "80", "80")], "results", "attribution_needs_human_method"),
+        ([kpi("90", "85", "80")], "results", "attribution_needs_human_method"),
+        ([kpi("80")], "results", "attribution_needs_human_method"),
+        ([kpi("80", "80", "80", baseline=False)], "effective", "no_baseline_or_target"),
+        ([kpi("80", "80", "80", target="81")], "applied", "not_improving"),
+        ([kpi("5", "5", "5", direction="lower_is_better", target="5")], "results",
          "attribution_needs_human_method"),
     ],
 )  # fmt: skip
@@ -48,6 +65,50 @@ def test_the_ladder_stops_at_the_first_degree_not_proven(kpis, degree, reason):
     assert out.degree == degree
     assert (out.steps[-1].met, out.steps[-1].reason) == (False, reason)
     assert [s.degree for s in out.steps] == list(DEGREES[: len(out.steps)])
+
+
+UP, AT = ("70", "75", "85"), ("80", "80", "80")
+
+
+@pytest.mark.parametrize(
+    ("series", "reason", "improvement"),
+    [((UP,), "improving", True), ((AT,), "target_reached", False),
+     ((UP, AT), "some_improving", True), ((("70", "70", "70"),), "not_improving", False)],
+)  # fmt: skip
+def test_the_effective_step_says_whether_it_improved_or_only_reached_its_target(
+    series, reason, improvement
+):
+    ids = [uuid.UUID(int=10 + i) for i in range(len(series))]
+    kpis = [{**kpi(*v), "evidence_item_id": i} for i, v in zip(ids, series, strict=True)]
+    output = prove(*kpis, evidence=ids).output
+    step = output.steps[2]
+    assert (step.degree, step.reason) == ("effective", reason) and step.reason in REASON_AR
+    assert step.evidence_item_ids == (ids if step.met else [])
+    assert measured_improvement(output.model_dump(mode="json")) is improvement
+
+
+def test_a_record_of_the_first_version_is_read_as_improvement():
+    """1.0.0: ``effective`` المتحققة كانت تحسناً دائماً، وما دونها لا تحسن."""
+    first = [{"degree": "exists", "met": True, "reason": "approved_evidence"},
+             {"degree": "applied", "met": True, "reason": "measured_values"}]  # fmt: skip
+    assert not measured_improvement({"steps": first})
+    for met, reason in ((True, "improving"), (False, "not_improving")):
+        step = {"degree": "effective", "met": met, "reason": reason}
+        assert measured_improvement({"steps": [*first, step]}) is met
+
+
+def test_the_model_is_told_which_evidence_improved():
+    def item(*values):
+        return {"title_ar": "ع", "description_ar": None, "departments": [],
+                "kpi": {"name_ar": "م", **{k: v for k, v in kpi(*values).items()
+                                           if k != "evidence_item_id"}}}  # fmt: skip
+
+    context = {"node": {}, "gaps": [], "departments": []}
+    sent = for_model(context, {DOC: item(*UP), KPI: item(*AT)}, 3)["approved_evidence"]
+    assert [(e["max_degree"], e["measured_improvement"]) for e in sent] == [
+        ("results", True), ("results", False)]  # fmt: skip
+    assert "target" not in sent[1]["kpi"]
+    assert "measured_improvement" in messages({}, {})[0]["content"]
 
 
 def test_no_approved_evidence_gives_no_degree():

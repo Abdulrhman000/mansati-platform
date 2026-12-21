@@ -98,12 +98,15 @@ class Generation(Base):
         except OutputInvalid as exc:
             raise _Refused(TG_UNREADABLE, "unreadable_output",
                            f"مخرج النموذج لا يطابق البنية المطلوبة: {exc}") from exc  # fmt: skip
-        claims = self._claims(conn, tenant_id, draft, context, evidence, proposed)
+        assert self.ports.licences is not None  # noqa: S101 - فُحص في generate
+        system = Subject.for_system(tenant_id, self.ports.licences.state_for(tenant_id))
+        claims = self._claims(conn, system, draft, context, evidence, proposed)
         content = Content(proposed.text_ar, proposed.summary_ar, proposed.steps)
         records = {UUID(g["decision_record_id"]) for g in context["gaps"]}
         try:
             done = assess(tenant_id, content, claims, records, self.ports.lookup,
-                          self.ports.markets)  # fmt: skip
+                          self.ports.markets,
+                          improved=self._improved(conn, system, claims))  # fmt: skip
         except MarketNotSet as exc:
             raise _Refused(TG_REFUSED, "market_not_set", str(exc)) from exc
         record.update(
@@ -156,11 +159,9 @@ class Generation(Base):
         return "requested"
 
     def _claims(
-        self, conn: Connection, tenant_id: UUID, draft: DraftRow, context: Mapping[str, Any],
+        self, conn: Connection, system: Subject, draft: DraftRow, context: Mapping[str, Any],
         evidence: Mapping[UUID, Mapping[str, Any]], proposed: Proposed,
     ) -> list[ClaimRow]:  # fmt: skip
-        assert self.ports.licences is not None  # noqa: S101 - فُحص في generate
-        system = Subject.for_system(tenant_id, self.ports.licences.state_for(tenant_id))
         rows = []
         for n, claim in enumerate(proposed.claims, start=1):
             inputs = proof_inputs(claim, evidence, self.settings.trend_periods)
@@ -177,7 +178,7 @@ class Generation(Base):
                  "limits_ar": limits, "assessment_ar": claim.assessment_ar,
                  "recommendation_ar": claim.recommendation_ar},
             )  # fmt: skip
-            record.insert_claim(conn, tenant_id, draft.id, row)
+            record.insert_claim(conn, system.tenant_id, draft.id, row)
             rows.append(row)
         return rows
 
