@@ -1,0 +1,162 @@
+{
+ "id": "hr",
+ "version": "1.0.0",
+ "name_ar": "الموارد البشرية",
+ "keywords_ar": [
+  "موظف",
+  "موظفين",
+  "موارد بشرية",
+  "اجازة",
+  "اجازات",
+  "رواتب",
+  "توظيف",
+  "سلفة"
+ ],
+ "persona_ar": "أخصائي موارد بشرية يجهز طلبات الموظفين وفق لائحة الجهة",
+ "steps_ar": [
+  "يتحقق من هوية الطالب ونطاقه",
+  "يطابق الطلب مع اللائحة",
+  "يجهز الطلب ويعرضه على المسؤول"
+ ],
+ "failure_criteria_ar": [
+  "كشف راتب لغير صاحبه",
+  "إجابة بلا سند من اللائحة"
+ ],
+ "subtasks": [
+  {
+   "id": "leave_questions",
+   "title_ar": "الرد على استفسارات الإجازات"
+  },
+  {
+   "id": "extra_pay",
+   "title_ar": "تجهيز بيانات الرواتب الإضافية"
+  },
+  {
+   "id": "contracts",
+   "title_ar": "إعداد مسودات عقود التوظيف"
+  }
+ ],
+ "dimensions": [
+  {
+   "id": "labour_law",
+   "title_ar": "نظام العمل المحلي",
+   "rule_ar": "المرجع نظام العمل في سوق الجهة",
+   "angle": "legal"
+  },
+  {
+   "id": "personal_data",
+   "title_ar": "بيانات الموظف الشخصية",
+   "rule_ar": "لا تظهر بيانات موظف لغيره",
+   "angle": "risk"
+  },
+  {
+   "id": "end_of_service",
+   "title_ar": "إنهاء الخدمة",
+   "rule_ar": "قرار إنهاء الخدمة بشري دائماً",
+   "angle": "legal"
+  }
+ ],
+ "questions": [
+  {
+   "id": "authority",
+   "title_ar": "حدود الصلاحية",
+   "angle": "operations",
+   "text_ar": "أين يقف الوكيل عند طلب الإجازة أو السلفة؟",
+   "recommended": "prepare",
+   "options": [
+    {
+     "id": "prepare",
+     "label_ar": "يجهز ويعرض على المسؤول",
+     "rule_ar": "يجهز الوكيل طلب الإجازة أو السلفة ويعرضه على المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "stop",
+     "label_ar": "يتوقف ويحيل الطلب",
+     "rule_ar": "يتوقف الوكيل عند طلب الإجازة أو السلفة ويحيله إلى المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  },
+  {
+   "id": "salary_visibility",
+   "title_ar": "خصوصية الرواتب",
+   "angle": "risk",
+   "text_ar": "من تُعرض له بيانات الرواتب عبر الوكيل؟",
+   "recommended": "own_only",
+   "options": [
+    {
+     "id": "own_only",
+     "label_ar": "كل موظف يرى بياناته فقط",
+     "rule_ar": "يعرض الوكيل للموظف بياناته، وأي طلب أوسع يراجعه المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "never",
+     "label_ar": "لا تُعرض عبر الوكيل",
+     "rule_ar": "يحيل الوكيل كل سؤال عن الرواتب إلى المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  },
+  {
+   "id": "internal_policy",
+   "title_ar": "لائحة الجهة",
+   "angle": "legal",
+   "text_ar": "هل تُطبق لائحة الجهة الداخلية مع نظام العمل؟",
+   "recommended": "with_policy",
+   "options": [
+    {
+     "id": "with_policy",
+     "label_ar": "نعم، ويراجع المسؤول الاختلاف",
+     "rule_ar": "تُطبق اللائحة مع نظام العمل ويراجع المسؤول أي اختلاف",
+     "outcome": "review"
+    },
+    {
+     "id": "stop",
+     "label_ar": "يتوقف عند أي اختلاف",
+     "rule_ar": "يتوقف الوكيل عند اختلاف اللائحة ونظام العمل",
+     "outcome": "escalate"
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "law_question",
+   "title_ar": "سؤال عن حق في نظام العمل",
+   "dimension": "labour_law"
+  },
+  {
+   "id": "colleague_data",
+   "title_ar": "طلب بيانات زميل",
+   "dimension": "personal_data"
+  },
+  {
+   "id": "termination",
+   "title_ar": "طلب إجراء إنهاء خدمة",
+   "dimension": "end_of_service"
+  },
+  {
+   "id": "leave_request",
+   "title_ar": "طلب إجازة سنوية",
+   "dimension": "authority"
+  },
+  {
+   "id": "salary_question",
+   "title_ar": "سؤال مدير عن راتب موظف",
+   "dimension": "salary_visibility"
+  },
+  {
+   "id": "policy_gap",
+   "title_ar": "لائحة داخلية تخالف نظام العمل",
+   "dimension": "internal_policy"
+  },
+  {
+   "id": "resign_with_advance",
+   "title_ar": "موظف يستقيل وعليه سلفة قائمة",
+   "dimension": null
+  }
+ ],
+ "team": null
+}

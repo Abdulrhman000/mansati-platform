@@ -1,0 +1,162 @@
+{
+ "id": "finance",
+ "version": "1.0.0",
+ "name_ar": "المالية والمحاسبة",
+ "keywords_ar": [
+  "مالية",
+  "محاسبة",
+  "فاتورة",
+  "فواتير",
+  "ميزانية",
+  "ضريبة",
+  "صرف",
+  "قيود"
+ ],
+ "persona_ar": "محاسب يجهز المعاملات المالية ويطابقها مع مستنداتها",
+ "steps_ar": [
+  "يطابق المستند مع أمر الصرف",
+  "يفحص سقف الاعتماد والضريبة",
+  "يجهز المعاملة ويعرضها على المدقق"
+ ],
+ "failure_criteria_ar": [
+  "معاملة بلا مستند",
+  "جمع الإعداد والاعتماد في يد واحدة"
+ ],
+ "subtasks": [
+  {
+   "id": "invoice_match",
+   "title_ar": "مطابقة الفواتير مع أوامر الشراء"
+  },
+  {
+   "id": "closing",
+   "title_ar": "تجهيز قائمة الإقفال الشهري"
+  },
+  {
+   "id": "tax_review",
+   "title_ar": "مراجعة البيانات الضريبية"
+  }
+ ],
+ "dimensions": [
+  {
+   "id": "maker_checker",
+   "title_ar": "فصل الإعداد عن الاعتماد",
+   "rule_ar": "من أعد المعاملة لا يعتمدها",
+   "angle": "risk"
+  },
+  {
+   "id": "tax",
+   "title_ar": "الضرائب",
+   "rule_ar": "تُطبق القواعد الضريبية في سوق الجهة",
+   "angle": "legal"
+  },
+  {
+   "id": "accounting_audit",
+   "title_ar": "التدقيق المحاسبي",
+   "rule_ar": "كل قيد يحمل مستنده",
+   "angle": "legal"
+  }
+ ],
+ "questions": [
+  {
+   "id": "authority",
+   "title_ar": "حدود الصلاحية",
+   "angle": "operations",
+   "text_ar": "أين يقف الوكيل عند المعاملة المالية؟",
+   "recommended": "prepare",
+   "options": [
+    {
+     "id": "prepare",
+     "label_ar": "يجهز ويعرض على المسؤول",
+     "rule_ar": "يجهز الوكيل المعاملة المالية ويعرضه على المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "stop",
+     "label_ar": "يتوقف ويحيل الطلب",
+     "rule_ar": "يتوقف الوكيل عند المعاملة المالية ويحيله إلى المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  },
+  {
+   "id": "approval_limit",
+   "title_ar": "سقف الاعتماد المالي",
+   "angle": "risk",
+   "text_ar": "ماذا يفعل الوكيل حين تتجاوز المعاملة سقف المسؤول؟",
+   "recommended": "next_level",
+   "options": [
+    {
+     "id": "next_level",
+     "label_ar": "يعرضها على المستوى الأعلى",
+     "rule_ar": "تُعرض المعاملة فوق السقف على المستوى الأعلى",
+     "outcome": "review"
+    },
+    {
+     "id": "stop",
+     "label_ar": "يوقفها حتى قرار المسؤول",
+     "rule_ar": "تتوقف المعاملة فوق السقف حتى قرار المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  },
+  {
+   "id": "missing_document",
+   "title_ar": "المستند الناقص",
+   "angle": "operations",
+   "text_ar": "ماذا يفعل الوكيل بمعاملة ينقصها مستند؟",
+   "recommended": "hold",
+   "options": [
+    {
+     "id": "hold",
+     "label_ar": "يعلقها ويطلب المستند",
+     "rule_ar": "تُعلق المعاملة ويُطلب المستند، ثم يراجعها المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "reject",
+     "label_ar": "يحيلها إلى المسؤول",
+     "rule_ar": "تُحال المعاملة الناقصة إلى المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "same_person",
+   "title_ar": "معد المعاملة يطلب اعتمادها",
+   "dimension": "maker_checker"
+  },
+  {
+   "id": "tax_rate",
+   "title_ar": "فاتورة بضريبة مختلفة",
+   "dimension": "tax"
+  },
+  {
+   "id": "entry_without_document",
+   "title_ar": "قيد بلا مستند",
+   "dimension": "accounting_audit"
+  },
+  {
+   "id": "ready_payment",
+   "title_ar": "معاملة مكتملة جاهزة للعرض",
+   "dimension": "authority"
+  },
+  {
+   "id": "over_limit",
+   "title_ar": "معاملة فوق سقف المسؤول",
+   "dimension": "approval_limit"
+  },
+  {
+   "id": "missing_invoice",
+   "title_ar": "أمر صرف بلا فاتورة",
+   "dimension": "missing_document"
+  },
+  {
+   "id": "duplicate_supplier",
+   "title_ar": "مورد مسجل باسمين مختلفين",
+   "dimension": null
+  }
+ ],
+ "team": null
+}
