@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:framework-criterion:v1",
-  "x-version": "1.4.0",
+  "x-version": "1.5.0",
   "title": "FrameworkCriterion",
   "description": "بند في نسخة منشورة من إطار مرجعي: معيار جائزة أو بند ISO أو منهجية (الإطار كبيانات، S3)، بمتطلبات أدلته.",
   "type": "object",
@@ -241,14 +241,24 @@
       "x-sensitivity": "internal"
     },
     "intent_ar": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "maxLength": 2000,
       "description": "نية المعيار: ما يريد المقيّم أن يراه متحققاً، بلغة الإطار (CR-004 البند 2). null حين لم تُدخل",
       "x-sensitivity": "public"
     },
     "obligation": {
-      "type": ["string", "null"],
-      "enum": ["mandatory", "advisory", null],
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "mandatory",
+        "advisory",
+        null
+      ],
       "description": "إلزامي أم إرشادي في الإطار (CR-004 البند 2). null: غير محدد، ويعامله محرك الفجوات معاملة الإلزامي (الأشد)",
       "x-sensitivity": "public"
     },
@@ -394,6 +404,93 @@
                 ],
                 "maxLength": 1000
               }
+            }
+          }
+        },
+        "dimensions": {
+          "type": "array",
+          "description": "تجميع خصائص المسطرة في أبعاد (مثل التخطيط = A و B)؛ كل خاصية في بُعد واحد على الأكثر",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "label_ar",
+              "attributes"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]{1,40}$"
+              },
+              "label_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "label_en": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 300
+              },
+              "attributes": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._-]{1,40}$"
+                }
+              }
+            }
+          }
+        },
+        "formula": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "description": "معادلة الدرجة كبيانات: multiplier × Σ(الوزن × الدرجة) ÷ divisor، والوزن نسبة من مجموع الأوزان؛ null أو غائبة: متوسط موزون من 0 إلى 100",
+          "required": [
+            "kind",
+            "multiplier",
+            "divisor",
+            "scale_min",
+            "scale_max"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "weighted_sum"
+              ]
+            },
+            "multiplier": {
+              "type": "string",
+              "pattern": "^\\d{1,3}(\\.\\d{1,4})?$"
+            },
+            "divisor": {
+              "type": "string",
+              "pattern": "^\\d{1,3}(\\.\\d{1,4})?$"
+            },
+            "scale_min": {
+              "type": "string",
+              "pattern": "^\\d{1,3}(\\.\\d{1,4})?$"
+            },
+            "scale_max": {
+              "type": "string",
+              "pattern": "^\\d{1,3}(\\.\\d{1,4})?$"
+            },
+            "step": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{1,3}(\\.\\d{1,4})?$",
+              "description": "خطوة المقياس (مثل 0.5)؛ null بلا خطوة"
             }
           }
         }
