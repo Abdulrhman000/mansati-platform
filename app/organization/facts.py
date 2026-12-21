@@ -8,7 +8,8 @@
 
 **يُعرض ولا يُخمَّن:** لا هامش تقريب (``85`` و ``85.4`` تعارض)؛ ووحدتان لا تُقارنان
 (``not_comparable``)؛ ونصان يختلفان بالهمزة أو التاء المربوطة أو الألف المقصورة وحدها
-(``spelling_differs``). والصيغة الملتبسة (``1,5``) والتاريخ الهجري يُرفضان برسالة.
+(``spelling_differs``). والاسم الآخر للحقيقة لا يُعد مرادفاً إلا من القاموس المؤسسي المعتمد
+(``synonyms``، T-103). والصيغة الملتبسة (``1,5``) والتاريخ الهجري يُرفضان برسالة.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import hashlib
 import json
 import re
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Context, Decimal
@@ -212,9 +213,10 @@ def _latest_approved(claims: Sequence[Claim]) -> dict[str, Any] | None:
     }
 
 
-def _conflict(key: str, claims: Sequence[Claim]) -> dict[str, Any]:
+def _conflict(key: str, claims: Sequence[Claim], synonyms: Mapping[str, str]) -> dict[str, Any]:
     values = sorted({c.value for c in claims})
-    name = min(c.fact for c in claims)
+    names = sorted({c.fact for c in claims})
+    name = synonyms.get(fold(names[0]), names[0])
     sources = {
         v: sorted(
             ({"raw": c.raw, **asdict(c.source)} for c in claims if c.value == v),
@@ -225,6 +227,7 @@ def _conflict(key: str, claims: Sequence[Claim]) -> dict[str, Any]:
     return {
         "id": hashlib.sha256(key.encode()).hexdigest(),
         "fact_ar": name,
+        "names_ar": names,
         "subject_ar": min((c.subject for c in claims if c.subject), default=None),
         "period": claims[0].period,
         "reason": _reason(values),
@@ -236,13 +239,23 @@ def _conflict(key: str, claims: Sequence[Claim]) -> dict[str, Any]:
     }
 
 
-def reconcile(claims: Iterable[Claim]) -> dict[str, Any]:
-    """التعارضات كلها، مرتبة ترتيباً ثابتاً لا يتأثر بترتيب المدخل، وعدد ما قورن وما لم يُقارن."""
+def term_key(name: str, synonyms: Mapping[str, str]) -> str:
+    """مفتاح الاسم بعد رد مرادفه المعتمد، كاملاً لا جزءاً منه، إلى مصطلحه."""
+    return fold(synonyms.get(fold(name), name))
+
+
+def reconcile(claims: Iterable[Claim], synonyms: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """التعارضات كلها، مرتبة ترتيباً ثابتاً لا يتأثر بترتيب المدخل، وعدد ما قورن وما لم يُقارن.
+    ``synonyms`` مفتاح الاسم (``fold``) ← المصطلح المعتمد: أسماء المصطلح الواحد حقيقة واحدة،
+    و ``names_ar`` يعرض الأسماء كما وردت."""
+    known = synonyms or {}
     unique = list(dict.fromkeys(claims))
     groups: dict[str, list[Claim]] = {}
     keys: list[str] = []
     for c in unique:
-        key = json.dumps([fold(c.fact), fold(c.subject or ""), c.period], ensure_ascii=False)
+        key = json.dumps(
+            [term_key(c.fact, known), fold(c.subject or ""), c.period], ensure_ascii=False
+        )
         keys.append(key)
         groups.setdefault(key, []).append(c)
     frame = pl.DataFrame(
@@ -264,5 +277,5 @@ def reconcile(claims: Iterable[Claim]) -> dict[str, Any]:
         "facts": facts.height,
         "agreeing": facts.height - len(conflicting) - single,
         "single_source": single,
-        "conflicts": [_conflict(k, groups[k]) for k in conflicting],
+        "conflicts": [_conflict(k, groups[k], known) for k in conflicting],
     }

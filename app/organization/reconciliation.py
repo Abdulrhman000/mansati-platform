@@ -8,6 +8,9 @@
 2. **ادعاءات الطلب** من أدلة الملفات (عدد الموظفين، وتاريخ، واسم وحدة): قيمة ومعها معرّف دليلها.
    السجل لا يحمل محتوى الملف، فالقيمة يُدخلها قارئه.
 
+**الأسماء:** مرادف الحقيقة في القاموس المؤسسي المعتمد (T-103، Q-292 البند 3) اسم لها نفسها، ويظهر
+الاسم الأصلي في ``names_ar``. ما ليس في القاموس حقيقتان، ولا يُخمَّن مرادف.
+
 **الصلاحية:** كل قراءة عبر واجهة سجل الأدلة العامة بفاعل الطلب، فنطاق ``evidence.read`` يسري كما هو؛
 والنتيجة عما يراه الفاعل وحده (``scope: visible_to_actor``)، و ``nothing_checked`` ليست «لا تعارض».
 """
@@ -33,6 +36,7 @@ from app.organization.facts import (
     reconcile,
     text_value,
 )
+from app.organization.knowledge_record import approved_synonyms
 from app.policy.api import Subject
 from app.shared.config import Setting, load_defaults
 from app.shared.tenancy import Connection
@@ -101,7 +105,7 @@ class Reconciliation:
             *self._from_files(conn, subject, drafts, ip),
             *self._from_series(conn, subject, ip),
         ]
-        out = reconcile(claims)
+        out = reconcile(claims, approved_synonyms(conn, subject.tenant_id))
         status = "none_found" if claims else "nothing_checked"
         return {
             "status": "conflicts" if out["conflicts"] else status,
