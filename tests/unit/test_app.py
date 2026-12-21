@@ -49,6 +49,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/org/sops/{sop_id}",
         "/org/mandates",
         "/org/sops/{sop_id}/raci",
+        "/org/reconciliation",
         "/frameworks",
         "/frameworks/import",
         "/frameworks/{framework_id}",
