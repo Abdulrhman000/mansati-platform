@@ -145,6 +145,11 @@ class Decision:
 # محرك الفجوات (C5، T-108؛ DS-06.R007): ``gap.read`` لمن يقرأ الأدلة وبنطاقه، و ``gap.run`` (تشغيل
 # على الإطار كله، فالمورد بلا معيار ويلزمه نطاق المستأجر) لمالك المعيار والمراجع، و ``gap.link``
 # (ربط إجراء أو اختصاص ببند) لمالك المعيار في معياره [افتراض، سؤال في وصف PR].
+# المعرفة المؤسسية (C2، T-103؛ DS-02.R007، DS-05.R005): القراءة ``org.read``. القاموس يقترحه مدير
+# النظام (``org.lexicon.manage``) ويعتمده المراجع (``org.lexicon.approve``)؛ والدرس يسجله من يعمل
+# على الملف (``org.lesson.record``) ويعتمده المراجع (``org.lesson.approve``)؛ والملف القيادي بيانات
+# شخصية فتحريره واعتماده (``org.persona.manage`` و ``org.persona.approve``) لمن يملك
+# ``org.personal.read`` وحده. والمعتمد غير المحرر في الثلاثة، يفرضه السياق والقاعدة [افتراض].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -177,6 +182,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "org.import",
             "org.manage",
             "org.personal.read",
+            "org.lexicon.manage",
+            "org.persona.manage",
+            "org.persona.approve",
             "framework.read",
             "framework.manage",
             "framework.extract",
@@ -186,15 +194,17 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
-        | {"gap.read", "gap.run", "gap.link"}
+        | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
-        | {"gap.read"}
+        | {"gap.read", "org.lesson.record"}
     ),
     Role.REVIEWER: frozenset(
         {
             "org.read",
+            "org.lexicon.approve",
+            "org.lesson.approve",
             "framework.read",
             "criterion.read",
             "evidence.read",
@@ -247,6 +257,9 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "engine.run": Operation.TASK_START, "decision_record.read": _R,
     "connector.import": _W, "imported_file.read": _R,
     "org.read": _R, "org.import": _W, "org.manage": _W, "org.personal.read": _R,
+    "org.lexicon.manage": _W, "org.lexicon.approve": _W,
+    "org.lesson.record": _W, "org.lesson.approve": _W,
+    "org.persona.manage": _W, "org.persona.approve": _W,
     "framework.read": _R, "framework.manage": _W, "framework.publish": _W,
     "framework.extract": Operation.TASK_START,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,

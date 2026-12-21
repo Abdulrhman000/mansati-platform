@@ -279,3 +279,29 @@ test_gap_link_is_the_owners_in_scope if {
 	decide(req("gap.link", [reviewer_c12], "active", "1.2")).code == "no_grant"
 	decide(req("gap.link", [owner_c12], "expired", "FW:1.2")).allowed == false
 }
+
+# المعرفة المؤسسية (C2، T-103؛ الحزمة 1.15.0): القاموس يحرره مدير النظام ويعتمده المراجع، والدرس
+# يسجله من يعمل على الملف ويعتمده المراجع، والملف القيادي لمدير النظام وحده؛ ولا شيء لفاعل النظام.
+test_lexicon_is_drafted_by_the_admin_and_approved_by_the_reviewer if {
+	decide(req("org.lexicon.manage", [admin], "active", null)).granted == "system_admin:tenant"
+	decide(req("org.lexicon.approve", [admin], "active", null)).code == "no_grant"
+	decide(req("org.lexicon.manage", [owner], "active", null)).code == "no_grant"
+	decide(req("org.lexicon.manage", [admin], "expired", null)).allowed == false
+	decide(sys_req("org.lexicon.approve", "active")).allowed == false
+}
+
+test_lesson_recording_follows_the_unit_and_never_approves if {
+	decide(req("org.lesson.record", [owner], "active", null)).granted == "criterion_owner:tenant"
+	decide(req("org.lesson.approve", [owner], "active", null)).code == "no_grant"
+	decide(req("org.lesson.record", [owner_c12], "active", null)).code == "no_grant"
+	decide(req("org.lesson.record", [admin], "active", null)).code == "no_grant"
+	decide(in_unit(req("org.lesson.record", [reader_dept], "active", null), [dept])).granted == "criterion_owner:department"
+	decide(req("org.lesson.record", [reader_dept], "active", null)).code == "no_grant"
+}
+
+test_persona_is_admin_only if {
+	some action in ["org.persona.manage", "org.persona.approve"]
+	decide(req(action, [admin], "active", null)).granted == "system_admin:tenant"
+	decide(req(action, [owner], "active", null)).code == "no_grant"
+	decide(sys_req(action, "active")).allowed == false
+}
