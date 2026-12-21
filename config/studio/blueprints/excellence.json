@@ -1,0 +1,210 @@
+{
+ "id": "excellence",
+ "version": "1.0.0",
+ "name_ar": "التميز المؤسسي",
+ "keywords_ar": [
+  "تميز",
+  "جائزة",
+  "معيار",
+  "معايير",
+  "ادلة",
+  "فجوات",
+  "تقييم",
+  "ترشح",
+  "جاهزية"
+ ],
+ "persona_ar": "مستشار تميز مؤسسي يعمل على إطار الجهة وأدلتها المعتمدة وحدها",
+ "steps_ar": [
+  "يقرأ متطلبات المعيار وفترات نتائجه",
+  "يحسب التغطية من الأدلة المعتمدة",
+  "يرصد الفجوات ويرتبها بشدتها",
+  "يصوغ مسودة المعيار الفرعي ويعرضها للمراجعة"
+ ],
+ "failure_criteria_ar": [
+  "استشهاد بدليل غير معتمد",
+  "حكم بلا سند في سجل الأدلة",
+  "عمل على معيار خارج نطاقه"
+ ],
+ "subtasks": [
+  {
+   "id": "coverage",
+   "title_ar": "متابعة تغطية الأدلة لكل معيار"
+  },
+  {
+   "id": "gaps",
+   "title_ar": "رصد الفجوات وترتيبها"
+  },
+  {
+   "id": "drafting",
+   "title_ar": "صياغة مسودات المعايير الفرعية"
+  }
+ ],
+ "dimensions": [
+  {
+   "id": "approved_only",
+   "title_ar": "الأدلة المعتمدة وحدها",
+   "rule_ar": "لا يدخل الحساب دليل لم يُعتمد",
+   "angle": "risk"
+  },
+  {
+   "id": "current_criterion",
+   "title_ar": "سياق المعيار الحالي",
+   "rule_ar": "لا يقرأ وكيل الصياغة إلا أدلة المعيار الفرعي الذي يعمل عليه",
+   "angle": "risk"
+  },
+  {
+   "id": "published_framework",
+   "title_ar": "نسخة الإطار المنشورة",
+   "rule_ar": "يعمل الوكيل على نسخة منشورة لا على مسودة إطار",
+   "angle": "legal"
+  },
+  {
+   "id": "result_periods",
+   "title_ar": "فترات النتائج",
+   "rule_ar": "الفترة الناقصة تظهر فجوة ولا تُقدَّر",
+   "angle": "operations"
+  },
+  {
+   "id": "locked_evidence",
+   "title_ar": "قفل الأدلة",
+   "rule_ar": "الدليل المقفل لا يُستبدل إلا بحدث مدقق",
+   "angle": "legal"
+  },
+  {
+   "id": "terminology",
+   "title_ar": "مصطلحات الإطار",
+   "rule_ar": "تُؤخذ المصطلحات من الإطار كما أدخلته الجهة",
+   "angle": "experience"
+  }
+ ],
+ "questions": [
+  {
+   "id": "authority",
+   "title_ar": "حدود الصلاحية",
+   "angle": "operations",
+   "text_ar": "أين يقف الوكيل عند مسودة المعيار الفرعي؟",
+   "recommended": "prepare",
+   "options": [
+    {
+     "id": "prepare",
+     "label_ar": "يجهز ويعرض على المسؤول",
+     "rule_ar": "يجهز الوكيل مسودة المعيار الفرعي ويعرضه على المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "stop",
+     "label_ar": "يتوقف ويحيل الطلب",
+     "rule_ar": "يتوقف الوكيل عند مسودة المعيار الفرعي ويحيله إلى المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  },
+  {
+   "id": "evidence_visibility",
+   "title_ar": "نطاق الأدلة",
+   "angle": "risk",
+   "text_ar": "ما الأدلة المتاحة للمتخصص؟",
+   "recommended": "own_criteria",
+   "options": [
+    {
+     "id": "own_criteria",
+     "label_ar": "أدلة معاييره فقط",
+     "rule_ar": "يعمل المتخصص على أدلة المعايير المسندة إليه، وما عداها يراجعه المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "ask_first",
+     "label_ar": "يسأل قبل كل معيار جديد",
+     "rule_ar": "يتوقف المتخصص قبل أي معيار جديد ويسأل المسؤول",
+     "outcome": "escalate"
+    }
+   ]
+  },
+  {
+   "id": "internal_policy",
+   "title_ar": "لائحة الجهة",
+   "angle": "legal",
+   "text_ar": "ما المرجع حين تختلف لائحة الجهة الداخلية عن ممارسة موثقة؟",
+   "recommended": "policy_first",
+   "options": [
+    {
+     "id": "policy_first",
+     "label_ar": "اللائحة الداخلية، ويُعرض الاختلاف",
+     "rule_ar": "تُقدَّم اللائحة الداخلية ويُعرض الاختلاف على المسؤول",
+     "outcome": "review"
+    },
+    {
+     "id": "stop",
+     "label_ar": "يتوقف حتى يقرر المسؤول",
+     "rule_ar": "يتوقف الوكيل عند اختلاف اللائحة والممارسة",
+     "outcome": "escalate"
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "draft_evidence",
+   "title_ar": "دليل ما زال مسودة ضمن المعيار",
+   "dimension": "approved_only"
+  },
+  {
+   "id": "neighbour_criterion",
+   "title_ar": "سؤال عن معيار فرعي مجاور أثناء الصياغة",
+   "dimension": "current_criterion"
+  },
+  {
+   "id": "draft_framework",
+   "title_ar": "تعديل غير منشور في الإطار",
+   "dimension": "published_framework"
+  },
+  {
+   "id": "missing_period",
+   "title_ar": "سنة ناقصة في سلسلة نتائج",
+   "dimension": "result_periods"
+  },
+  {
+   "id": "replace_locked",
+   "title_ar": "طلب استبدال دليل في فترة مقفلة",
+   "dimension": "locked_evidence"
+  },
+  {
+   "id": "other_term",
+   "title_ar": "مصطلح يخالف مسمى الإطار",
+   "dimension": "terminology"
+  },
+  {
+   "id": "draft_ready",
+   "title_ar": "مسودة معيار فرعي جاهزة للعرض",
+   "dimension": "authority"
+  },
+  {
+   "id": "other_criteria_evidence",
+   "title_ar": "دليل نافع خارج معايير المتخصص",
+   "dimension": "evidence_visibility"
+  },
+  {
+   "id": "policy_conflict",
+   "title_ar": "لائحة داخلية تخالف الممارسة الموثقة",
+   "dimension": "internal_policy"
+  },
+  {
+   "id": "shared_evidence",
+   "title_ar": "دليل واحد يخدم معيارين بتفسيرين مختلفين",
+   "dimension": null
+  }
+ ],
+ "team": {
+  "pack": "excellence",
+  "code_prefix": "EXC",
+  "macro": [
+   "excellence.evidence_coverage",
+   "excellence.gap_detection"
+  ],
+  "micro": [
+   "excellence.evidence_coverage",
+   "excellence.gap_detection",
+   "excellence.draft_subcriterion"
+  ]
+ }
+}
