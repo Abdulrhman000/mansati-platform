@@ -14,10 +14,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from app.audit.api import Actor, append
@@ -51,6 +51,16 @@ class GapConflict(Exception):  # noqa: N818 - اسم الحالة
         self.code, self.message = code, message
 
 
+class ClaimSource(Protocol):
+    """ادعاءات بنود الإطار من سجل الادعاء (T-111، Q-291 البند 4)؛ ``conn`` داخل ``tenant_scope``."""
+
+    def claims(
+        self, conn: Connection, framework_id: UUID, codes: Collection[str]
+    ) -> Sequence[Mapping[str, Any]]:
+        """``claim_key`` و ``node_code`` و ``evidence_item_ids`` و ``scope_unit_ids``."""
+        ...
+
+
 @dataclass(frozen=True)
 class GapSettings:
     trend_periods: int
@@ -80,17 +90,17 @@ def _utcnow() -> datetime:
 class GapService:
     def __init__(
         self, evidence: EvidenceService, settings: GapSettings, hub: EngineHub | None = None,
-        clock: Callable[[], datetime] = _utcnow,
+        clock: Callable[[], datetime] = _utcnow, claims: ClaimSource | None = None,
     ) -> None:  # fmt: skip
+        """``claims``: سجل الادعاء؛ بلا مصدر لا فجوات ادعاء (لا مسار API يقبلها من المستدعي)."""
         self.evidence, self.settings, self._clock = evidence, settings, clock
         self.hub = hub or gap_hub(clock)
+        self._claims = claims
 
     def run(
         self, conn: Connection, subject: Subject, framework_id: UUID, *,
-        claims: Sequence[Mapping[str, Any]] = (), ip: str | None = None,
+        ip: str | None = None,
     ) -> dict[str, Any]:  # fmt: skip
-        """``claims`` من سجل الادعاء (T-111): ``claim_key`` و ``node_code`` و ``evidence_item_ids``
-        و ``scope_unit_ids``."""
         require(subject, "gap.run", self._resource(subject))
         self._contracts()
         system = Subject.for_system(subject.tenant_id, subject.license_state)
@@ -102,6 +112,8 @@ class GapService:
                                     coverage_inputs(index, nodes), triggered_by="user")  # fmt: skip
             kpis = {i: self.evidence.get(conn, subject, UUID(i), ip)["kpi_series"]
                     for i in live_kpis(index)}  # fmt: skip
+            claims = () if self._claims is None else self._claims.claims(
+                conn, framework_id, [n.code for n in nodes])  # fmt: skip
             inputs = gap_inputs(
                 nodes, coverage.output, index, kpis=kpis,
                 graph=current_graph(conn, subject.tenant_id),

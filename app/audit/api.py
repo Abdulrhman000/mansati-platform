@@ -83,13 +83,15 @@ def register_job(
 
 
 def enqueue_job(
-    conn: Connection, tenant_id: UUID, job_type: str, payload: BaseModel, *, now: datetime
-) -> UUID:
-    """يدرج مهمة في معاملة المستدعي (حمولتها مشفرة، DS-10.R031) ويعيد معرّفها."""
+    conn: Connection, tenant_id: UUID, job_type: str, payload: BaseModel, *, now: datetime,
+    run_at: datetime | None = None,
+) -> UUID:  # fmt: skip
+    """يدرج مهمة في معاملة المستدعي (حمولتها مشفرة، DS-10.R031) ويعيد معرّفها. ``run_at``: لا
+    تُحجز قبله (إعادة صياغة معلقة، A8)."""
     from app.audit.jobs import REGISTRY, JobSettings, enqueue
 
     return enqueue(conn, REGISTRY, JobSettings.from_defaults(), tenant_id, job_type, payload,
-                   now=now).job_id  # fmt: skip
+                   now=now, run_at=run_at).job_id  # fmt: skip
 
 
 def permanent_failure(message: str) -> Exception:

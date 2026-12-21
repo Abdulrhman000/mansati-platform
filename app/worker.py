@@ -8,6 +8,7 @@
 Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api``.
 ومهمة ``framework.extract_document`` (T-104-cont) بخدمة الأطر وبوابة النماذج، تُبنى عند أول مهمة
 (``_framework_extraction``) فلا يمنع إعداد البوابة إقلاع العامل؛ تعذّر بنائها يعيد المهمة لاحقاً.
+ومهمة ``drafting.generate`` (T-111) بخدمة الصياغة وبوابة النماذج، بالطريقة نفسها.
 ومهمة ``engines.run`` والمشتركون في الأحداث من ``app/subscribers.py`` (T-108).
 إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
 ``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
@@ -131,6 +132,9 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
 
     if gateway_ready():  # نوع المهمة في عقد model-invocation (1.2.0)
         configure(_framework_extraction(licensing))
+    from app.drafting.jobs import configure as configure_drafting
+
+    configure_drafting(_drafting(licensing))  # drafting.generate (T-111)
     jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, settings, licensing=licensing,
                      pre_steps=pre_steps)  # fmt: skip
     try:
@@ -157,6 +161,34 @@ def _framework_extraction(licensing: Any) -> Callable[[], Any]:  # pragma: no co
             files = FileImport(ImportLimits.from_defaults(), FileStore.from_env(), capabilities)
             extractor = GatewayExtractor(gateway, settings.max_tokens)
             built.append(FrameworkService(files, settings, extractor))
+        return built[0]
+
+    return provider
+
+
+def _drafting(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلاف
+    """خدمة الصياغة ببوابة النماذج (C9)، تُبنى مرة عند أول مهمة."""
+    built: list[Any] = []
+
+    def provider() -> Any:
+        if not built:
+            from app.drafting.base import DraftSettings, Ports
+            from app.drafting.service import DraftingService
+            from app.evidence.api import EvidenceService, EvidenceSettings, LedgerLookup
+            from app.identity.api import TenantMarkets
+            from app.integration.api import FileImport, FileStore, ImportLimits
+            from app.model_gateway.api import ModelGateway
+            from app.policy.api import CapabilityService
+            from app.shared.db import DbSettings
+
+            db = DbSettings.from_env("app")
+            capabilities = CapabilityService.from_env(licensing)
+            files = FileImport(ImportLimits.from_defaults(), FileStore.from_env(), capabilities)
+            ports = Ports(EvidenceService(files, EvidenceSettings.from_defaults()),
+                          LedgerLookup(db.connect), TenantMarkets(db),
+                          gateway=ModelGateway.from_env(licensing, capabilities),
+                          connect=db.connect, licences=licensing)  # fmt: skip
+            built.append(DraftingService(ports, DraftSettings.from_defaults()))
         return built[0]
 
     return provider

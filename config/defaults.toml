@@ -772,3 +772,17 @@ value = 200
 unit = "errors"
 status = "تقدير"
 source = "02 C4: POST /kpi-series/{id}/import كله أو لا شيء بأخطاء عربية بالسطر؛ سقف ما يُعاد، والعدد الكلي معه (كـ framework.import) [تقدير]"
+
+# --- الصياغة (C6، T-111؛ DS-05.R008، A8) ---
+
+[drafting.max_tokens]
+value = 6000
+unit = "tokens"
+status = "تقدير"
+source = "02 C6 و A3: سقف مخرج صياغة بند واحد بادعاءاته وخطواته (نص حتى 20000 محرف في draft-section) [تقدير]"
+
+[drafting.pending_retry_seconds]
+value = 300
+unit = "seconds"
+status = "تقدير"
+source = "A8: مهلة إعادة الصياغة المعلقة حين لا تذكر بوابة النماذج وقت عودة المحول [تقدير]"

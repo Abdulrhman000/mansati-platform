@@ -305,3 +305,25 @@ test_persona_is_admin_only if {
 	decide(req(action, [owner], "active", null)).code == "no_grant"
 	decide(sys_req(action, "active")).allowed == false
 }
+
+# الصياغة (C6، T-111؛ الحزمة 1.15.0): المالك يطلب ويقرأ ويعتمد، والمراجع يبت دون تعديل، وكلاهما بفصل المهام؛
+# لا شيء منها لمدير النظام ولا لفاعل النظام.
+written_by(action, grant, criterion, author) := json.patch(req(action, [grant], "active", criterion), [{"op": "replace", "path": "/context/submitted_by", "value": author}])
+
+test_draft_decision_is_never_the_authors if {
+	every pair in [["draft.approve", owner_c12, "FW:1.2"], ["draft.review", reviewer_c12, "1.2"]] {
+		decide(written_by(pair[0], pair[1], pair[2], "u1")).code == "separation_of_duties"
+		decide(written_by(pair[0], pair[1], pair[2], "u2")).allowed == true
+	}
+}
+
+test_draft_actions_follow_adr_003 if {
+	decide(req("draft.read", [owner_c12], "active", "FW:1.2")).allowed == true
+	decide(req("draft.read", [owner_c12], "active", "FW:1.3")).code == "no_grant"
+	decide(req("draft.request", [reviewer_c12], "active", "1.2")).code == "no_grant"
+	decide(req("draft.request", [owner_c12], "expired", "FW:1.2")).allowed == false
+	every action in ["draft.request", "draft.approve", "draft.review", "draft.read"] {
+		decide(req(action, [admin], "active", null)).code == "no_grant"
+		decide(sys_req(action, "active")).allowed == false
+	}
+}

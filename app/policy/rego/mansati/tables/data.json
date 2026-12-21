@@ -120,6 +120,7 @@
     "criterion_owner": [
       "criterion.read",
       "draft.approve",
+      "draft.read",
       "draft.request",
       "evidence.link",
       "evidence.lock",
@@ -197,8 +198,10 @@
       "user.update"
     ]
   },
-  "revision": "1.14.0",
+  "revision": "1.15.0",
   "separation_of_duties": [
+    "draft.approve",
+    "draft.review",
     "evidence.approve",
     "evidence.reject"
   ],

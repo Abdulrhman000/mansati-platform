@@ -62,7 +62,7 @@ def legacy_authorize(
         return Decision(False, "المورد لمستأجر آخر")
     context = context or {}
     if action in az.SEPARATION_OF_DUTIES and context.get("submitted_by") == subject.user_id:
-        return Decision(False, "فصل المهام: من رفع الدليل لا يبتّ فيه")
+        return Decision(False, "فصل المهام: من رفع الدليل أو كتب المسودة لا يبتّ فيه")
     if subject.system:  # SYSTEM_SAFETY_ACTIONS من Q-210 (T-028)، لا من النص قبل OPA
         held = az.SYSTEM_ACTIONS | az.SYSTEM_SAFETY_ACTIONS
         granted = "system" if action in held else None

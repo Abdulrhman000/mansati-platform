@@ -1,0 +1,137 @@
+"""محرك درجة الإثبات ``claim.proof`` (C6 خلف S4، T-111؛ CR-004 البند 3؛ DS-01.R004، DS-01.R005).
+
+حتمي بلا نموذج لغوي: يقرأ أدلة الادعاء **المعتمدة الحالية** وقيم مؤشراتها، ويعيد أعلى درجة تسندها.
+الدرجات سلم تراكمي؛ درجة لم تتحقق توقف ما بعدها، والنموذج لا يقترح درجة ولا يرفعها:
+
+| الدرجة | القاعدة |
+|---|---|
+| ``exists`` | دليل معتمد واحد على الأقل |
+| ``applied`` | مؤشر معتمد له قيمة مقيسة على الأقل؛ الوثيقة وحدها لا تثبت التطبيق [افتراض] |
+| ``effective`` | المؤشر نفسه تحسن في آخر ``trend_periods`` فترات (قاعدة ``gap.detect``) |
+| ``results`` | المؤشر نفسه له خط أساس ومستهدف، وآخر قيمة بلغت المستهدف |
+| ``attributed_impact`` | لا تُمنح آلياً: نسبة الأثر إلى الجهة تحتاج منهجية يقرها إنسان [افتراض] |
+
+ادعاء بلا دليل معتمد: ``degree = null``، والبوابة تحجب كل جملة تستند إليه.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import Field, model_validator
+
+from app.engines.api import (
+    Amount,
+    Engine,
+    EngineHub,
+    EngineResult,
+    EvidenceIds,
+    Frozen,
+    Key,
+    sorted_by,
+    union,
+)
+from app.gap_engine.api import KpiValue, gap_hub, improved, period_key
+
+Degree = Literal["exists", "applied", "effective", "results", "attributed_impact"]
+DEGREES: tuple[Degree, ...] = ("exists", "applied", "effective", "results", "attributed_impact")
+Reason = Literal[
+    "approved_evidence", "no_approved_evidence", "measured_values", "no_measured_values",
+    "improving", "not_improving", "too_few_periods", "target_met", "target_not_met",
+    "no_baseline_or_target", "attribution_needs_human_method",
+]  # fmt: skip
+
+
+class ProofKpi(Frozen):
+    evidence_item_id: UUID
+    direction: Literal["higher_is_better", "lower_is_better"]
+    has_baseline: bool
+    target: Amount | None = None
+    values: Annotated[list[KpiValue], sorted_by("period")] = Field(default_factory=list)
+
+
+class ProofInputs(Frozen):
+    claim_key: Key
+    evidence_item_ids: EvidenceIds = Field(default_factory=list)
+    """أدلة الادعاء المعتمدة الحالية وحدها؛ يصفيها المستدعي من سجل الأدلة."""
+    kpis: Annotated[list[ProofKpi], sorted_by("evidence_item_id")] = Field(default_factory=list)
+    trend_periods: int = Field(ge=2, le=20)
+
+    @model_validator(mode="after")
+    def _known(self) -> ProofInputs:
+        if not {k.evidence_item_id for k in self.kpis} <= set(self.evidence_item_ids):
+            raise ValueError("مؤشر ليس من أدلة الادعاء")
+        return self
+
+
+class ProofStep(Frozen):
+    degree: Degree
+    met: bool
+    reason: Reason
+    evidence_item_ids: EvidenceIds
+
+
+class ProofOutput(Frozen):
+    claim_key: Key
+    degree: Degree | None
+    steps: list[ProofStep]
+    """درجات السلم بالترتيب حتى أول درجة لم تتحقق."""
+
+
+def _reached(kpi: ProofKpi) -> bool:
+    last = max(kpi.values, key=lambda v: period_key(v.period)).value
+    assert kpi.target is not None  # noqa: S101 - المستدعي صفّى
+    return last >= kpi.target if kpi.direction == "higher_is_better" else last <= kpi.target
+
+
+def _ladder(inputs: ProofInputs) -> list[ProofStep]:
+    steps: list[ProofStep] = []
+
+    def step(degree: Degree, found: list[UUID], yes: Reason, no: Reason) -> bool:
+        steps.append(ProofStep(degree=degree, met=bool(found), reason=yes if found else no,
+                               evidence_item_ids=found))  # fmt: skip
+        return bool(found)
+
+    ids = list(inputs.evidence_item_ids)
+    if not step("exists", ids, "approved_evidence", "no_approved_evidence"):
+        return steps
+    measured = [k for k in inputs.kpis if k.values]
+    if not step("applied", [k.evidence_item_id for k in measured],
+                "measured_values", "no_measured_values"):  # fmt: skip
+        return steps
+    trend = [(k, improved(k.direction, k.values, inputs.trend_periods)) for k in measured]
+    better = [k for k, up in trend if up]
+    why: Reason = "not_improving" if any(up is False for _, up in trend) else "too_few_periods"
+    if not step("effective", [k.evidence_item_id for k in better], "improving", why):
+        return steps
+    aimed = [k for k in better if k.has_baseline and k.target is not None]
+    met = [k.evidence_item_id for k in aimed if _reached(k)]
+    if step("results", met, "target_met", "target_not_met" if aimed else "no_baseline_or_target"):
+        step("attributed_impact", [], "approved_evidence", "attribution_needs_human_method")
+    return steps
+
+
+class ClaimProof(Engine[ProofInputs, ProofOutput]):
+    engine_id = "claim.proof"
+    version = "1.0.0"
+    determinism = "exact"
+    inputs_model = ProofInputs
+    outputs_model = ProofOutput
+
+    def compute(self, inputs: ProofInputs, seed: int | None) -> EngineResult[ProofOutput]:
+        steps = _ladder(inputs)
+        reached = [s for s in steps if s.met]
+        degree = reached[-1].degree if reached else None
+        output = ProofOutput(claim_key=inputs.claim_key, degree=degree, steps=steps)
+        cited = union(s.evidence_item_ids for s in reached)
+        return EngineResult(output, tuple(f"evidence:{i}" for i in cited))
+
+
+def drafting_hub(clock: Callable[[], datetime] | None = None) -> EngineHub:
+    """محركات V1.0 و ``gap.detect`` ومعها ``claim.proof`` (المحرك في سياقه، كما ``gap_hub``)."""
+    hub = gap_hub(clock)
+    hub.register(ClaimProof())
+    return hub
