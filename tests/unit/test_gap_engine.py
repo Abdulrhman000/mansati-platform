@@ -289,3 +289,15 @@ def test_sub_evidence_neither_meets_a_requirement_nor_counts_as_a_practice():
         e["sub_evidence"] = True
     inputs["claims"] = [{"claim_key": "c1", "node_code": "1", "evidence_item_ids": [EV[1]]}]
     assert compute(ENGINE, inputs)[0]["gaps"] == []
+
+
+@pytest.mark.parametrize(("flags", "reason"), [([], None), (["removed"], "removed"),
+                                               (["changed", "moved"], "moved")])  # fmt: skip
+def test_evidence_left_on_an_old_node_says_why(flags, reason):
+    """T-106-cont: نقل الأدلة يسم ما بقي على بند حُذف أو انتقل؛ ``changed`` يبقى محسوباً."""
+    inputs = World().node("1", "document").item(0, "gone").item(1, "1", req=0).inputs()
+    inputs["evidence"][0]["review"] = flags
+    inputs["evidence"][1]["review"] = ["changed"]
+    [gap] = compute(ENGINE, inputs)[0]["gaps"]
+    assert (gap["type"], gap["reason"], gap["evidence_item_ids"]) == (
+        "undocumented_practice", reason, [EV[0]])  # fmt: skip

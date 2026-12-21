@@ -8,7 +8,7 @@ CR-004 البندان 1 و 2).
 | ``missing_evidence`` و ``unapproved_evidence`` و ``incomplete_results_period`` | نقص التغطية كما حسبه ``coverage.weighted``؛ الفترة الناقصة لا تخفض الرقم (Q-284) |
 | ``kpi_without_baseline`` | نقص المتطلب الذي يشترط خط أساس، وكل مؤشر قائم بلا خط أساس |
 | ``kpi_without_methodology`` | مؤشر قائم لم تُوثق معادلته ومصدره: فجوة لا رقم |
-| ``undocumented_practice`` | إجراء أو اختصاص قائم غير مربوط ببند، أو دليل معتمد لبند ليس في النسخة المنشورة |
+| ``undocumented_practice`` | إجراء أو اختصاص قائم غير مربوط ببند، أو دليل معتمد لبند ليس في النسخة المنشورة (``removed`` أو ``moved`` حين وسمه نقل الأدلة) |
 | ``partial_practice`` | بند استوفى بعض متطلباته لا كلها (``requirements``)، أو ادعاء أدلته المعتمدة لا تغطي كل وحدات نطاقه (``scope``) |
 | ``unsupported_claim`` | ادعاء لا دليل معتمداً له (``no_approved_evidence``)، أو متطلب كل ما قُدِّم له مرفوض (``rejected_evidence``) |
 | ``existence_without_effectiveness`` | بند له دليل ممارسة معتمد (ملف): إما مؤشراته المعتمدة لم يتحسن أي منها في آخر ``trend_periods`` فترات (``not_improving``)، أو يطلب الإطار نتائج ولا مؤشر معتمداً بقيم (``no_results``) |
@@ -53,7 +53,7 @@ GapType = Literal[
 Severity = Literal["high", "medium", "low"]
 Reason = Literal[
     "requirements", "scope", "no_approved_evidence", "rejected_evidence", "not_improving",
-    "no_results",
+    "no_results", "moved", "removed",
 ]  # fmt: skip
 SourceKind = Literal["framework_node", "evidence_requirement", "results_period", "evidence_item",
                      "kpi_series", "sop", "mandate", "claim", "organization_unit"]  # fmt: skip
@@ -293,8 +293,9 @@ class _Detector:
         for e in (i for n, items in self.at.items() if n not in known for i in items):
             if e.status == "approved":
                 i = e.evidence_item_id
+                flag = next((f for f in ("moved", "removed") if f in e.review), None)
                 self.add("undocumented_practice", None, [("evidence_item", i)],
-                         subject=f"evidence:{i}", cited=[i])  # fmt: skip
+                         subject=f"evidence:{i}", cited=[i], reason=flag)  # fmt: skip
 
 
 def priority(gap: Gap) -> tuple[object, ...]:

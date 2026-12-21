@@ -180,9 +180,11 @@
         "rejected_evidence",
         "not_improving",
         "no_results",
+        "moved",
+        "removed",
         null
       ],
-      "description": "سبب النوع حين تكشفه أكثر من قاعدة",
+      "description": "سبب النوع حين تكشفه أكثر من قاعدة؛ moved و removed لدليل بقي على بند ليس في النسخة المنشورة بعد نقل الأدلة (T-106-cont)",
       "x-sensitivity": "internal"
     },
     "intent_ar": {
@@ -512,7 +514,7 @@
 }
 ```
 
-## 3. `audit-event` 1.20.0 ← 1.21.0 (MINOR: توسيع enum)
+## 3. `audit-event` 1.21.0 ← 1.22.0 (MINOR: توسيع enum)
 
 إضافة ثلاث قيم إلى `action.enum` بعد `"engine.decision_recorded"`:
 
@@ -532,7 +534,7 @@
 ```
 | `gap` | 1.0.0 | فجوة حتمية بنوعها وشدتها وسجلات مصدرها ومعرّف ثابت، ومنها الأنواع الأربعة في CR-004 (T-108) | عقد جديد |
 | `coverage-result` | 1.1.0 | `null` لغير المقاس، و `decision_record_id` و `coverage` الكلية، و `code` و `evidence_item_ids` و `gaps` للمعيار، و `gap_id` و `period` للفجوة، و `requirement_id` اختياري، وأنواع الفجوات كعقد `gap` (T-108، Q-284) | MINOR: حقول اختيارية وتوسيع |
-| `audit-event` | 1.21.0 | `gap.detected`، و `gap.practice_linked`، و `gap.practice_unlinked` (T-108) | MINOR: توسيع enum |
+| `audit-event` | 1.22.0 | `gap.detected`، و `gap.practice_linked`، و `gap.practice_unlinked` (T-108) | MINOR: توسيع enum |
 ```
 
 ## لا تغيير في غيره

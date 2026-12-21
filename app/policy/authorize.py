@@ -141,6 +141,7 @@ class Decision:
 # مقفلة بحدث مُدقَّق) لمالك المعيار، و ``evidence.personal.read`` (كشف الحقول الشخصية في بيانات الإيميل
 # والمستند، كـ ``audit.personal.read``) للمراجع الذي يبت فيها؛ وكلها بنطاق المعيار أو الإدارة
 # [افتراض، سؤال في وصف PR]. مدير النظام لا يملك شيئاً منها.
+# T-106-cont: ``evidence.unlock`` (فك القفل بسبب إلزامي، Q-277) لمالك المعيار بنطاقه كالقفل.
 # محرك الفجوات (C5، T-108؛ DS-06.R007): ``gap.read`` لمن يقرأ الأدلة وبنطاقه، و ``gap.run`` (تشغيل
 # على الإطار كله، فالمورد بلا معيار ويلزمه نطاق المستأجر) لمالك المعيار والمراجع، و ``gap.link``
 # (ربط إجراء أو اختصاص ببند) لمالك المعيار في معياره [افتراض، سؤال في وصف PR].
@@ -184,7 +185,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     ),
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
-        | {"org.read", "framework.read", "evidence.lock", "evidence.replace"}
+        | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
@@ -238,7 +239,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "event.stream.read": _R, "event.stream.manage": _W,
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,
     "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
-    "evidence.lock": _W, "evidence.replace": _W, "evidence.personal.read": _R,
+    "evidence.lock": _W, "evidence.unlock": _W, "evidence.replace": _W,
+    "evidence.personal.read": _R,
     "gap.read": _R, "gap.run": Operation.TASK_START, "gap.link": _W,
     "draft.approve": _W, "draft.review": _W, "draft.request": Operation.TASK_START,
     "model.generate": Operation.TASK_START,

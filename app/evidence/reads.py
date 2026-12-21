@@ -6,11 +6,14 @@
 - ``get``: دليل بأدلته الفرعية، وقيم سلسلته إن كان مؤشراً.
 - ``summary`` و ``context``: مجاميع معيار من الفهرس (Code-to-Data) بلا ملف خام.
 - ``readiness``: قائمة جاهزية اليوم الأول (X-11) لآخر نسخة منشورة من إطار: لكل بند متطلباته بعدد
-  المعتمد والمعلّق والمرفوض، وتغطية فترات النتائج المطلوبة، وأقفاله. المعيار خارج النطاق لا يظهر.
+  المعتمد والمعلّق والمرفوض، وتغطية فترات النتائج المطلوبة، وأقفاله، وعدد أدلته الموسومة للمراجعة؛ و
+  ``detached_evidence`` الموسوم على بند ليس في آخر نسخة. المعيار خارج النطاق لا يظهر.
 
 كل وثيقة بصيغة ``evidence-item``، وحقولها الشخصية ``***`` ما لم يملك الفاعل
 ``evidence.personal.read`` في نطاقها؛ الكشف الفعلي يُدقَّق (``evidence.personal_read`` خلف العقد).
-ما ليس في العقد (مفتاح المعيار، والوحدة، والبديل، وما حل محله، و«يُعد»، والقفل) حول الوثيقة لا فيها.
+الوحدة والبديل وما حل محله داخل الوثيقة (``evidence-item`` 1.4.0). وما ليس في العقد حولها لا فيها:
+مفتاح المعيار، و«يُعد»، والقفل، وأصل الربط (``linked_from_id``)، وأسباب المراجعة المفتوحة
+(``review``؛ ``needs_review=1`` يصفي بها).
 """
 
 from __future__ import annotations
@@ -163,7 +166,9 @@ class Reads(Base):
             ]
             index = EvidenceIndex.load(conn, self.settings.index).restrict(allowed)
             locks = record.locks(conn, allowed)
+            flagged = record.flagged(conn, framework_id, allowed)
         found = index.readiness(mine)
+        latest = {n.id for n in nodes}
         out = []
         for n in mine:
             got = found.get(str(n.id), {"requirements": {}, "periods": {}})
@@ -199,6 +204,7 @@ class Reads(Base):
                     "requirements": reqs,
                     "results_periods": periods,
                     "locked_periods": [p for k, p in locks if k == n.criterion_key],
+                    "needs_review": sum(c for node, c in flagged if node == n.id),
                     "ready": all(r["ready"] for r in reqs) and all(p["covered"] for p in periods),
                 }
             )
@@ -209,6 +215,7 @@ class Reads(Base):
             "nodes": out,
             "ready": sum(n["ready"] for n in out),
             "total": len(out),
+            "detached_evidence": sum(c for node, c in flagged if node not in latest),
         }
 
     # --- مساعدات ---
@@ -233,6 +240,9 @@ class Reads(Base):
             params.append(status)
         if query.get("root") in ("1", "true"):
             parts.append("parent_evidence_id IS NULL")
+        if query.get("needs_review") in ("1", "true"):
+            parts.append("status <> 'rejected' AND superseded_by IS NULL")
+            parts.append(record.NEEDS_REVIEW)
         return " AND ".join(parts), params
 
     def _rights(
@@ -274,17 +284,18 @@ class Reads(Base):
             "decided_at": None if it.decided_at is None else it.decided_at.isoformat(),
             "rejection_reason_ar": it.rejection_reason_ar,
             "created_at": it.created_at.isoformat(),
+            "unit_id": _s(it.unit_id),
+            "replaces_id": _s(it.replaces_id),
+            "superseded_by": _s(it.superseded_by),
         }
-        locked = record.locked(conn, subject.tenant_id, it.criterion_key, it.evidence_date)
         return {
             "evidence": doc if unmask else mask_personal(doc),
             "masked": not unmask,
             "criterion_key": it.criterion_key,
-            "unit_id": _s(it.unit_id),
-            "replaces_id": _s(it.replaces_id),
-            "superseded_by": _s(it.superseded_by),
             "counted": it.current,
-            "locked": locked,
+            "locked": record.item_locked(conn, subject.tenant_id, it),
+            "linked_from_id": _s(it.linked_from_id),
+            "review": record.reviews(conn, it),
         }
 
     def _personal_audit(

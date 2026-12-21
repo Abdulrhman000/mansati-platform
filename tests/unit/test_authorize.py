@@ -50,6 +50,7 @@ EXPECTED = {
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
         "org.read", "framework.read", "evidence.lock", "evidence.replace",
+        "evidence.unlock",
         "gap.read", "gap.run", "gap.link",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",

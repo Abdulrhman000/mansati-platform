@@ -45,6 +45,9 @@ class CriterionFacts(Frozen):
     )
 
 
+ReviewFlag = Literal["changed", "moved", "removed"]
+
+
 class EvidenceFacts(Frozen):
     evidence_item_id: UUID
     status: EvidenceStatus
@@ -54,6 +57,9 @@ class EvidenceFacts(Frozen):
     kind: Literal["file", "kpi_series"] = "file"
     sub_evidence: bool = False
     """مرفق مستخرج: يُستشهد به في ادعاء، ولا يستوفي متطلباً ولا يُعد ممارسة (كما في التغطية)."""
+    review: list[ReviewFlag] = Field(default_factory=list, max_length=3)
+    """أعلام المراجعة المفتوحة بعد نشر نسخة إطار (T-106-cont، Q-289): ``changed`` يبقى محسوباً،
+    و ``removed`` و ``moved`` على بند ليس في النسخة المنشورة."""
 
 
 class KpiValue(Frozen):

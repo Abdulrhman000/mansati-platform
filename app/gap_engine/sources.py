@@ -20,6 +20,8 @@ from app.evidence.api import EvidenceIndex
 from app.framework.api import NodeRef
 from app.organization.api import Graph
 
+FLAGS = ("changed", "moved", "removed")
+"""أعلام سجل الأدلة التي تخص الفجوات؛ ``source_replaced`` يخص الربط لا البند."""
 METHODOLOGY = ("formula_ar", "source_ar")  # kpi-series 1.1.0: الإلزامي في methodology
 
 
@@ -39,20 +41,27 @@ def criteria_facts(nodes: Sequence[NodeRef]) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def evidence_facts(index: EvidenceIndex) -> list[dict[str, Any]]:
+def evidence_facts(
+    index: EvidenceIndex, review: Mapping[str, Collection[str]] | None = None
+) -> list[dict[str, Any]]:
+    """``review``: معرّف الدليل ← أعلام مراجعته المفتوحة (``needs_review`` في سجل الأدلة)."""
+    flags = review or {}
     status = (
         pl.when(pl.col("current")).then(pl.lit("approved"))
         .when(pl.col("status") == "approved").then(pl.lit("superseded"))
         .when(pl.col("status") == "rejected").then(pl.lit("rejected"))
         .otherwise(pl.lit("pending"))
     )  # fmt: skip
-    return index.frame.select(
+    rows = index.frame.select(
         pl.col("id").alias("evidence_item_id"), status.alias("status"),
         pl.col("subcriterion_id").alias("node_id"), "requirement_id", "unit_id",
         pl.when(pl.col("kind") == "kpi_series").then(pl.lit("kpi_series"))
         .otherwise(pl.lit("file")).alias("kind"),
         pl.col("parent_evidence_id").is_not_null().alias("sub_evidence"),
     ).sort("evidence_item_id").to_dicts()  # fmt: skip
+    for row in rows:
+        row["review"] = sorted(set(flags.get(row["evidence_item_id"], ())) & set(FLAGS))
+    return rows
 
 
 def documented(methodology: object) -> bool:
@@ -97,8 +106,9 @@ def gap_inputs(
     nodes: Sequence[NodeRef], coverage: Mapping[str, Any], index: EvidenceIndex, *,
     kpis: Mapping[str, Mapping[str, Any]], graph: Graph, links: Collection[tuple[str, str]],
     claims: Sequence[Mapping[str, Any]], trend_periods: int,
+    review: Mapping[str, Collection[str]] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     return {"coverage": dict(coverage), "criteria": criteria_facts(nodes),
-            "evidence": evidence_facts(index), "kpis": kpi_facts(kpis),
+            "evidence": evidence_facts(index, review), "kpis": kpi_facts(kpis),
             "practices": practice_facts(graph, links), "claims": [dict(c) for c in claims],
             "trend_periods": trend_periods}  # fmt: skip

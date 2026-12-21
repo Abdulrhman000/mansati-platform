@@ -26,6 +26,7 @@ from tests.evidence_helpers import (
 )
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_organization_api_pg import Licensing
+from tests.proposed_contracts import evidence_cont  # noqa: F401 - مثبّت
 
 DEPT = "11111111-1111-1111-1111-111111111111"
 SCOPES = {
@@ -37,8 +38,8 @@ SCOPES = {
 ROLES = [None, *Role]
 READS = ["get", "summary", "readiness", "series"]
 SUBMITS = ["create", "submit", "kpi_create", "kpi_values", "kpi_import"]
-DECIDES = ["approve", "reject"]
-OWNS = ["replace", "lock"]
+DECIDES = ["approve", "reject", "review"]
+OWNS = ["replace", "link", "lock", "unlock"]
 HOLDS = {
     Role.EVIDENCE_CONTRIBUTOR: set(READS) | set(SUBMITS),
     Role.REVIEWER: set(READS) | set(DECIDES),
@@ -48,7 +49,7 @@ HOLDS = {
 
 
 @pytest.fixture
-def setup(database, tmp_path, proposed_evidence_audit):
+def setup(database, tmp_path, proposed_evidence_audit, evidence_cont):
     org, other = _org(database, "evapi-a"), _org(database, "evapi-b")
     fw = publish_framework(database, org, tmp_path)
     app = create_app()
@@ -56,7 +57,7 @@ def setup(database, tmp_path, proposed_evidence_audit):
     app.state.licensing = Licensing()
     app.state.evidence = ledger(tmp_path)
     http = TestClient(app, base_url="https://testserver")
-    return {"http": http, "org": org, "other": other, **fw}
+    return {"http": http, "org": org, "other": other, "database": database, **fw}
 
 
 def _as(http, subject):
@@ -102,6 +103,13 @@ def seed(setup):
     )
     assert series.status_code == 201, series.json()
     ids["series"] = series.json()["id"]
+    with setup["database"].app_scope(org.id) as conn:  # علم مراجعة مفتوح على المعتمد
+        conn.execute(
+            "INSERT INTO evidence.carries (tenant_id, evidence_id, from_version_no, to_version_no,"
+            " outcome, from_node_id, event_id, carried_at)"
+            " VALUES (%s, %s, 1, 2, 'removed', %s, %s, now())",
+            (org.id, ids["approved"], node, uuid.uuid4()),
+        )
     return ids
 
 
@@ -147,14 +155,19 @@ def call(setup, operation, ids):
                 [["period", "value", "source_evidence_item_id"], ["2030", "7", ids["approved"]]]
             )
             return send(http, f"/kpi-series/{ids['series']}/import", csv, "v.csv")
+        case "review":
+            return http.post(f"/evidence/{ids['approved']}/review")
+        case "link":
+            target = {"subcriterion_id": str(setup["nodes"]["1.1.2"].id)}
+            return http.post(f"/evidence/{ids['approved']}/link", json=target)
         case "replace":
             return send(
                 http, f"/evidence/{ids['approved']}/replace", s.webp(), "c.webp", title_ar="بديل"
             )
-    return http.post(
-        "/evidence/locks",
-        json={"framework_id": str(setup["framework_id"]), "criterion": "1.1", "period": "2026"},
-    )
+    body = {"framework_id": str(setup["framework_id"]), "criterion": "1.1", "period": "2026"}
+    if operation == "unlock":
+        return http.post("/evidence/locks/release", json={**body, "reason_ar": "تصحيح"})
+    return http.post("/evidence/locks", json=body)
 
 
 def covers(scope, operation=""):
@@ -211,6 +224,7 @@ def test_another_tenant_sees_nothing_and_changes_nothing(setup):
     for item in ids.values():
         assert http.get(f"/evidence/{item}").status_code == 404
     assert http.post(f"/evidence/{ids['approve']}/approve").status_code == 404
+    assert call(setup, "review", ids).status_code == 404
     assert http.get(f"/kpi-series/{ids['series']}").status_code == 404
     params = {"framework_id": setup["framework_id"]}
     assert http.get("/evidence/readiness", params=params).status_code == 404
@@ -220,6 +234,9 @@ def test_another_tenant_sees_nothing_and_changes_nothing(setup):
         send(http, "/evidence", s.png(), "a.png", subcriterion_id=node, title_ar="x").status_code
         == 404
     )
+    _as(http, person(setup["other"], Role.CRITERION_OWNER))
+    for operation in ("link", "replace", "lock", "unlock"):
+        assert call(setup, operation, ids).status_code == 404
 
 
 def test_errors_are_arabic_and_stateful(setup):

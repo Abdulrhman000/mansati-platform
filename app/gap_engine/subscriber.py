@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from app.audit.api import enqueue_job, subscribe_event
+from app.audit.api import enqueue_job, subscribe_in
 from app.engines.api import RUN_JOB, RunPayload, coverage_inputs, register_source
 from app.evidence.api import EvidenceIndex, IndexSettings
 from app.framework.api import PUBLISHED_EVENT, FrameworkPublished, published
@@ -39,4 +39,4 @@ register_source(SOURCE, framework_coverage)
 
 
 def install(registry: Any) -> None:
-    subscribe_event(registry, SUBSCRIBER, (PUBLISHED_EVENT,), on_published)
+    subscribe_in(registry, SUBSCRIBER, (PUBLISHED_EVENT,), on_published)

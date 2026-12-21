@@ -35,6 +35,7 @@ from tests import org_samples as o
 from tests.evidence_helpers import ACTIVE, KEY, OTHER_KEY, T0, ledger, person, publish_framework
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_events_pg import JOBS, LICENCE, RETRY, Clock, drain
+from tests.integration.test_evidence_cont_pg import publish_next, relay, seed  # noqa: F401
 from tests.integration.test_evidence_pg import approved, run, upload
 from tests.integration.test_organization_api_pg import Licensing
 from tests.integration.test_organization_pg import do_import
@@ -369,3 +370,26 @@ def test_engine_job_failures_that_a_retry_cannot_fix_are_permanent(database, wor
         engine_jobs.handle(None, payload())
     with pytest.raises(ValueError, match="مسجل مسبقاً"):
         engine_jobs.register_source(SOURCE, framework_coverage)
+
+
+# --- أعلام سجل الأدلة بعد نسخة إطار تالية (T-106-cont، Q-289) ---
+
+
+def test_evidence_flagged_by_the_next_version_is_named_in_its_gap(
+    database, world, tmp_path, relay, proposed_gap
+):
+    """``removed`` و ``moved``: ممارسة على بند ليس في النسخة بسببها؛ ``changed`` يبقى سنداً."""
+    items = seed(database, world)
+    publish_next(database, world, tmp_path)
+    relay()
+    view = detect(database, world)
+    outside = {g["subject"]: g["reason"] for g in of(view, "undocumented_practice")
+               if g["subject"].startswith("evidence:")}  # fmt: skip
+    assert outside == {f"evidence:{items['1.2.1']}": "removed",
+                       f"evidence:{items['1.4.1']}": "moved"}  # fmt: skip
+    cited = {i for g in view["gaps"] for i in g["evidence_item_ids"]}
+    criteria = {c["code"]: c for c in view["coverage"]["criteria"]}
+    changed = str(items["1.1.2"])
+    assert changed in str(criteria["1.1"]) and changed not in cited - {changed}
+    for gap in view["gaps"]:
+        validate("gap", gap)

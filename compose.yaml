@@ -68,7 +68,7 @@ services:
 
   opa:
     <<: *hardening
-    image: openpolicyagent/opa:1.23.0-static@sha256:5eda3af02ff7b2c5f12bbf893a5bdebfde3adb8d6338e7fcf1f37d90b819e88d
+    image: openpolicyagent/opa:1.23.3-static@sha256:897ef5d4b6620fdefbf24cc2bcb82d1fddc66d0f89235f4ca723710b722323a2
     # --skip-version-check: لا فحص إصدار مقابل GitHub (لا اتصال صادر). السياسات يرفعها api و worker
     # من الحزمة المتحقق منها في صورتهما (app/policy/rego، T-018a)؛ لا حزم بعيدة ولا سجلات قرارات.
     command: ["run", "--server", "--addr", "0.0.0.0:${OPA_PORT:?}", "--skip-version-check"]

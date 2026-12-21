@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:audit-event:v1",
-  "x-version": "1.20.0",
+  "x-version": "1.21.0",
   "title": "AuditEvent",
   "description": "حدث في سجل تدقيق إلحاقي بسلسلة تجزئة: hash = sha256(prev_hash || canonical_json(الحدث دون hash)).",
   "type": "object",
@@ -112,6 +112,9 @@
         "framework.publish_rejected",
         "framework.extraction_queued",
         "framework.extraction_failed",
+        "evidence.unlocked",
+        "evidence.carried",
+        "evidence.review_confirmed",
         "criterion.owner_assigned",
         "evidence.submitted",
         "evidence.approved",

@@ -106,7 +106,7 @@ class GapService:
                 nodes, coverage.output, index, kpis=kpis,
                 graph=current_graph(conn, subject.tenant_id),
                 links=self._links(conn, framework_id), claims=claims,
-                trend_periods=self.settings.trend_periods,
+                trend_periods=self.settings.trend_periods, review=self._review(conn, subject),
             )  # fmt: skip
             gaps = self.hub.run(conn, system, "gap.detect", inputs, triggered_by="user")
             run_id, now, count = uuid4(), self._clock(), len(gaps.output["gaps"])
@@ -220,6 +220,17 @@ class GapService:
         if not nodes:  # pragma: no cover - النشر يرفض نسخة بلا بنود
             raise GapNotFound("النسخة المنشورة بلا بنود")
         return nodes
+
+    def _review(self, conn: Connection, subject: Subject) -> dict[str, list[str]]:
+        """أعلام المراجعة المفتوحة من سجل الأدلة (``needs_review=1``) بصلاحية الفاعل."""
+        size, offset, out = self.evidence.settings.max_limit, 0, {}
+        while True:
+            page = self.evidence.list_items(conn, subject, {"needs_review": "1"}, size, offset)
+            for entry in page["items"]:
+                out[entry["evidence"]["id"]] = [r["reason"] for r in entry["review"]]
+            offset += size
+            if offset >= page["total"]:
+                return out
 
     @staticmethod
     def _links(conn: Connection, framework_id: UUID) -> list[tuple[str, str]]:

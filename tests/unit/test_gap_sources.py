@@ -65,6 +65,8 @@ def test_evidence_status_comes_from_the_index_columns():
     assert [f["sub_evidence"] for f in facts] == [False, False, False, True, False]
     assert [f["kind"] for f in facts] == ["file"] * 4 + ["kpi_series"]
     assert sources.live_kpis(NS(frame=frame)) == ["e"]
+    flagged = sources.evidence_facts(NS(frame=frame), {"a": ["source_replaced", "moved"]})
+    assert [f["review"] for f in flagged][:2] == [["moved"], []]
 
 
 def test_one_subscriber_list_serves_the_worker_and_the_operator_tool():

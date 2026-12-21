@@ -224,6 +224,18 @@ test_evidence_lock_and_replace_are_the_owners_in_scope if {
 	decide(req("evidence.lock", [owner_c12], "expired", "FW:1.2")).allowed == false
 }
 
+# T-106-cont (الحزمة 1.12.0، Q-277): فك القفل لمالك المعيار بنطاقه كالقفل، والربط (Q-276) كما كان.
+test_evidence_unlock_and_link_are_the_owners_in_scope if {
+	every action in ["evidence.unlock", "evidence.link"] {
+		decide(req(action, [owner_c12], "active", "FW:1.2")).granted == "criterion_owner:criterion"
+		decide(req(action, [owner_c12], "active", "FW:1.3")).code == "no_grant"
+		decide(req(action, [admin], "active", null)).code == "no_grant"
+		decide(req(action, [reviewer_c12], "active", "1.2")).code == "no_grant"
+		decide(sys_req(action, "active")).allowed == false
+		decide(req(action, [owner_c12], "expired", "FW:1.2")).allowed == false
+	}
+}
+
 test_evidence_personal_read_is_the_reviewers_in_scope if {
 	decide(req("evidence.personal.read", [reviewer_c12], "active", "1.2")).granted == "reviewer:criterion"
 	decide(req("evidence.personal.read", [reviewer_c12], "active", "1.3")).code == "no_grant"
