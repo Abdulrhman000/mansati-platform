@@ -476,3 +476,26 @@ def test_unwired_audit_actions_are_not_written(database, tmp_path, orgs):
 def test_settings_must_be_positive():
     with pytest.raises(ValueError, match="موجبة"):
         FrameworkSettings(0, 1, 1, 1)
+
+
+def test_intent_and_obligation_round_trip_to_the_published_reference(database, tmp_path, orgs):
+    """T-108 (CR-004 البند 2): من الملف والتحرير إلى ``NodeRef`` وعقد 1.4.0."""
+    from app.framework.api import published as published_refs
+    from tests.unit.test_framework_model import obligation_rows
+
+    a, _ = orgs
+    svc = service(tmp_path)
+    fid = uuid.UUID(run(database, svc.import_xlsx, a.admin(), f.xlsx(obligation_rows()),
+                        "o.xlsx")["framework_id"])  # fmt: skip
+    nodes = {n["code"]: n for n in run(database, svc.version, a.admin(), fid, 1)["nodes"]}
+    assert nodes["1.1"]["obligation"] == "advisory"
+    run(database, svc.update_node, a.admin(), uuid.UUID(nodes["1.2"]["id"]),
+        {"obligation": "mandatory", "intent_ar": "نية محررة"})  # fmt: skip
+    run(database, svc.publish, f.publisher(a), fid, 1)
+    with database.app_scope(a.id) as conn:
+        refs = {n.code: n for n in published_refs(conn, fid)}
+    assert (refs["1.1"].obligation, refs["1.2"].obligation) == ("advisory", "mandatory")
+    assert refs["1.2"].intent_ar == "نية محررة" and refs["1"].obligation is None
+    for node in run(database, svc.version, a.admin(), fid, 1)["nodes"]:
+        if node["kind"] == "criterion":
+            validate("framework-criterion", contract_view(node))

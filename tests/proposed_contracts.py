@@ -24,6 +24,7 @@ import json
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -201,6 +202,58 @@ def framework_packs_cont(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     _edit(folder, "framework-criterion", _criterion_rubric)
     shutil.copyfile(PROPOSED / MANIFEST_SCHEMA, folder / MANIFEST_SCHEMA)
     monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+# --- T-108: gap 1.0.0 و coverage-result 1.1.0 و audit-event 1.22.0 ---
+GAP_PROPOSAL = ROOT / ".pr" / "phase-a-gap-engine-contracts.md"
+
+
+def gap_block(name: str) -> Any:
+    """كتلة ``json <name>`` من نص المقترح نفسه: ما يُختبر هو ما يُقترح."""
+    text = GAP_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+
+def _contracts_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    folder = tmp_path / "contracts-t108"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    return folder
+
+
+@pytest.fixture
+def proposed_gap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-108؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+
+    def coverage(schema: dict) -> None:  # type: ignore[type-arg]
+        if schema["x-version"] == "1.0.0":
+            schema.update(gap_block("coverage-result"))
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum.extend(a for a in gap_block("audit-actions") if a not in enum)
+
+    target = folder / "gap.schema.json"
+    if not target.exists():
+        target.write_text(json.dumps(gap_block("gap"), ensure_ascii=False), encoding="utf-8")
+    _edit(folder, "coverage-result", coverage)
+    _edit(folder, "audit-event", audit)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_gap_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    (folder / "gap.schema.json").unlink(missing_ok=True)
     _clear()
     yield folder
     monkeypatch.undo()

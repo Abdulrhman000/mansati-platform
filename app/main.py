@@ -39,6 +39,8 @@ from app.framework.api import (
     gateway_ready,
 )
 from app.framework.routes import router as framework_router
+from app.gap_engine.api import GapService, GapSettings
+from app.gap_engine.routes import router as gap_router
 from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
@@ -84,6 +86,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )  # fmt: skip
     if getattr(app.state, "evidence", None) is None and app.state.org is not None:
         app.state.evidence = EvidenceService(app.state.org.files, EvidenceSettings.from_defaults())
+    if getattr(app.state, "gaps", None) is None and getattr(app.state, "evidence", None):
+        app.state.gaps = GapService(app.state.evidence, GapSettings.from_defaults())
     if getattr(app.state, "evidence_lookup", None) is None:  # منفذ المدقق الرقمي (Q-233)
         app.state.evidence_lookup = LedgerLookup(lambda: _db(app).connect())
     writer = _decision_writer(app)
@@ -146,4 +150,5 @@ def create_app() -> FastAPI:
     app.include_router(org_router)
     app.include_router(framework_router)
     app.include_router(evidence_router)
+    app.include_router(gap_router)
     return app

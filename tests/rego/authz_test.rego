@@ -259,3 +259,23 @@ test_org_manage_is_admin_or_department_grant_only if {
 	decide(in_unit(req("org.manage", [admin], "active", null), path)).granted == "system_admin:tenant"
 	decide(in_unit(req("org.import", [reader_dept], "active", null), path)).code == "no_grant"
 }
+
+# محرك الفجوات (C5، T-108؛ الحزمة 1.13.0): القراءة بنطاق المعيار، والتشغيل بنطاق المستأجر وحده، وربط
+# الممارسة لمالك المعيار في معياره؛ لا شيء منها لمدير النظام ولا لفاعل النظام.
+test_gap_read_follows_the_criterion_and_run_needs_the_tenant if {
+	decide(req("gap.read", [owner_c12], "active", "FW:1.2")).granted == "criterion_owner:criterion"
+	decide(req("gap.read", [owner_c12], "active", "FW:1.3")).code == "no_grant"
+	decide(req("gap.read", [owner_c12], "expired", "FW:1.2")).allowed == true
+	decide(req("gap.run", [owner_c12], "active", null)).code == "no_grant"
+	decide(req("gap.run", [owner], "active", null)).granted == "criterion_owner:tenant"
+	decide(req("gap.run", [owner], "expired", null)).allowed == false
+	decide(req("gap.run", [admin], "active", null)).code == "no_grant"
+	decide(sys_req("gap.run", "active")).allowed == false
+}
+
+test_gap_link_is_the_owners_in_scope if {
+	decide(req("gap.link", [owner_c12], "active", "FW:1.2")).allowed == true
+	decide(req("gap.link", [owner_c12], "active", "FW:1.3")).code == "no_grant"
+	decide(req("gap.link", [reviewer_c12], "active", "1.2")).code == "no_grant"
+	decide(req("gap.link", [owner_c12], "expired", "FW:1.2")).allowed == false
+}

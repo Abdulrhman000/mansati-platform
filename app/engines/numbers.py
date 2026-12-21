@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 from typing import Annotated, Any
@@ -55,6 +56,13 @@ def sorted_by(field: str) -> AfterValidator:
         return sorted(items, key=lambda i: str(getattr(i, field)))
 
     return AfterValidator(check)
+
+
+def natural_key(code: str) -> tuple[Any, ...]:
+    """ترتيب الرموز طبيعياً: مقاطع الأرقام بقيمتها، فـ ``1.2`` قبل ``1.10`` (Q-284 البند 10). الرمز
+    نفسه آخر المفتاح، فالترتيب تام ولو تساوت القيم (``01`` و ``1``)."""
+    parts = [p for p in re.split(r"([0-9]+)", code) if p]
+    return tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in parts), code
 
 
 def ratio(value: Decimal) -> str:

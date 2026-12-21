@@ -40,6 +40,8 @@ HUNDRED = Decimal(100)
 MAX_TITLE = 300
 MAX_DESCRIPTION = 1000
 MAX_CLAUSE = 40
+MAX_INTENT = 2000
+OBLIGATIONS = ("mandatory", "advisory")
 
 
 @dataclass(frozen=True)
@@ -70,9 +72,15 @@ class Node:
     llm_assisted: bool = False
     review_status: str = "not_required"
     """``pending`` لعقدة اقترحها نموذج (``llm_assisted``) حتى يقبلها إنسان؛ لا نشر قبل ذلك."""
+    intent_ar: str | None = None
+    """نية المعيار (CR-004 البند 2، ``framework-criterion`` 1.4.0)؛ ``None`` لم تُدخل."""
+    obligation: str | None = None
+    """``mandatory`` أو ``advisory``؛ ``None`` غير محدد، ومحرك الفجوات يعامله إلزامياً."""
 
     def content(self) -> dict[str, Any]:
-        """المحتوى الذي يُقارن في الفروق ويدخل بصمة النسخة (بلا حالة المراجعة)."""
+        """المحتوى الذي يُقارن في الفروق ويدخل بصمة النسخة (بلا حالة المراجعة). النية والإلزام
+        يدخلان حين يُحدَّدان فقط، فبصمة نسخة نُشرت قبلهما لا تتغير."""
+        added = {"intent_ar": self.intent_ar, "obligation": self.obligation}
         return {
             "code": self.code, "title_ar": self.title_ar, "title_en": self.title_en,
             "kind": self.kind, "parent_code": self.parent_code, "weight": dec(self.weight),
@@ -80,6 +88,7 @@ class Node:
             "results_periods": list(self.results_periods),
             "evidence": [e.as_dict() for e in self.evidence],
             "rubric": None if self.rubric is None else self.rubric.as_dict(),
+            **{k: v for k, v in added.items() if v is not None},
         }  # fmt: skip
 
 

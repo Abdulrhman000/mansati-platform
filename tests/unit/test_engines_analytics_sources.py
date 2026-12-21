@@ -243,4 +243,7 @@ def test_v1_catalog_registers_every_engine_once_with_its_schema():
         "coverage.weighted", "maturity.rubric", "benchmark.gap", "graph.dependency",
         "graph.cascade", "graph.value_chain", "graph.capability_gap",
         "analytics.query"}  # fmt: skip
-    assert all(d["determinism"] == "exact" and d["version"] == "1.0.0" for d in described)
+    assert all(d["determinism"] == "exact" for d in described)
+    versions = {d["engine_id"]: d["version"] for d in described}
+    assert versions.pop("coverage.weighted") == "1.1.0"  # ترتيب طبيعي للبنود (T-108، Q-284)
+    assert set(versions.values()) == {"1.0.0"}

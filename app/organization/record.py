@@ -265,6 +265,12 @@ def unit_path(conn: Connection, unit_id: UUID) -> tuple[str, ...] | None:
     return tuple(str(r[0]) for r in rows) or None
 
 
+def current_graph(conn: Connection, tenant_id: UUID) -> Graph:
+    """الرسم المحفوظ بالرموز لسياق آخر، قراءةً (محرك الفجوات، T-108)؛ السياق المالك يصرّح للمستخدم.
+    ``conn`` داخل ``tenant_scope``."""
+    return load(conn, tenant_id).graph()
+
+
 def load(conn: Connection, tenant_id: UUID) -> Snapshot:
     steps = {(v[1], v[2]): Row(v[0], f"{v[1]}#{v[2]}", dict(zip(
         ("sop_id", "title_ar", "mandate_id", "task_class"), v[3:7], strict=True)), v[7])
