@@ -95,7 +95,13 @@
     "license.manage": "license_renew",
     "model.generate": "task_start",
     "org.import": "write",
+    "org.lesson.approve": "write",
+    "org.lesson.record": "write",
+    "org.lexicon.approve": "write",
+    "org.lexicon.manage": "write",
     "org.manage": "write",
+    "org.persona.approve": "write",
+    "org.persona.manage": "write",
     "org.personal.read": "read",
     "org.read": "read",
     "settings.manage": "write",
@@ -124,6 +130,7 @@
       "gap.link",
       "gap.read",
       "gap.run",
+      "org.lesson.record",
       "org.read"
     ],
     "evidence_contributor": [
@@ -132,6 +139,7 @@
       "evidence.submit",
       "framework.read",
       "gap.read",
+      "org.lesson.record",
       "org.read"
     ],
     "reviewer": [
@@ -146,6 +154,8 @@
       "framework.read",
       "gap.read",
       "gap.run",
+      "org.lesson.approve",
+      "org.lexicon.approve",
       "org.read"
     ],
     "system_admin": [
@@ -168,7 +178,10 @@
       "framework.read",
       "license.manage",
       "org.import",
+      "org.lexicon.manage",
       "org.manage",
+      "org.persona.approve",
+      "org.persona.manage",
       "org.personal.read",
       "org.read",
       "settings.manage",
@@ -184,7 +197,7 @@
       "user.update"
     ]
   },
-  "revision": "1.13.0",
+  "revision": "1.15.0",
   "separation_of_duties": [
     "evidence.approve",
     "evidence.reject"
