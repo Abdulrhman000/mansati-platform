@@ -2,17 +2,18 @@
 ``EvidenceLookup``، والفجوات T-108 بالفهرس والجاهزية، والإقلاع)."""
 
 from app.evidence.base import EvidenceSettings, audit_wired
-from app.evidence.decisions import Decisions
+from app.evidence.carry import install_carry
 from app.evidence.index import EvidenceIndex, IndexSettings, IndexTooLarge, context_messages
 from app.evidence.kpi import Kpi
+from app.evidence.links import Links
 from app.evidence.lookup import LedgerLookup
 from app.evidence.model import EvidenceConflict, EvidenceInvalid, EvidenceNotFound, mask_personal
 from app.evidence.reads import Reads
 
 
-class EvidenceService(Kpi, Decisions, Reads):
-    """الرفع (``Lifecycle``)، والدورة والقفل (``Decisions``)، والمؤشرات (``Kpi``)، والقراءات والفهرس
-    (``Reads``)."""
+class EvidenceService(Kpi, Links, Reads):
+    """الرفع (``Lifecycle``)، والدورة والقفل (``Decisions``)، والربط والمراجعة (``Links``)،
+    والمؤشرات (``Kpi``)، والقراءات والفهرس (``Reads``)."""
 
 
 __all__ = [
@@ -27,5 +28,6 @@ __all__ = [
     "LedgerLookup",
     "audit_wired",
     "context_messages",
+    "install_carry",
     "mask_personal",
 ]

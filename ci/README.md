@@ -23,7 +23,7 @@
 | البند | القرار | المرجع | تاريخ المراجعة |
 |---|---|---|---|
 | عمر الصور الأساسية | استثناء من قاعدة الأربعة عشر يوماً لـ `python:3.12.16-alpine3.25` و `postgres:16.16-alpine3.25` (بُنيتا 2026-12-08)، لأن الأمن مقدَّم على العمر: الصور الأقدم تحمل ثغرات عالية وحرجة (A9). القفل نفسه يحترم القاعدة (`--exclude-newer`). يُدرج في T-012 | مراجعة T-003 (المعماري، 2026-12-09) | 2026-12-22 (حين تبلغ الصورتان 14 يوماً) |
-| بناء غير متطابق بايتياً | `apk upgrade` في `docker/web.Dockerfile` و `docker/postgres.Dockerfile` يجعل إعادة البناء تنتج صورة مختلفة. مقبول لأن مهمة `sign` توقّع بصمة الصورة نفسها التي فُحصت في `images` (تنتقل بينهما في `images.tar`)، فلا تُنشر صورة غير ممسوحة | مراجعة T-003 (المعماري، 2026-12-09) | مع كل تحديث للصور الأساسية |
+| بناء غير متطابق بايتياً | `apk upgrade` في `docker/python.Dockerfile` و `docker/web.Dockerfile` و `docker/postgres.Dockerfile` يجعل إعادة البناء تنتج صورة مختلفة. مقبول لأن مهمة `sign` توقّع بصمة الصورة نفسها التي فُحصت في `images` (تنتقل بينهما في `images.tar`)، فلا تُنشر صورة غير ممسوحة | مراجعة T-003 (المعماري، 2026-12-09) | مع كل تحديث للصور الأساسية |
 
 ## الأسرار
 لا أسرار مخزنة. `sign` يستخدم `GITHUB_TOKEN` المدمج (`packages: write`) وهوية OIDC
@@ -47,11 +47,16 @@ docker run -d --rm --name mansati-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_US
 MANSATI_TEST_DB_HOST=127.0.0.1 MANSATI_TEST_DB_PORT=55432 MANSATI_TEST_DB_ADMIN_USER=mansati MANSATI_TEST_DB_ADMIN_PASSWORD=change-me-local-test MANSATI_TEST_DB_ADMIN_DB=mansati pytest
 ```
 ### بوابة ما قبل الدمج في `main`
-لا دمج في `main` إلا بعد نجاح كل ما سبق محلياً، ومعه اختبارات التكامل على PostgreSQL أعلاه وبناء الصور الثلاث:
+لا دمج في `main` إلا بعد نجاح كل ما سبق محلياً، ومعه اختبارات التكامل على PostgreSQL أعلاه وبناء الصور الثلاث وفحص ثغراتها بنفس Trivy المثبت في `ci.proposed.yml`:
 ```
 python scripts/ci/lockfile.py wheels
-for name in python postgres web; do docker build -t "mansati/$name:gate" -f "docker/$name.Dockerfile" . || break; done
+for name in python postgres web; do docker build --no-cache -t "mansati/$name:gate" -f "docker/$name.Dockerfile" . || break; done
+TRIVY_IMAGE="$(sed -n 's/^  TRIVY_IMAGE: //p' ci/ci.proposed.yml)"
+for image in mansati/python:gate mansati/postgres:gate mansati/web:gate $(docker compose --env-file .env.example config --images | grep '@sha256:'); do
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image" || break
+done
 ```
+`--no-cache` لازم: طبقة `apk upgrade` المحفوظة محلياً تبقى بحزم قديمة، وCI يبني من الصفر (Q-287).
 السبب: انكسر `main` خمس عشرة مرة بين 9 و 12 ديسمبر 2026 (سطر طويل E501، واختبارات خلف رفع إصدار عقد،
 وبناء صورة Alpine لـ duckdb بلا عجلة musl، Q-281)، وكل مرة لم يُكتشف الكسر إلا بعد الرفع.
 

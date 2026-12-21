@@ -1,0 +1,77 @@
+{
+  "format_version": 1,
+  "version": 1,
+  "source": "C26 في 02-component-specs، و DS-05.R001، و DS-05.R006؛ المصفوفة الأساسية في T-110 (القيادة العليا ومدير الإدارة، والإنجاز والإنذار المبكر). النصوص صياغة الباني [افتراض] حتى يعتمدها المالك.",
+  "audiences": {
+    "top_leadership": {
+      "label_ar": "الإدارة العليا",
+      "formality_ar": "لغة مستشار مؤسسي رصينة ومؤنسنة، خالية من الحشو",
+      "sentence_length_ar": "جمل متنوعة الطول في سرد مترابط، بلا نقاط جامدة حين يلزم السرد",
+      "terminology_ar": "مصطلحات الإطار والقطاع الحكومي كما في كتالوج الإطار والمسرد الموحد، بلا شرح لمصطلح معروف",
+      "opening_ar": "يبدأ بالخلاصة وأثرها على الجهة في جملة أو جملتين، بلا تمهيد",
+      "closing_ar": "يختم بالقرار أو التوجيه المطلوب من القيادة إن وُجد، بلا عبارة ختامية عامة"
+    },
+    "department_head": {
+      "label_ar": "مدير إدارة",
+      "formality_ar": "لغة مؤسسية رصينة وعملية، تختصر المقدمات",
+      "sentence_length_ar": "جمل قصيرة واضحة، ونقاط حين تتعدد الإجراءات",
+      "terminology_ar": "مصطلحات الإطار المعتمدة مربوطة بإجراءات الإدارة ومؤشراتها",
+      "opening_ar": "يبدأ بما يخص الإدارة مباشرة: النتيجة وما يُطلب منها",
+      "closing_ar": "يختم بالإجراء التالي ومسؤوله وموعده إن وُجد"
+    }
+  },
+  "situations": {
+    "achievement": {
+      "label_ar": "إنجاز"
+    },
+    "early_warning": {
+      "label_ar": "إنذار مبكر"
+    }
+  },
+  "cells": [
+    {
+      "audience": "top_leadership",
+      "situation": "achievement",
+      "stance_ar": "يعرض أثر الإنجاز على أهداف الجهة بأرقامه المسندة، بنبرة واثقة رصينة بلا مبالغة",
+      "alarm_tone_ar": null
+    },
+    {
+      "audience": "top_leadership",
+      "situation": "early_warning",
+      "stance_ar": "يعرض الخطر وأثره المحتمل على أهداف الجهة، والخيارات المتاحة للقرار",
+      "alarm_tone_ar": "هادئة ومباشرة: الخطر ثم أثره ثم القرار المطلوب، بلا تهويل ولا تهوين"
+    },
+    {
+      "audience": "department_head",
+      "situation": "achievement",
+      "stance_ar": "يربط الإنجاز بعمل الإدارة ومؤشراتها، ويذكر ما يُبنى عليه",
+      "alarm_tone_ar": null
+    },
+    {
+      "audience": "department_head",
+      "situation": "early_warning",
+      "stance_ar": "يحدد المؤشر أو الإجراء المتأثر في الإدارة، والإجراء التصحيحي المطلوب",
+      "alarm_tone_ar": "عملية ومباشرة: ما الخطر، وأين يقع في الإدارة، وما الإجراء وموعده، بلا لوم"
+    }
+  ],
+  "document_types": {
+    "award_submission": {
+      "label_ar": "ملف الترشح",
+      "audience": "top_leadership",
+      "situation": "achievement",
+      "source": "DS-05.R001: ملفات الجوائز والرقابة بسجل القيادة العليا؛ C27 (ملف الترشح وملحقه)"
+    },
+    "leadership_report": {
+      "label_ar": "تقرير القيادة الشهري",
+      "audience": "top_leadership",
+      "situation": null,
+      "source": "C27 (تقرير القيادة الشهري)؛ الموقف من المستدعي"
+    },
+    "early_warning_report": {
+      "label_ar": "تقرير الإنذار المبكر",
+      "audience": null,
+      "situation": "early_warning",
+      "source": "C27 (تقرير الإنذار المبكر)؛ الجمهور من موقع القارئ في الرسم المؤسسي"
+    }
+  }
+}

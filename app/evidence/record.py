@@ -24,7 +24,7 @@ _SELECT = (
     "SELECT id, kind, framework_id, subcriterion_id, criterion_key, requirement_id, unit_id,"
     " file_id, sha256, media_type, size_bytes, parent_evidence_id, kpi_series_id, evidence_date,"
     " status, submitted_by, submitted_at, decided_by, decided_at, rejection_reason_ar, replaces_id,"
-    " superseded_by, created_at, title_enc, description_enc FROM evidence.items"
+    " superseded_by, created_at, title_enc, description_enc, linked_from_id FROM evidence.items"
 )
 
 
@@ -55,6 +55,7 @@ class Item:
     created_at: datetime
     title_enc: bytes
     description_enc: bytes | None
+    linked_from_id: UUID | None = None
 
     @property
     def current(self) -> bool:
@@ -83,6 +84,7 @@ class NewItem:
     parent_evidence_id: UUID | None = None
     kpi_series_id: UUID | None = None
     replaces_id: UUID | None = None
+    linked_from_id: UUID | None = None
 
 
 def insert_item(conn: Connection, tenant_id: UUID, n: NewItem) -> None:
@@ -96,9 +98,9 @@ def insert_item(conn: Connection, tenant_id: UUID, n: NewItem) -> None:
         "INSERT INTO evidence.items (tenant_id, id, kind, framework_id, subcriterion_id,"
         " criterion_key, requirement_id, unit_id, file_id, sha256, media_type, size_bytes,"
         " parent_evidence_id, kpi_series_id, title_enc, description_enc, evidence_date, status,"
-        " submitted_by, replaces_id, created_at)"
+        " submitted_by, replaces_id, linked_from_id, created_at)"
         " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'draft', %s,"
-        " %s, %s)",
+        " %s, %s, %s)",
         (
             tenant_id,
             n.id,
@@ -119,6 +121,7 @@ def insert_item(conn: Connection, tenant_id: UUID, n: NewItem) -> None:
             n.evidence_date,
             n.submitted_by,
             n.replaces_id,
+            n.linked_from_id,
             n.created_at,
         ),
     )
@@ -132,9 +135,11 @@ def item(conn: Connection, item_id: UUID, lock: bool = False) -> Item:
     return Item(*row)
 
 
-def items(conn: Connection, where: str = "TRUE", params: Sequence[Any] = ()) -> list[Item]:
+def items(
+    conn: Connection, where: str = "TRUE", params: Sequence[Any] = (), lock: bool = False
+) -> list[Item]:
     """``where`` شرط ثابت من هذا السياق بمعاملات، لا نص من المستخدم."""
-    sql = f"{_SELECT} WHERE {where} ORDER BY created_at, id"
+    sql = f"{_SELECT} WHERE {where} ORDER BY created_at, id" + (" FOR UPDATE" if lock else "")
     return [Item(*r) for r in conn.execute(sql, tuple(params)).fetchall()]
 
 
@@ -181,6 +186,32 @@ def locked(conn: Connection, tenant_id: UUID, key: str, when: date | None) -> bo
     return bool(row and row[0])
 
 
+def item_locked(conn: Connection, tenant_id: UUID, it: Item) -> bool:
+    """قفل الفترة التي يقع فيها الدليل: تاريخه، وإلا يوم رفعه، والمربوط يوم رفع أصله (Q-277)."""
+    return locked(conn, tenant_id, it.criterion_key, lock_day(conn, tenant_id, it))
+
+
+def lock_day(conn: Connection, tenant_id: UUID, it: Item) -> date | None:
+    row = conn.execute(
+        "SELECT evidence.lock_day(%s, %s, %s, %s)",
+        (tenant_id, it.evidence_date, it.created_at, it.linked_from_id),
+    ).fetchone()
+    return None if row is None else row[0]
+
+
+def release_lock(
+    conn: Connection, key: str, period: str | None, by: UUID, now: datetime, reason: str
+) -> UUID | None:
+    """يفك القفل النشط لهذا المعيار وهذه الفترة بعينها؛ ``None`` إن لم يوجد."""
+    row = conn.execute(
+        "UPDATE evidence.locks SET released_by = %s, released_at = %s, release_reason_ar = %s"
+        " WHERE criterion_key = %s AND period IS NOT DISTINCT FROM %s AND released_at IS NULL"
+        " RETURNING id",
+        (by, now, reason, key, period),
+    ).fetchone()
+    return None if row is None else row[0]
+
+
 def insert_lock(
     conn: Connection,
     tenant_id: UUID,
@@ -197,7 +228,8 @@ def insert_lock(
     row = conn.execute(
         "INSERT INTO evidence.locks (tenant_id, id, framework_id, criterion_key, period,"
         " period_start, period_end, locked_by, locked_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s,"
-        " %s) ON CONFLICT (tenant_id, criterion_key, period) DO NOTHING RETURNING id",
+        " %s) ON CONFLICT (tenant_id, criterion_key, period)"
+        " WHERE released_at IS NULL DO NOTHING RETURNING id",
         (tenant_id, lock_id, framework_id, key, period, start, end, by, now),
     ).fetchone()
     return row is not None
@@ -206,10 +238,127 @@ def insert_lock(
 def locks(conn: Connection, keys: Collection[str]) -> list[tuple[str, str | None]]:
     rows = conn.execute(
         "SELECT criterion_key, period FROM evidence.locks WHERE criterion_key ="
-        " ANY(%s) ORDER BY criterion_key, period NULLS FIRST",
+        " ANY(%s) AND released_at IS NULL ORDER BY criterion_key, period NULLS FIRST",
         (list(keys),),
     )
     return [(r[0], r[1]) for r in rows.fetchall()]
+
+
+# --- النقل بين نسخ الإطار وأعلام المراجعة (Q-275) ---
+
+
+@dataclass(frozen=True)
+class Carry:
+    evidence_id: UUID
+    from_version_no: int
+    to_version_no: int
+    outcome: str
+    changed_fields: tuple[str, ...]
+    from_node_id: UUID
+    to_node_id: UUID | None
+    from_requirement_id: UUID | None
+    to_requirement_id: UUID | None
+
+
+def node_changes(conn: Connection, tenant_id: UUID, old: UUID, new: UUID) -> tuple[str, ...]:
+    """حقول المحتوى المختلفة بين العقدتين (``evidence.node_changes``، 0037)."""
+    row = conn.execute("SELECT evidence.node_changes(%s, %s, %s)", (tenant_id, old, new)).fetchone()
+    return tuple(row[0]) if row else ()
+
+
+def detached(conn: Connection) -> set[tuple[UUID, UUID]]:
+    """(الدليل، البند) لما سُجل حذف بنده أو انتقاله: لا يُسجل ثانية مع كل نسخة لاحقة."""
+    rows = conn.execute(
+        "SELECT evidence_id, from_node_id FROM evidence.carries WHERE to_node_id IS NULL"
+    )
+    return {(r[0], r[1]) for r in rows.fetchall()}
+
+
+def carry(
+    conn: Connection, tenant_id: UUID, rows: Sequence[Carry], event_id: UUID, now: datetime
+) -> None:
+    """صف النقل أولاً ثم ربط الدليل: محفز 0037 لا يقبل تغيير البند بلا صف مطابق."""
+    inserts = [
+        (
+            tenant_id,
+            r.evidence_id,
+            r.from_version_no,
+            r.to_version_no,
+            r.outcome,
+            list(r.changed_fields),
+            r.from_node_id,
+            r.to_node_id,
+            r.from_requirement_id,
+            r.to_requirement_id,
+            event_id,
+            now,
+        )
+        for r in rows
+    ]
+    moves = [
+        (r.to_node_id, r.to_requirement_id, r.evidence_id) for r in rows if r.to_node_id is not None
+    ]
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO evidence.carries (tenant_id, evidence_id, from_version_no, to_version_no,"
+            " outcome, changed_fields, from_node_id, to_node_id, from_requirement_id,"
+            " to_requirement_id, event_id, carried_at)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            inserts,
+        )
+        cur.executemany(
+            "UPDATE evidence.items SET subcriterion_id = %s, requirement_id = %s WHERE id = %s",
+            moves,
+        )
+
+
+NEEDS_REVIEW = (
+    "(EXISTS (SELECT 1 FROM evidence.carries c WHERE c.evidence_id = items.id"
+    " AND c.outcome <> 'carried' AND c.resolved_at IS NULL)"
+    " OR EXISTS (SELECT 1 FROM evidence.items o WHERE o.id = items.linked_from_id"
+    " AND o.superseded_by IS NOT NULL))"
+)
+"""دليل له علم مراجعة مفتوح، أو مربوط بأصل حل محله بديل. المرفوض والمُحَل لا يُراجعان."""
+_FLAGGED = (  # شرط ثابت، والقيم معاملات
+    "SELECT subcriterion_id, count(*) FROM evidence.items WHERE framework_id = %s"  # noqa: S608
+    " AND criterion_key = ANY(%s) AND status <> 'rejected' AND superseded_by IS NULL"
+    f" AND {NEEDS_REVIEW} GROUP BY subcriterion_id"
+)
+
+
+def reviews(conn: Connection, it: Item) -> list[dict[str, Any]]:
+    """أسباب المراجعة المفتوحة بترتيب النسخ، ثم ``source_replaced`` للربط الذي استُبدل أصله."""
+    if it.status == "rejected" or it.superseded_by is not None:
+        return []
+    out: list[dict[str, Any]] = [
+        {"reason": r[0], "changed_fields": r[1], "from_version_no": r[2], "to_version_no": r[3]}
+        for r in conn.execute(
+            "SELECT outcome, changed_fields, from_version_no, to_version_no FROM evidence.carries"
+            " WHERE evidence_id = %s AND outcome <> 'carried' AND resolved_at IS NULL"
+            " ORDER BY to_version_no",
+            (it.id,),
+        ).fetchall()
+    ]
+    if it.linked_from_id is not None and item(conn, it.linked_from_id).superseded_by is not None:
+        out.append({"reason": "source_replaced"})
+    return out
+
+
+def flagged(conn: Connection, framework_id: UUID, keys: Collection[str]) -> list[tuple[UUID, int]]:
+    """(البند، عدد أدلته الحية الموسومة للمراجعة) في المعايير ``keys``."""
+    rows = conn.execute(_FLAGGED, (framework_id, list(keys))).fetchall()
+    return [(r[0], int(r[1])) for r in rows]
+
+
+def resolve_reviews(
+    conn: Connection, item_id: UUID, by: UUID, now: datetime, outcomes: Sequence[str]
+) -> list[str]:
+    rows = conn.execute(
+        "UPDATE evidence.carries SET resolved_by = %s, resolved_at = %s WHERE evidence_id = %s"
+        " AND outcome = ANY(%s) AND resolved_at IS NULL RETURNING outcome",
+        (by, now, item_id, list(outcomes)),
+    ).fetchall()
+    return sorted(r[0] for r in rows)
 
 
 # --- المؤشرات ---

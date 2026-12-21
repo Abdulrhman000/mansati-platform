@@ -120,6 +120,9 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
         decision_log.flush_step(log_settings),  # قرارات العامل نفسه (T-018h)
         decision_log.purge_step(log_settings),
     ]
+    from app.evidence.api import install_carry
+
+    install_carry()  # نقل الأدلة عند نشر نسخة إطار (Q-275)، حين يضم العقد evidence.carried
     from app.framework.api import configure, gateway_ready
 
     if gateway_ready():  # نوع المهمة في عقد model-invocation (1.2.0)
