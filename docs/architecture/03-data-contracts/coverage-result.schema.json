@@ -1,60 +1,223 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:coverage-result:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "title": "CoverageResult",
-  "description": "ناتج حتمي لحساب التغطية والفجوات. المدخل نفسه (input_hash) يعطي الناتج نفسه (output_hash).",
+  "description": "ناتج حتمي لحساب التغطية والفجوات. المدخل نفسه (input_hash) يعطي الناتج نفسه (output_hash). engine_version و input_hash لسجل gap.detect الذي يضم لقطته تغطية coverage.weighted.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "tenant_id", "framework_version_id", "engine_version", "computed_at", "input_hash", "output_hash", "criteria"],
+  "required": [
+    "id",
+    "tenant_id",
+    "framework_version_id",
+    "engine_version",
+    "computed_at",
+    "input_hash",
+    "output_hash",
+    "criteria"
+  ],
   "properties": {
-    "id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
-    "tenant_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
-    "framework_version_id": { "type": "string", "format": "uuid", "x-sensitivity": "internal" },
-    "engine_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "x-sensitivity": "internal" },
-    "computed_at": { "type": "string", "format": "date-time", "description": "لا يدخل في output_hash", "x-sensitivity": "internal" },
-    "input_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "x-sensitivity": "internal" },
-    "output_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "sha256 لـ criteria بصيغة JSON قانونية", "x-sensitivity": "internal" },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "framework_version_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "engine_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "x-sensitivity": "internal"
+    },
+    "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "لا يدخل في output_hash",
+      "x-sensitivity": "internal"
+    },
+    "input_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "x-sensitivity": "internal"
+    },
+    "output_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "sha256 لـ criteria كاملة بصيغة JSON قانونية، قبل قصرها على نطاق القارئ",
+      "x-sensitivity": "internal"
+    },
+    "decision_record_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "سجل قرار coverage.weighted الذي جاءت منه النسب (1.1.0)",
+      "x-sensitivity": "internal"
+    },
+    "coverage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ratio"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "تغطية الإطار كله؛ null إن لم يُقس شيء أو إن كان القارئ يرى بعض المعايير وحدها (1.1.0)",
+      "x-sensitivity": "internal"
+    },
     "criteria": {
       "type": "array",
       "x-sensitivity": "internal",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["criterion_id", "coverage", "subcriteria"],
+        "required": [
+          "criterion_id",
+          "coverage",
+          "subcriteria"
+        ],
         "properties": {
-          "criterion_id": { "type": "string", "format": "uuid" },
-          "coverage": { "$ref": "#/$defs/ratio" },
+          "criterion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ratio"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: غير مقاس (بلا متطلبات أدلة)، وليس صفراً (1.1.0)"
+          },
           "subcriteria": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["subcriterion_id", "coverage", "gaps"],
+              "required": [
+                "subcriterion_id",
+                "coverage",
+                "gaps"
+              ],
               "properties": {
-                "subcriterion_id": { "type": "string", "format": "uuid" },
-                "coverage": { "$ref": "#/$defs/ratio" },
-                "gaps": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["type", "requirement_id"],
-                    "properties": {
-                      "type": { "type": "string", "enum": ["missing_evidence", "unapproved_evidence", "incomplete_results_period", "kpi_without_baseline"] },
-                      "requirement_id": { "type": "string", "format": "uuid" },
-                      "detail": { "type": "string", "maxLength": 500, "description": "مثل الفترة الناقصة 2024" }
+                "subcriterion_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "coverage": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/ratio"
+                    },
+                    {
+                      "type": "null"
                     }
-                  }
+                  ],
+                  "description": "null: غير مقاس (بلا متطلبات أدلة)، وليس صفراً (1.1.0)"
+                },
+                "gaps": {
+                  "$ref": "#/$defs/gaps"
+                },
+                "evidence_item_ids": {
+                  "$ref": "#/$defs/evidence"
+                },
+                "code": {
+                  "$ref": "#/$defs/code"
                 }
               }
             }
+          },
+          "gaps": {
+            "$ref": "#/$defs/gaps"
+          },
+          "evidence_item_ids": {
+            "$ref": "#/$defs/evidence"
+          },
+          "code": {
+            "$ref": "#/$defs/code"
           }
         }
       }
     }
   },
   "$defs": {
-    "ratio": { "type": "string", "pattern": "^(0(\\.\\d{1,4})?|1(\\.0{1,4})?)$", "description": "نسبة بين 0 و 1 بأربع خانات عشرية كحد أقصى، كنص" }
+    "ratio": {
+      "type": "string",
+      "pattern": "^(0(\\.\\d{1,4})?|1(\\.0{1,4})?)$",
+      "description": "نسبة بين 0 و 1 بأربع خانات عشرية كحد أقصى، كنص"
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "missing_evidence",
+              "unapproved_evidence",
+              "incomplete_results_period",
+              "kpi_without_baseline",
+              "kpi_without_methodology",
+              "undocumented_practice",
+              "partial_practice",
+              "unsupported_claim",
+              "existence_without_effectiveness",
+              "maturity_below_target",
+              "capability_missing",
+              "risk_above_threshold"
+            ]
+          },
+          "requirement_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "غائب في فجوة لا تخص متطلباً (1.1.0: صار اختيارياً)"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "مثل الفترة الناقصة 2024"
+          },
+          "period": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2]|Q[1-4]|H[12]))?$",
+            "description": "الفترة الناقصة (1.1.0)"
+          },
+          "gap_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "الفجوة في عقد gap (1.1.0)"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "description": "الأدلة المعتمدة وحدها (1.1.0)"
+    },
+    "code": {
+      "type": "string",
+      "maxLength": 20,
+      "pattern": "^[0-9A-Za-z.]+$",
+      "description": "رمز البند (1.1.0)"
+    }
   }
 }

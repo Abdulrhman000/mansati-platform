@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:gap:v1",
+  "x-version": "1.0.0",
+  "title": "Gap",
+  "description": "فجوة حتمية بين القائم ومتطلب الإطار (C5)، يكشفها gap.detect بلا نموذج لغوي من سجلات معروفة. لا تحمل رقماً: الرقم في coverage-result.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "framework_version_id",
+    "decision_record_id",
+    "computed_at",
+    "type",
+    "severity",
+    "violation",
+    "obligation",
+    "node_id",
+    "node_code",
+    "criterion_key",
+    "requirement_id",
+    "period",
+    "subject",
+    "reason",
+    "intent_ar",
+    "sources",
+    "evidence_item_ids"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "ثابت عبر التشغيلات على نسخة الإطار نفسها: من النسخة والنوع والموضع، لا من الشدة ولا الأدلة",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "framework_version_id": {
+      "type": "string",
+      "format": "uuid",
+      "x-sensitivity": "internal"
+    },
+    "decision_record_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "سجل قرار gap.detect الذي كشفها (decision-record)",
+      "x-sensitivity": "internal"
+    },
+    "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "missing_evidence",
+        "unapproved_evidence",
+        "incomplete_results_period",
+        "kpi_without_baseline",
+        "kpi_without_methodology",
+        "undocumented_practice",
+        "partial_practice",
+        "unsupported_claim",
+        "existence_without_effectiveness",
+        "maturity_below_target",
+        "capability_missing",
+        "risk_above_threshold"
+      ],
+      "description": "الأنواع الثلاثة الأخيرة محجوزة لمصادرها (النضج والقدرات والمخاطر) ولا يُنتجها gap.detect 1.0.0",
+      "x-sensitivity": "internal"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "violation": {
+      "type": "boolean",
+      "description": "false لفجوة على معيار إرشادي ولممارسة غير موثقة: لا تُعرض مخالفة (CR-004)",
+      "x-sensitivity": "internal"
+    },
+    "obligation": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "mandatory",
+        "advisory",
+        null
+      ],
+      "description": "الإلزام الفعلي للبند (الغائب في الإطار mandatory)؛ null لفجوة على الإطار كله",
+      "x-sensitivity": "internal"
+    },
+    "node_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "البند أو المعيار؛ null لفجوة على الإطار كله",
+      "x-sensitivity": "internal"
+    },
+    "node_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 20,
+      "pattern": "^[0-9A-Za-z.]+$",
+      "x-sensitivity": "internal"
+    },
+    "criterion_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 100,
+      "description": "<رمز الإطار>:<رمز المعيار>؛ مفتاح نطاق الصلاحية",
+      "x-sensitivity": "internal"
+    },
+    "requirement_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "متطلب الدليل إن خصّت متطلباً",
+      "x-sensitivity": "internal"
+    },
+    "period": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\d{4}(-(0[1-9]|1[0-2]|Q[1-4]|H[12]))?$",
+      "description": "الفترة الناقصة",
+      "x-sensitivity": "internal"
+    },
+    "subject": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 150,
+      "description": "ما خصّ الفجوة غير المتطلب والفترة: sop:<رمز> أو mandate:<رمز> أو claim:<مفتاح> أو evidence:<معرّف>",
+      "x-sensitivity": "internal"
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "requirements",
+        "scope",
+        "no_approved_evidence",
+        "rejected_evidence",
+        "not_improving",
+        "no_results",
+        "moved",
+        "removed",
+        null
+      ],
+      "description": "سبب النوع حين تكشفه أكثر من قاعدة؛ moved و removed لدليل بقي على بند ليس في النسخة المنشورة بعد نقل الأدلة (T-106-cont)",
+      "x-sensitivity": "internal"
+    },
+    "intent_ar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000,
+      "description": "نية المعيار من framework-criterion 1.4.0 كما كانت عند الحساب",
+      "x-sensitivity": "internal"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "description": "السجلات التي جاءت منها الفجوة، ومنها غير المعتمد؛ ليست سنداً",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "ref"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "framework_node",
+              "evidence_requirement",
+              "results_period",
+              "evidence_item",
+              "kpi_series",
+              "sop",
+              "mandate",
+              "claim",
+              "organization_unit"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "x-sensitivity": "internal"
+    },
+    "evidence_item_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "uniqueItems": true,
+      "description": "الأدلة المعتمدة وحدها",
+      "x-sensitivity": "internal"
+    }
+  }
+}

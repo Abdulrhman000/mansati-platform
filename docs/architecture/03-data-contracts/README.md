@@ -27,6 +27,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [organization-sop.schema.json](organization-sop.schema.json) | دليل إجراء بخطواته وتصنيفها و RACI (R واحد، A واحد على الأقل) وعلامات المراجعة | Organization |
 | [framework-criterion.schema.json](framework-criterion.schema.json) | معيار أو معيار فرعي | Framework Catalog |
 | [framework-pack-manifest.schema.json](framework-pack-manifest.schema.json) | بيان حزمة مرجعية: المصادر وبصماتها، والإصدار، وحالة الأوزان | Framework Catalog |
+| [gap.schema.json](gap.schema.json) | فجوة بنوعها وشدتها وسجلات مصدرها | Readiness & Gap Engine |
 | [evidence-item.schema.json](evidence-item.schema.json) | دليل | Evidence Ledger |
 | [kpi-series.schema.json](kpi-series.schema.json) | سلسلة مؤشر بقيمها | Evidence Ledger |
 | [coverage-result.schema.json](coverage-result.schema.json) | نتيجة التغطية والفجوات | Readiness & Gap Engine |
@@ -82,6 +83,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.21.0 | `evidence.unlocked`، و `evidence.carried`، و `evidence.review_confirmed` (T-106-cont، Q-275، Q-277) | MINOR: توسيع enum |
 | `framework-criterion` | 1.5.0 | اختياريان في `rubric`: `dimensions` (تجميع الخصائص في أبعاد) و `formula` (`multiplier × Σ(الوزن × الدرجة) ÷ divisor` ومقياس الدرجة) (Q-272، T-105-cont) | MINOR: حقول اختيارية |
 | `framework-pack-manifest` | 1.0.0 (جديد) | بيان الحزمة المرجعية (Q-272، T-105-cont) | عقد جديد |
+| `gap` | 1.0.0 (جديد) | فجوة حتمية بنوعها وشدتها وسجلات مصدرها ومعرّف ثابت، ومنها الأنواع الأربعة في CR-004 (T-108) | عقد جديد |
+| `coverage-result` | 1.1.0 | `null` لغير المقاس، و `decision_record_id` و `coverage` الكلية، و `code` و `evidence_item_ids` و `gaps` للمعيار، و `gap_id` و `period` للفجوة، و `requirement_id` اختياري، وأنواع الفجوات كعقد `gap` (T-108، Q-284). `null` تغيير لقارئ يفترض رقماً دائماً؛ لا مستهلك خارجي بعد | MINOR: حقول اختيارية وتوسيع |
+| `audit-event` | 1.22.0 | `gap.detected`، و `gap.practice_linked`، و `gap.practice_unlinked` (T-108) | MINOR: توسيع enum |
 | `model-invocation` | 1.2.0 | `task_type` يضيف `framework_extraction` (استخراج بنية إطار من وثيقة عبر طابور المهام، T-104-cont، Q-263) | MINOR: توسيع enum |
 | `draft-section` | 1.2.0 | اختياريان: `market` (`ae`/`sa`، سوق المستأجر الذي فُحص به النص، Q-242) و `ruleset_version` (T-109-cont2) | MINOR: حقول اختيارية |
 | `framework-criterion` | 1.4.0 | اختياريان: `intent_ar` (نية المعيار) و `obligation` (`mandatory`/`advisory`/null، والغائب يُعامل إلزامياً) (CR-004 البند 2، قبل T-108) | MINOR: حقول اختيارية |
