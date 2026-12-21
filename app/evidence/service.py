@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -55,8 +55,13 @@ def _node(conn: Connection, node_id: UUID) -> NodeRef:
 
 
 def _current_node(conn: Connection, node_id: UUID) -> NodeRef:
-    """البند لربط جديد: من آخر نسخة منشورة، وإلا بقي الدليل على نسخة تجاوزها الإطار (Q-275)."""
+    """البند لربط جديد: من آخر نسخة منشورة، وإلا بقي الدليل على نسخة تجاوزها الإطار (Q-275).
+
+    الفحص تحت قفل الإطار المشترك حتى نهاية معاملة الحفظ (Q-289 البند 10): نسخة نُشرت بعده لا ينقل
+    مشتركُها (``app.evidence.carry``، قفل حصري) شيئاً قبل أن يُحفظ هذا الدليل فيراه وينقله؛ ونسخة
+    نُشرت قبله يراها الفحص فيرفض بند السابقة."""
     node = _node(conn, node_id)
+    record.hold_framework(conn, node.framework_id)
     if published(conn, node.framework_id)[0].version_id != node.version_id:
         raise EvidenceConflict(
             "outdated_node", "البند من نسخة سابقة للإطار؛ اربط الدليل ببند النسخة المنشورة الأخيرة"
@@ -64,9 +69,9 @@ def _current_node(conn: Connection, node_id: UUID) -> NodeRef:
     return node
 
 
-def upload_day(when: date | None, now: datetime) -> date:
-    """يوم الدليل للقفل: تاريخه، وإلا يوم رفعه بتوقيت UTC (Q-277)."""
-    return when or now.astimezone(UTC).date()
+def upload_day(conn: Connection, tenant_id: UUID, when: date | None, now: datetime) -> date | None:
+    """يوم الدليل للقفل: تاريخه، وإلا يوم رفعه بمنطقة المستأجر الزمنية (Q-277، Q-289 البند 8)."""
+    return when or record.day_of(conn, tenant_id, None, now)
 
 
 class Lifecycle(Base):
@@ -136,12 +141,19 @@ class Lifecycle(Base):
         result: ImportResult | None = None
         created: list[tuple[UUID, ImportResult]] = []
         with guarded(conn, tenant):
-            node = _current_node(conn, node_id) if old is None else _node(conn, node_id)
+            if old is None:
+                node = _current_node(conn, node_id)
+            else:  # ربط الأصل الآن تحت القفل: ربما نقله نشر بعد قراءته
+                record.hold_framework(conn, old.framework_id)
+                now_at = record.item(conn, old.id)
+                node = _node(conn, now_at.subcriterion_id)
+                if requirement == old.requirement_id:
+                    requirement = now_at.requirement_id
             self._check_link(conn, node, requirement, unit)
             action = "evidence.submit" if old is None else "evidence.replace"
             require(subject, action, self._resource(conn, subject, node.criterion_key, unit))
             if old is None and record.locked(
-                conn, tenant, node.criterion_key, upload_day(when, now)
+                conn, tenant, node.criterion_key, upload_day(conn, tenant, when, now)
             ):
                 raise LOCKED
             system = Subject.for_system(tenant, subject.license_state)
