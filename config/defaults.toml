@@ -685,6 +685,24 @@ unit = "items"
 status = "تقدير"
 source = "02 C35، DS-02.R003: أقصى سلاسل مؤشرات تُقارن في طلب واحد، وما فوقه يُرفض ولا تُعاد نتيجة ناقصة [تقدير]"
 
+[organization.lessons.similarity_threshold]
+value = 0.6
+unit = "ratio"
+status = "تقدير"
+source = "02 C2 القبول: تنبيه الدرس عند التشابه؛ DS-02.R007. معامل Dice لجذوع الكلمات (app/organization/similarity.py)؛ تعبر العتبة إعادة الصياغة القريبة ولا يعبرها موضوع آخر بكلمتين مشتركتين في عينات الاختبار الاصطناعية، ويعاير على دروس حقيقية [تقدير]"
+
+[organization.lessons.min_shared_words]
+value = 2
+unit = "items"
+status = "تقدير"
+source = "DS-02.R007: أقل عدد كلمات مشتركة للتنبيه، فلا ينبه عنوان من كلمة واحدة عامة [تقدير]"
+
+[organization.knowledge.max_limit]
+value = 200
+unit = "items"
+status = "تقدير"
+source = "02 C2: سقف حد الصفحة الواحدة في قوائم القاموس والدروس والملفات القيادية؛ المحتوى يُفك لما في الصفحة وحده (كـ evidence.list) [تقدير]"
+
 # --- محرك الأطر (C3، T-104؛ DS-03.R027، DS-06.R002) ---
 
 [framework.structure.max_depth]
