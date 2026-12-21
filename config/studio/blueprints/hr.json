@@ -1,6 +1,6 @@
 {
  "id": "hr",
- "version": "1.0.0",
+ "version": "1.1.0",
  "name_ar": "الموارد البشرية",
  "keywords_ar": [
   "موظف",
@@ -53,7 +53,8 @@
    "id": "end_of_service",
    "title_ar": "إنهاء الخدمة",
    "rule_ar": "قرار إنهاء الخدمة بشري دائماً",
-   "angle": "legal"
+   "angle": "legal",
+   "outcome": "escalate"
   }
  ],
  "questions": [

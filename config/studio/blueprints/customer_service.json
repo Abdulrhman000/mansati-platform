@@ -1,6 +1,6 @@
 {
  "id": "customer_service",
- "version": "1.0.0",
+ "version": "1.1.0",
  "name_ar": "خدمة المتعاملين",
  "keywords_ar": [
   "متعامل",
@@ -47,7 +47,8 @@
    "id": "anger",
    "title_ar": "غضب المتعامل",
    "rule_ar": "يُحال المتعامل الغاضب إلى موظف",
-   "angle": "experience"
+   "angle": "experience",
+   "outcome": "escalate"
   },
   {
    "id": "contact_data",

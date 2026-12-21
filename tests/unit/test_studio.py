@@ -208,6 +208,37 @@ def test_dry_run_reports_80_15_5_and_executes_nothing():
         assert case["outcome"] != "escalate" or needs == []
 
 
+HANDED_OVER = {("hr", "end_of_service"), ("customer_service", "anger")}
+"""قواعد ثابتة تسلم الحالة إلى إنسان في القوالب المشحونة."""
+
+
+def test_a_builtin_rule_that_hands_over_to_a_human_is_never_counted_as_automatic():
+    found = {(bp.id, d.id) for bp in BLUEPRINTS.values() for d in bp.domain.dimensions
+             if d.outcome != "auto"}  # fmt: skip
+    assert found == HANDED_OVER
+    for bp in BLUEPRINTS.values():
+        report = dry(blueprint=bp)
+        handed = {d.id for d in bp.builtin if d.outcome != "auto"}
+        for d in bp.builtin:  # صيغ التسليم في نص القاعدة لا تجتمع مع auto
+            assert d.id in handed or not any(p in d.rule_ar for p in ("يُحال", "بشري دائماً"))
+        cases = [c for c in report["cases"] if c["dimension"] in handed]
+        assert {c["dimension"] for c in cases} == handed
+        for case in cases:
+            assert case["outcome"] == "escalate" and case["intended_actions"] == []
+            assert case["resolved"] is True and case["id"] not in report["unresolved"]
+        builtin = sum(c["dimension"] in {d.id for d in bp.builtin} for c in report["cases"])
+        assert report["counts"]["auto"] == builtin - len(cases)
+
+
+@pytest.mark.parametrize("domain,counts,within", [
+    ("excellence", (16, 3, 1), True), ("hr", (12, 3, 2), False),
+    ("finance", (13, 3, 1), False), ("customer_service", (12, 3, 2), False),
+])  # fmt: skip
+def test_shipped_shares_with_the_recommended_answers(domain, counts, within):
+    report = dry(blueprint=BLUEPRINTS[domain])
+    assert tuple(report["counts"].values()) == counts and report["within_targets"] is within
+
+
 def test_the_simulator_has_no_way_to_reach_the_world():
     names = set(inspect.signature(simulate).parameters)
     assert names == {"blueprint", "answers", "decisions", "teams", "targets", "facts"}

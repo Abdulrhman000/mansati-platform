@@ -4,7 +4,8 @@
 كل حالة تُصنَّف وتُسجَّل خطوات الوكيل **المنوية** عليها من مهارات فريقه بترتيب الدورة، و
 ``executed`` دائماً ``false``.
 
-- **حالة القالب:** بُعد ثابت ← ``auto``؛ سؤال سياسة ← نتيجة الخيار الذي اختاره الإنسان؛ بلا بُعد ←
+- **حالة القالب:** بُعد ثابت ← ``outcome`` قاعدته (``auto`` ما لم تسلم الحالة إلى إنسان)، وهي
+  محسومة بالقاعدة فلا تمنع التقديم؛ سؤال سياسة ← نتيجة الخيار الذي اختاره الإنسان؛ بلا بُعد ←
   ``escalate`` حتى يقرر الإنسان.
 - **حالة تاريخية** (معيار من آخر تشغيل فجوات): مُقاس بلا فجوة ← ``auto``؛ فيه فجوات ← ``review``؛
   غير مُقاس ← ``escalate``.
@@ -85,10 +86,12 @@ def simulate(
     builtin = {d.id: d for d in blueprint.builtin}
     subject = list(teams)[-1]
     cases = []
+    verdict: tuple[str, str, bool]
     for case in blueprint.cases:
         question = blueprint.question(case.dimension) if case.dimension else None
         if case.dimension in builtin:
-            verdict = ("auto", builtin[case.dimension].rule_ar, True)
+            fixed = builtin[case.dimension]
+            verdict = (fixed.outcome, fixed.rule_ar, True)
         elif question is not None:
             option = question.option(answers[question.id])
             if option is None:
