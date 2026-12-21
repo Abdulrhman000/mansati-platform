@@ -316,7 +316,7 @@ class Markets:
 def test_text_gate_blocks_absolute_claims_and_needs_a_market():
     check = text_gate(Markets("ae"))
     assert check(TENANT, "يتابع معايير الجائزة وأدلتها") is None
-    assert check(TENANT, "نتائج مضمونة 100%") == "text_gate_blocked"
+    assert check(TENANT, "نتائج مضمونة 100%") == "text_gate_blocked"  # claims-check: allow
     assert text_gate(Markets(None))(TENANT, "نص") == "market_not_set"
 
 
