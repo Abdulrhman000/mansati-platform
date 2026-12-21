@@ -1,0 +1,21 @@
+{
+  "id": "excellence.institutional_innovation",
+  "version": "1.0.0",
+  "pack": "excellence",
+  "kind": "deterministic",
+  "lens": "platform",
+  "perimeter": "core",
+  "stage": "improve",
+  "engine_ref": "graph.capability_gap",
+  "inputs_schema": "urn:mansati:contracts:coverage-result:v1",
+  "outputs_schema": "urn:mansati:contracts:proposal:v1",
+  "allowed_tools": [],
+  "data_scope": "framework_coverage",
+  "max_tokens_per_run": null,
+  "requires_human_approval": true,
+  "autonomy_max": "L1",
+  "activation": "on_demand",
+  "requires_capability": "excellence.draft",
+  "signature": null,
+  "owner": "excellence-pack"
+}

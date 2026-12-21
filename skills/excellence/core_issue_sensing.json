@@ -1,0 +1,21 @@
+{
+  "id": "excellence.core_issue_sensing",
+  "version": "1.0.0",
+  "pack": "excellence",
+  "kind": "deterministic",
+  "lens": "platform",
+  "perimeter": "core",
+  "stage": "think",
+  "engine_ref": "graph.dependency",
+  "inputs_schema": "urn:mansati:contracts:gap:v1",
+  "outputs_schema": "urn:mansati:contracts:proposal:v1",
+  "allowed_tools": [],
+  "data_scope": "lens_gaps_units_and_links",
+  "max_tokens_per_run": null,
+  "requires_human_approval": true,
+  "autonomy_max": "L1",
+  "activation": "on_demand",
+  "requires_capability": "excellence.draft",
+  "signature": null,
+  "owner": "excellence-pack"
+}
