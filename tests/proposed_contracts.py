@@ -258,3 +258,58 @@ def without_gap_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-111: claim 1.0.0 و draft-section 1.3.0 و audit-event 1.23.0 ---
+DRAFTING_PROPOSAL = ROOT / ".pr" / "phase-a-drafting-contracts.md"
+CLAIM_EXAMPLE = PROPOSED / "claim-valid.json"
+
+
+def drafting_block(name: str) -> Any:
+    text = DRAFTING_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+
+@pytest.fixture
+def proposed_drafting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-111؛ بلا أثر على ما ضمه المعماري."""
+    folder = tmp_path / "contracts-t111"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+
+    def draft(schema: dict) -> None:  # type: ignore[type-arg]
+        for name, spec in drafting_block("draft-section-properties").items():
+            schema["properties"].setdefault(name, spec)
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum.extend(a for a in drafting_block("audit-actions") if a not in enum)
+
+    target = folder / "claim.schema.json"
+    if not target.exists():
+        target.write_text(json.dumps(drafting_block("claim"), ensure_ascii=False), encoding="utf-8")
+    _edit(folder, "draft-section", draft)
+    _edit(folder, "audit-event", audit)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_drafting_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = tmp_path / "contracts-t111"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    (folder / "claim.schema.json").unlink(missing_ok=True)
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum[:] = [a for a in enum if a not in drafting_block("audit-actions")]
+
+    _edit(folder, "audit-event", audit)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
