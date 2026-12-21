@@ -15,19 +15,31 @@
 (``owner_confirmation_required``)، تجعل النتيجة ``provisional``: لا تُنشر درجة معتمدة عليها قبل
 التأكيد. والنطاقان None و All كما رمّزتهما الحزمة (Q-269) دون تفسير هنا.
 
-**المعادلات (Q-271، Q-272):** ``aggregation`` اليوم ``weighted_mean`` وحده. معادلة
-``rubric.formula`` المحفوظة بيانات يقيّمها محرك صيغ T-105-cont؛ حين يقرّها عقد
-``framework-criterion`` 1.4.0 تُضاف قيمة هنا تفوّض إليه، لا مقيّم ثانٍ في هذا الملف.
+**المعادلة (Q-271، Q-272؛ T-105-cont):** مسطرة بمعادلة (``rubric.formula``) تُحسب بـ
+``aggregation = "formula"``: ``multiplier × Σ(الوزن × الدرجة) ÷ divisor``، والمعاملات والمقياس
+والخطوة من بيانات الإطار، والوزن نسبة من مجموع الأوزان. الدرجات على مقياس المعادلة (مثل 0–4) لا من
+0 إلى 100، فلا نطاق لكل خاصية، ولا مستوى للدرجة الكلية (المستويات تصف نقاط المقياس)؛ والنطاقات
+والنجوم على الدرجة الكلية (0–100). ``framework_inputs`` يبني المدخلات من نسخة الإطار بأوزان بنودها.
+الأبعاد (``dimensions``) تجميع عرض لا يدخل الحساب.
 """
 
 from __future__ import annotations
 
-from decimal import Decimal
-from typing import Annotated, Literal
+from collections.abc import Iterable, Mapping
+from decimal import Decimal, localcontext
+from typing import Annotated, Any, Literal
+from uuid import UUID
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    StringConstraints,
+    model_serializer,
+    model_validator,
+)
 
 from app.engines.numbers import (
+    CONTEXT,
     EvidenceIds,
     Fixed,
     Frozen,
@@ -40,7 +52,7 @@ from app.engines.numbers import (
     weighted_mean,
 )
 from app.engines.port import Engine, EngineResult
-from app.framework.api import Rubric, apply_caps, band_for, check_rubric
+from app.framework.api import Draft, Rubric, apply_caps, band_for, check_rubric, leaf_weights
 
 AttrCode = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._-]{1,20}$")]
 Label = Annotated[str, StringConstraints(min_length=1, max_length=300)]
@@ -76,12 +88,40 @@ class LevelIn(Frozen):
     description_ar: Annotated[str, StringConstraints(max_length=1000)] | None = None
 
 
+class DimensionIn(Frozen):
+    code: AttrCode
+    label_ar: Label
+    label_en: Label | None = None
+    attributes: Annotated[list[AttrCode], Field(min_length=1)]
+
+
+class FormulaIn(Frozen):
+    kind: Literal["weighted_sum"]
+    multiplier: Score
+    divisor: Score
+    scale_min: Score
+    scale_max: Score
+    step: Score | None = None
+
+
 class RubricIn(Frozen):
     attributes: list[AttributeIn] = Field(default_factory=list)
     bands: list[BandIn] = Field(default_factory=list)
     caps: list[CapIn] = Field(default_factory=list)
     stars: list[StarIn] = Field(default_factory=list)
     levels: list[LevelIn] = Field(default_factory=list)
+    dimensions: list[DimensionIn] = Field(default_factory=list)
+    formula: FormulaIn | None = None
+
+    @model_serializer(mode="wrap")
+    def _dump(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """ما لم يُذكر من ``dimensions`` و ``formula`` لا يدخل اللقطة: بصمات السجلات السابقة ثابتة
+        (A2)."""
+        data: dict[str, Any] = handler(self)
+        for name in ("dimensions", "formula"):
+            if not data.get(name):
+                data.pop(name, None)
+        return data
 
     def to_rubric(self) -> Rubric:
         return Rubric.from_dict(self.model_dump(mode="json"))
@@ -117,7 +157,7 @@ class RubricInputs(Frozen):
     scores: Annotated[list[AttributeScore], Field(min_length=1), sorted_by("attribute")]
     weights: Annotated[list[AttributeWeight], sorted_by("attribute")] = Field(default_factory=list)
     owner_confirmation_required: bool = False
-    aggregation: Literal["weighted_mean"] = "weighted_mean"
+    aggregation: Literal["weighted_mean", "formula"] = "weighted_mean"
 
     @model_validator(mode="after")
     def _consistent(self) -> RubricInputs:
@@ -130,6 +170,14 @@ class RubricInputs(Frozen):
                 raise ValueError("الأوزان لكل خاصية مقيّمة")
             if sum((w.weight for w in self.weights), Decimal(0)) <= 0:
                 raise ValueError("مجموع الأوزان يجب أن يكون موجباً")
+        formula = self.rubric.to_rubric().formula
+        if (self.aggregation == "formula") != (formula is not None):
+            raise ValueError("مسطرة بمعادلة تُحسب بها، وبلا معادلة بالمتوسط الموزون")
+        if formula is not None:
+            if not self.weights:
+                raise ValueError("المعادلة تتطلب أوزان الإطار")
+            if not all(formula.on_scale(s.score) for s in self.scores):
+                raise ValueError("درجة ليست على مقياس المعادلة")
         return self
 
 
@@ -168,13 +216,17 @@ class MaturityRubric(Engine[RubricInputs, RubricOutput]):
         capped = apply_caps(rubric, raw)
         weights = {w.attribute: w.weight for w in inputs.weights} or dict.fromkeys(raw, Decimal(1))
         total = weighted_mean((weights[a], capped[a]) for a in sorted(raw)) or Decimal(0)
+        formula = rubric.formula
+        if formula is not None:
+            with localcontext(CONTEXT):
+                total = formula.multiplier * total / formula.divisor
         keys: list[str] = []
         attributes = []
         for s in inputs.scores:
             by = _capped_by(rubric, raw, capped, s.attribute)
             if by is not None:
                 keys.append(f"cap:{by}>{s.attribute}")
-            band = band_for(rubric, capped[s.attribute])
+            band = None if formula is not None else band_for(rubric, capped[s.attribute])
             attributes.append(AttributeOut(
                 attribute=s.attribute, raw=score(s.score), score=score(capped[s.attribute]),
                 capped_by=by, band=None if band is None else band.code,
@@ -182,10 +234,11 @@ class MaturityRubric(Engine[RubricInputs, RubricOutput]):
             ))  # fmt: skip
         band = band_for(rubric, total)
         stars = max((st.stars for st in rubric.stars if st.min_score <= total), default=None)
-        reached = [lv for lv in rubric.levels if lv.score <= total]
+        reached = [lv for lv in rubric.levels if formula is None and lv.score <= total]
         level = max(reached, key=lambda lv: (lv.score, lv.code)) if reached else None
         rule: Literal["stated", "equal"] = "stated" if inputs.weights else "equal"
         provisional = inputs.owner_confirmation_required or rule == "equal"
+        keys += [f"formula:{formula.kind}"] if formula is not None else []
         keys += [f"band:{band.code}"] if band is not None else []
         keys += [f"stars:{stars}"] if stars is not None else []
         keys += ["provisional"] if provisional else []
@@ -196,6 +249,25 @@ class MaturityRubric(Engine[RubricInputs, RubricOutput]):
             evidence_item_ids=union(s.evidence_item_ids for s in inputs.scores),
         )  # fmt: skip
         return EngineResult(output, tuple(keys))
+
+
+def framework_inputs(
+    scope: str, draft: Draft, scores: Mapping[str, tuple[Decimal, Iterable[UUID]]], *,
+    owner_confirmation_required: bool,
+) -> dict[str, Any]:  # fmt: skip
+    """مدخلات المحرك لنسخة إطار بمعادلة: المسطرة والمعادلة والأوزان من النسخة نفسها، و ``scores``
+    درجة كل بند طرفي وأدلته المعتمدة. بند بلا درجة أو درجة لبند غير طرفي يرفضها المحرك."""
+    if draft.rubric is None or draft.rubric.formula is None:
+        raise ValueError("نسخة الإطار بلا معادلة درجة")
+    return {
+        "scope": scope, "rubric": draft.rubric.as_dict(), "aggregation": "formula",
+        "owner_confirmation_required": owner_confirmation_required,
+        "scores": [{"attribute": code, "score": str(value),
+                    "evidence_item_ids": [str(i) for i in evidence]}
+                   for code, (value, evidence) in scores.items()],
+        "weights": [{"attribute": code, "weight": format(weight.normalize(), "f")}
+                    for code, weight in leaf_weights(draft.nodes).items()],
+    }  # fmt: skip
 
 
 def _capped_by(

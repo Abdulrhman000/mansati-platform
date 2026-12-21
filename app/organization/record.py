@@ -184,10 +184,10 @@ class Snapshot:
 
     def unit_doc(
         self, row: Row, mandates: list[dict[str, str]] | None = None,
-        sop_refs: list[str] | None = None,
+        sop_refs: list[str] | None = None, *, checked: bool = True,
     ) -> dict[str, Any]:  # fmt: skip
         """وثيقة ``organization-unit`` متحقق منها، وبالاختصاصات وأرقام الإجراءات إن مُرِّرت
-        (T-102e)."""
+        (T-102e). ``checked=False`` لقراءة الرسم كله: الصف تُحقق منه عند كتابته (Q-273)."""
         doc: dict[str, Any] = {
             "id": str(row.id), "tenant_id": str(self.tenant_id), "code": row.code,
             "name_ar": row.fields["name_ar"], "name_en": row.fields["name_en"],
@@ -199,7 +199,8 @@ class Snapshot:
             doc["mandates"] = mandates
         if sop_refs is not None:
             doc["sop_refs"] = sop_refs
-        validate("organization-unit", doc)
+        if checked:
+            validate("organization-unit", doc)
         return doc
 
     def doc(self, row: Row, contract: str | None = None) -> dict[str, Any]:

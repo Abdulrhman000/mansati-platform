@@ -6,14 +6,18 @@ from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from app.framework import packs
+from app.framework.rubric import Attribute, Dimension, Rubric, check_rubric
 from app.framework.service import FrameworkSettings, valid_packs
+from app.shared.contracts import ContractError, load_schema, validate
 from scripts.ci import framework_packs as ci
+from tests.proposed_contracts import framework_packs_cont  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPTH = FrameworkSettings.from_defaults().max_depth
@@ -50,7 +54,7 @@ def codes(issues):
 def test_committed_packs_pass_the_check(capsys):
     assert ci.main(["--check"]) == 0
     assert ci.main([]) == 0
-    assert "adaep-model-2026-v2 1.0.0" in capsys.readouterr().out
+    assert "adaep-model-2026-v2 1.1.0" in capsys.readouterr().out
     assert set(ALL) == {
         "adaep-model-2026-v2",
         "adaep-collaborative-initiatives-2026",
@@ -96,8 +100,11 @@ def test_adaep_structure_11_1_1_and_caps():
     ]
     m = ALL["adaep-model-2026-v2"].manifest
     assert m["weights"]["owner_confirmation_required"] is True
-    assert [x["attributes"] for x in m["scorecard"]["dimensions"]] == [
-        ["A", "B"], ["C"], ["D", "E"], ["F"], ["G", "H", "I"]]  # fmt: skip
+    assert "dimensions" not in m["scorecard"]  # مكان واحد: بيانات الإطار (Q-272)
+    assert [(x.label_ar, x.attributes) for x in r.dimensions] == [
+        ("التخطيط", ("A", "B")), ("التنفيذ", ("C",)), ("التحقق", ("D", "E")),
+        ("التحسين", ("F",)), ("النتائج", ("G", "H", "I"))]  # fmt: skip
+    assert r.formula is None
 
 
 def test_initiative_scorecard_weights():
@@ -116,7 +123,11 @@ def test_initiative_scorecard_weights():
     m = pack.manifest
     assert m["eligibility"]["min_partner_entities"] == 2
     assert m["eligibility"]["completed_between"] == {"from": "2024-01-01", "to": "2026-09-30"}
-    assert m["frameworks"][1]["scoring"]["criteria"] == ["A", "B", "C", "D"]
+    for i, fw in enumerate(m["frameworks"]):
+        assert set(fw["scoring"]) == {"printed"}  # النص المطبوع إسناد، والمعادلة في بيانات الإطار
+        assert draft("adaep-collaborative-initiatives-2026", i).rubric.formula.as_dict() == {
+            "kind": "weighted_sum", "multiplier": "100", "divisor": "4", "scale_min": "0",
+            "scale_max": "4", "step": "0.5"}  # fmt: skip
 
 
 def test_iso_has_titles_only_and_templates_are_placeholders():
@@ -293,3 +304,116 @@ def test_contract_docs_are_deterministic_and_valid():
     assert first == packs.contract_docs("TPL-STAR-RATING", "star_rating", d)
     assert first[0]["star_scale"]["max_stars"] == 5
     assert packs.relations(draft("adaep-model-2026-v2")) == {"contains", "caps"}
+
+
+# --- T-105-cont (Q-272): المعادلة والأبعاد بيانات، وعقد البيان ---
+
+INITIATIVES = "adaep-collaborative-initiatives-2026"
+
+
+def test_packs_pass_with_the_proposed_contracts(framework_packs_cont):  # noqa: F811
+    assert load_schema("framework-criterion")["x-version"] == "1.5.0"
+    assert ci.main(["--check"]) == 0
+
+
+def test_manifest_contract_rejects_what_the_code_checks_miss(framework_packs_cont, tree):  # noqa: F811
+    def extra(doc):
+        doc["frameworks"][0]["scoring"]["expression"] = "100 * x / 4"  # معادلة نصية خارج البيانات
+
+    edit(tree, INITIATIVES, "manifest.json", extra)
+    edit(tree, "iso-9001", "manifest.json", lambda doc: doc.update(surprise=1))
+    _, issues = ci.run(tree)
+    assert [i.sheet for i in issues if i.code == "manifest_contract"] == [
+        f"{INITIATIVES}/manifest.json", "iso-9001/manifest.json"]  # fmt: skip
+
+
+def test_a_printed_formula_needs_formula_data(tree):
+    edit(tree, INITIATIVES, "digital-ai.json", lambda doc: doc["sheets"].pop("formula"))
+    _, issues = ci.run(tree)
+    assert [(i.sheet, i.code) for i in issues] == [
+        (f"{INITIATIVES}/digital-ai.json", "formula_missing")]  # fmt: skip
+
+
+def node_rubric_draft():
+    d = draft(INITIATIVES)
+    rubric = replace(d.rubric, attributes=(Attribute("x", "س"),),
+                     dimensions=(Dimension("d", "ب", ("x",)),))  # fmt: skip
+    return replace(d, nodes=(replace(d.nodes[0], rubric=rubric), *d.nodes[1:]))
+
+
+def test_node_rubric_follows_the_loaded_contract():
+    doc = packs.contract_docs("X", "award", node_rubric_draft())[0]
+    validate("framework-criterion", doc)
+    in_contract = (
+        "formula" in (load_schema("framework-criterion")["properties"]["rubric"]["properties"])
+    )
+    assert ("formula" in doc["rubric"]) == ("dimensions" in doc["rubric"]) == in_contract
+
+
+def test_node_rubric_carries_formula_and_dimensions_in_1_5_0(framework_packs_cont):  # noqa: F811
+    doc = packs.contract_docs("X", "award", node_rubric_draft())[0]
+    validate("framework-criterion", doc)
+    assert doc["rubric"]["formula"]["divisor"] == "4"
+    assert doc["rubric"]["dimensions"][0]["attributes"] == ["x"]
+    doc["rubric"]["formula"]["expression"] = "1"
+    with pytest.raises(ContractError):
+        validate("framework-criterion", doc)
+
+
+def sheets_issues(tree, **sheets):
+    edit(tree, INITIATIVES, "strategic-impact.json", lambda doc: doc["sheets"].update(sheets))
+    parsed = packs.load(tree / ci.PACKS / INITIATIVES, DEPTH).frameworks[0].parsed
+    return codes(parsed.issues)
+
+
+FORMULA = {"node_code": None, "kind": "weighted_sum", "multiplier": "100", "divisor": "4",
+           "scale_min": "0", "scale_max": "4", "step": "0.5"}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"divisor": "0"}, "formula_factor"),
+        ({"multiplier": "0"}, "formula_factor"),
+        ({"divisor": "3"}, "formula_range"),
+        ({"scale_min": "4"}, "formula_scale"),
+        ({"step": "0.3"}, "formula_step"),
+        ({"step": "0"}, "formula_step"),
+        ({"step": "1"}, "formula_level"),  # مستويات أنصاف الدرجات خارج المقياس
+        ({"kind": "eval"}, "invalid_formula"),
+        ({"divisor": None}, "required"),
+    ],
+)
+def test_formula_rows_are_checked(tree, change, code):
+    assert code in sheets_issues(tree, formula=[{**FORMULA, **change}])
+
+
+def test_one_formula_per_rubric(tree):
+    assert sheets_issues(tree, formula=[FORMULA, FORMULA]) == {"formula_rows"}
+
+
+@pytest.mark.parametrize(
+    ("attributes", "code"),
+    [("x,q", "unknown_attribute"), ("x,x", "attribute_repeated"), ("x y", "invalid_fcodes")],
+)
+def test_dimension_rows_are_checked(tree, attributes, code):
+    rows = [{"node_code": None, "code": "d", "label_ar": "بعد", "attributes": attributes}]
+    labels = [{"node_code": None, "code": "x", "label_ar": "خاصية"}]
+    assert sheets_issues(tree, attributes=labels, dimensions=rows) == {code}
+
+
+def test_rubric_json_round_trip_and_stable_old_shape():
+    rubric = node_rubric_draft().nodes[0].rubric
+    assert Rubric.from_dict(rubric.as_dict()) == rubric and not rubric.empty
+    assert not Rubric(formula=rubric.formula).empty
+    plain = replace(rubric, dimensions=(), formula=None).as_dict()
+    assert set(plain) == {"attributes", "bands", "caps", "stars", "levels"}
+    empty = Rubric(dimensions=(Dimension("d", "ب", ()),))
+    assert [i.code for i in check_rubric(empty, None, lambda p, i: (p, i))] == ["dimension_empty"]
+
+
+@pytest.mark.parametrize("change", [{"kind": "eval"}, {"divisor": "NaN"}, {"divisor": "1e1"},
+                                    {"step": "-1"}])  # fmt: skip
+def test_formula_json_is_strict(change):
+    with pytest.raises(ValueError, match="معادلة|المعادلة"):
+        Rubric.from_dict({"formula": {**FORMULA, **change}})

@@ -19,7 +19,7 @@ import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Any
 
 from app.framework.issues import Issue
@@ -110,6 +110,22 @@ class Draft:
 def dec(value: Decimal) -> str:
     """عشري بلا أصفار زائدة ولا أس: 20.0000 ← 20، و 16.5000 ← 16.5."""
     return format(value.normalize(), "f")
+
+
+def leaf_weights(nodes: Sequence[Node]) -> dict[str, Decimal]:
+    """الوزن الفعلي لكل عقدة بلا أبناء (% من الإطار): جداء أوزان مسارها، مثل 30% × 35% = 10.5."""
+    by_code = {n.code: n for n in nodes}
+    parents = {n.parent_code for n in nodes}
+    result = {}
+    with localcontext(prec=100):  # بلا تقريب: أربع خانات لكل مستوى
+        for node in ordered(nodes):
+            if node.code in parents:
+                continue
+            weight, up = node.weight, node.parent_code
+            while up is not None:
+                weight, up = weight * by_code[up].weight / HUNDRED, by_code[up].parent_code
+            result[node.code] = weight
+    return result
 
 
 def ordered(nodes: Iterable[Node]) -> list[Node]:

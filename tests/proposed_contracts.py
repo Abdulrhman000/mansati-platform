@@ -178,3 +178,30 @@ def evidence_cont_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     yield _evidence_folder(tmp_path, monkeypatch, _evidence_audit_absent)
     monkeypatch.undo()
     _clear()
+
+
+# --- T-105-cont (Q-272) ---
+PROPOSED = ROOT / "tests" / "fixtures" / "proposed_contracts"
+MANIFEST_SCHEMA = "framework-pack-manifest.schema.json"
+RUBRIC_PARTS_FILE = PROPOSED / "framework-criterion-rubric-1.5.0.json"
+
+
+def _criterion_rubric(schema: dict) -> None:  # type: ignore[type-arg]
+    """``framework-criterion`` 1.5.0: ``rubric.dimensions`` و ``rubric.formula``."""
+    schema["x-version"] = "1.5.0"
+    parts = json.loads(RUBRIC_PARTS_FILE.read_text(encoding="utf-8"))
+    schema["properties"]["rubric"]["properties"].update(parts)
+
+
+@pytest.fixture
+def framework_packs_cont(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """مقترحا T-105-cont (``.pr/phase-a-framework-packs-cont-contracts.md``) في نسخة مؤقتة."""
+    folder = tmp_path / "contracts-t105c"
+    shutil.copytree(contracts.CONTRACTS_DIR, folder)
+    _edit(folder, "framework-criterion", _criterion_rubric)
+    shutil.copyfile(PROPOSED / MANIFEST_SCHEMA, folder / MANIFEST_SCHEMA)
+    monkeypatch.setattr(contracts, "CONTRACTS_DIR", folder)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
