@@ -1,6 +1,6 @@
 /**
  * سجل الأدلة (``/evidence``، T-106): القائمة ومرشحاتها، وما ينتظر المراجعة (``?view=review``)، وتعارض
- * الأرقام (``?view=conflicts``)، ومؤشر جديد (``?view=kpi``)، ودليل واحد (``?item=``). الخادم يقصر كل قائمة على نطاق القارئ.
+ * الأرقام (``?view=conflicts``)، وأقفال الفترات (``?view=locks``)، ومؤشر جديد (``?view=kpi``)، ودليل واحد (``?item=``). الخادم يقصر كل قائمة على نطاق القارئ.
  */
 import { useCallback, useState } from "react";
 import { excellence } from "../api/excellence";
@@ -15,6 +15,7 @@ import { Conflicts } from "./Conflicts";
 import { EvidenceItem } from "./EvidenceItem";
 import { EvidenceForm } from "./EvidenceForm";
 import { KpiForm } from "./Kpi";
+import { Locks } from "./Locks";
 
 const SHOW: [string, string, Record<string, string>][] = [
   ["needs_review", "يحتاج مراجعة", { needs_review: "1" }],
@@ -129,6 +130,9 @@ export function Evidence({ info }: { info: SessionInfo }) {
         <Link to={withQuery("/evidence", { view: "conflicts" })} current={onConflicts}>
           تعارض الأرقام
         </Link>
+        <Link to={withQuery("/evidence", { view: "locks" })} current={view === "locks"}>
+          أقفال الفترات
+        </Link>
         {can(info, "evidence.submit") ? (
           <Link to={withQuery("/evidence", { view: "kpi" })} current={view === "kpi"}>
             مؤشر جديد
@@ -139,6 +143,8 @@ export function Evidence({ info }: { info: SessionInfo }) {
         <EvidenceItem key={item} id={item} info={info} />
       ) : onConflicts ? (
         <Conflicts id={conflict} info={info} />
+      ) : view === "locks" ? (
+        <Locks info={info} />
       ) : view === "kpi" && can(info, "evidence.submit") ? (
         <>
           <h1>مؤشر جديد</h1>
