@@ -317,8 +317,8 @@ class OrgService:
             before = record.load(conn, tenant_id)
             targets: set[UUID | None] = {u for u in homes(before) if u is not None}
             for unit in sorted(targets or {None}, key=str):
-                require(subject, "org.manage", Resource(RESOURCE, tenant_id,
-                                                        unit_path=_path(before, unit)))  # fmt: skip
+                path = _managed_path(before, unit)
+                require(subject, "org.manage", Resource(RESOURCE, tenant_id, unit_path=path))
             step = plan(before)
             old, after, issues = _merged(before, step.parsed, step.issues, step.removed)
             if issues:
@@ -497,6 +497,14 @@ def _path(snap: Snapshot, unit: UUID | None) -> tuple[str, ...] | None:
     if unit is None:
         return None
     return tuple(str(u.id) for u in _chain(_by_id(snap.units), unit, "parent_id"))
+
+
+def _managed_path(snap: Snapshot, unit: UUID | None) -> tuple[str, ...] | None:
+    """مسار قرار ``org.manage``: وحداته النشطة وحدها، فمنحة الهيكل على وحدة صارت ``inactive`` لا
+    تعدل شيئاً (Q-285 البند 2)، ومنحة على أصل نشط تبقى تغطي ما انحل تحته."""
+    path = _path(snap, unit)
+    units = _by_id(snap.units)
+    return None if path is None else tuple(u for u in path if _active(units[UUID(u)]))
 
 
 def _check_written(old: Graph, after: Graph, snap: Snapshot) -> None:

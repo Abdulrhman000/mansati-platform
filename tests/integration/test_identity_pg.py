@@ -337,5 +337,6 @@ def test_api_validation_and_conflicts(client, tenants):
     assert bad_status.status_code == 422 and self_disable.status_code == 422
     assert dup.status_code == 409
     assert unknown.status_code == 404
-    assert {"role": "reviewer", "scope_kind": "criterion", "scope_id": "1.1"} in member["roles"]
+    grant = {"role": "reviewer", "scope_kind": "criterion", "scope_id": "1.1"}
+    assert {**grant, "manages_structure": False} in member["roles"]
     assert "password" not in str(member) and "argon2" not in str(member)
