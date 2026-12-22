@@ -28,6 +28,10 @@ CLASSIFICATION = "confidential"
 (CLAUDE.md §3.7)."""
 
 
+class DraftingUnavailable(RuntimeError):
+    """العامل بلا بوابة نماذج أو اتصال أو رخصة: المهمة تُعاد لاحقاً."""
+
+
 class DraftConflict(Exception):  # noqa: N818 - اسم الحالة
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -65,6 +69,8 @@ class DraftSettings:
     pending_retry_seconds: int
     trend_periods: int
     max_evidence: int
+    critic_max_tokens: int
+    critic_max_notes: int
 
     @classmethod
     def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> DraftSettings:
@@ -72,7 +78,9 @@ class DraftSettings:
         return cls(int(s["drafting.max_tokens"].value),
                    int(s["drafting.pending_retry_seconds"].value),
                    int(s["gap_engine.effectiveness.periods"].value),
-                   int(s["evidence.context.max_items"].value))  # fmt: skip
+                   int(s["evidence.context.max_items"].value),
+                   int(s["drafting.critic.max_tokens"].value),
+                   int(s["drafting.critic.max_notes"].value))  # fmt: skip
 
 
 @dataclass(frozen=True)

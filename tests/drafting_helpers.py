@@ -3,33 +3,43 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from datetime import timedelta
 
 from app.audit.jobs import REGISTRY, JobWorker
 from app.drafting import jobs
 from app.drafting.base import DraftSettings, Ports
+from app.drafting.critic import TASK_TYPE as CRITIC_TASK
 from app.drafting.service import DraftingService
 from app.evidence.api import LedgerLookup
 from app.identity.api import TenantMarkets
 from app.model_gateway.caps import ConfigCapSource
+from app.model_gateway.routing import parse_routing
 from tests.evidence_helpers import T0
 from tests.integration.test_events_pg import JOBS, LICENCE, Clock, drain
-from tests.unit.test_model_gateway import CHAIN_PUB_LOCAL, Harness, Scripted, routing
+from tests.unit.test_model_gateway import CHAIN_PUB_LOCAL, Harness, Scripted
 from tests.unit.test_model_gateway_adapters import ok_body
+from tests.unit.test_model_gateway_routing import document
 
 
 class Model:
-    """نقل المحول المحلي: ``reply`` دالة من السياق المرسل إلى مخرج، أو استثناء."""
+    """نقل المحول المحلي: ``reply`` دالة من السياق المرسل إلى مخرج، أو استثناء. طلبات الناقد
+    (T-112) تُعرف بحدّها، ولها قائمتها ``critic_calls`` ومجيبها ``critic`` (بلا ملاحظات افتراضاً)."""
 
-    def __init__(self, reply):
+    def __init__(self, reply, critic=None):
         self.reply, self.calls = reply, []
+        self.critic, self.critic_calls = critic or (lambda sent: {"notes": []}), []
 
     def post_json(self, url, body, headers, timeout):
-        self.calls.append(body)
         user = body["messages"][-1]["content"]
         context = json.loads(user.split("\n", 1)[1].rsplit("\n", 1)[0])
-        out = self.reply(context)
+        if user.startswith("<critique_text>"):
+            self.critic_calls.append(body)
+            out = self.critic(context)
+        else:
+            self.calls.append(body)
+            out = self.reply(context)
         if isinstance(out, Exception):
             raise out
         text = out if isinstance(out, str) else json.dumps(out, ensure_ascii=False)
@@ -55,10 +65,19 @@ def output(context, **changes):
     }  # fmt: skip
 
 
-def drafting(database, world, reply=output, **ports):
+def _routing():
+    """توجيه الاختبار، ومعه نوع الناقد بسلسلة الصياغة نفسها."""
+    doc = document()
+    route = doc["task_types"]["draft_subcriterion"]
+    route["fallback_chain"] = CHAIN_PUB_LOCAL
+    doc["task_types"][CRITIC_TASK] = copy.deepcopy(route)
+    return parse_routing(doc, "development")
+
+
+def drafting(database, world, reply=output, critic=None, **ports):
     """يعيد (الخدمة، النقل المحلي، حزمة البوابة)."""
-    model = Model(reply)
-    config = routing(fallback_chain=CHAIN_PUB_LOCAL)
+    model = Model(reply, critic)
+    config = _routing()
     caps = ConfigCapSource(timedelta(hours=24), 10**6, 10**6, 10**6)
     harness = Harness(config, caps=caps, local=model, pub=Scripted(ok_body("{}")))
     wired = {"org": world.get("org_service"), "gaps": world.get("gaps"),

@@ -77,7 +77,7 @@ def _key(path):
 
 
 def test_twenty_eight_contracts_are_discovered():
-    assert len(NAMES) == 28
+    assert len(NAMES) == 29
 
 
 @pytest.mark.parametrize("name", NAMES)

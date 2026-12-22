@@ -1,0 +1,31 @@
+{
+  "id": "0f8b1c1e-6a53-4a3b-9b0e-5f6a6c1d2e01",
+  "tenant_id": "0f8b1c1e-6a53-4a3b-9b0e-5f6a6c1d2e02",
+  "draft_id": "0f8b1c1e-6a53-4a3b-9b0e-5f6a6c1d2e03",
+  "revision": 1,
+  "kind": "llm_assisted",
+  "status": "completed",
+  "code": null,
+  "message_ar": "ملاحظات بمساعدة نموذج، يقرر فيها المراجع؛ لا يتغير النص إلا بتحريره",
+  "critic_version": 1,
+  "notes": [
+    {
+      "field": "text_ar",
+      "offset": 0,
+      "end_offset": 30,
+      "quote_ar": "يقوم بتحليل",
+      "quote_offset": 7,
+      "quote_end_offset": 18,
+      "kind": "literal_translation",
+      "pack_rule_id": null,
+      "comment_ar": "«يقوم بتحليل» ترجمة حرفية؛ الفعل وحده يكفي",
+      "suggestion_ar": "يحلل النظام البيانات",
+      "suggestion_refused_ar": null
+    }
+  ],
+  "dropped_notes": 0,
+  "model_invocation_id": "0f8b1c1e-6a53-4a3b-9b0e-5f6a6c1d2e04",
+  "retry_at": null,
+  "created_at": "2026-12-22T08:00:00+00:00",
+  "finished_at": "2026-12-22T08:01:00+00:00"
+}

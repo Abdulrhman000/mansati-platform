@@ -803,3 +803,55 @@ def without_library_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-112: editorial-critique 1.0.0 و model-invocation 1.4.0 و audit-event 1.35.0 ---
+CRITIC_PROPOSAL = ROOT / ".pr" / "phase-a-arabic-critic-contracts.md"
+CRITIC_EXAMPLE = PROPOSED / "editorial-critique-valid.json"
+
+
+def _critic_change(folder: Path, *, add: bool) -> None:
+    text = CRITIC_PROPOSAL.read_text(encoding="utf-8")
+
+    def block(name: str) -> Any:
+        return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+    def enum(field_name: str, names: list[str]):  # type: ignore[no-untyped-def]
+        def change(schema: dict) -> None:  # type: ignore[type-arg]
+            values = schema["properties"][field_name]["enum"]
+            values[:] = [v for v in values if v not in names] + (names if add else [])
+
+        return change
+
+    target = folder / "editorial-critique.schema.json"
+    if not add:
+        target.unlink(missing_ok=True)
+    elif not target.exists():
+        target.write_text(json.dumps(block("editorial-critique"), ensure_ascii=False),
+                          encoding="utf-8")  # fmt: skip
+    _edit(folder, "model-invocation", enum("task_type", block("task-types")))
+    _edit(folder, "audit-event", enum("action", block("audit-actions")))
+
+
+@pytest.fixture
+def proposed_critic(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-112؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _critic_change(folder, add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_critic_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _critic_change(folder, add=False)
+    monkeypatch.setattr("app.model_gateway.routing.PROPOSED_TASK_TYPES",
+                        frozenset({"editorial_critique"}))  # fmt: skip
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

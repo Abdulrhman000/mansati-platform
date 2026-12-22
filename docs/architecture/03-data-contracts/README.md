@@ -36,6 +36,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [coverage-result.schema.json](coverage-result.schema.json) | نتيجة التغطية والفجوات | Readiness & Gap Engine |
 | [draft-section.schema.json](draft-section.schema.json) | مسودة قسم بإسناداتها | Drafting & Quality |
 | [claim.schema.json](claim.schema.json) | ادعاء بأجزائه السبعة ودرجة إثباته وسجل قرارها | Drafting & Quality |
+| [editorial-critique.schema.json](editorial-critique.schema.json) | ملاحظات الناقد التحريري العربي على نسخة مسودة، يقرر فيها إنسان | Drafting & Quality |
 | [agent-charter.schema.json](agent-charter.schema.json) | ميثاق الوكيل من المصنع: الشخصية والخطوات والقيود والأبعاد بفئاتها والأسئلة | Agent Studio |
 | [agent-team-plan.schema.json](agent-team-plan.schema.json) | خطة الفرقة: الأعضاء وسبب الاستدعاء والتشغيل الجاف والختم والقرارات | Agent Studio |
 | [proposal.schema.json](proposal.schema.json) | مقترح الاستشاري بسجل قراره وأدلته وقراراته البشرية | Advisor (C23) |
@@ -131,6 +132,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.33.0 | `export.generated` (T-113) | MINOR: توسيع enum |
 | `audit-event` | 1.34.0 | `library.searched` (T-120) | MINOR: توسيع enum |
 | `gap` | 1.1.1 | وصف `suspended_evidence_ids` يشمل الدليل المجمّد لتعارض رقمه (T-116-cont) | PATCH: وصف فقط |
+| `editorial-critique` | 1.0.0 (جديد) | ملاحظات الناقد التحريري العربي على نسخة مسودة، يقرر فيها إنسان (T-112) | عقد جديد |
+| `model-invocation` | 1.4.0 | `task_type` يضيف `editorial_critique` (T-112) | MINOR: توسيع enum |
+| `audit-event` | 1.35.0 | `draft.critiqued` (T-112) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 
