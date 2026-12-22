@@ -183,6 +183,9 @@ export const ORG_ENTITIES = {
 } as const;
 export const UNIT_LEVELS: Labels = { sector: "قطاع", department: "إدارة", section: "قسم" };
 
+export const ACTOR_TYPES: Labels = { user: "مستخدم", system: "النظام", job: "مهمة خلفية", agent: "وكيل" };
+export const AUDIT_OUTCOMES: Labels = { success: "نجاح", denied: "مُنع", failure: "فشل" };
+
 /** كما في ``app/organization/labels.py``. */
 export const TASK_CLASSES: Labels = { scheduled: "مجدولة", approval_gated: "تتطلب اعتماداً" };
 export const RACI_ROLES: Labels = { R: "منفذ", A: "مساءل", C: "مستشار", I: "مبلغ" };

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import policy from "../../../app/policy/rego/mansati/tables/data.json?raw";
 import draftSchema from "../../../docs/architecture/03-data-contracts/draft-section.schema.json?raw";
+import auditSchema from "../../../docs/architecture/03-data-contracts/audit-event.schema.json?raw";
 import critiqueSchema from "../../../docs/architecture/03-data-contracts/editorial-critique.schema.json?raw";
 import duties from "../../../app/organization/duties.py?raw";
 import orgLabels from "../../../app/organization/labels.py?raw";
@@ -10,7 +11,7 @@ import exportTexts from "../../../app/reports/export/texts.py?raw";
 import exportContent from "../../../app/reports/export/content.py?raw";
 import register from "../../../config/register/register-matrix.json?raw";
 import type { SessionInfo } from "../api/identity";
-import { AUDIENCES, CRITIQUE_KINDS, DOCUMENT_TYPES, DRAFT_STATUS, FINDING_CATEGORIES, FINDING_FIELDS, PURPOSES, RACI_REVIEW, RACI_ROLES, SITUATIONS, TASK_CLASSES } from "../labels";
+import { ACTOR_TYPES, AUDIENCES, AUDIT_OUTCOMES, CRITIQUE_KINDS, DOCUMENT_TYPES, DRAFT_STATUS, FINDING_CATEGORIES, FINDING_FIELDS, PURPOSES, RACI_REVIEW, RACI_ROLES, SITUATIONS, TASK_CLASSES } from "../labels";
 import { ACTION_ROLES, byUnitOnly, can, canForTenant, onCriterion, ownUnits } from "../permissions";
 import { SESSION } from "./helpers";
 
@@ -51,6 +52,12 @@ describe("مطابقة المصدر", () => {
     const at = duties.indexOf("reasons: Mapping[str, bool] = {");
     const codes = [...duties.slice(at, duties.indexOf("}", at)).matchAll(/"(\w+)":/g)].map((m) => m[1]);
     expect(Object.keys(RACI_REVIEW)).toEqual(codes);
+  });
+
+  it("أنواع الفاعل ونتائج التدقيق كما في عقده", () => {
+    const { properties } = JSON.parse(auditSchema) as { properties: { actor: { properties: { type: { enum: string[] } } }; outcome: { enum: string[] } } };
+    expect(Object.keys(ACTOR_TYPES)).toEqual(properties.actor.properties.type.enum);
+    expect(Object.keys(AUDIT_OUTCOMES)).toEqual(properties.outcome.enum);
   });
 
   it("حالات المسودة كما في عقدها", () => {
