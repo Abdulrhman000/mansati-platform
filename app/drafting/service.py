@@ -7,7 +7,8 @@
   (``draft.review``)، لا من طلبها ولا ممن حررها. الاعتماد يعيد البوابات على حالة الأدلة الآن،
   ويُرفض لمسودة مبطلة أو معلّمة.
 - ``export_sections`` (``draft.read``): نصوص التصدير وما يمنع كلاً منها، بإعادة البوابات (T-113).
-- ``get`` المستويان الأول والثاني من الشرح مع إسناد كل جملة، و ``trace`` المسار الكامل.
+- ``get`` المستويان الأول والثاني من الشرح مع إسناد كل جملة، و ``trace`` المسار الكامل. ومعهما
+  ``critique``: ملاحظات الناقد التحريري على النسخة الحالية (T-112)، مشورة لا تغيّر نصاً ولا حالة.
 
 الأعلام تُحسب عند القراءة: ``evidence_changed`` من بصمة الأدلة، و ``framework_changed`` من آخر نسخة
 منشورة، و ``flag_reasons`` سبب كل دليل تغيّر (رقمه محل تعارض، أو حُسم لغيره…). الإبطال عند تغيير
@@ -30,9 +31,6 @@ from app.drafting.assess import (
     Content,
     assess,
     changes,
-    cited_evidence,
-    digest,
-    numbers_in,
 )
 from app.drafting.base import DraftConflict, DraftInvalid, audit_wired, user
 from app.drafting.context import snapshot
@@ -40,7 +38,7 @@ from app.drafting.generate import DONE_ACTION, Generation
 from app.drafting.jobs import JOB_TYPE, DraftPayload
 from app.drafting.ledger import claim_document
 from app.drafting.output import MAX_SUMMARY, MAX_TEXT
-from app.drafting.record import ClaimRow, DraftRow
+from app.drafting.record import DraftRow
 from app.framework.api import FrameworkNotFound, NodeRef, locate, published
 from app.model_gateway.api import PENDING_MESSAGE
 from app.organization.api import current_graph
@@ -236,6 +234,8 @@ class DraftingService(Generation):
             if done.status != "awaiting_review":
                 self._audit(conn, tenant, user(subject, ip), DONE_ACTION[done.status], draft_id,
                             {"revision": row.revision + 1}, "failure")  # fmt: skip
+            else:
+                self._request_critique(conn, tenant, draft_id, row.revision + 1)
             return self._view(conn, subject, record.get(conn, draft_id))
 
     def review(
@@ -259,7 +259,7 @@ class DraftingService(Generation):
             content = record.content(conn, tenant, draft_id)
             if decision == "approve":
                 self._approvable(conn, subject, row, content)
-            now = self._clock()
+            now, seen = self._clock(), self._critique_view(conn, tenant, row)
             record.update(
                 conn, tenant, draft_id, now,
                 {"status": "approved" if decision == "approve" else "changes_requested",
@@ -267,7 +267,8 @@ class DraftingService(Generation):
                 {**content, "notes_ar": notes},
             )  # fmt: skip
             self._audit(conn, tenant, user(subject, ip), "draft.review_decided", draft_id,
-                        {"decision": decision, "revision": row.revision})  # fmt: skip
+                        {"decision": decision, "revision": row.revision,
+                         **({} if seen is None else {"critique": seen["status"]})})  # fmt: skip
             return self._view(conn, subject, record.get(conn, draft_id))
 
     # --- داخلي ---
@@ -321,8 +322,7 @@ class DraftingService(Generation):
         tenant = subject.tenant_id
         system = Subject.for_system(tenant, subject.license_state)
         claims = record.claims(conn, tenant, row.id)
-        records = {UUID(g["decision_record_id"])
-                   for g in record.context(conn, tenant, row.id)["gaps"]}  # fmt: skip
+        records = self._gap_records(conn, tenant, row)
         try:
             return assess(tenant, content, claims, records, self.ports.lookup, self.ports.markets,
                           improved=self._improved(conn, system, claims))  # fmt: skip
@@ -344,16 +344,6 @@ class DraftingService(Generation):
         if self._assess(conn, subject, row, again).status != "awaiting_review":
             raise DraftConflict("gates_failed", "النص لا يجتاز البوابات بقواعدها الحالية")
 
-    def _invalidated(self, tenant: UUID, row: DraftRow) -> bool:
-        return row.invalidated_at is not None or self.ports.markets.market(tenant) != row.market
-
-    @staticmethod
-    def _written(conn: Connection, tenant: UUID, row: DraftRow) -> tuple[Content, list[ClaimRow]]:
-        stored = record.content(conn, tenant, row.id)
-        steps = tuple(stored["reasoning_steps"])
-        content = Content(stored["text_ar"], stored["summary_ar"], steps)
-        return content, record.claims(conn, tenant, row.id)
-
     def _reasons(
         self, conn: Connection, tenant: UUID, row: DraftRow, flags: list[str]
     ) -> list[dict[str, str]]:
@@ -366,17 +356,6 @@ class DraftingService(Generation):
         found = self._reasons(conn, tenant, row, self._flags(conn, tenant, row))
         why = "؛ ".join(dict.fromkeys(r["message_ar"] for r in found))
         return DraftConflict("stale", f"{_STALE}. السبب: {why}" if why else _STALE)
-
-    def _flags(self, conn: Connection, tenant: UUID, row: DraftRow) -> list[str]:
-        flags = []
-        if row.evidence_digest is not None:
-            content, claims = self._written(conn, tenant, row)
-            cited, numbers = cited_evidence(content, claims), numbers_in(content, claims)
-            if digest(self.ports.lookup, tenant, cited, numbers) != row.evidence_digest:
-                flags.append("evidence_changed")
-        if published(conn, row.framework_id)[0].version_id != row.framework_version_id:
-            flags.append("framework_changed")
-        return flags
 
     def _view(self, conn: Connection, subject: Subject, row: DraftRow) -> dict[str, Any]:
         tenant = subject.tenant_id
@@ -412,7 +391,8 @@ class DraftingService(Generation):
         pending = None if row.pending_until is None else {
             "message": PENDING_MESSAGE, "retry_at": _iso(row.pending_until)}  # fmt: skip
         return {"draft": doc, "claims": claims, "pending": pending,
-                "flag_reasons": self._reasons(conn, tenant, row, flags)}  # fmt: skip
+                "flag_reasons": self._reasons(conn, tenant, row, flags),
+                "critique": self._critique_view(conn, tenant, row)}  # fmt: skip
 
 
 def invalidate(

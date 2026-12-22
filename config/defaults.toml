@@ -837,6 +837,18 @@ unit = "seconds"
 status = "تقدير"
 source = "A8: مهلة إعادة الصياغة المعلقة حين لا تذكر بوابة النماذج وقت عودة المحول [تقدير]"
 
+[drafting.critic.max_tokens]
+value = 4000
+unit = "tokens"
+status = "تقدير"
+source = "02 C7 (الناقد التحريري العربي) و A3: سقف مخرج تمريرة نقد واحدة: ملاحظات واقتراحات قصيرة لا نص كامل [تقدير]"
+
+[drafting.critic.max_notes]
+value = 15
+unit = "items"
+status = "تقدير"
+source = "02 C7: أقصى ملاحظات تُعرض للمراجع من تمريرة واحدة؛ ما زاد يُسقط ويُعد ولا يُخفى [تقدير]"
+
 # --- الاستشاري (C23، T-115؛ DS-03.R018، DS-09.R009) ---
 
 [advisor.issues.min_spread]

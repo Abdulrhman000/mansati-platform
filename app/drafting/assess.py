@@ -211,6 +211,20 @@ def step_text(step: Mapping[str, Any]) -> str:
     return f"{step['text_ar']} {marks}"
 
 
+def passes(
+    tenant_id: UUID, text: str, claims: Sequence[ClaimRow], records: Collection[UUID],
+    lookup: EvidenceLookup, markets: TenantMarkets, *, improved: Collection[UUID],
+) -> bool:  # fmt: skip
+    """هل يجتاز نص حقل واحد (بعد اقتراح الناقد، T-112) البوابات التي تحجب؟"""
+    cited = cited_evidence(Content(text, "", ()), claims)
+    facts = lookup.facts(tenant_id, cited) if cited else {}
+    approved = {i for i, f in facts.items() if f.status == "approved"}
+    run = _Run(tenant_id, lookup, tenant_market(markets, tenant_id),
+               references(claims, approved, records, improved))  # fmt: skip
+    run.check(text)
+    return not (run.judgement_blocked or run.numbers_blocked)
+
+
 def assess(
     tenant_id: UUID, content: Content, claims: Sequence[ClaimRow], records: Collection[UUID],
     lookup: EvidenceLookup, markets: TenantMarkets, *, improved: Collection[UUID],
