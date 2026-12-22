@@ -24,7 +24,7 @@ describe("التصدير", () => {
     const page = (items: unknown[], offset: number) => ok({ total: 3, limit: 2, offset, items });
     const api = mockApi({
       ...sessionOf(as("reviewer")), ...LISTS,
-      "GET /drafts": [page([entry(DRAFT)], 0), page([entry(DRAFT), entry(UNIT, { framework_id: OTHER, node_title_ar: "بند إطار آخر" })], 0), page([older], 2)],
+      "GET /drafts": [page([entry(DRAFT)], 0), page([entry(DRAFT), entry(UNIT, { invalidated: true })], 0), page([older], 2)],
       [`${FILE}/drafts`]: [
         { status: 409, json: { detail: { code: "drafts_not_exportable", message: "لا يُصدَّر الملف", items: [{ node_code: "1.2", message_ar: "تغيّر دليل" }] } } },
         ok({}),
@@ -34,10 +34,13 @@ describe("التصدير", () => {
     const { container } = renderAt("/reports");
     const region = await screen.findByRole("region", { name: "تصدير المسودات المعتمدة" });
     await user.selectOptions(await within(region).findByLabelText("الإطار"), await within(region).findByRole("option", { name: "إطار تجريبي" }));
-    const [first, second] = await within(region).findAllByRole("checkbox");
+    const [first, spoiled, second] = await within(region).findAllByRole("checkbox");
     expect(first).toBeChecked();
     expect(second).not.toBeChecked();
-    expect(within(region).queryByText("بند إطار آخر")).toBeNull();
+    expect(spoiled).toBeDisabled();
+    expect(api.find("GET /drafts").slice(-2).map((c) => c.path)).toEqual(
+      ["0", "2"].map((n) => `/drafts?status=approved&offset=${n}&framework_id=${FW}&limit=100`),
+    );
     expect(await axeViolations(container)).toEqual([]);
     const send = within(region).getByRole("button", { name: "تنزيل المختار (Word)" });
     await user.click(send);

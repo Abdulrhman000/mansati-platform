@@ -679,6 +679,19 @@ def insert_series(conn: Connection, tenant_id: UUID, s: Series, by: UUID, now: d
     )
 
 
+def methodologies(conn: Connection, item_ids: Collection[UUID]) -> dict[str, dict[str, Any]]:
+    """دليل السلسلة ← ما يقرؤه حساب الفجوات من منهجيتها، بلا قيمها ولا اسمها."""
+    rows = conn.execute(
+        "SELECT i.id::text, k.methodology_formula_ar, k.methodology_source_ar,"
+        " k.methodology_owner_unit_id::text, k.methodology_frequency"
+        " FROM evidence.items i JOIN evidence.kpi_series k ON k.tenant_id = i.tenant_id"
+        " AND k.id = i.kpi_series_id WHERE i.id = ANY(%s)",
+        (list(item_ids),),
+    )
+    fields = ("formula_ar", "source_ar", "owner_unit_id", "frequency")
+    return {r[0]: dict(zip(fields, r[1:], strict=True)) for r in rows.fetchall()}
+
+
 def set_methodology(conn: Connection, series_id: UUID, m: Methodology) -> None:
     conn.execute(
         "UPDATE evidence.kpi_series SET methodology_formula_ar = %s, methodology_source_ar = %s,"

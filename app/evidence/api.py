@@ -12,7 +12,7 @@ from app.evidence.links import Links
 from app.evidence.lookup import LedgerLookup
 from app.evidence.model import EvidenceConflict, EvidenceInvalid, EvidenceNotFound, mask_personal
 from app.evidence.reads import Reads
-from app.evidence.record import counting, holds_frequency
+from app.evidence.record import counting, holds_frequency, methodologies
 
 
 class EvidenceService(Kpi, Links, Reads):
@@ -39,4 +39,5 @@ __all__ = [
     "holds_frequency",
     "install_carry",
     "mask_personal",
+    "methodologies",
 ]

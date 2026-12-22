@@ -3,6 +3,8 @@
  * لا رمز في localStorage. رمز CSRF في الذاكرة (من الدخول أو ``GET /auth/session``)، وإلا من
  * cookie ``__Host-mansati_csrf`` المقروء، ويُرسل في ``X-CSRF-Token`` مع كل طلب يغيّر حالة.
  */
+import { FINDING_FIELDS } from "../labels";
+
 export const API_PREFIX = "/api";
 export const CSRF_HEADER = "X-CSRF-Token";
 export const CSRF_COOKIE = "__Host-mansati_csrf";
@@ -51,8 +53,12 @@ function readDetail(data: unknown): [string | null, string | null] {
     return text.includes(line) ? text : `${line}: ${text}`; // رسائل الهيكل تحمل الورقة والسطر
   });
   // بنود خالفت شرط التصدير، برمز بندها حين يُذكر.
-  for (const i of Array.isArray(items) ? (items as { node_code?: unknown; message_ar?: unknown }[]) : [])
-    if (typeof i.message_ar === "string") lines.push(typeof i.node_code === "string" ? `البند ${i.node_code}: ${i.message_ar}` : i.message_ar);
+  for (const i of Array.isArray(items) ? (items as Record<string, unknown>[]) : []) {
+    if (typeof i.message_ar !== "string") continue;
+    const node = i.node_code ?? i.clause_code;
+    const field = FINDING_FIELDS[i.field as keyof typeof FINDING_FIELDS];
+    lines.push(typeof node === "string" ? `البند ${node}${field ? `، ${field}` : ""}: ${i.message_ar}` : i.message_ar);
+  }
   return [typeof message === "string" ? [message, ...lines.slice(0, ROWS_SHOWN)].join("\n") : null, typeof code === "string" ? code : null];
 }
 

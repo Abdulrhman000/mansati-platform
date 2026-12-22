@@ -1,4 +1,5 @@
 /** واجهات العمل على الإطار: المكتبة، والأدلة وتعارضاتها، والفجوات، والمسودات (C3 إلى C6). */
+import type { Change } from "./frameworks";
 import { withQuery } from "../nav";
 import { request, uploadWithFields } from "./client";
 
@@ -49,9 +50,13 @@ export interface FrameworkVersion {
   version_no: number;
   status: string;
   name_ar: string;
+  /** لمن يقرأ الأطر على الجهة وحده. */
+  origin?: string;
+  published_at?: string | null;
 }
 
 export interface Framework {
+  framework_type?: string;
   id: string;
   code: string;
   versions: FrameworkVersion[];
@@ -60,7 +65,7 @@ export interface Framework {
 /** ما تغيّر في بند واحد بين نسختين منشورتين؛ ``change`` فارغ حين لم يتغير. */
 export interface NodeChanges {
   code: string;
-  change: { fields: string[]; from: Record<string, unknown>; to: Record<string, unknown> } | null;
+  change: Change | null;
 }
 
 export interface OrgUnit {
@@ -255,6 +260,8 @@ export interface GapRun {
   computed_at: string;
   stale: boolean;
   stale_reasons: Note[];
+  /** جملة ثابتة لمن نطاقه دون الجهة: فحص القِدَم يخص نطاقه. */
+  stale_scope_ar: string | null;
   partial: boolean;
   coverage: { coverage: string | null };
   coverage_summary: { message_ar: string; uncovered_codes: string[] };
@@ -399,6 +406,17 @@ export const excellence = {
   /** أحدث المعتمد: صفحة واحدة، والخادم يرتب من الأحدث. */
   approvedEvidence: () =>
     request<EvidencePage>("GET", withQuery("/evidence", { status: "approved", limit: String(SOURCES) })),
+  /** المحتسب على إطار كله: ما يصح الإسناد إليه. */
+  countedEvidence: async (framework: string) => {
+    const items: EvidenceEntry[] = [];
+    for (let total = 1; items.length < total; ) {
+      const page = await excellence.evidenceList({ framework_id: framework, counted: "1", limit: String(SOURCES), offset: String(items.length) });
+      if (page.items.length === 0) break;
+      items.push(...page.items);
+      total = page.total;
+    }
+    return items;
+  },
   evidence: (id: string) => request<EvidenceDetail>("GET", `/evidence/${id}`),
   upload: (file: File, fields: Record<string, string>) =>
     uploadWithFields<UploadResult>("/evidence", file, fields),
@@ -441,20 +459,20 @@ export const excellence = {
   rejectPractice: (id: string, code: string, node: string) =>
     request<unknown>("PUT", practice(id, "practice-rejections", code, node)),
 
-  drafts: (status: string, offset: number) =>
+  drafts: (status: string, offset: number, more: Record<string, string> = {}) =>
     request<{ total: number; limit: number; offset: number; items: DraftEntry[] }>(
-      "GET", withQuery("/drafts", { status, offset: String(offset) }),
+      "GET", withQuery("/drafts", { status, offset: String(offset), ...more }),
     ),
-  /** المعتمد على إطار، من الأحدث. الخادم لا يصفّي بالإطار، فتُقرأ صفحات المعتمد كلها. */
+  /** المعتمد على إطار كله، من الأحدث. */
   approvedDrafts: async (framework: string) => {
     const items: DraftEntry[] = [];
     for (let total = 1; items.length < total; ) {
-      const page = await excellence.drafts("approved", items.length);
+      const page = await excellence.drafts("approved", items.length, { framework_id: framework, limit: "100" });
       if (page.items.length === 0) break;
       items.push(...page.items);
       total = page.total;
     }
-    return items.filter((d) => d.framework_id === framework);
+    return items;
   },
   requestDraft: (body: DraftRequest) =>
     request<DraftView & { excluded_evidence: { reason: string; message_ar: string }[] }>("POST", "/drafts", body),

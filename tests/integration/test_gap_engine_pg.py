@@ -226,9 +226,7 @@ def test_a_newer_published_version_marks_the_run_stale(database, world, proposed
     detect(database, world)
     with database.app_scope(world["org"].id) as conn:
         nodes = published(conn, world["framework_id"])
-    newer = [SimpleNamespace(code=n.code, criterion_key=n.criterion_key, version_id=uuid.uuid4(),
-                             framework_code=n.framework_code)
-             for n in nodes]  # fmt: skip
+    newer = [replace(n, version_id=uuid.uuid4()) for n in nodes]
     monkeypatch.setattr(world["gaps"], "_nodes", lambda conn, framework_id: newer)
     view = run(database, world["gaps"].latest, owner(world), world["framework_id"])
     assert view["stale"] and [r["code"] for r in view["stale_reasons"]] == ["framework_version"]

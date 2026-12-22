@@ -99,13 +99,15 @@ def criteria(conn: Connection) -> list[str]:
 
 
 def page(
-    conn: Connection, keys: Collection[str], status: str | None, limit: int, offset: int
-) -> tuple[int, list[DraftRow]]:
+    conn: Connection, keys: Collection[str], status: str | None, framework_id: UUID | None,
+    limit: int, offset: int,
+) -> tuple[int, list[DraftRow]]:  # fmt: skip
     """(العدد، الصفحة) من مسودات المعايير ``keys``، الأحدث أولاً."""
     where = (
         " FROM drafting.drafts WHERE criterion_key = ANY(%s) AND (%s::text IS NULL OR status = %s)"
+        " AND (%s::uuid IS NULL OR framework_id = %s)"
     )
-    params = (list(keys), status, status)
+    params = (list(keys), status, status, framework_id, framework_id)
     count = conn.execute(f"SELECT count(*){where}", params).fetchone()
     rows = conn.execute(
         f"SELECT {_COLUMNS}{where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",  # noqa: S608

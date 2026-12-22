@@ -187,6 +187,7 @@ function Summary({ run }: { run: GapRun }) {
           <ul>{run.stale_reasons.map((r) => <li key={r.code}>{r.message_ar}</li>)}</ul>
         </div>
       ) : null}
+      {run.stale_scope_ar ? <p className="hint">{run.stale_scope_ar}</p> : null}
       <p>{run.coverage_summary.message_ar}</p>
       {ratio !== null ? (
         <p>

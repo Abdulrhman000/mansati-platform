@@ -13,6 +13,7 @@ import { AUDIENCES, DOCUMENT_TYPES, DRAFT_STATUS, SITUATIONS, labelOf } from "..
 import { navigate, useQuery, withQuery } from "../nav";
 import { can } from "../permissions";
 import { formatDateTime } from "../strings";
+import { AuditReport } from "./AuditReport";
 import { DraftItem } from "./DraftItem";
 import { DraftsExport } from "./Exports";
 
@@ -189,6 +190,7 @@ export function Drafts({ info }: { info: SessionInfo }) {
       <DraftList />
       {can(info, "draft.request") ? <RequestForm info={info} /> : null}
       <DraftsExport info={info} />
+      <AuditReport info={info} />
     </>
   );
 }

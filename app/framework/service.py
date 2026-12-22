@@ -250,7 +250,19 @@ class FrameworkService:
                 "entity_jurisdiction": entity_document(entity),
                 "review_pending": sum(n.node.review_status == "pending"
                                                      for n in stored),
-                "publish_issues": [i.as_dict() for i in issues]}  # fmt: skip
+                "publish_issues": [i.as_dict() for i in issues],
+                "publishing": self._publishing(subject, fw.id, ver)}  # fmt: skip
+
+    def _publishing(self, subject: Subject, framework_id: UUID, ver: Version) -> dict[str, Any]:
+        """هل للقارئ أن ينشر هذه النسخة، ولماذا لا؟ يصف القاعدة ولا يحل محل ``publish``. ``editor``:
+        منعه فصل الأيدي (Q-260)."""
+        if ver.status != "draft":
+            return {"allowed": False, "reason": "published"}
+        resource = self._resource(subject, framework_id)
+        if not authorize(subject, "framework.publish", resource).allowed:
+            return {"allowed": False, "reason": "no_grant"}
+        mine = subject.user_id in ver.editors
+        return {"allowed": not mine, "reason": "editor" if mine else None}
 
     def criterion(
         self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int, code: str

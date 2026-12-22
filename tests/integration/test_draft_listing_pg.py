@@ -57,6 +57,7 @@ def test_a_reader_sees_and_counts_only_the_scope(world, http, three, role, scope
     assert sorted(i["criterion_key"] for i in page["items"]) == keys
     assert page["total"] == len(keys)
     assert listed(http, status="approved")["total"] == (KEY in keys)
+    assert listed(http, framework_id=str(world["framework_id"]))["total"] == len(keys)
 
 
 def test_filter_and_pages(world, http, three):
@@ -69,7 +70,12 @@ def test_filter_and_pages(world, http, three):
     assert {p["total"] for p in pages} == {3}
     ids = [i["id"] for p in pages for i in p["items"]]
     assert sorted(ids) == sorted(str(i) for i in three)
-    for bad in ({"status": "lost"}, {"limit": 0}, {"limit": 101}, {"offset": -1}):
+    mine = listed(http, framework_id=str(world["framework_id"]), status="approved")
+    assert [i["id"] for i in mine["items"]] == [str(three[0])]
+    unknown = listed(http, framework_id=str(uuid.uuid4()))
+    assert (unknown["total"], unknown["items"]) == (0, [])
+    for bad in ({"status": "lost"}, {"limit": 0}, {"limit": 101}, {"offset": -1},
+                {"framework_id": "x"}):  # fmt: skip
         assert http.get("/drafts", params=bad).status_code == 422, bad
 
 

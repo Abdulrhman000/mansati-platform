@@ -51,9 +51,51 @@ export const NODE_FIELDS: Labels = {
   weight_edition: "طبعة مرجع الوزن",
   weight_page: "صفحة الوزن",
   clause_ref: "رقم البند في المصدر",
+  ordinal: "الترتيب",
   rubric: "مسطرة التقييم",
   kind: "نوع البند",
   parent_code: "البند الأعلى",
+};
+
+export const NODE_KINDS: Labels = {
+  dimension: "محور",
+  criterion: "معيار",
+  subcriterion: "معيار فرعي",
+  requirement: "متطلب",
+  accelerator: "مسرّع",
+  outcome: "نتيجة",
+};
+
+export const OBLIGATIONS: Labels = { mandatory: "إلزامي", advisory: "إرشادي" };
+
+export const FRAMEWORK_TYPES: Labels = {
+  award: "جائزة",
+  internal_award: "جائزة داخلية",
+  star_rating: "تصنيف نجوم",
+  zero_bureaucracy: "تصفير البيروقراطية",
+  iso_standard: "معيار أيزو",
+  methodology: "منهجية",
+  custom: "مخصص",
+};
+
+export const VERSION_STATUS: Labels = { draft: "مسودة لم تُنشر", published: "منشورة" };
+
+export const VERSION_ORIGIN: Labels = {
+  manual: "إدخال يدوي",
+  copy: "نسخة من سابقتها",
+  xlsx: "ملف Excel",
+  document: "اقتراح نموذج من وثيقة",
+  pack: "حزمة مرجعية",
+};
+
+/** ملاحظات تقرير تدقيق أيزو كما في ``app/reports/export`` (Q-308). */
+export const FINDING_CATEGORIES: Labels = { A: "ملاحظة رئيسية", B: "ملاحظة فرعية", C: "توصية" };
+
+export const FINDING_FIELDS = {
+  statement_ar: "الملاحظة",
+  cause_ar: "السبب",
+  correction_ar: "التصحيح",
+  corrective_action_ar: "الإجراء التصحيحي",
 };
 
 export const KPI_UNITS: Labels = {
@@ -141,6 +183,72 @@ export const ORG_ENTITIES = {
   raci: "مصفوفة RACI",
 } as const;
 export const UNIT_LEVELS: Labels = { sector: "قطاع", department: "إدارة", section: "قسم" };
+
+/** الباقات والقدرات (``config/tiers``). ما لا وسم له هنا يُعرض برمزه. */
+export const CAPABILITIES: Labels = {
+  "excellence.draft": "مسودات التميز",
+  "iso.draft": "مسودات أيزو",
+  "bpr.draft": "مسودات تحسين الإجراءات",
+  "analysis.deep_gap": "تحليل الفجوات المتعمق",
+  "analysis.benchmarking": "المقارنات المعيارية",
+  "analysis.scenarios": "تحليل السيناريوهات",
+  "framework.custom": "أطر خاصة بالجهة",
+};
+export const PACKS: Labels = { excellence: "التميز المؤسسي", iso: "معايير أيزو", bpr: "تحسين الإجراءات" };
+export const CONNECTORS: Labels = {
+  files: "الملفات",
+  api_basic: "واجهة برمجية أساسية",
+  erp: "نظام الموارد المؤسسية",
+  bpmn: "نماذج الإجراءات BPMN",
+  process_mining: "تنقيب العمليات",
+  data_diode: "نقل باتجاه واحد",
+};
+export const DEPLOYMENTS: Labels = {
+  shared_cloud: "سحابة مشتركة",
+  dedicated_cloud: "سحابة مخصصة",
+  on_premise: "داخل الجهة",
+  air_gapped: "شبكة معزولة",
+};
+export const ACTIVATIONS: Labels = { lean: "الأساسي", on_demand: "عند الطلب", scheduled: "مجدول", threshold: "عند عتبة" };
+export const QUOTAS: Labels = {
+  users: "المستخدمون",
+  active_agents: "الوكلاء النشطون",
+  monthly_tokens: "الرموز شهرياً",
+  tenants: "الجهات",
+  packs: "الحزم المفعّلة معاً",
+};
+export const LICENSE_STATES: Labels = {
+  active: "سارية",
+  grace: "في مهلة التجديد",
+  expired: "منتهية، والقراءة والتصدير متاحان",
+  clock_rollback: "موقوفة لرجوع ساعة الخادم",
+  invalid: "غير صالحة",
+};
+export const ENTITLEMENT_PROBLEMS: Labels = {
+  license_invalid: "الرخصة غير صالحة، فلا قدرة تعمل.",
+  tenant_not_licensed: "الجهة ليست في الرخصة.",
+  unknown_tier: "باقة الرخصة غير معروفة في هذا الإصدار.",
+  deployment_outside_tier: "بيئة التشغيل خارج الباقة.",
+  packs_exceed_tier: "الحزم المفعّلة أكثر مما تسمح به الباقة.",
+};
+
+export const ACTOR_TYPES: Labels = { user: "مستخدم", system: "النظام", job: "مهمة خلفية", agent: "وكيل" };
+export const AUDIT_OUTCOMES: Labels = { success: "نجاح", denied: "مُنع", failure: "فشل" };
+
+/** كما في ``app/organization/labels.py``. */
+export const TASK_CLASSES: Labels = { scheduled: "مجدولة", approval_gated: "تتطلب اعتماداً" };
+export const RACI_ROLES: Labels = { R: "منفذ", A: "مساءل", C: "مستشار", I: "مبلغ" };
+
+/** لماذا ينتظر تعيين RACI المراجعة (``app/organization/duties.py``). */
+export const RACI_REVIEW: Labels = {
+  unit_inactive: "حُلّت وحدة",
+  position_changed: "تغيّرت الوظيفة أو خط رفعها",
+  unit_changed: "تغيّر موقع الوحدة أو مستواها",
+  step_changed: "تغيّر اختصاص الخطوة أو نوعها",
+  sop_changed: "انتقل الإجراء إلى وحدة أخرى",
+  mandate_changed: "انتقل الاختصاص إلى وحدة أخرى",
+  step_removed: "حُذفت خطوة من الإجراء",
+};
 
 /** أنواع ملاحظات الناقد التحريري. */
 export const CRITIQUE_KINDS: Labels = {
