@@ -7,6 +7,7 @@
   للاستئناس بنص ``applicability``.
 - **وكيل** (``library.agent_search`` لفاعل النظام): منح خطته المختومة يمررها منفذ المصنع.
 - **الطبعة:** السارية عند المستأجر. والأقدم لا تُبحث إلا بمرجعها واسمها، وتوسم ``old`` بتحذيرها.
+- **سؤال عربي ودليل إنجليزي:** بعناوين معايير الإطار (``criteria``)، والنتيجة تذكر المعيار.
 - **لا تخمين:** صفحة لا ترد فيها أرقام بنود السؤال كلها وحصة ``min_term_share`` من كلماته ليست
   نتيجة.
 - **لا نص كاملاً:** مقطع قصير لا يتجاوز نصف صفحته، وسقف لمجموع المقاطع في الاستجابة.
@@ -20,11 +21,12 @@ import math
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 from uuid import UUID
 
 from app.audit.api import Actor, append
-from app.framework.library import text
+from app.framework.library import criteria, text
 from app.framework.library.index import OPEN_ENVIRONMENTS
 from app.framework.refs import framework_code, governing
 from app.framework.registry import (
@@ -90,6 +92,7 @@ class SearchSettings:
     max_page_share: float
     max_response_chars: int
     min_term_share: float
+    max_criteria: int
 
     @classmethod
     def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> SearchSettings:
@@ -105,6 +108,22 @@ class Query:
     reference_id: str | None = None
     edition: str | None = None
     limit: int | None = None
+
+
+@dataclass(frozen=True)
+class _Hit:
+    row: tuple[str, str, str, int, str]
+    """المرجع، والطبعة، واللغة، والصفحة، ونصها."""
+    stems: list[str]
+    note_ar: str | None = None
+
+
+def _stems(conn: Connection, asked: Sequence[text.Term]) -> list[tuple[str, text.Term]]:
+    config = ["arabic" if t.arabic else "english" for t in asked]
+    rows = conn.execute(
+        _TERMS, (list(range(len(asked))), config, [t.key for t in asked])
+    ).fetchall()
+    return [(str(query), asked[n]) for n, query in rows]
 
 
 def _utcnow() -> datetime:
@@ -132,22 +151,24 @@ class LibraryService:
             if framework_id is not None:
                 guides = governing(conn, framework_id)
                 code = framework_code(conn, framework_id)
-            grants = readable(registry, guides, code)
+            grants = readable(registry, guides, code, query.reference_id)
             actor = Actor(type="user", id=str(subject.user_id), ip=ip)
             place = {"framework_id": None if framework_id is None else str(framework_id)}
-            return self._answer(conn, subject.tenant_id, registry, grants, query, actor, place)
+            return self._answer(conn, subject.tenant_id, registry, grants, query, actor, place,
+                                framework_id)  # fmt: skip
 
     def search_for_agent(
         self, conn: Connection, subject: Subject, query: Query, grants: Collection[Grant],
-        *, agent_id: UUID, skill_id: str,
+        *, agent_id: UUID, skill_id: str, framework_id: UUID | None = None,
     ) -> dict[str, Any]:  # fmt: skip
-        """بحث وكيل بمنح خطته. يستدعيه منفذ المصنع وحده (``app.studio.library``) بعد فحص الأداة."""
+        """بحث وكيل بمنح خطته. يستدعيه منفذ المصنع وحده (``app.studio.library``) بعد فحص الأداة.
+        ``framework_id`` إطار خطته: لعناوين معاييره وحدها، ولا يزيد منحة."""
         require(subject, AGENT_ACTION, Resource("reference", subject.tenant_id))
         self._check(query)
         with tenant_scope(conn, subject.tenant_id):
             actor = Actor(type="agent", id=str(agent_id), agent_id=agent_id)
             return self._answer(conn, subject.tenant_id, effective(conn), grants, query, actor,
-                                {"skill_id": skill_id})  # fmt: skip
+                                {"skill_id": skill_id}, framework_id)  # fmt: skip
 
     # --- داخلي ---
 
@@ -167,15 +188,21 @@ class LibraryService:
 
     def _answer(
         self, conn: Connection, tenant_id: UUID, registry: Registry, grants: Collection[Grant],
-        q: Query, actor: Actor, place: Mapping[str, Any],
+        q: Query, actor: Actor, place: Mapping[str, Any], framework_id: UUID | None,
     ) -> dict[str, Any]:  # fmt: skip
         allowed = self._allowed(registry, grants, q)
         entity = entity_jurisdiction(conn, tenant_id)
-        rows, stems = self._find(conn, allowed, q)
+        limit = q.limit or self.settings.default_limit
+        hits = self._find(conn, allowed, text.terms(q.text), limit)
+        if hits is None:
+            raise LibraryRejected("query_too_general", "اكتب كلمة تصف ما تبحث عنه، أو رقم البند")
+        if framework_id is not None:
+            hits = self._by_criteria(conn, framework_id, allowed, q, hits, limit)
         results, room = [], self.settings.max_response_chars
-        for reference_id, edition, lang, page, body in rows:
+        for hit in hits:
+            reference_id, edition, lang, page, body = hit.row
             share = math.floor(len(body) * self.settings.max_page_share)
-            piece = text.passage(body, stems, min(self.settings.max_passage_chars, share))
+            piece = text.passage(body, hit.stems, min(self.settings.max_passage_chars, share))
             if not piece:
                 continue
             if len(piece) > room:
@@ -183,7 +210,8 @@ class LibraryService:
             room -= len(piece)
             cited = resolve(grants, reference_id, q.purpose, page=page, edition=edition,
                             registry=registry)  # fmt: skip
-            results.append(_result(registry.rows[reference_id], cited, lang, piece, entity))
+            results.append(_result(registry.rows[reference_id], cited, lang, piece, entity,
+                                   hit.note_ar))  # fmt: skip
         asked = q.reference_id if q.reference_id in registry.rows else None
         details = {**place, "purpose": q.purpose, "requested_reference_id": asked,
                    "searched_reference_ids": sorted(allowed),
@@ -213,29 +241,58 @@ class LibraryService:
         return out
 
     def _find(
-        self, conn: Connection, allowed: Mapping[str, str], q: Query
-    ) -> tuple[Sequence[Any], list[str]]:
-        asked = text.terms(q.text)
-        config = ["arabic" if t.arabic else "english" for t in asked]
-        found = conn.execute(
-            _TERMS, (list(range(len(asked))), config, [t.key for t in asked])
-        ).fetchall()
-        queries = {str(query): asked[n].clause for n, query in found}
+        self, conn: Connection, allowed: Mapping[str, str], asked: Sequence[text.Term], limit: int,
+        note_ar: str | None = None,
+    ) -> list[_Hit] | None:  # fmt: skip
+        """``None``: لا كلمة تصلح للبحث."""
+        queries = dict(_stems(conn, asked))
         if not queries:
-            raise LibraryRejected("query_too_general", "اكتب كلمة تصف ما تبحث عنه، أو رقم البند")
+            return None
         rows = conn.execute(_SEARCH, {
             "terms": list(queries), "any": " | ".join(queries),
-            "required": [k for k, clause in queries.items() if clause],
+            "required": [k for k, t in queries.items() if t.clause],
             "ids": list(allowed), "editions": list(allowed.values()),
             "client_only": self._client_only,
             "need": math.ceil(len(queries) * self.settings.min_term_share),
-            "limit": q.limit or self.settings.default_limit,
+            "limit": limit,
         }).fetchall()  # fmt: skip
-        return [r[:5] for r in rows], [k.strip("'") for k in queries]
+        stems = [k.strip("'") for k in queries]
+        return [_Hit(r[:5], stems, note_ar) for r in rows]
+
+    def _by_criteria(
+        self, conn: Connection, framework_id: UUID, allowed: Mapping[str, str], q: Query,
+        hits: list[_Hit], limit: int,
+    ) -> list[_Hit]:  # fmt: skip
+        """يضيف نتائج دليل الإطار الذي لا نص عربياً له، إن كان السؤال عربياً ولم يجد فيه شيئاً. ودليل
+        الإطار أولاً بنصف النتائج على الأقل، وبعده بقيتها."""
+        asked = text.terms(q.text)
+        if not any(t.arabic for t in asked):
+            return hits
+        own = governing(conn, framework_id) - {h.row[0] for h in hits}
+        guides = {i: allowed[i] for i in criteria.without_arabic(
+            conn, {i: e for i, e in allowed.items() if i in own})}  # fmt: skip
+        if not guides:
+            return hits
+        found: dict[tuple[Any, ...], _Hit] = {}
+        s = self.settings
+        near = criteria.matched(
+            conn, framework_id, asked, partial(_stems, conn), s.min_term_share, s.max_criteria
+        )
+        for c in near:
+            for hit in self._find(conn, guides, text.terms(c.query), limit, c.note_ar) or ():
+                found.setdefault(hit.row[:4], hit)
+        first = list(found.values())
+        half = max(math.ceil(limit / 2), limit - len(hits))
+        return (first[:half] + hits)[:limit]
 
 
 def _result(
-    row: Reference, cited: Mapping[str, Any], lang: str, piece: str, entity: str | None
+    row: Reference,
+    cited: Mapping[str, Any],
+    lang: str,
+    piece: str,
+    entity: str | None,
+    note_ar: str | None,
 ) -> dict[str, Any]:
     applies = applicability(row, entity)
     return {
@@ -244,5 +301,6 @@ def _result(
         "page": cited["page"], "language": lang, "passage": piece,
         "strength": row.strength, "strength_ar": STRENGTH_AR[row.strength],
         "applicability": {"status": applies.status, "message_ar": applies.message_ar},
-        "warnings": cited["warnings"], "note_ar": cited.get("note_ar"),
+        "warnings": cited["warnings"],
+        "note_ar": "، و".join(n for n in (cited.get("note_ar"), note_ar) if n) or None,
     }  # fmt: skip

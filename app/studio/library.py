@@ -21,7 +21,7 @@ from app.policy.api import Subject
 from app.shared.library_text import wrap
 from app.shared.tenancy import Connection, tenant_scope
 from app.studio.base import StudioRejected
-from app.studio.record import BuildNotFound
+from app.studio.record import BuildNotFound, framework_of
 from app.studio.service import grants_of
 
 
@@ -89,9 +89,12 @@ class AgentLibrary:
         self, query: str, purpose: str, *, reference_id: str | None = None,
         edition: str | None = None, limit: int | None = None,
     ) -> LibraryAnswer:  # fmt: skip
+        grants = self.grants()
+        with tenant_scope(self._conn, self._subject.tenant_id):
+            framework_id = framework_of(self._conn, self._agent_id)
         found = self._library.search_for_agent(
             self._conn, self._subject, LibraryQuery(query, purpose, reference_id, edition, limit),
-            self.grants(), agent_id=self._agent_id, skill_id=self._skill_id,
+            grants, agent_id=self._agent_id, skill_id=self._skill_id, framework_id=framework_id,
         )  # fmt: skip
         return LibraryAnswer(found["message_ar"], found["guidance_ar"],
                              tuple(_passage(r) for r in found["results"]))  # fmt: skip

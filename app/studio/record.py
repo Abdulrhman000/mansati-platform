@@ -87,6 +87,17 @@ def member_of(conn: Connection, agent_id: UUID) -> dict[str, Any] | None:
     return next((m for m in row[0]["members"] if m["key"] == row[1]), None)
 
 
+def framework_of(conn: Connection, agent_id: UUID) -> UUID | None:
+    """إطار الخطة المنشورة التي صار عضو منها هذا الوكيل؛ ``None``: خطة هدف بلا إطار."""
+    row = conn.execute(
+        "SELECT b.body #>> '{framework,framework_id}'"
+        " FROM studio.builds b, jsonb_each_text(b.agent_ids) e"
+        " WHERE b.status = 'deployed' AND e.value = %s",
+        (str(agent_id),),
+    ).fetchone()
+    return None if row is None or row[0] is None else UUID(row[0])
+
+
 def recent(conn: Connection, limit: int) -> list[Build]:
     rows = conn.execute(_SELECT + " ORDER BY updated_at DESC, id LIMIT %s", (limit,)).fetchall()
     return [_build(r) for r in rows]

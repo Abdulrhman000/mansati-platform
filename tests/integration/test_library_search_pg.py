@@ -12,11 +12,12 @@ from datetime import UTC, datetime
 import psycopg
 import pytest
 
-from app.framework.api import LibraryQuery, LibraryRejected, LibraryService, LibrarySettings
+from app.framework.api import Grant, LibraryQuery, LibraryRejected, LibraryService, LibrarySettings
 from app.framework.library import __main__ as cli
 from app.framework.library import index
 from app.policy.api import PermissionDenied, Role, Subject
 from tests.evidence_helpers import ACTIVE, person
+from tests.framework_samples import publisher
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_framework_api_pg import _as, http  # noqa: F401
 from tests.integration.test_framework_pg import audits, run, service
@@ -200,12 +201,15 @@ def test_no_grant_no_result_no_count_no_hint(database, org, iso, installed, libr
     """مرجع بلا منحة، ومرجع لا وجود له، ومرجع غير مركّب، وسؤال بلا جواب: استجابة واحدة حرفياً."""
     empty = find(database, org, "غواصة", QUALITY)
     for text, kw in (
-        ("beehives", {}), ("8.5.6", {"reference_id": EN}), ("beehives", {"reference_id": "ghost"}),
+        ("beehives", {}), ("beehives", {"reference_id": "ghost"}),
+        ("8.5.6", {"reference_id": EN, "purpose": SERVICE}),  # سمّاه، لغير غرضه
         ("beehives", {"reference_id": "iso-9001-2015", "framework_id": iso}),
-        ("beehives", {"reference_id": EN, "edition": "9999"}),
+        ("beehives", {"reference_id": EN, "edition": "9999", "purpose": SERVICE}),
         ("تنظيف العدسة", {"reference_id": AR}),
     ):  # fmt: skip
-        assert find(database, org, text, QUALITY, **kw) == empty
+        purpose = kw.pop("purpose", QUALITY)
+        assert find(database, org, text, purpose, **kw) | {"purpose": QUALITY} == empty
+    assert pages(find(database, org, "8.5.6", QUALITY, reference_id=EN))[0] == (EN, 7)  # سمّاه
     assert pages(find(database, org, "beehives", QUALITY, iso))[0] == (EN, 7)
     assert find(database, org, "beehives", SERVICE, iso)["results"] == []  # الغرض من المنحة
     details = audits(database, org, "library.searched")[1][1]
@@ -284,6 +288,105 @@ def test_a_person_reaches_unlinked_guides_and_award_guides_need_their_framework(
     finally:
         with database.owner_conn() as conn:
             index.replace(conn, [])
+
+
+def test_an_award_guide_named_by_a_person_is_read_without_its_framework(
+    database, org, tmp_path, library_contracts
+):
+    """T-120-cont: GEM بلا حزمة إطار بعد. تسميته تكفي، وبلا تسمية كما كان."""
+    guide = pdf(["7.1 Lamps\nThe amber lamp is lit before dusk every evening."])
+    briefing = pdf(["7.2 Lamps\nThe amber lamp is lit after the bell rings."])
+    install(database, write_pack(tmp_path / "p", [
+        (guide, entry(guide, reference_id="gem-2.1", edition="Third edition")),
+        (briefing, entry(briefing, reference_id="mbr-2026", edition="2026 cycle")),
+    ]))  # fmt: skip
+    try:
+        ask = lambda **kw: pages(find(database, org, "amber lamp", "award_assessment", **kw))  # noqa: E731
+        assert ask(reference_id="gem-2.1") == [("gem-2.1", 1)]
+        assert ask() == ask(reference_id="mbr-2026") == []
+        iso = run(database, service(tmp_path).instantiate_pack, org.admin(), "iso-9001-2026")
+        fid = uuid.UUID(iso["frameworks"][0]["framework_id"])
+        assert ask(reference_id="gem-2.1", framework_id=fid) == []
+    finally:
+        with database.owner_conn() as conn:
+            index.replace(conn, [])
+
+
+# --- سؤال عربي ودليل إنجليزي (T-120-cont) ---
+
+CLAUSES = [
+    "6.1.1 Determining risks and opportunities\nThe orchard keeper lists storms and good harvests.",
+    "6.1.2 Actions to address risks\nLinen covers wait in the barn before the frost season.",
+    "9.2 Internal audit\nA neighbour counts the hives twice and signs the green notebook.",
+    "Contents without numbers\nInternal audit of ladders and baskets is told as a story.",
+]  # العناوين من حزمة الإطار العامة، والمتن مخترع
+RISKS = "ما متطلبات التعامل مع المخاطر والفرص؟"
+
+
+@pytest.fixture
+def orchard(database, tmp_path):
+    guide, arabic = pdf(CLAUSES), pdf(["سجل المخاطر\nتُكتب المخاطر والفرص في دفتر الحديقة كل صباح."])
+    install(database, write_pack(tmp_path / "orchard", [
+        (guide, entry(guide, reference_id=EN, edition="ISO 9001:2026")),
+        (arabic, entry(arabic, reference_id="ae-services-design", edition=DESIGN_EDITION)),
+    ]))  # fmt: skip
+    yield
+    with database.owner_conn() as conn:
+        index.replace(conn, [])
+
+
+def test_an_arabic_question_reaches_an_english_guide_by_the_criterion_title(
+    database, org, iso, tmp_path, orchard, library_contracts
+):
+    assert find(database, org, RISKS, QUALITY, iso)["message_ar"] == "لم أجد"  # مسودة: لا عناوين
+    run(database, service(tmp_path).publish, publisher(org), iso, 1)
+    [top] = find(database, org, RISKS, QUALITY, iso)["results"]
+    assert (top["reference_id"], top["page"], top["language"]) == (EN, 1, "en")
+    assert "6.1.1" in top["note_ar"] and "تحديد المخاطر والفرص" in top["note_ar"]
+    [audit] = find(database, org, "التدقيق الداخلي", QUALITY, iso, reference_id=EN)["results"]
+    assert audit["page"] == 3 and "9.2 " in audit["note_ar"]  # برمزه: لا الصفحة 4 بلا رقم
+    for text in ("متطلبات التعامل", "كم راتب قائد الطائرة؟", "التدقيق في راتب الطيار"):
+        assert find(database, org, text, QUALITY, iso)["message_ar"] == "لم أجد", text
+    # بلا إطار، أو سؤال إنجليزي، أو غرض غير ممنوح: كما كان
+    assert find(database, org, RISKS, QUALITY, reference_id=EN)["results"] == []
+    [english] = find(database, org, "storms harvests", QUALITY, iso)["results"]
+    assert (english["page"], english["note_ar"]) == (1, None)
+    assert EN not in {i for i, _ in pages(find(database, org, RISKS, SERVICE, iso))}
+    details = audits(database, org, "library.searched")[1][1]
+    assert details["found_reference_ids"] == [EN] and "المخاطر" not in json.dumps(details)
+
+
+def test_a_guide_with_an_arabic_text_is_not_searched_by_titles(
+    database, org, iso, tmp_path, library_contracts
+):
+    english, arabic = pdf(CLAUSES), pdf(["سجل البستان\nيُكتب المحصول في الدفتر."])
+    install(database, write_pack(tmp_path / "both", [
+        (english, entry(english, reference_id=EN, edition="ISO 9001:2026", language="en")),
+        (arabic, entry(arabic, reference_id=EN, edition="ISO 9001:2026", language="ar")),
+    ]))  # fmt: skip
+    try:
+        run(database, service(tmp_path).publish, publisher(org), iso, 1)
+        assert find(database, org, RISKS, QUALITY, iso)["results"] == []
+    finally:
+        with database.owner_conn() as conn:
+            index.replace(conn, [])
+
+
+def test_an_agent_uses_the_titles_of_its_plan_framework_within_its_grants(
+    database, org, iso, tmp_path, orchard, library_contracts
+):
+    run(database, service(tmp_path).publish, publisher(org), iso, 1)
+    system = Subject.for_system(org.id, ACTIVE)
+
+    def ask(*granted, framework_id=iso):
+        grants = [Grant(i, frozenset({QUALITY})) for i in granted]
+        with database.app_conn() as conn:
+            return pages(OPEN.search_for_agent(
+                conn, system, LibraryQuery(RISKS, QUALITY), grants, agent_id=uuid.uuid4(),
+                skill_id="excellence.gap_detection", framework_id=framework_id))  # fmt: skip
+
+    assert ask(EN) == [(EN, 1)]
+    assert ask(EN, framework_id=None) == ask("kpi-fabric") == ask() == []
 
 
 # --- الفهرس ---

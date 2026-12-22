@@ -14,6 +14,7 @@ import pytest
 from app.policy.api import Grant, Role
 from app.shared.contracts import validate
 from app.studio.api import BuildNotFound
+from app.studio.record import framework_of
 from tests.evidence_helpers import person
 from tests.integration.test_advisor_pg import FALLING, adv, deployed, play, series, spine  # noqa: F401
 from tests.integration.test_auth_pg import _member, _org
@@ -186,6 +187,9 @@ def test_a_deployed_team_reads_gem_influence_for_understanding_only(
     run(database, c.studio.approve, c.admin, build, "approved", "بيانات أول تشغيل ناقصة")
     done = run(database, c.studio.deploy, c.admin, build)
     agent = uuid.UUID(done["members"][0]["agent_id"])
+    with database.app_scope(c.org.id) as conn:  # إطار الخطة لعناوين معاييره (T-120-cont)
+        assert framework_of(conn, agent) == c.framework_id
+        assert framework_of(conn, uuid.uuid4()) is None
     ask_ = lambda purpose: run(  # noqa: E731
         database, c.studio.agent_reference, c.designer, agent, "gem-2.1", purpose, page=13
     )
