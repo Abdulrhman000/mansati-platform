@@ -17,7 +17,7 @@ from typing import Any
 import polars as pl
 
 from app.evidence.api import EvidenceIndex
-from app.framework.api import NodeRef
+from app.framework.api import NodeRef, default_registry, enforceable
 from app.organization.api import Graph
 
 FLAGS = ("changed", "moved", "removed")
@@ -30,10 +30,18 @@ def own_evidence(index: EvidenceIndex, framework_code: str) -> EvidenceIndex:
     return index.restrict([k for k in index.keys() if k.startswith(f"{framework_code}:")])
 
 
+def obligation_of(node: NodeRef, entity: str | None = None) -> str | None:
+    """إلزام البند، أو ``advisory`` لإطار دليله اتحادي والجهة ليست اتحادية أو اختصاصها غير مسجل.
+    اختصاص الجهة (``entity``) لا حقل له في النظام بعد (T-119)."""
+    if enforceable(node.framework_code, entity, default_registry()):
+        return node.obligation
+    return "advisory"
+
+
 def criteria_facts(nodes: Sequence[NodeRef]) -> list[dict[str, Any]]:
     return [
         {"node_id": str(n.id), "code": n.code, "kind": n.kind, "criterion_key": n.criterion_key,
-         "obligation": n.obligation, "intent_ar": n.intent_ar,
+         "obligation": obligation_of(n), "intent_ar": n.intent_ar,
          "results_periods": list(n.results_periods),
          "requirements": [{"requirement_id": str(r.id), "type": r.type}
                           for r in n.requirements]}
