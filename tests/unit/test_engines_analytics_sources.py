@@ -134,9 +134,9 @@ VERSION, FRAMEWORK = ids(2, seed=36)
 
 
 def index_row(i, node, requirement, status="approved", current=True, baseline=False,
-              day=date(2024, 3, 1), parent=None):  # noqa: ANN001, ANN202 # fmt: skip
+              day=date(2024, 3, 1), parent=None, suspended=False):  # noqa: ANN001, ANN202 # fmt: skip
     return (EV[i], "FW:1", node, requirement, None, "file", "application/pdf", 10, status,
-            current, day, parent, baseline, None)  # fmt: skip
+            current, current and not suspended, day, parent, baseline, None)  # fmt: skip
 
 
 def make_index() -> EvidenceIndex:
@@ -147,6 +147,7 @@ def make_index() -> EvidenceIndex:
         index_row(3, NODE[1], REQ[1], status="rejected", current=False),
         index_row(4, NODE[1], REQ[0], status="approved", current=False),  # حلّ محله بديل
         index_row(5, NODE[1], REQ[0], parent=EV[0], day=date(2025, 6, 1)),  # دليل فرعي
+        index_row(6, NODE[1], REQ[1], suspended=True),  # أوقفه تغيّر نص البند (Q-298)
     ]
     periods = pl.DataFrame([(EV[1], date(2023, 1, 1), date(2023, 12, 31))],
                            schema={"id": pl.String, "start": pl.Date, "end": pl.Date},
@@ -179,6 +180,9 @@ def test_coverage_facts_and_inputs_count_only_current_approved_evidence():
     assert periods == {"2023": [EV[1]], "2024": sorted([EV[0], EV[1]]), "2025": [EV[5]]}
     out = compute(CoverageWeighted(), data)[0]
     assert out["coverage"] == "0.6000" and out["framework_version_id"] == VERSION
+    assert make_index().suspended() == [EV[6]]
+    restored = compute(CoverageWeighted(), coverage_inputs(make_index().with_suspended(), refs()))
+    assert restored[0]["coverage"] == "1.0000"  # الأثر لو احتُسب الموقوف
 
 
 def test_coverage_inputs_make_a_partial_tree_and_refuse_mixed_versions():
