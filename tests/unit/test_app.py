@@ -67,6 +67,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/frameworks/{framework_id}/versions",
         "/frameworks/{framework_id}/versions/{version_no}",
         "/frameworks/{framework_id}/versions/{version_no}/criteria/{code}",
+        "/criteria/{node_id}/changes",
         "/frameworks/{framework_id}/diff",
         "/frameworks/{framework_id}/criteria",
         "/frameworks/{framework_id}/rubric",

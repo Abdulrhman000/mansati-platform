@@ -256,7 +256,8 @@ class FrameworkService:
         self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int, code: str
     ) -> dict[str, Any]:
         """بند وفروعه. المورد يحمل مفتاح نطاق المعيار ``<رمز الإطار>:<رمز المعيار>`` (Q-262)، كما في
-        سجل الأدلة (``refs.criterion_key``)، فتكفيه منحة معياره في هذا الإطار وحده."""
+        سجل الأدلة (``refs.criterion_key``)، فتكفيه منحة معياره في هذا الإطار وحده. ومن نطاقه
+        معيار لا يرى نسخة لم تُنشر، ولا يعلم بوجودها."""
         with tenant_scope(conn, subject.tenant_id):
             fw = record.framework(conn, framework_id)
             ver = record.version(conn, framework_id, version_no)
@@ -267,6 +268,7 @@ class FrameworkService:
         key = None if criterion is None else criterion_key(fw.code, criterion)
         resource = Resource(RESOURCE, subject.tenant_id, str(framework_id), criterion_id=key)
         require(subject, "framework.read", resource)
+        self._published_or_whole(subject, framework_id, ver)
         if target is None:
             raise FrameworkNotFound("لا بند بهذا الرمز في النسخة")
         keep = _subtree(stored, code)
@@ -282,6 +284,44 @@ class FrameworkService:
             drafts = [_draft(v, record.nodes(conn, v.id)) for v in (a, b)]
         return {"framework_id": str(framework_id), "from": old, "to": new,
                 **diff(drafts[0], drafts[1])}  # fmt: skip
+
+    def node_changes(
+        self, conn: Connection, subject: Subject, node_id: UUID, old: int, new: int
+    ) -> dict[str, Any]:
+        """ما تغيّر في بند واحد بين نسختين، لمن يراجع دليله (T-117، DS-06.R007). القرار على معيار
+        البند في **كل** نسخة: بند نُقل من معيار إلى آخر لا يقرأ نصه من يملك أحدهما وحده. ومن نطاقه
+        معيار لا يرى نسخة لم تُنشر. ``change`` فارغ حين لم يتغير شيء."""
+        with tenant_scope(conn, subject.tenant_id):
+            node = record.node(conn, node_id)
+            fw = record.framework(conn, record.version_by_id(conn, node.version_id).framework_id)
+            versions = [record.version(conn, fw.id, n) for n in (old, new)]
+            stored = [record.nodes(conn, v.id) for v in versions]
+        code, found = node.node.code, []
+        for rows in stored:
+            by_code = {s.node.code: s for s in rows}
+            if code in by_code:
+                found.append((by_code[code], criterion_key(fw.code, criterion_code(by_code, code))))
+        for key in dict.fromkeys(k for _, k in found) or (None,):
+            require(
+                subject,
+                "framework.read",
+                Resource(RESOURCE, subject.tenant_id, str(fw.id), criterion_id=key),
+            )
+        for ver in versions:
+            self._published_or_whole(subject, fw.id, ver)
+        if len(found) != len(versions):
+            raise FrameworkNotFound("البند ليس في النسختين معاً")
+        a, b = (_draft(v, [s]) for v, (s, _) in zip(versions, found, strict=True))
+        changed = diff(a, b)["changed"]
+        return {"framework_id": str(fw.id), "from": old, "to": new, "code": code,
+                "change": changed[0] if changed else None}  # fmt: skip
+
+    def _published_or_whole(self, subject: Subject, framework_id: UUID, ver: Version) -> None:
+        """نسخة غير منشورة لقارئ الإطار كله وحده؛ ولغيره كأنها غير موجودة."""
+        if ver.status == "published":
+            return
+        if not authorize(subject, "framework.read", self._resource(subject, framework_id)).allowed:
+            raise FrameworkNotFound("لا نسخة بهذا الرقم")
 
     # --- التحرير ---
 
