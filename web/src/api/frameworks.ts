@@ -73,4 +73,12 @@ export const frameworks = {
     request<{ nodes: FrameworkNode[] }>("GET", `${at(id, no)}/criteria/${encodeURIComponent(code)}`),
   diff: (id: string, from: number, to: number) =>
     request<VersionDiff>("GET", `/frameworks/${id}/diff?from=${from}&to=${to}`),
+  newVersion: (id: string) => request<VersionSummary>("POST", `/frameworks/${id}/versions`),
+  importFile: (file: File) =>
+    request<{ framework_id: string; version: VersionSummary; nodes: number; ignored_sheets: string[] }>("POST", "/frameworks/import", file),
+  addNode: (id: string, body: NodeBody) => request<FrameworkNode>("POST", `/frameworks/${id}/criteria`, body),
+  updateNode: (node: string, body: NodeBody) => request<FrameworkNode>("PATCH", `/criteria/${node}`, body),
+  deleteNode: (node: string) => request<unknown>("DELETE", `/criteria/${node}`),
+  reviewNode: (node: string) => request<FrameworkNode>("POST", `/criteria/${node}/review`),
+  publish: (id: string, no: number) => request<VersionSummary>("POST", `/frameworks/${id}/publish`, { version_no: no }),
 };

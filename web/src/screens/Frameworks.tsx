@@ -8,7 +8,7 @@ import type { Framework, FrameworkVersion } from "../api/excellence";
 import { frameworks } from "../api/frameworks";
 import type { VersionView } from "../api/frameworks";
 import type { SessionInfo } from "../api/identity";
-import { Loadable, useLoad } from "../components/async";
+import { Loadable, useAction, useLoad } from "../components/async";
 import { ChangeTable } from "../components/changes";
 import { NodeTree } from "../components/nodes";
 import { Select } from "../components/pickers";
@@ -17,6 +17,7 @@ import { FRAMEWORK_TYPES, NODE_FIELDS, VERSION_ORIGIN, VERSION_STATUS, labelOf }
 import { navigate, useQuery, withQuery } from "../nav";
 import { ACTION_ROLES, canForTenant } from "../permissions";
 import { formatDateTime } from "../strings";
+import { ImportFramework, NodeActions, NodeForm, Publish } from "./FrameworkEdit";
 
 const ISO = "iso_standard";
 
@@ -107,7 +108,22 @@ function Compare({ of }: { of: Framework }) {
   );
 }
 
-function Whole({ of, no }: { of: Framework; no: number }) {
+function NewVersion({ of, onDone }: { of: Framework; onDone: () => void }) {
+  const { busy, run, outcome } = useAction();
+  return (
+    <>
+      <p>المنشور مقفل. لتعديله افتح نسخة جديدة منه، وينشرها مستخدم غيرك.</p>
+      <button type="button" disabled={busy}
+        onClick={() => void run(async () => { await frameworks.newVersion(of.id); onDone(); return null; })}>
+        فتح نسخة جديدة
+      </button>
+      {outcome}
+    </>
+  );
+}
+
+function Whole({ of, no, manage, onListed }: { of: Framework; no: number; manage: boolean; onListed: () => void }) {
+  const [adding, setAdding] = useState(false);
   const view = useLoad(useCallback(() => frameworks.version(of.id, no), [of.id, no]));
   return (
     <section aria-labelledby="version-title">
@@ -120,7 +136,17 @@ function Whole({ of, no }: { of: Framework; no: number }) {
               {labelOf(VERSION_STATUS, data.version.status)}
             </p>
             {data.framework.framework_type === ISO ? <p className="hint">بنود المواصفة بأرقامها وعناوينها، والإرشاد معها بصياغة المنصة. نص المواصفة في نسختك المرخصة منها.</p> : null}
-            <NodeTree nodes={data.nodes} iso={data.framework.framework_type === ISO} />
+            {data.version.status === "draft" ? (
+              <Publish view={data} manage={manage} onPublished={() => { view.reload(); onListed(); }} />
+            ) : null}
+            <h3>البنود</h3>
+            <NodeTree nodes={data.nodes} iso={data.framework.framework_type === ISO}
+              extra={manage && data.version.status === "draft" ? (node) => <NodeActions view={data} node={node} onChanged={view.reload} /> : undefined} />
+            {manage && data.version.status === "draft" ? (
+              adding ? <NodeForm view={data} node={null} onDone={() => { setAdding(false); view.reload(); }} /> : (
+                <button type="button" onClick={() => setAdding(true)}>إضافة بند في الأعلى</button>
+              )
+            ) : null}
             <References of={data.references} />
           </>
         )}
@@ -156,12 +182,16 @@ function Mine({ info, of, no }: { info: SessionInfo; of: Framework; no: number }
 
 export function Frameworks({ info }: { info: SessionInfo }) {
   const query = useQuery();
+  const [imports, setImports] = useState(0); // الاستيراد يستبدل المسودة المعروضة برقمها نفسه
   const whole = canForTenant(info, "framework.read");
+  const manage = canForTenant(info, "framework.manage");
   const loaded = useLoad(excellence.frameworks);
+  const open = (id: string) => navigate(withQuery("/frameworks", { framework: id }), { replace: true });
   const latest = (f: Framework) => f.versions.at(-1) as FrameworkVersion;
   return (
     <>
       <h1>الأطر</h1>
+      {manage ? <ImportFramework onDone={(id) => { setImports((n) => n + 1); loaded.reload(); open(id); }} /> : null}
       <Loadable of={loaded}>
         {(list) => {
           const chosen = list.find((f) => f.id === query.get("framework"));
@@ -170,14 +200,15 @@ export function Frameworks({ info }: { info: SessionInfo }) {
             <>
               {list.length === 0 ? <p>{whole ? "لا أطر في هذه الجهة بعد." : "لا إطار منشوراً في هذه الجهة بعد."}</p> : (
                 <Select label="الإطار" value={chosen?.id ?? ""} empty="اختر الإطار"
-                  onChange={(id) => navigate(withQuery("/frameworks", { framework: id }), { replace: true })}
+                  onChange={open}
                   options={list.map((f) => [f.id, `${latest(f).name_ar} (${f.code})`])} />
               )}
               {chosen && version ? (
                 <>
                   <Versions of={chosen} shown={version.version_no} />
                   {whole && chosen.versions.length > 1 ? <Compare key={`${chosen.id}:${chosen.versions.length}`} of={chosen} /> : null}
-                  {whole ? <Whole key={version.version_no} of={chosen} no={version.version_no} /> : <Mine info={info} of={chosen} no={version.version_no} />}
+                  {manage && latest(chosen).status === "published" ? <NewVersion key={chosen.id} of={chosen} onDone={() => { loaded.reload(); open(chosen.id); }} /> : null}
+                  {whole ? <Whole key={`${chosen.id}:${version.version_no}:${imports}`} of={chosen} no={version.version_no} manage={manage} onListed={loaded.reload} /> : <Mine info={info} of={chosen} no={version.version_no} />}
                 </>
               ) : null}
             </>
