@@ -19,7 +19,6 @@ from app.evidence.api import EvidenceInvalid
 from app.framework.api import published
 from app.framework.model import WeightSource
 from app.gap_engine.api import GapConflict, GapNotFound, GapService, GapSettings, gap_hub
-from app.gap_engine.effectiveness import CARDS
 from app.policy.api import PermissionDenied, Role, Subject
 from app.shared.contracts import validate
 from tests import framework_samples as f
@@ -55,7 +54,10 @@ def build(database, tmp_path, monkeypatch, code, name="kpi-a", titles=None):
     """جهة بهيكلها وإطار بالرمز ``code``؛ عنوان 3.1 يشترك مع الاختصاص M2 «خدمة المتعاملين»."""
     rows = f.abu_dhabi_rows(code)
     titles = {"3.1": "رضا المتعاملين عن الخدمات"} if titles is None else titles
-    rows["البنود"] = [[r[0], titles.get(r[0], r[1]), *r[2:]] for r in rows["البنود"]]
+    head, *nodes = rows["البنود"]  # الدليلان لا ينشران أوزاناً، فالسجل يرفضها في إطاريهما (T-119)
+    rows["البنود"] = [head] + [[r[0], titles.get(r[0], r[1]), *r[2:5], "", *r[6:]] for r in nodes]
+    head, *evidence = rows["متطلبات الأدلة"]
+    rows["متطلبات الأدلة"] = [head] + [[*r[:2], "", *r[3:]] for r in evidence]
     book = f.xlsx(rows)
     monkeypatch.setattr(f, "xlsx", lambda: book)
     org, other = _org(database, name), _org(database, f"{name}-other")
@@ -68,7 +70,7 @@ def build(database, tmp_path, monkeypatch, code, name="kpi-a", titles=None):
 
 @pytest.fixture
 def adaep(database, tmp_path, monkeypatch):
-    return build(database, tmp_path, monkeypatch, next(iter(CARDS)))
+    return build(database, tmp_path, monkeypatch, "ADAEP-2026-V2")
 
 
 def latest(database, w, who):

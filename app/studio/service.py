@@ -20,9 +20,17 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.agents.api import AgentRegistry, AgentRejected, Team, autonomy_names
+from app.agents.api import AgentNotFound, AgentRegistry, AgentRejected, Team, autonomy_names
 from app.audit.api import Actor, append
-from app.framework.api import FrameworkNotFound, published
+from app.framework.api import (
+    FrameworkNotFound,
+    Grant,
+    ReferenceRefused,
+    effective_registry,
+    governing,
+    published,
+    resolve,
+)
 from app.gap_engine.api import GapConflict, GapNotFound, GapService, confirmed_places
 from app.organization.api import OrgService, current_graph
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
@@ -66,7 +74,10 @@ class StudioService(ApprovalSteps):
             "autonomy": autonomy_names(),
             "domains": [{"id": b.id, "name_ar": b.domain.name_ar,
                          "has_team": b.domain.team is not None,
-                         "subtasks": [t.model_dump() for t in b.domain.subtasks]}
+                         "subtasks": [t.model_dump() for t in b.domain.subtasks],
+                         "references": plan.reference_docs([r.grant() for r in
+                                                            b.domain.references]),
+                         "specialists": _specialists(b)}
                         for b in self.blueprints.values()],
             "case_decisions": documents.decision_options(),
         }  # fmt: skip
@@ -90,6 +101,46 @@ class StudioService(ApprovalSteps):
                     raise PermissionDenied(decision) from exc
             self._contracts()
             return self._view(conn, subject, record.load(conn, build_id))
+
+    # --- مراجع الوكيل (T-119؛ Q-302) ---
+
+    def agent_references(
+        self, conn: Connection, subject: Subject, agent_id: UUID
+    ) -> dict[str, Any]:
+        """مراجع الوكيل المنشور كما خُتمت خطته، بطبعاتها السارية. وكيل بلا قائمة لا مرجع له."""
+        require(subject, "studio.read", Resource("agent", subject.tenant_id, str(agent_id)))
+        with tenant_scope(conn, subject.tenant_id):
+            grants, registry = self._grants(conn, subject, agent_id), effective_registry(conn)
+        rows = []
+        for reference_id, purpose in ((g.reference_id, p) for g in grants
+                                      for p in sorted(g.purposes)):  # fmt: skip
+            try:
+                rows.append(resolve(grants, reference_id, purpose, registry=registry))
+            except ReferenceRefused as exc:  # سجل أحدث ضيّق المرجع بعد ختم الخطة
+                rows.append({"reference_id": reference_id, "purpose": purpose, "code": exc.code,
+                             "reason_ar": exc.message})  # fmt: skip
+        return {"agent_id": str(agent_id), "references": rows}
+
+    def agent_reference(
+        self, conn: Connection, subject: Subject, agent_id: UUID, reference_id: str, purpose: str,
+        page: int | None = None, edition: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """مرجع واحد لغرض واحد: معرّفه وطبعته وصفحته ورابط ناشره، أو رفض بسببه."""
+        require(subject, "studio.read", Resource("agent", subject.tenant_id, str(agent_id)))
+        with tenant_scope(conn, subject.tenant_id):
+            grants, registry = self._grants(conn, subject, agent_id), effective_registry(conn)
+        try:
+            return resolve(grants, reference_id, purpose, page=page, edition=edition,
+                           registry=registry)  # fmt: skip
+        except ReferenceRefused as exc:
+            raise StudioRejected(exc.code, exc.message, "forbidden") from exc
+
+    def _grants(self, conn: Connection, subject: Subject, agent_id: UUID) -> list[Grant]:
+        try:
+            self.registry.deployed(conn, subject.tenant_id, agent_id)
+        except AgentNotFound as exc:
+            raise record.BuildNotFound("لا وكيل منشوراً بهذا المعرّف") from exc
+        return grants_of(conn, agent_id)
 
     # --- البناء ---
 
@@ -117,13 +168,16 @@ class StudioService(ApprovalSteps):
 
     def create_advisor(
         self, conn: Connection, subject: Subject, framework_id: UUID, supervisor_id: UUID,
-        ip: str | None = None,
+        ip: str | None = None, *, specialists: Sequence[str] = (),
     ) -> dict[str, Any]:  # fmt: skip
-        """قالب الاستشاري المؤسسي من آخر تشغيل فجوات والهيكل، بصلاحيات المصمم نفسه."""
+        """قالب الاستشاري المؤسسي من آخر تشغيل فجوات والهيكل، بصلاحيات المصمم نفسه.
+
+        ``specialists``: متخصصون بالمهارات الاستشارية يطلبهم المصمم، ضمن سقف أعضاء الفرقة."""
         self._design(subject)
         if self.gaps is None or self.org is None:
             raise StudioRejected("unavailable", "الفجوات أو الهيكل غير مهيأ", "unavailable")
         blueprint = self._blueprint(ADVISOR_DOMAIN)
+        extra = self._requested(blueprint, specialists)
         try:
             view = self.gaps.latest(conn, subject, framework_id)
         except GapNotFound as exc:
@@ -136,11 +190,13 @@ class StudioService(ApprovalSteps):
         if view["stale"]:
             raise StudioRejected("gaps_stale", "نُشرت نسخة أحدث من الإطار؛ أعد تشغيل الفجوات")
         with tenant_scope(conn, subject.tenant_id):
-            nodes = self._nodes(conn, framework_id)
+            nodes, guides = self._nodes(conn, framework_id), governing(conn, framework_id)
         snapshot = plan.GapSnapshot(confirmed_places(view), {
             n.code: n.criterion_key.rsplit(":", 1)[-1] for n in nodes}, view["practice_links"],
             self._practice_units(conn, subject))  # fmt: skip
-        members, deferred = plan.advisor_team(blueprint, snapshot, self.settings.max_members)
+        room = self.settings.max_members - len(extra)
+        members, deferred = plan.advisor_team(blueprint, snapshot, room, guides)
+        members += extra
         body = {
             "goal_ar": f"استشاري مؤسسي لإطار {nodes[0].framework_code}",
             "framework": {"framework_id": str(framework_id),
@@ -160,7 +216,7 @@ class StudioService(ApprovalSteps):
     ) -> dict[str, Any]:  # fmt: skip
         """تعديل بشري: إجابات (أو اعتماد الموصى به لما لم يُجب عنه بضغطة)، وقرارات
         حالات كشفها التشغيل الجاف، ومهام، وحقول أعضاء (``skills`` و ``supervisor_user_id``
-        و ``name_ar`` و ``goal_ar``)."""
+        و ``name_ar`` و ``goal_ar``، و ``references`` تضييقاً داخل قائمة القالب)."""
         self._design(subject)
         with tenant_scope(conn, subject.tenant_id):
             b = self._editable(conn, build_id)
@@ -178,7 +234,7 @@ class StudioService(ApprovalSteps):
             answers = {**adopted, **(answers or {})}
             body["answers"] = {**body["answers"], **answers}
             body["decisions"] = {**body["decisions"], **(decisions or {})}
-            body["members"] = _merge(body["members"], members)
+            body["members"] = _merge(body["members"], members, body.get("reference_offers", {}))
             if subtasks is not None:
                 body["subtasks"] = list(subtasks)
             changed = self._draft(b, body, blueprint, subject)
@@ -325,14 +381,30 @@ class StudioService(ApprovalSteps):
                                  member=member["key"], rule=exc.rule, skill=exc.skill,
                                  upgrade_tier=exc.upgrade_tier) from exc  # fmt: skip
 
+    def _requested(self, blueprint: Blueprint, keys: Sequence[str]) -> list[dict[str, Any]]:
+        team = blueprint.domain.team
+        known = {} if team is None else {s.key: s for s in team.specialists}
+        if team is None or not keys:
+            return []
+        if not documents.specialists_wired():
+            raise StudioRejected("contract_pending", "متخصصو الاستشاري بانتظار ضم عقد الخطة")
+        if set(keys) - set(known) or len(set(keys)) != len(keys):
+            raise StudioRejected("unknown_specialist", "متخصص خارج قائمة المجال أو مكرر", "invalid",
+                                 candidates=list(known))  # fmt: skip
+        if len(keys) >= self.settings.max_members:
+            raise StudioRejected("too_many_members", "المتخصصون المطلوبون فوق سقف أعضاء الفرقة",
+                                 "invalid", limit=self.settings.max_members)  # fmt: skip
+        return [plan.specialist_member(team, known[k]) for k in keys]
+
     def _create(
         self, conn: Connection, subject: Subject, source: str, blueprint: Blueprint,
         body: Mapping[str, Any], subtasks: Sequence[str] | None, supervisor_id: UUID,
         ip: str | None,
     ) -> dict[str, Any]:  # fmt: skip
         now = self._clock()
-        full = {**body, "answers": {}, "decisions": {}, "overlay": None, "dry_run": None,
-                "open_cases": [],
+        offers = {m["key"]: m["references"] for m in body["members"]}
+        full = {**body, "reference_offers": offers, "answers": {}, "decisions": {},
+                "overlay": None, "dry_run": None, "open_cases": [],
                 "subtasks": None if subtasks is None else list(subtasks),
                 "members": [{**m, "supervisor_user_id": str(supervisor_id)}
                             for m in body["members"]]}  # fmt: skip
@@ -407,18 +479,62 @@ class StudioService(ApprovalSteps):
                 for c in view["coverage"]["criteria"]]  # fmt: skip
 
 
-MEMBER_FIELDS = frozenset({"key", "skills", "supervisor_user_id", "name_ar", "goal_ar"})
+MEMBER_FIELDS = frozenset({"key", "skills", "supervisor_user_id", "name_ar", "goal_ar",
+                           "references"})  # fmt: skip
 """ما يغيّره الإنسان في العضو؛ التسكين والمعايير وسبب الاستدعاء من البيانات، والنضج من السجل."""
 
 
 def _merge(
-    members: Sequence[Mapping[str, Any]], edits: Sequence[Mapping[str, Any]]
+    members: Sequence[Mapping[str, Any]], edits: Sequence[Mapping[str, Any]],
+    offers: Mapping[str, Sequence[Mapping[str, Any]]],
 ) -> list[dict[str, Any]]:  # fmt: skip
     by_key = {e["key"]: e for e in edits}
     if set(by_key) - {m["key"] for m in members} or any(set(e) - MEMBER_FIELDS for e in edits):
         raise StudioRejected("unknown_member", "عضو أو حقل خارج الخطة", "invalid")
-    return [{**m, **{k: v if k == "skills" else str(v)
-                     for k, v in by_key.get(m["key"], {}).items()}} for m in members]  # fmt: skip
+    out = []
+    for m in members:
+        edit: dict[str, Any] = {k: v if k in ("skills", "references") else str(v)
+                for k, v in by_key.get(m["key"], {}).items()}  # fmt: skip
+        if "references" in edit:
+            edit["references"] = _narrowed(edit["references"], offers.get(m["key"], ()))
+        out.append({**m, **edit})
+    return out
+
+
+def _narrowed(
+    wanted: Sequence[Mapping[str, Any]], offer: Sequence[Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    """قائمة مراجع العضو تضيق ولا تتسع: ما ليس في قالبه لا يضيفه أحد هنا (Q-302)."""
+    allowed = {o["reference_id"]: set(o["purposes"]) for o in offer}
+    ids = [w["reference_id"] for w in wanted]
+    outside = {w["reference_id"] for w in wanted
+               if not w["purposes"]
+               or set(w["purposes"]) - allowed.get(w["reference_id"], set())}  # fmt: skip
+    if outside or len(set(ids)) != len(ids):
+        raise StudioRejected(
+            "reference_not_offered",
+            "مرجع أو غرض خارج قائمة قالب العضو، أو مكرر؛ القائمة تضيق ولا تتسع",
+            "invalid",
+            references=sorted(outside),
+        )
+    return plan.reference_docs([Grant(w["reference_id"], frozenset(w["purposes"]))
+                                for w in wanted])  # fmt: skip
+
+
+def grants_of(conn: Connection, agent_id: UUID) -> list[Grant]:
+    """مراجع الوكيل من خطته المختومة، داخل ``tenant_scope``. بلا خطة أو بلا قائمة ← لا مرجع."""
+    member = record.member_of(conn, agent_id)
+    return [Grant(r["reference_id"], frozenset(r["purposes"]))
+            for r in (member or {}).get("references", ())]  # fmt: skip
+
+
+def _specialists(blueprint: Blueprint) -> list[dict[str, Any]]:
+    team = blueprint.domain.team
+    if team is None:
+        return []
+    fields = ("key", "name_ar", "goal_ar", "skills", "references")
+    return [{k: m[k] for k in fields}
+            for m in (plan.specialist_member(team, s) for s in team.specialists)]  # fmt: skip
 
 
 def _awaits(b: Build, proposal_id: UUID) -> bool:

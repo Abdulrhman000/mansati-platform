@@ -24,6 +24,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from app.framework.api import Grant, default_registry, grant_issues, skill_grants
 from app.shared.config import Setting, load_defaults
 
 STUDIO_DIR = Path(__file__).resolve().parents[2] / "config" / "studio"
@@ -82,6 +83,26 @@ class Subtask(_Closed):
     title_ar: Text
 
 
+class ReferenceGrant(_Closed):
+    """مرجع مسموح لوكلاء المجال وأغراضه، من سجل المراجع (T-119)."""
+
+    reference_id: str
+    purposes: tuple[str, ...] = Field(min_length=1)
+
+    def grant(self) -> Grant:
+        return Grant(self.reference_id, frozenset(self.purposes))
+
+
+class Specialist(_Closed):
+    """متخصص بمهارة استشارية واحدة، يطلبه إنسان للفرقة. مراجعه مراجع مهارته، بلا أداة ولا صلاحية
+    تخصه."""
+
+    key: Ident
+    name_ar: Text
+    goal_ar: Text
+    skill: str
+
+
 class TeamTemplate(_Closed):
     """مهارات الفرقة من الكتالوج المعتمد: الاستشاري (``macro``) والمتخصص (``micro``)."""
 
@@ -89,6 +110,7 @@ class TeamTemplate(_Closed):
     code_prefix: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,6}$")]
     macro: tuple[str, ...] = Field(min_length=1)
     micro: tuple[str, ...] = Field(min_length=1)
+    specialists: tuple[Specialist, ...] = ()
 
 
 class Universal(_Closed):
@@ -111,6 +133,8 @@ class Domain(_Closed):
     cases: tuple[Case, ...]
     team: TeamTemplate | None
     """``None``: لا مهارات معتمدة للمجال في الكتالوج بعد؛ الميثاق يُكتب ولا تُبنى فرقة."""
+    references: tuple[ReferenceGrant, ...] = ()
+    """القائمة القصوى لوكلاء المجال؛ مجال بلا قائمة لا يُعطى وكلاؤه مرجعاً."""
 
 
 @dataclass(frozen=True)
@@ -165,9 +189,29 @@ def compose(universal: Universal, domain: Domain, limits: ExplorerLimits) -> Blu
         problems.append(f"حالات لأبعاد غير معرّفة: {', '.join(sorted(covered - set(classes)))}")
     if set(classes) - covered:
         problems.append(f"أبعاد بلا حالة: {', '.join(sorted(set(classes) - covered))}")
+    problems += _reference_problems(domain)
     if problems:
         raise BlueprintInvalid(f"قالب {domain.id}: " + "؛ ".join(problems))
     return Blueprint(domain, f"{universal.version}+{domain.version}", builtin, cases)
+
+
+def _reference_problems(domain: Domain) -> list[str]:
+    grants = [r.grant() for r in domain.references]
+    problems = grant_issues(grants)
+    rows = default_registry().rows
+    problems += [f"المرجع {g.reference_id} ليس لمجال {domain.id} في السجل" for g in grants
+                 if g.reference_id in rows and domain.id not in rows[g.reference_id].domains
+                 ]  # fmt: skip
+    offered = {g.reference_id: g.purposes for g in grants}
+    specialists = () if domain.team is None else domain.team.specialists
+    if len({s.key for s in specialists}) != len(specialists):
+        problems.append("متخصص مكرر")
+    for s in specialists:
+        wider = [g for g in skill_grants(s.skill)
+                 if not g.purposes <= offered.get(g.reference_id, frozenset())]  # fmt: skip
+        if wider or not skill_grants(s.skill):
+            problems.append(f"مراجع المتخصص {s.key} خارج قائمة المجال أو غير محددة")
+    return problems
 
 
 def load(

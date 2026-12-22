@@ -8,7 +8,24 @@ from app.framework.jobs import ExtractPayload, configure
 from app.framework.model import FRAMEWORK_TYPES, KINDS, Draft, Node, leaf_weights
 from app.framework.packs import Pack, PackError
 from app.framework.record import FrameworkNotFound
-from app.framework.refs import NodeRef, Requirement, criterion_key, locate, published
+from app.framework.refs import NodeRef, Requirement, criterion_key, governing, locate, published
+from app.framework.registry import (
+    Applicability,
+    Grant,
+    Reference,
+    ReferenceRefused,
+    Registry,
+    applicability,
+    cite,
+    common,
+    default_registry,
+    design_draft,
+    enforceable,
+    grant_issues,
+    resolve,
+    skill_grants,
+)
+from app.framework.reviews import effective as effective_registry
 from app.framework.rubric import Rubric, apply_caps, band_for, check_rubric
 from app.framework.service import (
     FrameworkConflict,
@@ -25,6 +42,22 @@ __all__ = [
     "EXTRACTION_JOB",
     "FRAMEWORK_TYPES",
     "PUBLISHED_EVENT",
+    "Applicability",
+    "Grant",
+    "Reference",
+    "ReferenceRefused",
+    "Registry",
+    "applicability",
+    "cite",
+    "common",
+    "default_registry",
+    "design_draft",
+    "enforceable",
+    "effective_registry",
+    "governing",
+    "grant_issues",
+    "resolve",
+    "skill_grants",
     "ExtractPayload",
     "FrameworkPublished",
     "KINDS",

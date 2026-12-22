@@ -37,7 +37,7 @@ from pydantic import Field
 
 from app.engines.api import Amount, Engine, EngineResult, EvidenceIds, Frozen, sorted_by, union
 from app.evidence.api import EvidenceIndex
-from app.framework.api import NodeRef
+from app.framework.api import NodeRef, default_registry
 from app.gap_engine.engine import reached
 from app.gap_engine.facts import KpiValue
 from app.gap_engine.sources import has_text
@@ -45,8 +45,16 @@ from app.gap_engine.watch import window
 
 ENGINE = "kpi.effectiveness"
 Card = Literal["adaep-model-2026-v2"]
-CARDS: Mapping[str, Card] = {"ADAEP-2026-V2": "adaep-model-2026-v2"}
-"""رمز الإطار ← بطاقته. بالرمز وحده: تشابه الاسم أو النوع لا يكفي لتطبيق بطاقة."""
+CARDS: Mapping[str, Card] = {"adaep-model-2026-v2": "adaep-model-2026-v2"}
+"""معرّف الدليل في سجل المراجع ← بطاقته (T-119). تشابه الاسم أو النوع لا يكفي لتطبيق بطاقة."""
+
+
+def card_of(framework_code: str) -> Card | None:
+    """بطاقة الإطار عبر دليله الذي يربطه السجل برمزه؛ إطار بلا دليل مسجل بلا بطاقة."""
+    guide = default_registry().owner(framework_code)
+    return None if guide is None else CARDS.get(guide.reference_id)
+
+
 Aspect = Literal["relevance", "target_justification", "attribution", "benchmark"]
 """ما لا يُستنتج من السجل فيقرره إنسان."""
 NEEDS_EVIDENCE: frozenset[str] = frozenset({"attribution", "benchmark"})
@@ -343,4 +351,4 @@ def review_inputs(
         })  # fmt: skip
     if not kpis:
         return None
-    return {"card": CARDS.get(framework), "kpis": kpis, "trend_periods": trend_periods}
+    return {"card": card_of(framework), "kpis": kpis, "trend_periods": trend_periods}

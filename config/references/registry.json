@@ -1,0 +1,650 @@
+{
+  "format_version": 1,
+  "registry_version": "1.0.0",
+  "references": [
+    {
+      "reference_id": "kpi-racer",
+      "title_ar": "صندوق أدوات التنظيم الأفضل، الأداة 43: معايير RACER للمؤشرات",
+      "edition": "2025",
+      "publisher_ar": "المفوضية الأوروبية",
+      "source_url": "https://commission.europa.eu/document/download/fe5655c0-d3d5-4f18-87c0-ecdce5bdf1be_en?filename=BRT-2023-Chapter+5-Monitoring+the+application+of+interventions_0.pdf",
+      "source_kind": "document",
+      "last_verified_on": "2026-12-22",
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [
+        "2017"
+      ],
+      "scope": "general",
+      "domains": [
+        "excellence",
+        "kpi"
+      ],
+      "jurisdiction": "global",
+      "strength": "guidance",
+      "publishability": "public",
+      "purposes": [
+        "kpi_quality",
+        "benchmarking"
+      ],
+      "used_for_ar": "جودة أي مؤشر: ملاءمته ومسؤوليته وموثوقيته وسهولة رصده ومتانته",
+      "not_for_ar": "وزن أو درجة في أي جائزة",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "kpi-fabric",
+      "title_ar": "اختيار الإطار المناسب لمعلومات الأداء (FABRIC)",
+      "edition": "2001",
+      "publisher_ar": "الخزانة البريطانية ومكتب التدقيق الوطني البريطاني",
+      "source_url": "https://www.nao.org.uk/wp-content/uploads/2013/02/fabric.pdf",
+      "source_kind": "document",
+      "last_verified_on": "2026-12-22",
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "general",
+      "domains": [
+        "excellence",
+        "kpi"
+      ],
+      "jurisdiction": "global",
+      "strength": "guidance",
+      "publishability": "public",
+      "purposes": [
+        "kpi_quality",
+        "benchmarking"
+      ],
+      "used_for_ar": "معايير المقياس الواحد، والمقارنة بفترات سابقة أو بجهات مماثلة، والمستهدف",
+      "not_for_ar": "وزن أو درجة في أي جائزة",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "ae-services-code",
+      "title_ar": "كود الإمارات للخدمات الحكومية وتصفير البيروقراطية",
+      "edition": null,
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "general",
+      "domains": [
+        "services",
+        "zero_bureaucracy",
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "law_or_policy",
+      "publishability": "public",
+      "purposes": [
+        "service_improvement",
+        "zero_bureaucracy"
+      ],
+      "used_for_ar": "الخدمات والتصفير والتميز",
+      "not_for_ar": "إلزام جهة غير اتحادية",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "ae-services-design",
+      "title_ar": "دليل تطوير الخدمات الحكومية 2.0، ومبادئ ومعايير تصميم التجربة",
+      "edition": "2.0, 2023; 2020",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": "https://u.ae/en/resources/guidelines",
+      "source_kind": "official_page",
+      "last_verified_on": "2026-12-14",
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "general",
+      "domains": [
+        "services",
+        "zero_bureaucracy",
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "guidance",
+      "publishability": "public",
+      "purposes": [
+        "service_improvement",
+        "zero_bureaucracy"
+      ],
+      "used_for_ar": "تصميم الخدمات والتصفير",
+      "not_for_ar": "درجة تقييم",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "ae-ai-services",
+      "title_ar": "دليل تبني الذكاء الاصطناعي في الخدمات الحكومية",
+      "edition": "2023",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "general",
+      "domains": [
+        "services",
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "guidance",
+      "publishability": "public",
+      "purposes": [
+        "service_improvement",
+        "innovation"
+      ],
+      "used_for_ar": "الخدمات والاستشاري",
+      "not_for_ar": "متطلب أو درجة تقييم",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "ae-services-strategy",
+      "title_ar": "استراتيجية الإمارات للخدمات الحكومية",
+      "edition": "2021",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "general",
+      "domains": [
+        "services",
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "guidance",
+      "publishability": "public",
+      "purposes": [
+        "context"
+      ],
+      "used_for_ar": "السياق فقط",
+      "not_for_ar": "متطلب أو إثبات",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "adaep-model-2026-v2",
+      "title_ar": "منظومة أبوظبي للأداء والتميز الحكومي 2026، الإصدار 2",
+      "edition": "Version 2, 2026",
+      "publisher_ar": "حكومة أبوظبي",
+      "source_url": "https://www.abudhabi.gov.ae/-/media/sites/adgov/programmes/adaep-2/adaep-guide---ar.ashx",
+      "source_kind": "document",
+      "last_verified_on": "2026-12-12",
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "excellence"
+      ],
+      "jurisdiction": "abu_dhabi",
+      "strength": "award_guide",
+      "publishability": "public",
+      "purposes": [
+        "award_assessment"
+      ],
+      "used_for_ar": "تقييم جهات أبوظبي ببطاقة الأداء وسقوفها",
+      "not_for_ar": "أوزان: الدليل لا ينشرها؛ وأي جائزة أخرى",
+      "provides": [
+        "caps",
+        "bands"
+      ],
+      "frameworks": [
+        "ADAEP-2026-V2"
+      ],
+      "framework_types": [
+        "award"
+      ]
+    },
+    {
+      "reference_id": "adaep-collab-2026",
+      "title_ar": "دليل جوائز التميز للمبادرات الحكومية التعاونية 2026",
+      "edition": "2026-09-21",
+      "publisher_ar": "حكومة أبوظبي",
+      "source_url": "https://www.abudhabi.gov.ae/-/media/sites/adgov/programmes/adaep-2/adaep-collaborative-initiatives-guide--ar.ashx",
+      "source_kind": "document",
+      "last_verified_on": "2026-12-12",
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [
+        "2026-04"
+      ],
+      "scope": "specialised",
+      "domains": [
+        "excellence"
+      ],
+      "jurisdiction": "abu_dhabi",
+      "strength": "award_guide",
+      "publishability": "public",
+      "purposes": [
+        "award_assessment"
+      ],
+      "used_for_ar": "تقييم المبادرات المشتركة لجهات أبوظبي",
+      "not_for_ar": "تقييم الجهة نفسها، وأي جائزة أخرى",
+      "provides": [
+        "weight",
+        "levels",
+        "formula"
+      ],
+      "frameworks": [
+        "ADGCI-2026-SI",
+        "ADGCI-2026-DAI",
+        "ADGCI-2026-CF"
+      ],
+      "framework_types": [
+        "award"
+      ]
+    },
+    {
+      "reference_id": "gem-2.1",
+      "title_ar": "نموذج التميز الحكومي 2.1 (GEM)",
+      "edition": "Third edition",
+      "publisher_ar": "برنامج الشيخ خليفة للتميز الحكومي",
+      "source_url": "https://www.skgep.gov.ae/docs/default-source/default-document-library/government-excellence-model-2-1_ar_v5.pdf",
+      "source_kind": "document",
+      "last_verified_on": "2026-12-14",
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "award_guide",
+      "publishability": "public",
+      "purposes": [
+        "award_assessment",
+        "influence_explanation",
+        "internal_award_design"
+      ],
+      "used_for_ar": "تقييم الجهات الاتحادية؛ وأوزان التأثير لشرح التأثير وحده",
+      "not_for_ar": "ربط أوزانه بمعيار في دليل آخر أو اقتراحها أوزاناً له",
+      "provides": [
+        "weight"
+      ],
+      "frameworks": [
+        "GEM-2.1"
+      ],
+      "framework_types": [
+        "award"
+      ]
+    },
+    {
+      "reference_id": "mbr-2026",
+      "title_ar": "إحاطة رسمية لدورة 2026 (مقيدة النشر)",
+      "edition": "2026 cycle",
+      "publisher_ar": "جهة حكومية اتحادية",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "award_guide",
+      "publishability": "restricted",
+      "purposes": [
+        "award_assessment"
+      ],
+      "used_for_ar": "تحديث آلية تقييم الجهات الاتحادية",
+      "not_for_ar": "عرض محتواها أو قيمها",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "dgep-2025-ed2",
+      "title_ar": "دليل الدورة التقييمية لدبي",
+      "edition": "Second edition, 2025",
+      "publisher_ar": "حكومة دبي",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "excellence"
+      ],
+      "jurisdiction": "dubai",
+      "strength": "award_guide",
+      "publishability": "public",
+      "purposes": [
+        "award_assessment"
+      ],
+      "used_for_ar": "تقييم جهات دبي",
+      "not_for_ar": "جهة خارج دبي، وأي جائزة أخرى",
+      "provides": [
+        "weight"
+      ],
+      "frameworks": [
+        "DGEP-2025"
+      ],
+      "framework_types": [
+        "award"
+      ]
+    },
+    {
+      "reference_id": "internal-award",
+      "title_ar": "دليل جائزة داخلية للجهة (داخلي)",
+      "edition": null,
+      "publisher_ar": "الجهة نفسها",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "excellence"
+      ],
+      "jurisdiction": "tenant",
+      "strength": "award_guide",
+      "publishability": "internal",
+      "purposes": [
+        "award_assessment",
+        "internal_award_design"
+      ],
+      "used_for_ar": "الجائزة الداخلية لتلك الجهة وحدها",
+      "not_for_ar": "أي جهة أو جائزة أخرى",
+      "provides": [
+        "weight",
+        "caps",
+        "bands",
+        "levels",
+        "formula"
+      ],
+      "frameworks": [],
+      "framework_types": [
+        "internal_award"
+      ]
+    },
+    {
+      "reference_id": "iso-9001-2026",
+      "title_ar": "أيزو 9001:2026، نظم إدارة الجودة، الطبعة السادسة",
+      "edition": "ISO 9001:2026",
+      "publisher_ar": "المنظمة الدولية للمعايير (ISO)",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "quality",
+        "excellence"
+      ],
+      "jurisdiction": "global",
+      "strength": "standard",
+      "publishability": "copyright",
+      "purposes": [
+        "quality_management"
+      ],
+      "used_for_ar": "بنود تُطبَّق",
+      "not_for_ar": "أوزان أو درجات",
+      "provides": [],
+      "frameworks": [
+        "ISO-9001-2026"
+      ],
+      "framework_types": [
+        "iso_standard"
+      ]
+    },
+    {
+      "reference_id": "iso-9001-2015",
+      "title_ar": "أيزو 9001:2015، نظم إدارة الجودة",
+      "edition": "ISO 9001:2015",
+      "publisher_ar": "المنظمة الدولية للمعايير (ISO)",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "transitional",
+      "superseded_by": "iso-9001-2026",
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "quality",
+        "excellence"
+      ],
+      "jurisdiction": "global",
+      "strength": "standard",
+      "publishability": "copyright",
+      "purposes": [
+        "quality_management"
+      ],
+      "used_for_ar": "الشهادات القائمة في المرحلة الانتقالية",
+      "not_for_ar": "أوزان أو درجات، والشهادات الجديدة",
+      "provides": [],
+      "frameworks": [
+        "ISO-9001"
+      ],
+      "framework_types": [
+        "iso_standard"
+      ]
+    },
+    {
+      "reference_id": "gsr-2022-ed2",
+      "title_ar": "نظام النجوم العالمي لتصنيف الخدمات",
+      "edition": "Second edition, 2022",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": "https://u.ae/ar/about-the-uae/uae-competitiveness/steps-to-enhance-government-performance/global-star-rating-system-for-services",
+      "source_kind": "official_page",
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "services",
+        "excellence"
+      ],
+      "jurisdiction": "global",
+      "strength": "award_guide",
+      "publishability": "public",
+      "purposes": [
+        "channel_rating"
+      ],
+      "used_for_ar": "تصنيف قنوات الخدمة ومراحل نضجها",
+      "not_for_ar": "أوزان: لم نجد قيمها في الدليل",
+      "provides": [
+        "stars"
+      ],
+      "frameworks": [],
+      "framework_types": [
+        "star_rating"
+      ]
+    },
+    {
+      "reference_id": "gsr-uae-2026",
+      "title_ar": "النموذج الإماراتي لنظام النجوم 2026",
+      "edition": "2026",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "services",
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "award_guide",
+      "publishability": "public",
+      "purposes": [
+        "channel_rating"
+      ],
+      "used_for_ar": "قوائم الأدلة لكل قناة خدمة",
+      "not_for_ar": "جهة غير اتحادية، وأي جائزة أخرى",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "zgb-award-2025",
+      "title_ar": "دليل جائزة تصفير البيروقراطية",
+      "edition": "February 2025",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": "https://u.ae/ar/about-the-uae/strategies-initiatives-and-awards/strategies-plans-and-visions/government-services-and-digital-transformation/zero-government-bureaucracy-programme",
+      "source_kind": "official_page",
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "zero_bureaucracy",
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "award_guide",
+      "publishability": "public",
+      "purposes": [
+        "zero_bureaucracy"
+      ],
+      "used_for_ar": "معايير جائزة التصفير",
+      "not_for_ar": "أي جائزة أخرى",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "zgb-directions-2025",
+      "title_ar": "توجهات وآليات تحديد عمليات التصفير",
+      "edition": "2025",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": "https://u.ae/ar/about-the-uae/strategies-initiatives-and-awards/strategies-plans-and-visions/government-services-and-digital-transformation/zero-government-bureaucracy-programme",
+      "source_kind": "official_page",
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "zero_bureaucracy",
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "guidance",
+      "publishability": "public",
+      "purposes": [
+        "zero_bureaucracy"
+      ],
+      "used_for_ar": "منهج تحديد عمليات التصفير",
+      "not_for_ar": "درجة تقييم",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "zgb-platform-guide",
+      "title_ar": "دليل مستخدم منصة التصفير",
+      "edition": null,
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": "https://u.ae/ar/about-the-uae/strategies-initiatives-and-awards/strategies-plans-and-visions/government-services-and-digital-transformation/zero-government-bureaucracy-programme",
+      "source_kind": "official_page",
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "zero_bureaucracy"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "guidance",
+      "publishability": "public",
+      "purposes": [
+        "zero_bureaucracy"
+      ],
+      "used_for_ar": "خطوات استعمال المنصة",
+      "not_for_ar": "معيار تقييم",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "ae-digital-policies-2021",
+      "title_ar": "سياستا المنصة الرقمية الموحدة والمتعامل الرقمي",
+      "edition": "2021",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "services"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "law_or_policy",
+      "publishability": "public",
+      "purposes": [
+        "service_improvement"
+      ],
+      "used_for_ar": "الخدمات الرقمية للجهات الاتحادية",
+      "not_for_ar": "إلزام جهة غير اتحادية",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "ae-data-policies-2026",
+      "title_ar": "سياستا مشاركة بيانات الخدمات والسجلات الرقمية",
+      "edition": "2026",
+      "publisher_ar": "حكومة دولة الإمارات",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "services",
+        "data"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "law_or_policy",
+      "publishability": "public",
+      "purposes": [
+        "service_improvement",
+        "data_governance"
+      ],
+      "used_for_ar": "بيانات الخدمات والسجلات للجهات الاتحادية",
+      "not_for_ar": "إلزام جهة غير اتحادية",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    }
+  ]
+}

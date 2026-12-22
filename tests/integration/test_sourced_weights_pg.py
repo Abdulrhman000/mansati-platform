@@ -284,3 +284,50 @@ def test_conflicts_are_typed(database, tmp_path, org):
     with pytest.raises(FrameworkConflict) as caught:
         run(database, svc.clause_statuses, person(org, Role.REVIEWER), fid)
     assert caught.value.code == "not_iso_standard"
+
+
+# --- لا خلط بين الأدلة (T-119) ---
+
+
+def test_a_weight_from_another_guide_is_refused_when_entered(database, tmp_path, org):
+    svc = service(tmp_path)
+    made = run(database, svc.instantiate_pack, org.admin(), "adaep-collaborative-initiatives-2026")
+    fid = UUID(made["frameworks"][0]["framework_id"])
+    read = run(database, svc.version, org.admin(), fid, 1)
+    [cited] = read["references"]
+    assert cited["reference_id"] == "adaep-collab-2026" and cited["warnings"] == []
+    assert cited["applicability"] == "not_determined" and cited["source_url"]
+    node = read["nodes"][0]
+    gem = {"weight": "40", "weight_reference": "gem-2.1", "weight_edition": "Third edition",
+           "weight_page": 1}  # fmt: skip
+    with pytest.raises(FrameworkInvalid) as caught:
+        run(database, svc.update_node, org.admin(), UUID(node["id"]), gem)
+    assert [e["code"] for e in caught.value.errors] == ["reference_mixed"]
+    with pytest.raises(FrameworkInvalid) as caught:
+        run(database, svc.add_node, org.admin(), fid, {"code": "Z", "title_ar": "بند",
+                                                       "kind": "criterion", **gem})  # fmt: skip
+    assert [e["code"] for e in caught.value.errors] == ["reference_mixed"]
+    assert run(database, svc.version, org.admin(), fid, 1)["nodes"] == read["nodes"]
+
+
+def test_a_guide_without_published_weights_keeps_them_empty(database, tmp_path, org):
+    svc = service(tmp_path)
+    made = run(database, svc.instantiate_pack, org.admin(), "adaep-model-2026-v2")
+    fid = UUID(made["frameworks"][0]["framework_id"])
+    read = run(database, svc.version, org.admin(), fid, 1)
+    assert [r["reference_id"] for r in read["references"]] == ["adaep-model-2026-v2"]
+    with pytest.raises(FrameworkInvalid) as caught:
+        run(database, svc.update_node, org.admin(), UUID(read["nodes"][0]["id"]), {"weight": "50"})
+    assert [e["code"] for e in caught.value.errors] == ["weight_unpublished"]
+    weighted = f.xlsx(f.minimal_rows("ADAEP-2026-V2", "جائزة"))
+    with pytest.raises(FrameworkInvalid) as caught:
+        run(database, svc.import_xlsx, org.admin(), weighted, "w.xlsx")
+    assert "weight_unpublished" in {e["code"] for e in caught.value.errors}
+
+
+def test_a_transitional_reference_is_shown_with_its_warning(database, tmp_path, org):
+    svc = service(tmp_path)
+    fid = iso(database, svc, org, "iso-9001")
+    [cited] = run(database, svc.version, org.admin(), fid, 1)["references"]
+    assert cited["edition"] == "ISO 9001:2015"
+    assert [w["code"] for w in cited["warnings"]] == ["reference_transitional"]

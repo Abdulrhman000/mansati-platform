@@ -10,12 +10,14 @@ from types import SimpleNamespace as NS
 import polars as pl
 import pytest
 
+from app.framework.api import default_registry
 from app.gap_engine.effectiveness import (
     ADAEP,
     CARDS,
     FABRIC,
     RACER,
     KpiEffectiveness,
+    card_of,
     review_inputs,
 )
 from app.gap_engine.review_texts import ADVICE, ITEMS, REACHED, REASONS, STATUSES
@@ -95,7 +97,11 @@ def test_general_references_never_cite_the_award_card_and_the_reverse():
 
 
 def test_only_the_adaep_framework_has_a_card():
-    assert dict(CARDS) == {"ADAEP-2026-V2": CARD}
+    assert dict(CARDS) == {CARD: CARD} and card_of("ADAEP-2026-V2") == CARD
+    for other in ("ADAEP-COLLAB-2026", "GEM-2.1", "DGEP-2025", "ADAEP-2026", "FW"):
+        assert card_of(other) is None
+    for ref in (RACER, FABRIC):
+        assert default_registry().rows[ref.reference_id].edition == ref.edition
     pack = json.loads(
         (ROOT / "config/framework_packs" / CARD / "framework.json").read_text(encoding="utf-8")
     )

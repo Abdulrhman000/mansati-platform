@@ -14,6 +14,7 @@ from uuid import UUID
 from app.advisor.base import AdvisorSettings
 from app.advisor.lens import LensView
 from app.engines.api import DecisionRecord, EngineBudgetExceeded, InvalidEngineInput
+from app.framework.api import ReferenceRefused
 
 StepStatus = Literal["done", "no_data", "not_permitted", "invalid_data", "too_large", "unavailable"]
 Compute = Callable[[str, Mapping[str, Any]], DecisionRecord]
@@ -68,6 +69,9 @@ class SkillRun:
     """سجل قرار قائم جاءت منه صفوف العدسة."""
     references: Mapping[str, Sequence[Reference]] = field(default_factory=dict)
     """معرّف سلسلة المؤشر ← مقارناتها الخارجية المعتمدة."""
+    guide: Callable[[str, str, int], Mapping[str, Any]] | None = None
+    """مرجع من سجل المراجع ضمن قائمة المهارة والوكيل، أو ``ReferenceRefused``."""
+    citations: list[dict[str, Any]] = field(default_factory=list)
     steps: list[Step] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
 
@@ -82,6 +86,17 @@ class SkillRun:
             self.stop(step, name_ar, engine, "no_data", NO_DATA)
             return None
         return [t.rows for t in found]
+
+    def cite(self, reference_id: str, purpose: str, page: int) -> None:
+        """يذكر المرجع الذي تتبعه الخطوة. المرفوض يُذكر بسببه، ولا يُستبدل بمرجع آخر."""
+        try:
+            if self.guide is None:
+                raise ReferenceRefused("reference_not_allowed", "لا قائمة مراجع لهذا التشغيل")
+            found = {**self.guide(reference_id, purpose, page), "status": "cited"}
+        except ReferenceRefused as exc:
+            found = {"reference_id": reference_id, "purpose": purpose, "status": "refused",
+                     "code": exc.code, "reason_ar": exc.message}  # fmt: skip
+        self.citations.append(found)
 
     def stop(self, step: str, name_ar: str, engine: str | None, status: StepStatus,
              reason_ar: str) -> None:  # fmt: skip

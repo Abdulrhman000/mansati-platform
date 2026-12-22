@@ -42,6 +42,12 @@ class AdvisorBody(_Body):
     source: Literal["institutional_advisor"]
     framework_id: UUID
     supervisor_user_id: UUID
+    specialists: list[Key] = Field(default_factory=list, max_length=10)
+
+
+class ReferenceEdit(_Body):
+    reference_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9.-]{0,59}$")]
+    purposes: list[Key] = Field(min_length=1, max_length=20)
 
 
 class MemberEdit(_Body):
@@ -50,6 +56,7 @@ class MemberEdit(_Body):
     supervisor_user_id: UUID | None = None
     name_ar: str | None = Field(default=None, min_length=2, max_length=200)
     goal_ar: str | None = Field(default=None, min_length=2, max_length=2000)
+    references: list[ReferenceEdit] | None = Field(default=None, max_length=40)
 
 
 class UpdateBody(_Body):
@@ -95,6 +102,26 @@ def reference(request: Request, subject: SubjectDep) -> dict[str, Any]:
     return out
 
 
+@router.get("/agents/{agent_id}/references")
+def agent_references(
+    request: Request, subject: SubjectDep, conn: ConnDep, agent_id: UUID
+) -> dict[str, Any]:
+    out: dict[str, Any] = _call(request, "agent_references", conn, subject, agent_id)
+    return out
+
+
+@router.get("/agents/{agent_id}/references/{reference_id}")
+def agent_reference(
+    request: Request, subject: SubjectDep, conn: ConnDep, agent_id: UUID, reference_id: str,
+    purpose: Annotated[str, Query(max_length=40)],
+    page: Annotated[int | None, Query(ge=1, le=9999)] = None,
+    edition: Annotated[str | None, Query(max_length=60)] = None,
+) -> dict[str, Any]:  # fmt: skip
+    out: dict[str, Any] = _call(request, "agent_reference", conn, subject, agent_id, reference_id,
+                                purpose, page, edition)  # fmt: skip
+    return out
+
+
 @router.post("/builds", status_code=status.HTTP_201_CREATED)
 def create(
     request: Request, subject: SubjectDep, conn: ConnDep,
@@ -107,7 +134,8 @@ def create(
                     ip=client_ip(request))  # fmt: skip
     else:
         out = _call(request, "create_advisor", conn, subject, body.framework_id,
-                    body.supervisor_user_id, ip=client_ip(request))  # fmt: skip
+                    body.supervisor_user_id, ip=client_ip(request),
+                    specialists=body.specialists)  # fmt: skip
     return out
 
 

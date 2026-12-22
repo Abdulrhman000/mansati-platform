@@ -19,6 +19,7 @@ from uuid import UUID
 from app.framework import record
 from app.framework.model import TENANT_WEIGHTED_TYPE, WeightSource
 from app.framework.record import FrameworkNotFound, Stored
+from app.framework.registry import default_registry
 from app.shared.tenancy import Connection
 
 
@@ -100,6 +101,13 @@ def locate(conn: Connection, node_id: UUID) -> NodeRef:
     fw = record.framework(conn, ver.framework_id)
     by_code = {s.node.code: s for s in record.nodes(conn, ver.id)}
     return _ref(fw, ver, by_code, stored)
+
+
+def governing(conn: Connection, framework_id: UUID) -> frozenset[str]:
+    """معرّفات المراجع التي تحكم هذا الإطار: دليله، لا دليل إطار آخر (T-119)."""
+    fw = record.framework(conn, framework_id)
+    return frozenset(i for i, r in default_registry().rows.items()
+                     if r.governs(fw.code, fw.framework_type))  # fmt: skip
 
 
 def published(conn: Connection, framework_id: UUID) -> list[NodeRef]:

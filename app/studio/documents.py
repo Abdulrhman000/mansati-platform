@@ -43,6 +43,27 @@ def wired() -> bool:
     return set(enum) >= ACTIONS
 
 
+def _member_fields() -> dict[str, Any]:
+    fields: dict[str, Any] = load_schema(PLAN)["properties"]["members"]["items"]["properties"]
+    return fields
+
+
+def references_wired() -> bool:
+    """هل يضم عقد الخطة مراجع العضو (``agent-team-plan`` 1.1.0)؟"""
+    return "references" in _member_fields()
+
+
+def specialists_wired() -> bool:
+    reason = _member_fields()["invocation_reason"]["properties"]["code"]["enum"]
+    return "advisory_specialist" in reason and references_wired()
+
+
+def _member_view(member: Mapping[str, Any], agent_id: str | None) -> dict[str, Any]:
+    """قبل ضم الحقل تبقى القائمة في الخطة المختومة وتُنفَّذ، ولا تظهر في الوثيقة."""
+    hidden = () if references_wired() else ("references",)
+    return {**{k: v for k, v in member.items() if k not in hidden}, "agent_id": agent_id}
+
+
 def charter(
     blueprint: Blueprint, goal: str, subtask_ids: Sequence[str] | None,
     overlay: Mapping[str, Any] | None, answers: Mapping[str, str], decisions: Mapping[str, str],
@@ -131,7 +152,7 @@ def view(tenant_id: UUID, b: Build, approvals: Sequence[Approval]) -> dict[str, 
         "id": str(b.id), "tenant_id": str(tenant_id), "source": b.source, "status": b.status,
         "revision": b.revision, "seal": b.seal, "framework": b.body["framework"],
         "charter": b.body["charter"],
-        "members": [{**m, "agent_id": agents.get(m["key"])} for m in b.body["members"]],
+        "members": [_member_view(m, agents.get(m["key"])) for m in b.body["members"]],
         "deferred": b.body["deferred"], "dry_run": b.body["dry_run"],
         "proposal": b.proposal, "stages": stages(b, approvals),
         "approvals": [{"kind": a.kind, "decision": a.decision, "reason": a.reason,

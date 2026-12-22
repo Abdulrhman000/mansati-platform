@@ -29,4 +29,7 @@
 | `excellence.proactive_scenarios` | نفّذ | `kpi.early_warning` و `graph.dependency` | `proposal` | التوقع و «ماذا لو» والجدولة (T-210) |
 | `excellence.institutional_innovation` | حسّن | `graph.capability_gap` | `proposal` | توليد الأفكار (لا نموذج معتمد) والإشارات (T-209) |
 
+المراجع المسموحة لكل مهارة في `config/references/skills.json` (T-119)، ومع وكيل يُستعمل المشترك مع قائمته
+وحده. ولكل مهارة قالب متخصص في `config/studio/blueprints/excellence.json`، بمهارة واحدة لكل وكيل.
+
 `lens = platform` لأن كل مهارة تعمل بالعدستين، والعدسة يحددها الطلب والوكيل.

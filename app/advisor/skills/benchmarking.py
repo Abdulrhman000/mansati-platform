@@ -3,6 +3,8 @@
 - **داخلية:** الفترة السابقة للمؤشر نفسه، والمؤشر نفسه في وحدات أخرى للفترة نفسها (``macro``).
 - **خارجية** (تنافسية وريادية): سلسلة معتمدة يسميها العميل من سجل أدلته. بلا مرجع كهذا تُعلن الخطوة
   غير متاحة: لا رقم خارجي يُكتب في الطلب ولا يُجلب ولا يُخترع.
+
+المقارنة بفترات سابقة أو بجهات مماثلة من ``kpi-fabric`` (ص 22)، ولا تُنتج درجة.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ def run(r: SkillRun) -> None:
     if rows is None:
         r.stop("external", EXTERNAL, ENGINE, r.steps[-1].status, r.steps[-1].reason_ar or "")
         return
+    r.cite("kpi-fabric", "benchmarking", 22)
     kpis, points = rows
     values: dict[str, dict[str, str]] = {}
     for p in points:
