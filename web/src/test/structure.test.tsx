@@ -51,7 +51,7 @@ describe("الهيكل", () => {
     const api = mockApi({
       ...sessionOf(as("system_admin")), ...LISTS, "GET /org/units": UNITS, "GET /org/graph": ok(GRAPH),
       "POST /org/import": [
-        { status: 422, json: { detail: { code: "invalid_rows", message: "لم يُستورد شيء", errors: [{ line: 4, message: "الرمز مكرر" }] } } },
+        { status: 422, json: { detail: { code: "invalid_rows", message: "لم يُستورد شيء", errors: [{ line: 4, message: "الوحدات، السطر 4: الرمز مكرر" }] } } },
         ok({ file_id: FW, units: { created: 3, updated: 1 }, people: { created: 0, updated: 0 }, raci_marked: 2, ignored_sheets: ["ملاحظات"] }),
         ok({ file_id: FW, units: { created: 0, updated: 0 }, raci_marked: 0, ignored_sheets: [] }),
       ],
@@ -64,7 +64,7 @@ describe("الهيكل", () => {
     await user.upload(within(form).getByLabelText("الملف"), new File(["x"], "هيكل.xlsx"));
     expect(within(form).queryByLabelText("محتوى ملف CSV")).toBeNull();
     fireEvent.submit(form);
-    expect(await within(form).findByRole("alert")).toHaveTextContent("السطر 4: الرمز مكرر");
+    expect(await within(form).findByRole("alert")).toHaveTextContent(/^لم يُستورد شيء الوحدات، السطر 4: الرمز مكرر$/);
     const before = api.find("GET /org/graph").length;
     fireEvent.submit(form);
     const table = await within(form).findByRole("table");

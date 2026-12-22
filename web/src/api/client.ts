@@ -46,7 +46,10 @@ function readDetail(data: unknown): [string | null, string | null] {
   const { message, code, errors, items } = detail as Record<"message" | "code" | "errors" | "items", unknown>;
   const rows = Array.isArray(errors) ? (errors as { line?: unknown; message?: unknown }[]) : [];
   // أخطاء ملف مستورد بسطرها، ليُصلح دون تخمين.
-  const lines = rows.filter((r) => typeof r.line === "number").map((r) => `السطر ${String(r.line)}: ${String(r.message)}`);
+  const lines = rows.filter((r) => typeof r.line === "number").map((r) => {
+    const [line, text] = [`السطر ${String(r.line)}`, String(r.message)];
+    return text.includes(line) ? text : `${line}: ${text}`; // رسائل الهيكل تحمل الورقة والسطر
+  });
   // بنود خالفت شرط التصدير، برمز بندها حين يُذكر.
   for (const i of Array.isArray(items) ? (items as { node_code?: unknown; message_ar?: unknown }[]) : [])
     if (typeof i.message_ar === "string") lines.push(typeof i.node_code === "string" ? `البند ${i.node_code}: ${i.message_ar}` : i.message_ar);
