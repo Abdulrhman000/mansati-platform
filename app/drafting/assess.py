@@ -1,6 +1,7 @@
 """فحص المسودة كاملة بالبوابات (C6 ← C7، T-111؛ CLAUDE.md §3.1 و §3.2؛ CR-004 البندان 3 و 4).
 
-كل نص يصل إلى قارئ يمر بالبوابة الحتمية والمدقق الرقمي وبوابة جملة الحكم: النص، والسطر الملخص،
+كل نص يصل إلى قارئ يمر بالبوابة الحتمية والمدقق الرقمي وبوابة جملة الحكم، وملاحظات السبك التي تنبّه
+ولا تحجب (T-112): النص، والسطر الملخص،
 وخطوات الاستدلال، وأجزاء الادعاء التي كتبها النموذج. التوصية لا تُصدر حكماً، فتمر بلا طلب ادعاء.
 ملاحظة خارج النص الرئيس تحمل موضعها في رسالتها، وإزاحتها ``null`` (العقد يصف ``text_ar`` وحده).
 
@@ -27,6 +28,7 @@ from app.drafting.api import (
 )
 from app.drafting.output import MARKS
 from app.drafting.record import ClaimRow
+from app.drafting.text_gate.editorial import check_editorial, load_editorial
 from app.drafting.text_gate.judgement import (
     ClaimBasis,
     JudgementReport,
@@ -190,6 +192,9 @@ class _Run:
         items = gates.gate_findings()
         items += [finding(f.code, f.message_ar, f.start, f.end, f.severity)
                   for f in judged.findings]  # fmt: skip
+        items += [{**finding(f.code, f.message_ar, f.start, f.end, "warn"),
+                   "pack_rule_id": f.pack_rule_id, "category": (f.pack_rule_id or "")[:1] or None,
+                   "alternative_ar": f.alternative_ar} for f in check_editorial(text)]  # fmt: skip
         if where is not None:  # بنود الحكم البشري (TG-005) تُذكر مرة، مع النص الرئيس
             items = [{**i, "offset": None, "end_offset": None,
                       "message_ar": f"{where}: {i['message_ar']}"[:_MESSAGE_MAX]}
@@ -234,7 +239,8 @@ def assess(
         for s in judged.sentences
     ]  # fmt: skip
     return Assessment(
-        status, market, f"{gates.ruleset_version}+judgement-v{judged.terms_version}",
+        status, market, f"{gates.ruleset_version}+judgement-v{judged.terms_version}"
+        f"+editorial-v{load_editorial().version}",
         digest(lookup, tenant_id, cited, numbers_in(content, claims)),
         {"text_ar": content.text_ar, "summary_ar": content.summary_ar,
          "reasoning_steps": [dict(s) for s in content.steps], "sentences": sentences,
