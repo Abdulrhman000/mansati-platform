@@ -493,3 +493,44 @@ def without_changed_evidence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-116-cont: audit-event 1.30.0 (``evidence.conflict_*``) ---
+CONFLICTS_PROPOSAL = ROOT / ".pr" / "phase-a-conflict-resolution-contracts.md"
+
+
+def conflicts_block() -> Any:
+    text = CONFLICTS_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split("```json audit-actions\n", 1)[1].split("\n```", 1)[0])
+
+
+@pytest.fixture
+def proposed_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-116-cont؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+
+    def add(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum.extend(a for a in conflicts_block() if a not in enum)
+
+    _edit(folder, "audit-event", add)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+
+    def drop(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum[:] = [a for a in enum if a not in conflicts_block()]
+
+    _edit(folder, "audit-event", drop)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
