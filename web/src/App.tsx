@@ -13,6 +13,7 @@ import { Library } from "./screens/Library";
 import { Login } from "./screens/Login";
 import { Password } from "./screens/Password";
 import { Home, NotFound, Placeholder, Shell } from "./screens/Shell";
+import { Structure } from "./screens/Structure";
 import { SsoCallback } from "./screens/SsoCallback";
 import { Users } from "./screens/Users";
 import { isSystemAdmin, useSession } from "./session";
@@ -26,6 +27,7 @@ const PUBLIC: Record<string, () => JSX.Element> = {
 
 /** مساحات لها شاشة؛ وغيرها يعرض «قيد البناء». */
 const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
+  "/organization": Structure,
   "/library": Library,
   "/evidence": Evidence,
   "/gaps": Gaps,

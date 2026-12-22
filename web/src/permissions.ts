@@ -10,6 +10,8 @@ export type Action =
   | "framework.read"
   | "framework.published.read"
   | "org.read"
+  | "org.import"
+  | "export.create"
   | "evidence.read"
   | "evidence.submit"
   | "evidence.replace"
@@ -35,6 +37,8 @@ export const ACTION_ROLES: Record<Action, readonly string[]> = {
   "framework.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "framework.published.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "org.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
+  "org.import": ["system_admin"],
+  "export.create": [OWNER, REVIEWER],
   "evidence.read": [OWNER, CONTRIBUTOR, REVIEWER],
   "evidence.submit": [CONTRIBUTOR],
   "evidence.replace": [OWNER],

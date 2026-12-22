@@ -129,6 +129,19 @@ export const DRAFT_FLAGS: Labels = {
   framework_changed: "نُشرت نسخة أحدث من الإطار بعد كتابة المسودة، فلا تُعتمد. اطلب مسودة جديدة.",
 };
 
+/** كيانات ملف الهيكل بأسماء أوراقها. */
+export const ORG_ENTITIES = {
+  units: "الوحدات",
+  positions: "الوظائف",
+  people: "الأشخاص",
+  links: "العلاقات",
+  mandates: "الاختصاصات",
+  sops: "الإجراءات",
+  steps: "خطوات الإجراءات",
+  raci: "مصفوفة RACI",
+} as const;
+export const UNIT_LEVELS: Labels = { sector: "قطاع", department: "إدارة", section: "قسم" };
+
 /** أنواع ملاحظات الناقد التحريري. */
 export const CRITIQUE_KINDS: Labels = {
   literal_translation: "ترجمة حرفية",
