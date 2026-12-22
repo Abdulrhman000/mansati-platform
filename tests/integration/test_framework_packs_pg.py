@@ -24,7 +24,7 @@ from tests.integration.test_framework_pg import SETTINGS, T0, audits, run, servi
 
 PACKS = ("adaep-model-2026-v2", "adaep-collaborative-initiatives-2026", "iso-9001",
          "iso-9001-2026", "internal-award-template", "star-rating-template",
-         "domain-ontology")  # fmt: skip
+         "global-star-rating-2022", "domain-ontology")  # fmt: skip
 
 
 @pytest.fixture

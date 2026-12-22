@@ -76,6 +76,7 @@ def test_committed_packs_pass_the_check(tree, capsys):  # noqa: F811
         "iso-9001-2026",
         "internal-award-template",
         "star-rating-template",
+        "global-star-rating-2022",
         "domain-ontology",
     }
     assert set(valid_packs(DEPTH)) == set(ALL)
