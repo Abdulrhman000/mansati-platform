@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import itertools
+import re
 import threading
 import uuid
 from datetime import timedelta
@@ -52,6 +53,7 @@ from tests.integration.test_gap_engine_pg import (
 from tests.proposed_contracts import proposed_conflicts, without_conflicts  # noqa: F401
 
 NAME = "رضا المتعاملين"
+MARK = re.compile(r"\[\[.*?\]\]")  # معرّف عشوائي قد يحوي الرقم المبحوث عنه
 METHOD = {"formula_ar": "الراضون على المستجيبين", "source_ar": "استبيان سنوي"}
 
 
@@ -195,7 +197,7 @@ def test_a_dispute_between_the_request_and_the_job_removes_the_number(database, 
     sent = str(model.calls)
     assert str(a[1]) not in sent and str(a[2]) in sent
     text = run(database, service.get, owner(world), draft_id(queued))["draft"]["text_ar"]
-    assert "85" not in text
+    assert "85" not in MARK.sub("", text)
 
 
 def test_data_from_before_the_feature_is_scanned_before_the_first_draft(database, world):
@@ -306,9 +308,12 @@ def test_merge_from_the_alert_to_new_drafts(database, world):
         assert got == ["PC-004"] and "لصالح مصدر آخر" in message
     # مسودة جديدة: بند المعتمد يحمل رقمه، وبند الآخر بلا رقمه
     _, view, _ = drafted(database, world)
-    assert "85" in view["draft"]["text_ar"] and view["draft"]["status"] == "awaiting_review"
+    assert (
+        "85" in MARK.sub("", view["draft"]["text_ar"])
+        and view["draft"]["status"] == "awaiting_review"
+    )
     _, other, _ = drafted(database, world, code="1.2.1")
-    assert "80" not in other["draft"]["text_ar"]
+    assert "80" not in MARK.sub("", other["draft"]["text_ar"])
     # التدقيق والحدث: معرّفات وأعداد
     [opened] = audits(database, world["org"], "evidence.conflict_opened")
     [resolved] = audits(database, world["org"], "evidence.conflict_resolved")
