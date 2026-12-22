@@ -34,6 +34,7 @@ from pypdf import PdfReader, apply_configuration, get_configuration
 from pypdf.errors import LimitReachedError
 from pypdf.generic import DictionaryObject
 
+from app.integration.pdf_lines import page_text
 from app.integration.port import FileRejected, ImportLimits
 from app.integration.safety import quiet_parser_loggers
 
@@ -119,7 +120,8 @@ def _read(data: bytes, limits: ImportLimits) -> dict[str, Any]:
 
 
 def page_texts(data: bytes, limits: ImportLimits) -> list[str]:
-    """نص كل صفحة بترتيبها في الملف؛ صفحة بلا طبقة نص ← نص فارغ. لا يُسجل خطأ من المكتبة هنا أصلاً:
+    """نص كل صفحة بترتيبها في الملف، وأسطرها العربية بترتيبها المنطقي (``pdf_lines``)؛ صفحة بلا
+    طبقة نص ← نص فارغ. لا يُسجل خطأ من المكتبة هنا أصلاً:
     رسالتها قد تحمل مقتطفاً من نص محفوظ الحقوق."""
     if len(data) > limits.max_file_bytes:
         raise FileRejected("too_large")
@@ -132,7 +134,7 @@ def page_texts(data: bytes, limits: ImportLimits) -> list[str]:
         with apply_configuration(**_overwrites(limits)):
             reader = _Reader(io.BytesIO(data), strict=False)
             _pages(reader, limits)
-            return [page.extract_text() for page in reader.pages]
+            return [page_text(page) for page in reader.pages]
     except FileRejected:
         raise
     except _Encrypted:

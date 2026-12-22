@@ -60,11 +60,28 @@ def visual(line: str) -> str:
     """ترتيب المحارف كما ترسمه برامج PDF: من اليسار إلى اليمين، والأرقام واللاتيني بترتيبها."""
     if not re.search("[\u0600-\u06ff\ufb50-\ufeff]", line):
         return line
-    return re.sub(r"[0-9A-Za-z.]*[0-9A-Za-z]", lambda m: m[0][::-1], line)[::-1]
+    return re.sub(
+        r"[0-9A-Za-z]+(?:[. ]+[0-9A-Za-z]+)*|[\u0660-\u0669]+(?:[/\u066b]?[\u0660-\u0669]+)*",
+        lambda m: m[0][::-1],
+        line,
+    )[::-1]
 
 
 def pdf(pages: list[str], order: Callable[[str], str] = visual) -> bytes:
+    """سطر لكل أمر رسم. ``order`` ترتيب محارفه كما تُرسم."""
     pages = ["\n".join(order(line) for line in p.split("\n")) for p in pages]
+
+    def lines(page: str) -> Callable[[dict[str, int]], bytes]:
+        return lambda codes: b"BT /F1 12 Tf 50 700 Td %sET" % b"".join(
+            b"<%s> Tj 0 -20 Td " % "".join(f"{codes[c]:02X}" for c in line).encode()
+            for line in page.split("\n") if line
+        )  # fmt: skip
+
+    return pdf_of(pages, [lines(p) for p in pages])
+
+
+def pdf_of(pages: list[str], contents: list[Callable[[dict[str, int]], bytes]]) -> bytes:
+    """ملف بمحتوى صفحات يكتبه المستدعي برموز حروفه."""
     letters = sorted({c for p in pages for c in p if c != "\n"})
     assert len(letters) < 200
     codes = {c: n for n, c in enumerate(letters, start=33)}
@@ -75,12 +92,8 @@ def pdf(pages: list[str], order: Callable[[str], str] = visual) -> bytes:
         objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(data), data))
         return len(objects)
 
-    for page in pages:
-        lines = b"".join(
-            b"<%s> Tj 0 -20 Td " % "".join(f"{codes[c]:02X}" for c in line).encode()
-            for line in page.split("\n") if line
-        )  # fmt: skip
-        content = stream(b"BT /F1 12 Tf 50 700 Td " + lines + b"ET")
+    for write in contents:
+        content = stream(write(codes))
         objects.append(
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents %d 0 R"
             b" /Resources << /Font << /F1 3 0 R >> >> >>" % content
