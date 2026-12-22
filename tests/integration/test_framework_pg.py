@@ -422,6 +422,10 @@ def test_criterion_scope_reads_its_criterion_only(database, tmp_path, orgs):
     fid = uuid.UUID(run(database, svc.import_xlsx, a.admin(), f.xlsx(), "x.xlsx")["framework_id"])
     other = run(database, svc.import_xlsx, a.admin(), f.xlsx(f.abu_dhabi_rows("OTHER")), "o.xlsx")
     owner = owner_of(a, "ADGPEM-SYN:1.2")
+    with pytest.raises(FrameworkNotFound):  # نسخة لم تُنشر كأنها غير موجودة له (T-117)
+        run(database, svc.criterion, owner, fid, 1, "1.2.1")
+    assert run(database, svc.criterion, a.admin(), fid, 1, "1.2.1")["criterion"] == "1.2"
+    run(database, svc.publish, f.publisher(a), fid, 1)
     found = run(database, svc.criterion, owner, fid, 1, "1.2.1")
     assert found["criterion"] == "1.2" and [n["code"] for n in found["nodes"]] == ["1.2.1"]
     assert found["criterion_key"] == "ADGPEM-SYN:1.2"
