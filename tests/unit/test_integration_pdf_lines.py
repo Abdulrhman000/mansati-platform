@@ -76,7 +76,7 @@ def test_mixed_lines(pieces, want):
     "عام ٢٠٢٦ في ١٢/٠٣", "1) نص", "أصلًا كان", "جدول 10 20 30",
 ])  # fmt: skip
 def test_a_whole_line_in_one_piece(line):
-    assert pdf_page_texts(pdf([line]), LIMITS) == [line + "\n"]
+    assert pdf_page_texts(pdf([line]), LIMITS) == [line]
 
 
 def test_columns_and_paragraphs_keep_the_order_of_the_file():
@@ -97,7 +97,7 @@ def test_a_table_row_reads_from_the_right_and_an_english_row_does_not_move():
 def test_english_and_rotated_text_are_exactly_what_the_library_returns(monkeypatch):
     english = "Contents\n2 (b) 1.1 Scope ( odd )spacing(\n8.5.6 Moving"
     page = pdf([english])
-    assert pdf_page_texts(page, LIMITS) == [english + "\n"]
+    assert pdf_page_texts(page, LIMITS) == [english]
     turned = drawn((ar("مدور "), 100, 300, (0, 1, -1, 0)), ("7", 100, 340, (0, 1, -1, 0)),
                    ("(", 100, 350, (0, 1, -1, 0)), (ar("سطر قائم"), 50, 700))  # fmt: skip
     monkeypatch.setattr(pdf_lines, "_is_arabic", lambda _: False)

@@ -31,7 +31,7 @@ PYTHON_VERSION = "3.12"
 # لا إصدار أحدث من هذا التاريخ في القفل: عمر أسبوعين على الأقل عند التوليد،
 # وحل قابل لإعادة الإنتاج.
 # يُرفع عمداً في PR يحدّث القفل، لا آلياً.
-EXCLUDE_NEWER = "2026-11-25T00:00:00Z"
+EXCLUDE_NEWER = "2026-11-27T00:00:00Z"
 LOCKS: dict[str, tuple[str, ...]] = {
     "requirements.lock": (),
     "requirements-dev.lock": ("--extra", "dev"),
