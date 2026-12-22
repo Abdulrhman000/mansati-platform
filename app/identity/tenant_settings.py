@@ -15,6 +15,8 @@
 - ``entity_jurisdiction``: اختصاص الجهة المكاني ``uae_federal`` أو ``abu_dhabi`` أو ``dubai``، أو
   ``None`` = غير محدد ويجوز الرجوع إليه (Q-310). يحكم أي دليل يصح أن تنتج عنه مخالفة. من لا يملك
   ``settings.read`` يقرؤه مع الإطار وسجل المراجع والفجوات (``entity_jurisdiction()``).
+- ``digits``: صورة الأرقام في ملفات التصدير (C8، T-113؛ CLAUDE.md §5): ``western`` افتراضاً أو
+  ``arabic_indic``.
 - كل تعديل غيّر شيئاً ← ``tenant.settings_updated`` (``audit-event`` 1.9.0) بأسماء الحقول المتغيرة؛
   تعديل لا يغيّر شيئاً ← لا كتابة ولا حدث. وتغيير السوق أو الاختصاص يحمل في الحدث نفسه القيمتين قبله
   وبعده (``market: {"from", "to"}``) لأنه يغيّر ما تحجبه البوابة أو ما يُعد مخالفة.
@@ -37,7 +39,8 @@ from app.policy.api import Resource, Subject, require
 from app.shared.db import DbSettings
 from app.shared.tenancy import Connection, tenant_scope
 
-FIELDS = ("timezone", "sovereign_adapters", "market", "entity_jurisdiction")
+FIELDS = ("timezone", "sovereign_adapters", "market", "entity_jurisdiction", "digits")
+DIGITS = ("western", "arabic_indic")  # قيد migrations/0051
 MARKETS = ("ae", "sa")  # قيد migrations/0035، ومثله ``Market`` في ``app.drafting.api``
 JURISDICTIONS = ("uae_federal", "abu_dhabi", "dubai")  # قيد migrations/0050، ومثله سجل المراجع
 MAX_SOVEREIGN_ADAPTERS = 20  # قيد migrations/0021
@@ -67,6 +70,16 @@ class TenantSettings:
     sovereign_adapters: tuple[str, ...]
     market: str | None = None
     entity_jurisdiction: str | None = None
+    digits: str = "western"
+
+
+@dataclass(frozen=True)
+class TenantProfile:
+    """ما تحتاجه ملفات التصدير من المستأجر: اسمه (DS-12.R006) وصورة أرقامه ومنطقته."""
+
+    name: str
+    digits: str
+    timezone: str | None
 
 
 def _resource(subject: Subject) -> Resource:
@@ -76,18 +89,28 @@ def _resource(subject: Subject) -> Resource:
 def read(conn: Connection, tenant_id: UUID) -> TenantSettings:
     """بلا ``authorize`` لمستهلكي النظام (البوابة)؛ في ``tenant_scope``."""
     row = conn.execute(
-        "SELECT timezone, sovereign_adapters, market, entity_jurisdiction FROM identity.tenants"
-        " WHERE id = %s",
+        "SELECT timezone, sovereign_adapters, market, entity_jurisdiction, digits"
+        " FROM identity.tenants WHERE id = %s",
         (tenant_id,),
     ).fetchone()
     if row is None:
         return TenantSettings(None, ())
-    return TenantSettings(row[0], tuple(row[1]), row[2], row[3])
+    return TenantSettings(row[0], tuple(row[1]), row[2], row[3], row[4])
 
 
 def entity_jurisdiction(conn: Connection, tenant_id: UUID) -> str | None:
     """اختصاص الجهة لمستهلكي النظام (الإطار والفجوات)، في ``tenant_scope``؛ ``None``: غير محدد."""
     return read(conn, tenant_id).entity_jurisdiction
+
+
+def profile(conn: Connection, tenant_id: UUID) -> TenantProfile:
+    """بلا ``authorize`` لمستهلكي النظام (التصدير)؛ في ``tenant_scope``."""
+    row = conn.execute(
+        "SELECT name, digits, timezone FROM identity.tenants WHERE id = %s", (tenant_id,)
+    ).fetchone()
+    if row is None:
+        raise LookupError("المستأجر غير موجود")
+    return TenantProfile(*row)
 
 
 def get_settings(conn: Connection, subject: Subject) -> TenantSettings:
@@ -118,6 +141,8 @@ def _normalize(changes: Mapping[str, Any]) -> dict[str, Any]:
             "اختصاص الجهة uae_federal (اتحادية) أو abu_dhabi (أبوظبي) أو dubai (دبي)، أو فارغ"
             f" (غير محدد)، لا {entity!r}"
         )
+    if "digits" in values and values["digits"] not in DIGITS:
+        raise SettingsInvalid(f"صورة الأرقام واحدة من: {'، '.join(DIGITS)}")
     return values
 
 
@@ -153,6 +178,7 @@ def update_settings(
         values.get("sovereign_adapters", current.sovereign_adapters),
         values.get("market", current.market),
         values.get("entity_jurisdiction", current.entity_jurisdiction),
+        values.get("digits", current.digits),
     )
     changed = [f for f in FIELDS if getattr(new, f) != getattr(current, f)]
     if not changed:
@@ -161,12 +187,13 @@ def update_settings(
         _known_to_database(conn, new.timezone)
     conn.execute(
         "UPDATE identity.tenants SET timezone = %s, sovereign_adapters = %s, market = %s,"
-        " entity_jurisdiction = %s WHERE id = %s",
+        " entity_jurisdiction = %s, digits = %s WHERE id = %s",
         (
             new.timezone,
             list(new.sovereign_adapters),
             new.market,
             new.entity_jurisdiction,
+            new.digits,
             subject.tenant_id,
         ),
     )

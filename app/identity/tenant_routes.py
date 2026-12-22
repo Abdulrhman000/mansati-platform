@@ -28,12 +28,15 @@ class SettingsOut(BaseModel):
     تعمل له حتى يُضبط."""
     entity_jurisdiction: str | None
     """``uae_federal`` أو ``abu_dhabi`` أو ``dubai`` (قيد migrations/0050)؛ ``null`` = غير محدد."""
+    digits: str
+    """``western`` أو ``arabic_indic``: صورة الأرقام في ملفات التصدير (قيد migrations/0051)."""
 
     @classmethod
     def of(cls, s: tenant_settings.TenantSettings) -> SettingsOut:
         return cls(
             timezone=s.timezone, sovereign_adapters=list(s.sovereign_adapters), market=s.market,
             entity_jurisdiction=s.entity_jurisdiction,
+            digits=s.digits,
         )  # fmt: skip
 
 
@@ -43,6 +46,7 @@ class SettingsPatch(BaseModel):
     sovereign_adapters: list[str] | None = Field(default=None, max_length=50)
     market: str | None = Field(default=None, max_length=8)
     entity_jurisdiction: str | None = Field(default=None, max_length=20)
+    digits: str | None = Field(default=None, max_length=20)
 
 
 def _errors(exc: Exception) -> HTTPException:

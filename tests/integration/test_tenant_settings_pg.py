@@ -14,7 +14,7 @@ from app.audit.api import Actor
 from app.audit.jobs import create_schedule
 from app.commercial.api import LicenseState
 from app.identity import routes, tenant_settings
-from app.identity.api import SovereignApprovals, TenantMarkets
+from app.identity.api import SovereignApprovals, TenantMarkets, profile
 from app.main import create_app
 from app.policy.api import Grant, PermissionDenied, Role, Subject
 from tests.integration.test_auth_pg import _org
@@ -24,7 +24,7 @@ from tests.unit.test_model_gateway import Harness, routing
 
 URL = "/admin/tenant/settings"
 DEFAULTS = {"timezone": None, "sovereign_adapters": [], "market": "ae",
-            "entity_jurisdiction": None}  # fmt: skip
+            "entity_jurisdiction": None, "digits": "western"}  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -64,6 +64,7 @@ def test_defaults_then_patch_writes_one_event_per_actual_change(database, http):
         "sovereign_adapters": ["a_local", "sov-ksa"],
         "market": "ae",
         "entity_jurisdiction": None,
+        "digits": "western",
     }
     assert http.patch(URL, json={"timezone": "Asia/Riyadh"}).status_code == 200  # لا تغيير
     assert http.patch(URL, json={"sovereign_adapters": ["sov-ksa", "a_local"]}).status_code == 200
@@ -88,6 +89,8 @@ def test_defaults_then_patch_writes_one_event_per_actual_change(database, http):
         {"market": "eg"},
         {"market": "AE"},
         {"market": ""},
+        {"digits": None},
+        {"digits": "roman"},
     ],
 )
 def test_invalid_values_are_unprocessable_and_write_nothing(database, http, body):
@@ -162,7 +165,8 @@ def test_each_tenant_sees_and_changes_only_its_own_settings(database, http, orgs
     http.patch(URL, json={"sovereign_adapters": ["sov-b"]})
     _as(http, a.admin())
     assert http.get(URL).json() == {"timezone": "Asia/Riyadh", "sovereign_adapters": ["sov-a"],
-                                    "market": "ae", "entity_jurisdiction": None}  # fmt: skip
+                                    "market": "ae", "entity_jurisdiction": None,
+                                    "digits": "western"}  # fmt: skip
     with database.app_scope(b.id) as conn:  # RLS: صف مستأجر آخر غير مرئي ولا يُعدَّل
         assert tenant_settings.read(conn, a.id) == tenant_settings.TenantSettings(None, ())
         assert TenantMarkets(database.app).market(a.id) == "ae"
@@ -171,6 +175,18 @@ def test_each_tenant_sees_and_changes_only_its_own_settings(database, http, orgs
     assert updated == 0
     approvals = SovereignApprovals(database.app)
     assert approvals.approved(a.id) == {"sov-a"} and approvals.approved(b.id) == {"sov-b"}
+
+
+def test_the_digits_of_exported_files_are_a_tenant_setting(database, http):
+    org = _org(database, "ts-digits")
+    _as(http, org.admin())
+    response = http.patch(URL, json={"digits": "arabic_indic"})
+    assert response.status_code == 200 and response.json()["digits"] == "arabic_indic"
+    assert [e[2] for e in _events(database, org)] == [{"fields": ["digits"]}]
+    with database.app_scope(org.id) as conn:
+        assert profile(conn, org.id).digits == "arabic_indic"
+        with pytest.raises(LookupError):
+            profile(conn, uuid.uuid4())
 
 
 def test_service_refuses_without_permission(database, orgs):

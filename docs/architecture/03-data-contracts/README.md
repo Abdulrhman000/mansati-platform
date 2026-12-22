@@ -128,6 +128,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `kpi-series` | 1.2.0 | `methodology.frequency` اختياري: دورية القياس (T-108-cont2، Q-307) | MINOR: حقل اختياري |
 | `audit-event` | 1.32.0 | `framework.reference_reviewed` و `framework.reference_decided` (T-119) | MINOR: توسيع enum |
 | `agent-team-plan` | 1.1.0 | `members[].references`، و `advisory_specialist` في سبب الاستدعاء (T-119) | MINOR: حقل اختياري وتوسيع enum |
+| `audit-event` | 1.33.0 | `export.generated` (T-113) | MINOR: توسيع enum |
 | `gap` | 1.1.1 | وصف `suspended_evidence_ids` يشمل الدليل المجمّد لتعارض رقمه (T-116-cont) | PATCH: وصف فقط |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.

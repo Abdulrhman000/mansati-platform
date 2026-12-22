@@ -419,3 +419,14 @@ test_reference_reviews_are_the_admins_and_never_the_systems if {
 		decide(sys_req(action, "active")).allowed == false
 	}
 }
+
+# التصدير (C8، T-113؛ الحزمة 1.24.0): لمالك المعيار والمراجع بنطاقهما، ويبقى بعد انتهاء الرخصة.
+test_export_follows_the_criterion_scope_and_survives_expiry if {
+	decide(req("export.create", [owner_c12], "active", "FW:1.2")).allowed == true
+	decide(req("export.create", [owner_c12], "expired", "FW:1.2")).allowed == true
+	decide(req("export.create", [owner_c12], "invalid", "FW:1.2")).allowed == false
+	decide(req("export.create", [owner_c12], "active", "FW:1.3")).code == "no_grant"
+	decide(req("export.create", [reviewer_c12], "active", "1.2")).allowed == true
+	decide(req("export.create", [admin], "active", null)).code == "no_grant"
+	decide(sys_req("export.create", "active")).allowed == false
+}
