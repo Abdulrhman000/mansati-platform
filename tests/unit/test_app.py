@@ -43,6 +43,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/audit/export",
         "/org/import",
         "/org/graph",
+        "/org/units",
         "/org/units/{unit_id}/chain",
         "/org/positions/{position_id}/chain",
         "/org/units/{unit_id}",

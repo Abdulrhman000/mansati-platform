@@ -1,7 +1,7 @@
 """قراءات سجل الأدلة (C4، T-106؛ DS-06.R007، DS-10.R032، A6).
 
-- ``list_items``: الأدلة مصفاة ومقصورة على نطاق الفاعل: قرار ``evidence.read`` واحد لكل
-  (معيار، وحدة)، وما لا تغطيه منحه لا يُعد ولا يُعاد (صفر تسرب).
+- ``list_items``: الأدلة مصفاة ومقصورة على نطاق الفاعل، الأحدث أولاً: قرار ``evidence.read`` لكل
+  معيار ولكل إدارة ممنوحة (``_allowed``)، وما لا تغطيه منحه لا يُعد ولا يُعاد (صفر تسرب).
   الصفحة وحدها يُفك عنوانها وبياناتها الوصفية.
 - ``get``: دليل بأدلته الفرعية، وقيم سلسلته إن كان مؤشراً.
 - ``series`` و ``series_batch``: السلسلة بصيغة ``kpi-series`` 1.1.0 (بمنهجيتها)، واحدة أو دفعة.
@@ -25,21 +25,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Set
 from typing import Any
 from uuid import UUID
 
 from app.evidence import conflict_record as store
 from app.evidence import record
-from app.evidence.base import PERSONAL_READ, PERSONAL_READ_ACTION, audit_wired
+from app.evidence.base import PERSONAL_READ, PERSONAL_READ_ACTION, RESOURCE, audit_wired
 from app.evidence.conflicts import RESOLVE, Conflicts
 from app.evidence.index import EvidenceIndex, context_messages
 from app.evidence.model import EvidenceInvalid, EvidenceNotFound, mask_personal, uuid_of
 from app.evidence.record import Item
 from app.framework.api import FrameworkNotFound, published
+from app.organization.api import reach
 from app.policy.api import (
     PermissionDenied,
-    ScopeKind,
     Subject,
     authorize,
     require,
@@ -52,6 +52,8 @@ FILTERS = {
     "subcriterion_id": "subcriterion_id",
     "parent_evidence_id": "parent_evidence_id",
 }
+Group = tuple[str, UUID | None]
+"""مفتاح المعيار ووحدة الدليل."""
 STATUSES = ("draft", "submitted", "approved", "rejected")
 
 
@@ -74,13 +76,14 @@ class Reads(Conflicts):
         if not 1 <= size <= self.settings.max_limit or offset < 0:
             raise EvidenceInvalid("invalid_page", f"حد الصفحة من 1 إلى {self.settings.max_limit}")
         with tenant_scope(conn, subject.tenant_id):
-            rows = record.items(conn, where, params)
+            rows = record.items(conn, where, params, newest=True)
             groups = {(it.criterion_key, it.unit_id) for it in rows}
-            rights = {g: self._rights(conn, subject, *g) for g in groups}
-            visible = [it for it in rows if rights[(it.criterion_key, it.unit_id)][0]]
+            read = self._allowed(conn, subject, "evidence.read", groups)
+            unmask = read & self._allowed(conn, subject, PERSONAL_READ, read)
+            visible = [it for it in rows if (it.criterion_key, it.unit_id) in read]
             page = visible[offset : offset + size]
             entries = [
-                self._entry(conn, subject, it, rights[(it.criterion_key, it.unit_id)][1])
+                self._entry(conn, subject, it, (it.criterion_key, it.unit_id) in unmask)
                 for it in page
             ]
             self._personal_audit(conn, subject, ip, entries)
@@ -148,13 +151,8 @@ class Reads(Conflicts):
         شخصية."""
         with tenant_scope(conn, subject.tenant_id):
             rows = record.review_flags(conn)
-            rights = {
-                (key, unit): authorize(
-                    subject, "evidence.read", self._resource(conn, subject, key, unit)
-                ).allowed
-                for key, unit in {(r[1], r[2]) for r in rows}
-            }
-        return {str(item): reasons for item, key, unit, reasons in rows if rights[(key, unit)]}
+            read = self._allowed(conn, subject, "evidence.read", {(r[1], r[2]) for r in rows})
+        return {str(item): reasons for item, key, unit, reasons in rows if (key, unit) in read}
 
     def suspended(
         self, conn: Connection, subject: Subject, framework_id: UUID
@@ -301,18 +299,20 @@ class Reads(Conflicts):
                 for k in keys
             }
             allowed = [k for k in keys if decisions[k].allowed]
-            by_unit = len(allowed) < len(keys) and self._reads_a_unit(conn, subject)
-            if not allowed and not by_unit:
+            units = (
+                reach(conn, subject, "evidence.read", RESOURCE)
+                if len(allowed) < len(keys)
+                else set()
+            )
+            if not allowed and not units:
                 raise PermissionDenied(decisions[keys[0]]) if keys else EvidenceNotFound("لا بنود")
-            shown = keys if by_unit else allowed
+            shown = keys if units else allowed
             mine = [
                 n
                 for n in nodes
                 if n.criterion_key in shown and (n.requirements or n.results_periods)
             ]
-            index = EvidenceIndex.load(conn, self.settings.index)
-            units = [u for u in index.units() if self._reads(conn, subject, u)] if by_unit else []
-            index = index.restrict(allowed, units)
+            index = EvidenceIndex.load(conn, self.settings.index).restrict(allowed, units)
             locks = record.locks(conn, shown)
             flagged = record.flagged(conn, framework_id, allowed, units)
         found = index.readiness(mine)
@@ -370,14 +370,19 @@ class Reads(Conflicts):
 
     # --- مساعدات ---
 
-    def _reads(self, conn: Connection, subject: Subject, unit: str) -> bool:
-        resource = self._resource(conn, subject, None, UUID(unit))
-        return authorize(subject, "evidence.read", resource).allowed
-
-    def _reads_a_unit(self, conn: Connection, subject: Subject) -> bool:
-        """هل تقرأ إحدى منح الإدارة أدلة وحدتها؟ القرار من ``authorize`` لا من المنحة."""
-        granted = {g.scope.id for g in subject.grants if g.scope.kind is ScopeKind.DEPARTMENT}
-        return any(self._reads(conn, subject, u) for u in sorted(granted))
+    def _allowed(
+        self, conn: Connection, subject: Subject, action: str, groups: Set[Group]
+    ) -> set[Group]:
+        """ما تغطيه المنح من أزواج (معيار، وحدة). منحة تقبل المعيار بلا وحدة تقبله بأي وحدة، ومنحة
+        تقبل الوحدة بلا معيار تقبلها لأي معيار؛ فالقرارات بعدد المعايير والمنح لا بعدد الوحدات."""
+        keys = {
+            k
+            for k in sorted({k for k, _ in groups})
+            if authorize(subject, action, self._resource(conn, subject, k, None)).allowed
+        }
+        rest = any(k not in keys for k, _ in groups)
+        units = reach(conn, subject, action, RESOURCE) if rest else set()
+        return {(k, u) for k, u in groups if k in keys or str(u) in units}
 
     @staticmethod
     def _where(query: Mapping[str, str | None]) -> tuple[str, list[Any]]:
@@ -409,13 +414,6 @@ class Reads(Conflicts):
             parts.append("status <> 'rejected' AND superseded_by IS NULL")
             parts.append(record.NEEDS_REVIEW)
         return " AND ".join(parts), params
-
-    def _rights(
-        self, conn: Connection, subject: Subject, key: str, unit: UUID | None
-    ) -> tuple[bool, bool]:
-        resource = self._resource(conn, subject, key, unit)
-        read = authorize(subject, "evidence.read", resource).allowed
-        return read, read and authorize(subject, PERSONAL_READ, resource).allowed
 
     def _entry(self, conn: Connection, subject: Subject, it: Item, unmask: bool) -> dict[str, Any]:
         title, description = record.title(conn, subject.tenant_id, it)

@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
@@ -263,6 +263,31 @@ def unit_path(conn: Connection, unit_id: UUID) -> tuple[str, ...] | None:
     ``None`` إن لم تكن الوحدة في المستأجر الحالي."""
     rows = conn.execute(_PATH, (unit_id,)).fetchall()
     return tuple(str(r[0]) for r in rows) or None
+
+
+_UNDER = """
+WITH RECURSIVE tree(id) AS (
+    SELECT id FROM organization.units WHERE id = ANY(%s)
+    UNION
+    SELECT u.id FROM organization.units u JOIN tree t ON u.parent_id = t.id
+)
+SELECT id FROM tree
+"""
+
+
+def units_under(conn: Connection, roots: Collection[UUID]) -> list[UUID]:
+    """``roots`` وكل ما تحتها في المستأجر الحالي (``UNION`` يقطع أي دورة)."""
+    return [r[0] for r in conn.execute(_UNDER, (list(roots),)).fetchall()]
+
+
+def unit_names(conn: Connection, only: Collection[str] | None = None) -> list[dict[str, str]]:
+    """معرّف كل وحدة نشطة واسمها بترتيب رموزها، كلها أو ``only``؛ بلا أصل ولا مستوى."""
+    rows = conn.execute(
+        "SELECT id, name_ar FROM organization.units WHERE status = 'active'"
+        " AND (%s::uuid[] IS NULL OR id = ANY(%s::uuid[])) ORDER BY code",
+        (None if only is None else list(only),) * 2,
+    )
+    return [{"id": str(r[0]), "name_ar": r[1]} for r in rows.fetchall()]
 
 
 def unit_ids(conn: Connection) -> dict[str, UUID]:
