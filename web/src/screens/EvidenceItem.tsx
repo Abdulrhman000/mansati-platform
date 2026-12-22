@@ -13,6 +13,7 @@ import { Latin, Link, Status } from "../components/ui";
 import { EVIDENCE_KIND, EVIDENCE_STATUS, KPI_UNITS, NODE_FIELDS, REVIEW_REASONS, countingState, labelOf } from "../labels";
 import { can, canForTenant } from "../permissions";
 import { EvidenceForm } from "./EvidenceForm";
+import { KpiMethodology, KpiValues } from "./Kpi";
 
 /** قيمة حقل بند كما تُقرأ: نص، أو قائمة متطلبات بأوصافها، أو فترات. */
 function fieldText(value: unknown): ReactNode {
@@ -153,13 +154,16 @@ function Decision({ info, entry, onChanged }: { info: SessionInfo; entry: Eviden
   let body: ReactNode;
   if (evidence.status === "draft") {
     const sender = entry.linked_from_id ? "evidence.link" : evidence.replaces_id ? "evidence.replace" : "evidence.submit";
-    body = can(info, sender, key) ? (
+    // الإرسال يقفل القيم، فسلسلة بلا قيمة تُرسل لا سبيل إلى إكمالها.
+    body = !can(info, sender, key) ? (
+      <p>الدليل مسودة لم يرسلها صاحبها بعد.</p>
+    ) : entry.kpi_series?.values.length === 0 ? (
+      <p>أضف قيمة واحدة على الأقل، ثم أرسل السلسلة إلى المراجعة. القيم تُقفل بالإرسال.</p>
+    ) : (
       <button type="button" disabled={busy}
         onClick={() => act(() => excellence.submit(evidence.id), "أُرسل الدليل إلى المراجعة.")}>
         إرسال إلى المراجعة
       </button>
-    ) : (
-      <p>الدليل مسودة لم يرسلها صاحبها بعد.</p>
     );
   } else if (!can(info, "evidence.approve", key)) body = <p>يبت فيه مراجع في نطاق هذا المعيار.</p>;
   else if (evidence.submitted_by === info.user_id) body = <p>رفعت هذا الدليل، فيبت فيه مراجع غيرك.</p>;
@@ -299,6 +303,10 @@ export function EvidenceItem({ id, info }: { id: string; info: SessionInfo }) {
         const { evidence } = entry;
         const replaceable =
           evidence.status === "approved" && !evidence.superseded_by && !evidence.parent_evidence_id && evidence.kind === "file";
+        // الخادم يقبل المنهجية في كل حالة حية لم تُقفل فترتها، والقيم في المسودة وحدها.
+        const editable =
+          can(info, "evidence.submit", entry.criterion_key) && evidence.status !== "rejected" &&
+          !evidence.superseded_by && !entry.locked;
         return (
           <>
             <h1>
@@ -315,6 +323,12 @@ export function EvidenceItem({ id, info }: { id: string; info: SessionInfo }) {
             {entry.review.length ? <Review info={info} entry={entry} onChanged={changed} /> : null}
             <Decision info={info} entry={entry} onChanged={changed} />
             {entry.kpi_series ? <Series series={entry.kpi_series} /> : null}
+            {entry.kpi_series && editable && evidence.status === "draft" ? (
+              <KpiValues series={entry.kpi_series} onChanged={changed} />
+            ) : null}
+            {entry.kpi_series && editable ? (
+              <KpiMethodology info={info} series={entry.kpi_series} onChanged={changed} />
+            ) : null}
             {entry.sub_evidence.length ? (
               <section aria-labelledby="sub-title">
                 <h2 id="sub-title">المرفقات</h2>
