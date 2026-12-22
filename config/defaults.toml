@@ -850,3 +850,65 @@ value = 20
 unit = "proposals"
 status = "تقدير"
 source = "DS-03.R018: سقف مقترحات تشغيل مهارة واحد كي لا يُغرق الصندوق؛ وما زاد يعاد عدده في findings_not_raised [تقدير]"
+
+# --- مكتبة المراجع (C3، T-120؛ CR-005، DS-10.R015 بالكلمات وحده) ---
+
+[library.pack.max_files]
+value = 2000
+unit = "files"
+status = "تقدير"
+source = "CR-005 البند 1: سقف حارس لعدد ملفات الحزمة قبل قراءة أي منها [تقدير]"
+
+[library.pack.max_object_bytes]
+value = 268435456
+unit = "bytes"
+status = "تقدير"
+source = "CR-005 البند 1: أكبر ملف مشفر يُقرأ إلى الذاكرة؛ واستخراج نص PDF بحدود connectors.file_import نفسها [تقدير]"
+
+[library.page.max_chars]
+value = 40000
+unit = "chars"
+status = "تقدير"
+source = "CR-005 البند 2: أطول نص صفحة يُفهرس؛ والأطول يعني ملفاً غير سليم فيُذكر ولا يُقص [تقدير]"
+
+[library.search.max_query_chars]
+value = 300
+unit = "chars"
+status = "تقدير"
+source = "CR-005 البند 3: أطول سؤال بحث [تقدير]"
+
+[library.search.default_limit]
+value = 5
+unit = "items"
+status = "تقدير"
+source = "CR-005 البند 3: نتائج البحث بلا حد مطلوب [تقدير]"
+
+[library.search.max_limit]
+value = 10
+unit = "items"
+status = "تقدير"
+source = "CR-005 البند 3: سقف نتائج البحث الواحد [تقدير]"
+
+[library.search.max_passage_chars]
+value = 300
+unit = "chars"
+status = "تقدير"
+source = "CR-005 البند 3: أطول مقطع من صفحة واحدة [تقدير]"
+
+[library.search.max_page_share]
+value = 0.5
+unit = "ratio"
+status = "تقدير"
+source = "CR-005 البند 3: لا تُعاد صفحة كاملة ولو قصرت؛ أقصى حصة من نص الصفحة في المقطع [تقدير]"
+
+[library.search.max_response_chars]
+value = 1500
+unit = "chars"
+status = "تقدير"
+source = "CR-005 البند 3: مجموع أطوال المقاطع في استجابة واحدة [تقدير]"
+
+[library.search.min_term_share]
+value = 0.6
+unit = "ratio"
+status = "تقدير"
+source = "CR-005: أقل حصة من كلمات السؤال يجب أن ترد في الصفحة، وإلا فلا نتيجة ولا تخمين [تقدير]"

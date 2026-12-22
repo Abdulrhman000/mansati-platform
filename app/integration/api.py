@@ -13,6 +13,7 @@ from app.integration.file_import import (
     read_tables,
     read_text,
 )
+from app.integration.pdf import page_texts as pdf_page_texts
 from app.integration.port import (
     MESSAGES,
     Connector,
@@ -44,6 +45,7 @@ __all__ = [
     "RejectedAttachment",
     "Table",
     "inspect",
+    "pdf_page_texts",
     "read_tables",
     "read_text",
 ]
