@@ -54,7 +54,10 @@ def build(database, tmp_path, monkeypatch, code, name="kpi-a", titles=None):
     """جهة بهيكلها وإطار بالرمز ``code``؛ عنوان 3.1 يشترك مع الاختصاص M2 «خدمة المتعاملين»."""
     rows = f.abu_dhabi_rows(code)
     titles = {"3.1": "رضا المتعاملين عن الخدمات"} if titles is None else titles
-    rows["البنود"] = [[r[0], titles.get(r[0], r[1]), *r[2:]] for r in rows["البنود"]]
+    head, *nodes = rows["البنود"]  # الدليلان لا ينشران أوزاناً، فالسجل يرفضها في إطاريهما (T-119)
+    rows["البنود"] = [head] + [[r[0], titles.get(r[0], r[1]), *r[2:5], "", *r[6:]] for r in nodes]
+    head, *evidence = rows["متطلبات الأدلة"]
+    rows["متطلبات الأدلة"] = [head] + [[*r[:2], "", *r[3:]] for r in evidence]
     book = f.xlsx(rows)
     monkeypatch.setattr(f, "xlsx", lambda: book)
     org, other = _org(database, name), _org(database, f"{name}-other")
