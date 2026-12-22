@@ -172,6 +172,30 @@ def test_the_advisory_specialists_join_as_templates_and_cite_within_their_lists(
     assert chain["references"] == []
 
 
+def test_a_deployed_team_reads_gem_influence_for_understanding_only(
+    database, team, reference_contracts
+):
+    """القبول (T-119-cont): إطار غير GEM 2.1: الشرح يُعطى، والتقييم والوزن والاقتراح تُرفض."""
+    c = team
+    view = run(database, c.studio.create_advisor, c.designer, c.framework_id,
+               c.supervisor.user_id)  # fmt: skip
+    validate("agent-team-plan", view)
+    build = uuid.UUID(view["id"])
+    submitted(database, c, build)
+    run(database, c.studio.supervise, c.supervisor, build, "approved")
+    run(database, c.studio.approve, c.admin, build, "approved", "بيانات أول تشغيل ناقصة")
+    done = run(database, c.studio.deploy, c.admin, build)
+    agent = uuid.UUID(done["members"][0]["agent_id"])
+    ask_ = lambda purpose: run(  # noqa: E731
+        database, c.studio.agent_reference, c.designer, agent, "gem-2.1", purpose, page=13
+    )
+    told = ask_("influence_explanation")
+    assert "ولا يُنسب إلى إطار آخر" in told["note_ar"]
+    assert not {"weight", "weights", "percentage", "suggestion"} & set(told)
+    for purpose in ("award_assessment", "internal_award_design"):
+        assert rejected(lambda purpose=purpose: ask_(purpose)).code == "purpose_not_allowed"
+
+
 def test_a_skill_cites_only_what_it_shares_with_its_agent(database, adv, reference_contracts):
     series(database, adv, FALLING, target="80", unit="S1.D1")
     free = play(database, adv, "benchmarking")

@@ -14,6 +14,7 @@ from app.framework import registry as reg
 from app.framework.model import Draft, EvidenceRequirement, Node, WeightSource
 from app.framework.registry import Grant, ReferenceRefused, RegistryInvalid, Verified
 from app.framework.registry_rules import map_issues, rule_issue, weight_issues
+from app.identity.tenant_settings import JURISDICTIONS
 from scripts.ci import framework_packs as ci
 from tests.unit.test_framework_packs import INITIATIVES, codes, edit, tree  # noqa: F401
 
@@ -281,6 +282,10 @@ def test_a_pack_that_borrows_another_guides_ruler_fails_ci(tree):  # noqa: F811
         ("gem-2.1", "dubai", "practice_only", False),
         ("gem-2.1", None, "not_determined", False),
         ("adaep-model-2026-v2", "abu_dhabi", "applies", True),
+        ("adaep-model-2026-v2", "uae_federal", "practice_only", False),
+        ("adaep-model-2026-v2", None, "not_determined", True),
+        ("dgep-2025-ed2", "abu_dhabi", "practice_only", False),
+        ("internal-award", "dubai", "applies", True),
         ("iso-9001-2026", None, "applies", True),
         ("kpi-racer", None, "practice_only", False),
         ("ae-services-design", "uae_federal", "practice_only", False),
@@ -293,6 +298,12 @@ def test_no_violation_outside_the_jurisdiction_or_from_guidance(
     assert (got.status, got.violation) == (status, violation)
     if status == "not_determined":
         assert "غير محدد" in got.message_ar
+        assert ("لا تُسجل مخالفة" in got.message_ar) != violation
+
+
+def test_the_tenant_setting_and_the_registry_name_the_same_jurisdictions():
+    assert set(JURISDICTIONS) == set(reg.JURISDICTION_AR)
+    assert reg.entity_document(None) == {"code": None, "label_ar": "غير محدد"}
 
 
 def test_an_unknown_jurisdiction_is_an_error_not_a_guess():

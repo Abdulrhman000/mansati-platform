@@ -1,5 +1,5 @@
 """إعدادات المستأجر لمدير النظام: ``GET`` و ``PATCH /admin/tenant/settings``
-(Q-75، Q-83، Q-242؛ T-014-cont، T-109-cont2).
+(Q-75، Q-83، Q-242، Q-310؛ T-014-cont، T-109-cont2، T-119-cont).
 
 خلف ``authorize()`` (``settings.read`` و ``settings.manage``) وحالة الرخصة، وفي ``tenant_scope``
 الفاعل: لا معرّف مستأجر من العميل. قيمة مرفوضة ← 422، ورفض الصلاحية أو الرخصة ← 403.
@@ -26,12 +26,15 @@ class SettingsOut(BaseModel):
     market: str | None
     """``ae`` أو ``sa`` (قيد migrations/0035)؛ ``null`` لمستأجر قائم قبل ضبط السوق، وبوابة النص لا
     تعمل له حتى يُضبط."""
+    entity_jurisdiction: str | None
+    """``uae_federal`` أو ``abu_dhabi`` أو ``dubai`` (قيد migrations/0050)؛ ``null`` = غير محدد."""
 
     @classmethod
     def of(cls, s: tenant_settings.TenantSettings) -> SettingsOut:
         return cls(
-            timezone=s.timezone, sovereign_adapters=list(s.sovereign_adapters), market=s.market
-        )
+            timezone=s.timezone, sovereign_adapters=list(s.sovereign_adapters), market=s.market,
+            entity_jurisdiction=s.entity_jurisdiction,
+        )  # fmt: skip
 
 
 class SettingsPatch(BaseModel):
@@ -39,6 +42,7 @@ class SettingsPatch(BaseModel):
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
     sovereign_adapters: list[str] | None = Field(default=None, max_length=50)
     market: str | None = Field(default=None, max_length=8)
+    entity_jurisdiction: str | None = Field(default=None, max_length=20)
 
 
 def _errors(exc: Exception) -> HTTPException:
@@ -64,7 +68,8 @@ def patch_settings(
     body: SettingsPatch, request: Request, subject: SubjectDep, conn: ConnDep
 ) -> SettingsOut:
     """تعديل جزئي: ``timezone: null`` يعيدها إلى UTC، و ``sovereign_adapters: []`` يسحب كل
-    اعتماد، و ``market`` يغيّر سوق بوابة النص (``ae`` أو ``sa``، لا ``null``)."""
+    اعتماد، و ``market`` يغيّر سوق بوابة النص (``ae`` أو ``sa``، لا ``null``)،
+    و ``entity_jurisdiction: null`` يعيد اختصاص الجهة إلى غير محدد."""
     changes = {field: getattr(body, field) for field in body.model_fields_set}
     if "sovereign_adapters" in changes and changes["sovereign_adapters"] is None:
         raise HTTPException(

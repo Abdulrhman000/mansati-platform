@@ -10,7 +10,8 @@
 
 كل عضو يحمل ``invocation_reason``: رمزاً ونصاً عربياً بلا رقم ومعرّفات الفجوات التي استدعته.
 **المراجع** (T-119؛ Q-302): كل عضو يحمل قائمة مراجعه وأغراضها، جزءاً من الخطة المختومة. عضو فرقة على
-إطار له المراجع العامة ودليل ذلك الإطار وحده، والمتخصص الاستشاري له مراجع مهارته.
+إطار له المراجع العامة ودليل ذلك الإطار، ومن دليل غيره شرح التأثير وحده (Q-308)،
+والمتخصص الاستشاري له مراجع مهارته.
 
 كل عضو يبدأ ``L0``؛ لا حقل هنا يرفع نضجه.
 """
@@ -24,7 +25,7 @@ from typing import Any
 
 from app.agents.api import autonomy_display
 from app.engines.api import natural_key
-from app.framework.api import Grant, default_registry, skill_grants
+from app.framework.api import EXPLAIN, Grant, default_registry, skill_grants
 from app.studio.blueprints import Blueprint, Specialist, TeamTemplate
 
 START_LEVEL = "L0"
@@ -57,11 +58,17 @@ class GapSnapshot:
     """``sop:X`` أو ``mandate:X`` ← وحدته **النشطة**."""
 
 
-def offered(blueprint: Blueprint, governing: Collection[str] = ()) -> list[Grant]:
-    """مراجع المجال التي تناسب الإطار: العامة، والمتخصصة التي تحكم هذا الإطار (``governing``)."""
-    rows = default_registry().rows
-    return [r.grant() for r in blueprint.domain.references
-            if rows[r.reference_id].scope == "general" or r.reference_id in governing]  # fmt: skip
+def offered(blueprint: Blueprint, governing: Collection[str] | None = None) -> list[Grant]:
+    """مراجع المجال التي تناسب الإطار: العامة، والمتخصصة التي تحكم هذا الإطار (``governing``). ودليل
+    إطار آخر لغرض ``influence_explanation`` وحده إن رُبط به: للفهم، بلا وزن ولا تقييم ولا اقتراح
+    (Q-308، Q-310). ``None``: فرقة بلا إطار، فالعامة وحدها."""
+    rows, found = default_registry().rows, []
+    for grant in (r.grant() for r in blueprint.domain.references):
+        if rows[grant.reference_id].scope == "general" or grant.reference_id in (governing or ()):
+            found.append(grant)
+        elif governing is not None and EXPLAIN in grant.purposes:
+            found.append(Grant(grant.reference_id, frozenset({EXPLAIN})))
+    return found
 
 
 def reference_docs(grants: Collection[Grant]) -> list[dict[str, Any]]:

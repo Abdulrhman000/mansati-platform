@@ -10,6 +10,7 @@ from app.framework.packs import Pack, PackError
 from app.framework.record import FrameworkNotFound
 from app.framework.refs import NodeRef, Requirement, criterion_key, governing, locate, published
 from app.framework.registry import (
+    EXPLAIN,
     Applicability,
     Grant,
     Reference,
@@ -21,6 +22,7 @@ from app.framework.registry import (
     default_registry,
     design_draft,
     enforceable,
+    entity_document,
     grant_issues,
     resolve,
     skill_grants,
@@ -39,6 +41,7 @@ from app.framework.service import (
 )
 
 __all__ = [
+    "EXPLAIN",
     "EXTRACTION_JOB",
     "FRAMEWORK_TYPES",
     "PUBLISHED_EVENT",
@@ -53,6 +56,7 @@ __all__ = [
     "default_registry",
     "design_draft",
     "enforceable",
+    "entity_document",
     "effective_registry",
     "governing",
     "grant_issues",

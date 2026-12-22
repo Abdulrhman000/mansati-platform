@@ -1,10 +1,13 @@
 """T-119 بلا قاعدة: مراجع كل قالب وكيل وكل مهارة استشارية من سجل المراجع، ولا يجتمع دليلا إطارين
-في عضو، والمتخصصون الخمسة قوالب بلا أداة ولا صلاحية (C22، C23؛ DS-03.R007، DS-03.R013؛ Q-302)."""
+في عضو إلا GEM 2.1 لشرح التأثير وحده (T-119-cont)،
+والمتخصصون الخمسة قوالب بلا أداة ولا صلاحية (C22، C23؛ DS-03.R007، DS-03.R013؛ Q-302)."""
 
 from __future__ import annotations
 
 import json
+import re
 import uuid
+from decimal import Decimal
 
 import pytest
 
@@ -13,7 +16,9 @@ from app.agents.api import SkillCatalog, check_team
 from app.agents.loader import LoaderSettings
 from app.framework import registry as reg
 from app.framework.api import Grant, NodeRef, common, default_registry, skill_grants
+from app.framework.model import Draft, Node, WeightSource
 from app.framework.registry import RegistryInvalid
+from app.framework.registry_rules import weight_issues
 from app.gap_engine.sources import criteria_facts, obligation_of
 from app.studio import plan
 from app.studio.api import StudioRejected
@@ -71,11 +76,61 @@ def test_a_goal_member_gets_general_references_only():
 
 
 @pytest.mark.parametrize("guide", ["adaep-model-2026-v2", "gem-2.1", "dgep-2025-ed2"])
-def test_a_team_on_a_framework_gets_that_guide_and_no_other(guide):
+def test_a_team_on_a_framework_is_assessed_by_that_guide_and_no_other(guide):
     snap = snapshot([gap("1.1")], c1_1=[("sop:A", UNIT_A)])
     members, _ = plan.advisor_team(EXCELLENCE, snap, 7, {guide})
     for member in members:
-        assert [i for i in ids(member) if ROWS[i].scope == "specialised"] == [guide]
+        assert {i for i in ids(member) if ROWS[i].scope == "specialised"} == {guide, "gem-2.1"}
+        got = {r["reference_id"]: r["purposes"] for r in member["references"]}
+        assert [i for i, p in got.items() if "award_assessment" in p] == [guide]
+        if guide != "gem-2.1":
+            assert got["gem-2.1"] == ["influence_explanation"]
+
+
+@pytest.mark.parametrize("guides,code,kind", [
+    ({"adaep-model-2026-v2"}, "ADAEP-2026-V2", "award"),
+    ({"dgep-2025-ed2"}, "DGEP-2025", "award"),
+    ({"internal-award"}, "MY-AWARD", "internal_award"),
+    (set(), "MY-FRAMEWORK", "custom"),
+])  # fmt: skip
+def test_gem_influence_is_understanding_only_for_a_team_on_another_framework(guides, code, kind):
+    """القبول (Q-308): شرح بلا وزن ولا نسبة ولا اقتراح، ولا تقييم بدليل إطار آخر."""
+    grants = plan.offered(EXCELLENCE, guides)
+    [gem] = [g for g in grants if g.reference_id == "gem-2.1"]
+    assert gem.purposes == {"influence_explanation"}
+    told = reg.resolve(grants, "gem-2.1", "influence_explanation", page=13)
+    assert set(told) == {"reference_id", "edition", "page", "title_ar", "publisher_ar",
+                         "source_url", "status", "warnings", "purpose", "note_ar"}  # fmt: skip
+    assert "للفهم وحده" in told["note_ar"] and not re.search(r"\d|%", told["note_ar"])
+    for purpose in ("award_assessment", "internal_award_design"):
+        with pytest.raises(reg.ReferenceRefused) as refused:
+            reg.resolve(grants, "gem-2.1", purpose)
+        assert refused.value.code == "purpose_not_allowed"
+    with pytest.raises(reg.ReferenceRefused):  # لا اقتراح وزن ولو بصفحة وتعليل
+        reg.design_draft(grants, "gem-2.1", 13, "تعليل مكتوب لاقتراح وزن من دليل آخر")
+    source = WeightSource("gem-2.1", "Third edition", 13)
+    draft = Draft(
+        "إطار", (Node("1", "بند", "criterion", weight=Decimal(40), weight_source=source),)
+    )
+    [issue] = weight_issues(code, kind, draft)  # ولا يدخل وزنه إطاراً آخر
+    assert issue.code == "reference_mixed"
+
+
+def test_influence_explanation_is_gem_alone_and_never_reaches_a_team_without_a_framework():
+    assert [i for i, r in ROWS.items() if reg.EXPLAIN in r.purposes] == ["gem-2.1"]
+    assert "gem-2.1" not in {g.reference_id for g in plan.offered(EXCELLENCE)}
+    told = reg.resolve([Grant("kpi-fabric", frozenset({"benchmarking"}))], "kpi-fabric",
+                       "benchmarking")  # fmt: skip
+    assert "note_ar" not in told
+
+
+def test_a_human_cannot_widen_the_influence_grant():
+    [_, member] = plan.advisor_team(EXCELLENCE, snapshot([gap("1.1")]), 7, {"dgep-2025-ed2"})[0]
+    offers = {member["key"]: member["references"]}
+    wide = {"reference_id": "gem-2.1", "purposes": ["award_assessment", "influence_explanation"]}
+    with pytest.raises(StudioRejected) as info:
+        _merge([member], [{"key": member["key"], "references": [wide]}], offers)
+    assert info.value.code == "reference_not_offered"
 
 
 def test_a_member_list_narrows_and_never_widens():
@@ -131,13 +186,22 @@ def test_the_shared_list_is_the_narrower_one():
     ("GEM-2.1", None, "advisory"),
     ("GEM-2.1", "abu_dhabi", "advisory"),
     ("GEM-2.1", "uae_federal", "mandatory"),
-    ("ADAEP-2026-V2", None, "mandatory"),
+    ("GEM-2.1", "dubai", "advisory"),
+    ("ADAEP-2026-V2", None, "mandatory"),  # [افتراض] على إلزامه المسجل حتى يُحدد الاختصاص
+    ("ADAEP-2026-V2", "abu_dhabi", "mandatory"),
+    ("ADAEP-2026-V2", "dubai", "advisory"),
+    ("ADAEP-2026-V2", "uae_federal", "advisory"),
+    ("ADGCI-2026-SI", "uae_federal", "advisory"),
+    ("DGEP-2025", None, "mandatory"),
+    ("DGEP-2025", "dubai", "mandatory"),
+    ("DGEP-2025", "abu_dhabi", "advisory"),
+    ("ISO-9001-2026", "dubai", "mandatory"),
     ("OWN-FRAMEWORK", None, "mandatory"),
+    ("OWN-FRAMEWORK", "abu_dhabi", "mandatory"),
 ])  # fmt: skip
-def test_a_federal_guide_makes_no_violation_for_an_undetermined_entity(code, entity, want):
+def test_a_guide_outside_the_entitys_jurisdiction_makes_no_violation(code, entity, want):
     node = NodeRef(uuid.uuid4(), uuid.uuid4(), code, uuid.uuid4(), 1, "1.1", "criterion", "معيار",
                    f"{code}:1.1", (), (), obligation="mandatory")  # fmt: skip
     assert obligation_of(node, entity) == want
-    if entity is None:
-        [fact] = criteria_facts([node])
-        assert fact["obligation"] == want
+    [fact] = criteria_facts([node], entity)
+    assert fact["obligation"] == want

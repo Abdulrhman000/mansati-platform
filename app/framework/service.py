@@ -65,10 +65,11 @@ from app.framework.model import (
 from app.framework.packs import PACKS_DIR, Pack, contract_rubric, drafts, load_all, validate_all
 from app.framework.record import FrameworkNotFound, Stored, Version
 from app.framework.refs import criterion_code, criterion_key
-from app.framework.registry import Registry, applicability, cite
+from app.framework.registry import Registry, applicability, cite, entity_document
 from app.framework.registry_rules import weight_issues
 from app.framework.rubric import Rubric
 from app.framework.xlsx import WEIGHT_SOURCE, node_of, parse, read_row
+from app.identity.api import entity_jurisdiction
 from app.integration.api import FileImport, FileRejected, read_tables, read_text
 from app.policy.api import Resource, Subject, require
 from app.shared.config import Setting, load_defaults
@@ -233,11 +234,13 @@ class FrameworkService:
             ver = record.version(conn, framework_id, version_no)
             stored = record.nodes(conn, ver.id)
             registry = self.registry(conn)
+            entity = entity_jurisdiction(conn, subject.tenant_id)
         docs = _docs(fw, ver, stored)
         issues = ([] if ver.status == "published"
                   else self._publish_issues(fw, ver, stored, registry))  # fmt: skip
         return {"framework": _fw(fw), "version": ver.summary(), "rubric": _rubric(ver.rubric),
-                "nodes": docs, "references": _references(fw, stored, registry),
+                "nodes": docs, "references": _references(fw, stored, registry, entity),
+                "entity_jurisdiction": entity_document(entity),
                 "review_pending": sum(n.node.review_status == "pending"
                                                      for n in stored),
                 "publish_issues": [i.as_dict() for i in issues]}  # fmt: skip
@@ -870,10 +873,10 @@ def _fw(fw: record.Framework) -> dict[str, Any]:
 
 
 def _references(
-    fw: record.Framework, stored: Sequence[Stored], registry: Registry
+    fw: record.Framework, stored: Sequence[Stored], registry: Registry, entity: str | None
 ) -> list[dict[str, Any]]:
-    """أدلة النسخة بمعرّفها وطبعتها وتحذيرها: مصادر الأوزان، ثم الدليل الرسمي للإطار. اختصاص الجهة
-    غير مسجل في النظام، فالمرجع المقيد بنطاق «غير محدد» لا ملزم ولا مخالَف."""
+    """أدلة النسخة بمعرّفها وطبعتها وتحذيرها: مصادر الأوزان، ثم الدليل الرسمي للإطار. ومع كل مرجع هل
+    يسري على جهة اختصاصها ``entity`` (``None``: غير محدد)."""
     cited = {(s.node.weight_source.reference_id, s.node.weight_source.edition): None
              for s in stored if s.node.weight_source is not None}  # fmt: skip
     owner = registry.owner(fw.code)
@@ -886,7 +889,7 @@ def _references(
             note = {"code": "reference_unregistered", "message_ar": "المرجع أو طبعته ليس في السجل"}
             out.append({"reference_id": reference_id, "edition": edition, "warnings": [note]})
             continue
-        scope = applicability(known, None)
+        scope = applicability(known, entity)
         out.append({**cite(reference_id, edition=edition or None, registry=registry),
                     "applicability": scope.status, "applicability_ar": scope.message_ar,
                     })  # fmt: skip

@@ -11,8 +11,9 @@
 - **مرجع لغرض** (``resolve``): المنحة (مرجع، أغراض) في ميثاق الوكيل، ولا يُعطى مرجع خارجها ولا لغرض
   لم يُربط به.
 - **الطبعة:** بلا طبعة مطلوبة تُعطى الأحدث. والأقدم لا يُعطى إلا إن طُلب بعينه، ومعه تحذير.
-- **الاختصاص** (``applicability``): مرجع لنطاق آخر ممارسة للاستئناس. واختصاص الجهة غير المعروف «غير
-  محدد»: لا مخالفة ولا تخمين.
+- **الاختصاص** (``applicability``): مرجع لنطاق آخر ممارسة للاستئناس. وما دام اختصاص الجهة
+  غير محدد فلا مخالفة من دليل اتحادي، ودليل أبوظبي أو دبي على إلزامه المسجل [افتراض].
+- **شرح التأثير** (``influence_explanation``): للفهم وحده. لا وزن ولا نسبة ولا اقتراح (Q-308).
 """
 
 from __future__ import annotations
@@ -64,6 +65,9 @@ Jurisdiction = Literal["global", "uae_federal", "abu_dhabi", "dubai", "tenant"]
 JURISDICTION_AR: Mapping[str, str] = {"uae_federal": "الجهات الاتحادية",
                                       "abu_dhabi": "جهات أبوظبي", "dubai": "جهات دبي"}  # fmt: skip
 Strength = Literal["law_or_policy", "standard", "award_guide", "guidance", "research"]
+EXPLAIN = "influence_explanation"
+EXPLAIN_NOTE_AR = ("للفهم وحده: وزن هذا الدليل يشرح أهمية المعيار فيه، ولا يُنسب إلى إطار آخر ولا "
+                   "يُقترح له")  # fmt: skip
 NON_BINDING = frozenset({"guidance", "research"})
 ReferenceId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9.-]{0,59}$")]
 Edition = Annotated[str, StringConstraints(min_length=1, max_length=60, strip_whitespace=True)]
@@ -377,7 +381,8 @@ def resolve(
         raise ReferenceRefused(
             "purpose_not_allowed", f"المرجع {reference_id} غير مرتبط بغرض «{label}»"
         )
-    return cite(reference_id, page, edition, registry=source) | {"purpose": purpose}
+    note = {"note_ar": EXPLAIN_NOTE_AR} if purpose == EXPLAIN else {}
+    return cite(reference_id, page, edition, registry=source) | {"purpose": purpose} | note
 
 
 @dataclass(frozen=True)
@@ -416,11 +421,19 @@ class Applicability:
     message_ar: str
 
 
+UNBOUND = ("global", "tenant")
+
+
+def entity_document(entity: str | None) -> dict[str, Any]:
+    """اختصاص الجهة كما يُعرض لمن يقرأ الإطار أو الفجوات."""
+    return {"code": entity, "label_ar": "غير محدد" if entity is None else JURISDICTION_AR[entity]}
+
+
 def enforceable(framework_code: str, entity: str | None, registry: Registry) -> bool:
-    """هل يصح أن تصير فجوة في هذا الإطار مخالفة؟ إطار دليله اتحادي لا يُلزم إلا جهة اتحادية، وجهة
-    اختصاصها غير مسجل لا مخالفة عليها منه (Q-302). غيره على إلزامه المسجل."""
+    """هل يصح أن تصير فجوة في هذا الإطار مخالفة؟ دليل اتحادي أو لأبوظبي أو لدبي لا يُلزم إلا جهة من
+    نطاقه (Q-302، Q-310). إطار بلا دليل مسجل، أو دليله عالمي أو للمستأجر، على إلزامه المسجل."""
     row = registry.owner(framework_code)
-    if row is None or row.jurisdiction != "uae_federal":
+    if row is None or row.jurisdiction in UNBOUND:
         return True
     return applicability(row, entity).violation
 
@@ -432,12 +445,14 @@ def applicability(row: Reference, entity: str | None) -> Applicability:
         raise ValueError(f"اختصاص غير معروف: {entity}")
     if row.strength in NON_BINDING:
         return Applicability("practice_only", False, "مرجع إرشادي للاستئناس، ولا ينتج مخالفة")
-    if row.jurisdiction in ("global", "tenant") or row.jurisdiction == entity:
+    if row.jurisdiction in UNBOUND or row.jurisdiction == entity:
         return Applicability("applies", True, "المرجع يسري على الجهة")
     target = JURISDICTION_AR[row.jurisdiction]
     if entity is None:
-        return Applicability("not_determined", False, f"المرجع يخص {target}، واختصاص الجهة غير "
-                             "محدد في النظام؛ لا تُسجل مخالفة")  # fmt: skip
+        kept = row.jurisdiction != "uae_federal"  # [افتراض] المستأجر هو من اختار الإطار
+        effect = "يبقى الإلزام المسجل في الإطار حتى يُحدد" if kept else "لا تُسجل مخالفة"
+        return Applicability("not_determined", kept, f"المرجع يخص {target}، واختصاص الجهة غير "
+                             f"محدد في النظام؛ {effect}")  # fmt: skip
     return Applicability(
         "practice_only", False, f"المرجع يخص {target}؛ يُعرض ممارسة للاستئناس لا متطلباً"
     )

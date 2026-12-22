@@ -6,7 +6,8 @@
   (``kpi.early_warning``) وحدث ``gap.run_completed`` لرادار الفجوات في C23 (T-115).
 - ``latest`` (``gap.read``): آخر تشغيل. كل قارئ يرى فجوات معاييره، ومنحة الإدارة فجوات وحدتها
   (``app.gap_engine.scope``)؛ وفجوات الإطار كله (ممارسة غير مربوطة) والتغطية الكلية لمنحة المستأجر.
-  ``coverage_summary`` عدد المغطى وغير المغطى. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل، و
+  ``coverage_summary`` عدد المغطى وغير المغطى. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل، أو تغيّر
+  اختصاص الجهة فتغيّر إلزام الإطار (T-119-cont)، بأسبابه في ``stale_reasons``. و
   ``suspension`` تفسير الهبوط بسبب دليل ينتظر المراجعة (``app.gap_engine.suspension``، Q-298).
 - ``link`` و ``unlink`` (``gap.link`` على معيار البند): ربط إنسان لإجراء أو اختصاص ببند، ومنه تأكيد
   بند مقترح؛ و ``reject`` يرفض الاقتراح فلا يعود (T-108-cont2).
@@ -34,7 +35,14 @@ from app.evidence.api import (
     agreed_definitions,
     holds_frequency,
 )
-from app.framework.api import FrameworkNotFound, NodeRef, published
+from app.framework.api import (
+    FrameworkNotFound,
+    NodeRef,
+    default_registry,
+    enforceable,
+    entity_document,
+    published,
+)
 from app.gap_engine import assessments
 from app.gap_engine.candidates import suggest
 from app.gap_engine.documents import (
@@ -55,6 +63,7 @@ from app.gap_engine.sources import gap_inputs, live_kpis, own_evidence
 from app.gap_engine.suspension import explain
 from app.gap_engine.watch import ENGINE as WATCH
 from app.gap_engine.watch import KpiEarlyWarning, watched
+from app.identity.api import entity_jurisdiction
 from app.organization.api import Graph, current_graph, unit_ids, unit_path
 from app.policy.api import Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
@@ -62,9 +71,13 @@ from app.shared.contracts import load_schema, validate
 from app.shared.tenancy import Connection, tenant_scope
 
 RESOURCE = "gap"
+STALE_AR = {
+    "framework_version": "نُشرت نسخة أحدث من الإطار؛ أعد تشغيل الفجوات",
+    "entity_jurisdiction": "تغيّر اختصاص الجهة فتغيّر ما يُعد مخالفة؛ أعد تشغيل الفجوات",
+}
 _LATEST = (
     "SELECT id, version_id, coverage_record_id, coverage_with_suspended_record_id, gap_record_id,"
-    " kpi_review_record_id, computed_at FROM gap_engine.runs"
+    " kpi_review_record_id, entity_jurisdiction, computed_at FROM gap_engine.runs"
     " WHERE framework_id = %(framework)s"
     " AND (%(run)s::uuid IS NULL OR id = %(run)s) ORDER BY computed_at DESC, id DESC LIMIT 1"
 )
@@ -156,18 +169,20 @@ class GapService:
             claims = () if self._claims is None else self._claims.claims(
                 conn, framework_id, [n.code for n in nodes])  # fmt: skip
             graph, links = current_graph(conn, subject.tenant_id), self._links(conn, framework_id)
+            entity, agreed = entity_jurisdiction(conn, subject.tenant_id), agreed_definitions(conn)
             suggested = suggest(graph, nodes, links, assessments.rejections(conn, framework_id),
                                 self.settings.max_candidates)  # fmt: skip
             inputs = gap_inputs(
                 nodes, coverage.output, index, kpis=kpis, graph=graph, links=links,
                 suggested=suggested, units=unit_ids(conn), claims=claims,
-                trend_periods=self.settings.trend_periods, review=self._review(conn, subject),
+                entity=entity, agreed=agreed, trend_periods=self.settings.trend_periods,
+                review=self._review(conn, subject),
                 with_suspended=None if counterfactual is None else counterfactual.output,
             )  # fmt: skip
             gaps = self.hub.run(conn, system, "gap.detect", inputs, triggered_by="user")
             reviewed = review_inputs(
                 whole, kpis, nodes, assessments.current(conn, framework_id),
-                self.settings.trend_periods, agreed_definitions(conn), holds_frequency(),
+                self.settings.trend_periods, agreed, holds_frequency(),
             )  # fmt: skip
             review = None if reviewed is None else self.hub.run(
                 conn, system, REVIEW, reviewed, triggered_by="user")  # fmt: skip
@@ -175,16 +190,16 @@ class GapService:
             conn.execute(
                 "INSERT INTO gap_engine.runs (tenant_id, id, framework_id, version_id,"
                 " coverage_record_id, coverage_with_suspended_record_id, gap_record_id, gaps,"
-                " kpi_review_record_id, computed_by, computed_at)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " kpi_review_record_id, entity_jurisdiction, computed_by, computed_at)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (subject.tenant_id, run_id, framework_id, nodes[0].version_id, coverage.id,
                  None if counterfactual is None else counterfactual.id, gaps.id, count,
-                 None if review is None else review.id, subject.user_id, now),
+                 None if review is None else review.id, entity, subject.user_id, now),
             )  # fmt: skip
             details = {"framework_id": str(framework_id), "gaps": count,
                        "by_type": gaps.output["by_type"], "coverage_record_id": str(coverage.id),
                        "gap_record_id": str(gaps.id), "suspended": len(suspended),
-                       "suggested": len(suggested),
+                       "suggested": len(suggested), "entity_jurisdiction": entity,
                        "kpi_review_record_id":
                        None if review is None else str(review.id)}  # fmt: skip
             self._audit(conn, subject, ip, "gap.detected", str(run_id), details, now)
@@ -358,7 +373,9 @@ class GapService:
         row = conn.execute(_LATEST, {"framework": framework_id, "run": run_id}).fetchone()
         if row is None:
             raise GapNotFound("لم يُشغَّل محرك الفجوات على هذا الإطار بعد")
-        run_id, version_id, coverage_id, counterfactual_id, gap_id, review_id, computed_at = row
+        (run_id, version_id, coverage_id, counterfactual_id, gap_id, review_id, entity,
+         computed_at) = row  # fmt: skip
+        stale = self._stale(conn, subject, nodes[0], version_id, entity)
         system = Subject.for_system(subject.tenant_id, subject.license_state)
         coverage = self.hub.get(conn, system, coverage_id)
         record = self.hub.get(conn, system, gap_id)
@@ -390,12 +407,28 @@ class GapService:
         )  # fmt: skip
         return {"run_id": str(run_id), "framework_id": str(framework_id),
                 "computed_at": computed_at.isoformat(),
-                "stale": version_id != nodes[0].version_id, "partial": mine is not None,
+                "stale": bool(stale), "stale_reasons": stale,
+                "entity_jurisdiction": entity_document(entity), "partial": mine is not None,
                 "coverage": result, "coverage_summary": summary,
                 "gaps": gaps, "gap_order": {"basis": basis, "message_ar": ORDER[basis]},
                 "practice_links": links, "practice_suggestions": suggestions,
                 "kpi_reviews": kpi_documents(reviews),
                 "suspension": suspension}  # fmt: skip
+
+    @staticmethod
+    def _stale(
+        conn: Connection, subject: Subject, node: NodeRef, version_id: UUID, entity: str | None
+    ) -> list[dict[str, str]]:
+        """لماذا لا يصف التشغيل الحال الآن؟ ``entity``: اختصاص الجهة الذي حُسب به. تغيّر لا يمس إلزام
+        هذا الإطار لا يجعله قديماً: إعادة التشغيل تعطي النتيجة نفسها."""
+        code, registry = node.framework_code, default_registry()
+        now = entity_jurisdiction(conn, subject.tenant_id)
+        found = []
+        if version_id != node.version_id:
+            found.append("framework_version")
+        if enforceable(code, entity, registry) != enforceable(code, now, registry):
+            found.append("entity_jurisdiction")
+        return [{"code": c, "message_ar": STALE_AR[c]} for c in found]
 
     def _linkable(
         self, conn: Connection, subject: Subject, framework_id: UUID, node_code: str

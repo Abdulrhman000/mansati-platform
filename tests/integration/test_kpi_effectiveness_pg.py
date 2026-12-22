@@ -282,6 +282,10 @@ def test_a_disputed_number_is_not_reviewed_until_a_human_decides(database, world
     general = findings(view, "general")
     for item in ("definition", "source", "owner", "frequency"):  # من قرار التعارض
         assert general[item]["status"] == "met", item
+    # Q-309 البند 4: تعريفه الموحد في القرار، فلا يُقال إنه بلا منهجية
+    assert "kpi_without_methodology" in {g["type"] for g in disputed["gaps"]}
+    named = {s["ref"] for g in of(view, "kpi_without_methodology") for s in g["sources"]}
+    assert not named & {str(a[0]), str(a[1])}
 
 
 def test_frequency_is_stored_only_with_its_contract(database, adaep):
