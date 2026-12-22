@@ -14,6 +14,7 @@ import { navigate, useQuery, withQuery } from "../nav";
 import { can } from "../permissions";
 import { formatDateTime } from "../strings";
 import { DraftItem } from "./DraftItem";
+import { DraftsExport } from "./Exports";
 
 function RequestForm({ info }: { info: SessionInfo }) {
   const query = useQuery();
@@ -187,6 +188,7 @@ export function Drafts({ info }: { info: SessionInfo }) {
       <h1>المسودات والتقارير</h1>
       <DraftList />
       {can(info, "draft.request") ? <RequestForm info={info} /> : null}
+      <DraftsExport info={info} />
     </>
   );
 }

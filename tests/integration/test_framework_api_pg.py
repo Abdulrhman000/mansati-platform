@@ -25,7 +25,7 @@ SCOPES = {"tenant": Scope(ScopeKind.TENANT),
           "criterion": Scope(ScopeKind.CRITERION, "ADGPEM-SYN:1.2"),  # Q-262
           "department": Scope(ScopeKind.DEPARTMENT, DEPT)}  # fmt: skip
 ROLES = [None, *Role]
-READS = ["list", "get", "version", "criterion", "diff"]
+READS = ["list", "get", "version", "criterion", "diff", "changes"]
 WRITES = ["create", "new_version", "add", "patch", "delete", "review", "rubric", "import"]
 OPERATIONS = READS + WRITES + ["extract", "publish"]
 
@@ -71,6 +71,7 @@ def seeded(http, org, database=None):
     assert http.post(f"/frameworks/{fid}/versions").status_code == 201
     version = http.get(f"/frameworks/{fid}/versions/2").json()
     leaf = next(n for n in version["nodes"] if n["code"] == "1.11.2")
+    mine = next(n for n in version["nodes"] if n["code"] == "1.2.1")
     empty = http.post(
         "/frameworks", json={"code": "EMPTY", "framework_type": "custom", "name_ar": "فارغ"}
     ).json()["framework"]["id"]
@@ -78,7 +79,8 @@ def seeded(http, org, database=None):
     assert pending.status_code == 202 and pending.json()["status"] == "queued"
     assert drain(http.app.state.database, org, http.app.state.frameworks) == ["succeeded"]
     draft = http.get(f"/frameworks/{empty}/versions/1").json()
-    return {"fid": fid, "leaf": leaf["id"], "empty": empty, "pending": draft["nodes"][0]["id"]}
+    return {"fid": fid, "leaf": leaf["id"], "mine": mine["id"], "empty": empty,
+            "pending": draft["nodes"][0]["id"]}  # fmt: skip
 
 
 def call(http, operation, ids):
@@ -94,6 +96,8 @@ def call(http, operation, ids):
             return http.get(f"/frameworks/{fid}/versions/1/criteria/1.2.1")
         case "diff":
             return http.get(f"/frameworks/{fid}/diff", params={"from": 1, "to": 2})
+        case "changes":  # بند معيار النطاق في نسختين منشورتين
+            return http.get(f"/criteria/{ids['mine']}/changes", params={"from": 1, "to": 1})
         case "create":
             return http.post("/frameworks", json={"code": f"N{uuid.uuid4().hex[:6]}",
                                                   "framework_type": "zero_bureaucracy",
@@ -124,7 +128,7 @@ def allowed(operation, role, scope):
     if role is None or scope == "department":
         return False
     if operation in READS:
-        return scope == "tenant" or operation == "criterion"
+        return scope == "tenant" or operation in ("criterion", "changes")
     return scope == "tenant" and role is Role.SYSTEM_ADMIN
 
 
@@ -161,6 +165,75 @@ def test_a_scoped_reader_lists_published_names_only(http, orgs, role, scope):
     assert call(http, "list", ids).json() == []
 
 
+def test_changed_text_by_scope(http, orgs):
+    """T-117: من نطاقه معيار يقرأ نص بنود معياره قبل التغيير وبعده، في المنشور وحده."""
+    a, b = orgs
+    ids = seeded(http, a)
+    fid = ids["fid"]
+
+    def nodes(version_no):
+        found = http.get(f"/frameworks/{fid}/versions/{version_no}").json()["nodes"]
+        return {n["code"]: n["id"] for n in found}
+
+    draft = nodes(2)
+    for code in ("1.2.1", "1.11.2"):
+        new = {"title_ar": f"نص جديد {code}"}
+        assert http.patch(f"/criteria/{draft[code]}", json=new).status_code == 200
+
+    def changes(node_id, old=1, new=2):
+        return http.get(f"/criteria/{node_id}/changes", params={"from": old, "to": new})
+
+    assert changes(draft["1.2.1"]).json()["change"]["fields"] == ["title_ar"]  # نطاق الجهة
+    reviewer = subject(a, Role.REVIEWER, "criterion")
+    _as(http, reviewer)
+    unpublished = "لا نسخة بهذا الرقم"
+    for node_id in (draft["1.2.1"], nodes_of(http, a, fid)["1.2.1"]):
+        _as(http, reviewer)
+        response = changes(node_id)
+        assert (response.status_code, response.json()["detail"]) == (404, unpublished)
+    path = f"/frameworks/{fid}/versions/{{}}/criteria/1.2.1"
+    assert http.get(path.format(1)).status_code == 200
+    response = http.get(path.format(2))  # المسودة كأنها غير موجودة
+    assert (response.status_code, response.json()["detail"]) == (404, unpublished)
+
+    _as(http, f.publisher(a))
+    response = http.post(f"/frameworks/{fid}/publish", json={"version_no": 2})
+    assert response.status_code == 200, response.json()
+    _as(http, reviewer)
+    body = changes(draft["1.2.1"]).json()
+    assert body["code"] == "1.2.1" and body["change"]["to"] == {"title_ar": "نص جديد 1.2.1"}
+    assert set(body["change"]) == {"code", "fields", "from", "to"}
+    assert changes(draft["1.2.1"], 2, 2).json()["change"] is None
+    assert changes(draft["1.11.2"]).status_code == 403  # معيار آخر
+    assert changes(draft["1.2.1"], 1, 9).status_code == 404
+    assert changes(uuid.uuid4()).status_code == 404
+    _as(http, subject(a, Role.REVIEWER, "department"))
+    assert changes(draft["1.2.1"]).status_code == 403
+    _as(http, subject(b, Role.REVIEWER, "criterion"))
+    assert changes(draft["1.2.1"]).status_code == 404
+
+
+def nodes_of(http, org, fid):
+    _as(http, org.admin())
+    return {n["code"]: n["id"] for n in http.get(f"/frameworks/{fid}/versions/1").json()["nodes"]}
+
+
+def test_a_moved_node_needs_both_criteria(http, orgs):
+    """بند نُقل من معيار إلى آخر برمزه: منحة أحد المعيارين لا تكشف نص الآخر."""
+    a, _ = orgs
+    ids = seeded(http, a)
+    fid = ids["fid"]
+    _as(http, a.admin())
+    leaf = {"parent_code": "1.11", "title_ar": "انتقل"}
+    response = http.patch(f"/criteria/{ids['mine']}", json=leaf)
+    assert response.status_code == 200, response.json()
+    params = {"from": 1, "to": 2}
+    assert http.get(f"/criteria/{ids['mine']}/changes", params=params).status_code == 200
+    _as(http, subject(a, Role.REVIEWER, "criterion"))
+    assert http.get(f"/criteria/{ids['mine']}/changes", params=params).status_code == 403
+    assert http.get(f"/frameworks/{fid}/versions/1/criteria/1.2.1").status_code == 200
+
+
 def test_admin_operations_succeed(http, orgs):
     a, _ = orgs
     ids = seeded(http, a)
@@ -170,6 +243,7 @@ def test_admin_operations_succeed(http, orgs):
         "version": 200,
         "criterion": 200,
         "diff": 200,
+        "changes": 200,
         "create": 201,
         "new_version": 409,
         "add": 201,
@@ -198,7 +272,7 @@ def test_other_tenant_sees_nothing(http, orgs):
     ids = seeded(http, a)
     _as(http, b.admin())
     assert http.get("/frameworks").json() == []
-    for operation in ("get", "version", "criterion", "diff", "patch", "delete", "review",
+    for operation in ("get", "version", "criterion", "diff", "changes", "patch", "delete", "review",
                       "new_version", "publish", "add", "rubric"):  # fmt: skip
         response = call(http, operation, ids)
         assert response.status_code == 404, (operation, response.json())

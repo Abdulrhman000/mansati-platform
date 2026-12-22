@@ -9,6 +9,7 @@ T-102، والسجل في T-110، وتسكين الوكلاء)، و ``unit_exist
 from app.organization.facts import Claim, Source, number, reconcile, term_key
 from app.organization.graph import Graph, Issue, Link, Person, Position, Unit
 from app.organization.knowledge_record import approved_synonyms
+from app.organization.reach import reach
 from app.organization.record import (
     OrgNotFound,
     current_graph,
@@ -39,6 +40,7 @@ __all__ = [
     "current_graph",
     "number",
     "position_exists",
+    "reach",
     "reconcile",
     "stems",
     "term_key",

@@ -8,11 +8,12 @@ import { excellence } from "../api/excellence";
 import type { EvidenceDetail, EvidenceEntry, KpiSeries, ReviewFlag } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
 import { Loadable, useAction, useLoad } from "../components/async";
-import { EvidenceLink, TextArea, useFrameworks } from "../components/pickers";
+import { EvidenceLink, TextArea } from "../components/pickers";
 import { Latin, Link, Status } from "../components/ui";
 import { EVIDENCE_KIND, EVIDENCE_STATUS, KPI_UNITS, NODE_FIELDS, REVIEW_REASONS, countingState, labelOf } from "../labels";
-import { can, canForTenant } from "../permissions";
+import { can } from "../permissions";
 import { EvidenceForm } from "./EvidenceForm";
+import { EvidenceLinkForm } from "./EvidenceLinkForm";
 import { KpiMethodology, KpiValues } from "./Kpi";
 
 /** قيمة حقل بند كما تُقرأ: نص، أو قائمة متطلبات بأوصافها، أو فترات. */
@@ -35,39 +36,29 @@ function fieldText(value: unknown): ReactNode {
 }
 
 /** النص قبل التغيير وبعده، ليحكم المراجع على البند الجديد لا على ذاكرته. */
-function Changes({ info, entry, flag }: { info: SessionInfo; entry: EvidenceEntry; flag: ReviewFlag }) {
-  const frameworks = useFrameworks(info);
-  const code = entry.criterion_key.split(":")[0];
-  // نصوص النسخ وفروقها بنطاق الجهة؛ من نطاقه معيار يقرأ أسماء الأطر وحدها.
-  const framework = canForTenant(info, "framework.read") ? frameworks.list.find((f) => f.code === code)?.id : undefined;
+function Changes({ entry, flag }: { entry: EvidenceEntry; flag: ReviewFlag }) {
   const { from_version_no: from, to_version_no: to } = flag;
   const node = entry.evidence.subcriterion_id;
   const compared = useLoad(
-    useCallback(async () => {
-      if (!framework || from === undefined || to === undefined) return null;
-      const [version, diff] = await Promise.all([
-        excellence.version(framework, to),
-        excellence.diff(framework, from, to),
-      ]);
-      const place = version.nodes.find((n) => n.id === node);
-      return { code: place?.code, change: diff.changed.find((c) => c.code === place?.code) };
-    }, [framework, from, to, node]),
-    framework !== undefined,
+    useCallback(
+      async () => (from === undefined || to === undefined ? null : excellence.nodeChanges(node, from, to)),
+      [from, to, node],
+    ),
   );
   const fields = flag.changed_fields ?? [];
   if (!compared.data?.change)
     return (
       <p>
         الحقول التي تغيّرت: {fields.map((f) => labelOf(NODE_FIELDS, f)).join("، ") || "غير مسجلة"}.{" "}
-        {compared.loading || frameworks.loading ? "جارٍ تحميل النصين…" : "تعذر عرض النصين هنا؛ راجع البند في نسخة الإطار الجديدة قبل التأكيد."}
+        {compared.loading ? "جارٍ تحميل النصين…" : "تعذر عرض النصين هنا؛ راجع البند في نسخة الإطار الجديدة قبل التأكيد."}
       </p>
     );
-  const { change } = compared.data;
+  const { code, change } = compared.data;
   return (
     <div className="scroll">
       <table>
         <caption>
-          ما تغيّر في البند <Latin>{change.code}</Latin> بين النسختين <Latin>{from}</Latin> و <Latin>{to}</Latin>
+          ما تغيّر في البند <Latin>{code}</Latin> بين النسختين <Latin>{from}</Latin> و <Latin>{to}</Latin>
         </caption>
         <thead>
           <tr>
@@ -103,7 +94,7 @@ function Review({ info, entry, onChanged }: { info: SessionInfo; entry: Evidence
       {entry.review.map((flag, n) => (
         <div key={n}>
           <p>{labelOf(REVIEW_REASONS, flag.reason)}.</p>
-          {flag.reason === "changed" ? <Changes info={info} entry={entry} flag={flag} /> : null}
+          {flag.reason === "changed" ? <Changes entry={entry} flag={flag} /> : null}
         </div>
       ))}
       {entry.suspended ? <p>الدليل ما زال معتمداً، لكنه لا يُحتسب حتى تُؤكد صلاحيته للنص الجديد.</p> : null}
@@ -276,6 +267,7 @@ function Facts({ entry }: { entry: EvidenceDetail }) {
   if (evidence.rejection_reason_ar) rows.push(["سبب الرفض", <bdi key="r">{evidence.rejection_reason_ar}</bdi>]);
   if (entry.locked) rows.push(["القفل", "فترته مقفلة؛ لا يتغير إلا ببديل مُدقَّق"]);
   if (evidence.replaces_id) rows.push(["بديل عن", <EvidenceLink key="o" id={evidence.replaces_id} />]);
+  if (entry.linked_from_id) rows.push(["ملفه من", <EvidenceLink key="l" id={entry.linked_from_id} />]);
   if (evidence.superseded_by) rows.push(["حل محله", <EvidenceLink key="s" id={evidence.superseded_by} />]);
   if (evidence.parent_evidence_id) rows.push(["مرفق في", <EvidenceLink key="p" id={evidence.parent_evidence_id} />]);
   return (
@@ -301,8 +293,8 @@ export function EvidenceItem({ id, info }: { id: string; info: SessionInfo }) {
     <Loadable of={loaded}>
       {(entry) => {
         const { evidence } = entry;
-        const replaceable =
-          evidence.status === "approved" && !evidence.superseded_by && !evidence.parent_evidence_id && evidence.kind === "file";
+        const linkable = evidence.status === "approved" && !evidence.superseded_by && evidence.kind === "file";
+        const replaceable = linkable && !evidence.parent_evidence_id;
         // الخادم يقبل المنهجية في كل حالة حية لم تُقفل فترتها، والقيم في المسودة وحدها.
         const editable =
           can(info, "evidence.submit", entry.criterion_key) && evidence.status !== "rejected" &&
@@ -347,6 +339,7 @@ export function EvidenceItem({ id, info }: { id: string; info: SessionInfo }) {
             {replaceable && can(info, "evidence.replace", entry.criterion_key) ? (
               <EvidenceForm info={info} replaces={evidence} onDone={loaded.reload} />
             ) : null}
+            {linkable && can(info, "evidence.link") ? <EvidenceLinkForm info={info} id={evidence.id} /> : null}
           </>
         );
       }}

@@ -61,7 +61,7 @@ describe("سلسلة مؤشر", () => {
     const { container } = renderAt(item);
     const form = within(await screen.findByRole("form", { name: "إضافة قيمة" }));
     expect(await form.findByText("تظهر أحدث الأدلة المعتمدة فقط.")).toBeInTheDocument();
-    expect(api.find("GET /evidence").map((c) => c.path.match(/offset=(\d+)/)?.[1])).toEqual(["0", "100"]);
+    expect(api.find("GET /evidence").map((c) => c.path)).toEqual(["/evidence?status=approved&limit=200"]);
     await user.type(form.getByLabelText("الفترة"), "2024");
     await user.type(form.getByLabelText("القيمة"), "81.5");
     await user.selectOptions(form.getByLabelText("الدليل المصدر"), EV2);

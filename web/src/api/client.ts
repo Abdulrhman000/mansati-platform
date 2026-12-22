@@ -43,10 +43,16 @@ function readDetail(data: unknown): [string | null, string | null] {
   const detail = data && typeof data === "object" && "detail" in data ? data.detail : null;
   if (typeof detail === "string") return [detail, null];
   if (!detail || typeof detail !== "object") return [null, null];
-  const { message, code, errors } = detail as { message?: unknown; code?: unknown; errors?: unknown };
+  const { message, code, errors, items } = detail as Record<"message" | "code" | "errors" | "items", unknown>;
   const rows = Array.isArray(errors) ? (errors as { line?: unknown; message?: unknown }[]) : [];
   // أخطاء ملف مستورد بسطرها، ليُصلح دون تخمين.
-  const lines = rows.filter((r) => typeof r.line === "number").map((r) => `السطر ${String(r.line)}: ${String(r.message)}`);
+  const lines = rows.filter((r) => typeof r.line === "number").map((r) => {
+    const [line, text] = [`السطر ${String(r.line)}`, String(r.message)];
+    return text.includes(line) ? text : `${line}: ${text}`; // رسائل الهيكل تحمل الورقة والسطر
+  });
+  // بنود خالفت شرط التصدير، برمز بندها حين يُذكر.
+  for (const i of Array.isArray(items) ? (items as { node_code?: unknown; message_ar?: unknown }[]) : [])
+    if (typeof i.message_ar === "string") lines.push(typeof i.node_code === "string" ? `البند ${i.node_code}: ${i.message_ar}` : i.message_ar);
   return [typeof message === "string" ? [message, ...lines.slice(0, ROWS_SHOWN)].join("\n") : null, typeof code === "string" ? code : null];
 }
 
@@ -60,8 +66,17 @@ export function uploadWithFields<T>(path: string, file: File, fields: Record<str
   return request<T>("POST", path, file, { "X-Evidence-Fields": base64(JSON.stringify(fields)) });
 }
 
-/** ``body`` كائن JSON، أو ``File`` يُرسل بايتاته واسمه في ``X-File-Name`` مرمَّزاً بالنسبة المئوية. */
+/** ملف يعيده الخادم: الرد نفسه بترويساته. */
+export const download = (path: string, body: unknown) => send("POST", path, body);
+
 export async function request<T>(method: Method, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
+  const response = await send(method, path, body, extra);
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+/** ``body`` كائن JSON، أو ``File`` يُرسل بايتاته واسمه في ``X-File-Name`` مرمَّزاً بالنسبة المئوية. */
+async function send(method: Method, path: string, body?: unknown, extra?: Record<string, string>): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json", ...extra };
   const init: RequestInit = { method, headers, credentials: "same-origin", cache: "no-store" };
   if (body instanceof File) {
@@ -92,6 +107,5 @@ export async function request<T>(method: Method, path: string, body?: unknown, e
     }
     throw new ApiError(response.status, detail, code);
   }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return response;
 }

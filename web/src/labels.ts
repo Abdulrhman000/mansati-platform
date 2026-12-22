@@ -129,6 +129,32 @@ export const DRAFT_FLAGS: Labels = {
   framework_changed: "نُشرت نسخة أحدث من الإطار بعد كتابة المسودة، فلا تُعتمد. اطلب مسودة جديدة.",
 };
 
+/** كيانات ملف الهيكل بأسماء أوراقها. */
+export const ORG_ENTITIES = {
+  units: "الوحدات",
+  positions: "الوظائف",
+  people: "الأشخاص",
+  links: "العلاقات",
+  mandates: "الاختصاصات",
+  sops: "الإجراءات",
+  steps: "خطوات الإجراءات",
+  raci: "مصفوفة RACI",
+} as const;
+export const UNIT_LEVELS: Labels = { sector: "قطاع", department: "إدارة", section: "قسم" };
+
+/** أنواع ملاحظات الناقد التحريري. */
+export const CRITIQUE_KINDS: Labels = {
+  literal_translation: "ترجمة حرفية",
+  word_order: "ترتيب الكلمات",
+  connector: "أداة الربط",
+  register: "مستوى الخطاب",
+  rhythm: "إيقاع الجملة",
+  punctuation: "علامات الترقيم",
+  exaggeration: "مبالغة",
+  unsupported: "قول بلا سند",
+  clarity: "وضوح المعنى",
+};
+
 /** سلم الإثبات (CR-004): أعلى درجة تسندها الأدلة المعتمدة، يحسبها النظام لا النموذج. */
 export const PROOF_DEGREES: Labels = {
   exists: "موجود",

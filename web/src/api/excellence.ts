@@ -57,19 +57,10 @@ export interface Framework {
   versions: FrameworkVersion[];
 }
 
-export interface FrameworkNode {
-  id: string;
+/** ما تغيّر في بند واحد بين نسختين منشورتين؛ ``change`` فارغ حين لم يتغير. */
+export interface NodeChanges {
   code: string;
-  title_ar: string;
-}
-
-export interface FrameworkDiff {
-  changed: {
-    code: string;
-    fields: string[];
-    from: Record<string, unknown>;
-    to: Record<string, unknown>;
-  }[];
+  change: { fields: string[]; from: Record<string, unknown>; to: Record<string, unknown> } | null;
 }
 
 export interface OrgUnit {
@@ -84,6 +75,8 @@ export interface ReadinessNode {
   criterion_key: string;
   /** ``units``: الأعداد من أدلة وحدات القارئ وحدها. */
   scope: "criterion" | "units";
+  /** فترات المعيار المقفلة؛ ``null`` قفل كل الفترات. */
+  locked_periods: (string | null)[];
   requirements: { requirement_id: string; description_ar: string; type: string }[];
 }
 
@@ -338,6 +331,29 @@ export interface DraftEntry extends DraftPlace {
   reviewed_at: string | null;
 }
 
+/** ملاحظة على جملة؛ المواضع بمحارف Unicode كمواضع الجمل. */
+export interface CritiqueNote {
+  field: "text_ar" | "summary_ar";
+  offset: number;
+  end_offset: number;
+  quote_ar: string;
+  quote_offset: number;
+  kind: string;
+  pack_rule_id: string | null;
+  comment_ar: string;
+  suggestion_ar: string | null;
+  suggestion_refused_ar: string | null;
+}
+
+/** ملاحظات الناقد التحريري على النسخة الحالية (عقد ``editorial-critique``). */
+export interface Critique {
+  status: "requested" | "completed" | "failed";
+  message_ar: string;
+  notes: CritiqueNote[];
+  dropped_notes: number;
+  retry_at: string | null;
+}
+
 export interface DraftView {
   draft: Draft;
   place: DraftPlace;
@@ -345,6 +361,7 @@ export interface DraftView {
   decision: { can_decide: boolean; reason: "author" | "no_grant" | null };
   claims: Claim[];
   pending: { message: string; retry_at: string } | null;
+  critique: Critique | null;
   flag_reasons: { evidence_item_id: string; reason: string; message_ar: string }[];
 }
 
@@ -371,23 +388,17 @@ export const excellence = {
   references: () => request<{ references: Reference[] }>("GET", "/references"),
 
   frameworks: () => request<Framework[]>("GET", "/frameworks"),
-  version: (id: string, no: number) =>
-    request<{ nodes: FrameworkNode[] }>("GET", `${framework(id)}/versions/${no}`),
-  diff: (id: string, from: number, to: number) =>
-    request<FrameworkDiff>("GET", `${framework(id)}/diff?from=${from}&to=${to}`),
-  units: () => request<{ units: OrgUnit[] }>("GET", "/org/graph"),
+  nodeChanges: (id: string, from: number, to: number) =>
+    request<NodeChanges>("GET", `/criteria/${id}/changes?from=${from}&to=${to}`),
+  units: () => request<{ units: OrgUnit[] }>("GET", "/org/units"),
   readiness: (id: string) =>
     request<{ nodes: ReadinessNode[] }>("GET", withQuery("/evidence/readiness", { framework_id: id })),
 
   evidenceList: (query: Record<string, string>) =>
     request<EvidencePage>("GET", withQuery("/evidence", query)),
-  /** أحدث المعتمد: الخادم يرتب من الأقدم، فإن زاد العدد على صفحة طُلبت آخرها. */
-  approvedEvidence: async () => {
-    const from = (offset: number) =>
-      request<EvidencePage>("GET", withQuery("/evidence", { status: "approved", limit: String(SOURCES), offset: String(offset) }));
-    const first = await from(0);
-    return first.total > SOURCES ? from(first.total - SOURCES) : first;
-  },
+  /** أحدث المعتمد: صفحة واحدة، والخادم يرتب من الأحدث. */
+  approvedEvidence: () =>
+    request<EvidencePage>("GET", withQuery("/evidence", { status: "approved", limit: String(SOURCES) })),
   evidence: (id: string) => request<EvidenceDetail>("GET", `/evidence/${id}`),
   upload: (file: File, fields: Record<string, string>) =>
     uploadWithFields<UploadResult>("/evidence", file, fields),
@@ -397,6 +408,12 @@ export const excellence = {
   approve: (id: string) => request<unknown>("POST", `/evidence/${id}/approve`),
   reject: (id: string, reason: string) =>
     request<unknown>("POST", `/evidence/${id}/reject`, { reason_ar: reason }),
+  link: (id: string, place: Record<string, string>) =>
+    request<{ id: string }>("POST", `/evidence/${id}/link`, place),
+  lock: (framework_id: string, criterion: string, period: string | null) =>
+    request<{ created: boolean }>("POST", "/evidence/locks", { framework_id, criterion, period }),
+  releaseLock: (framework_id: string, criterion: string, period: string | null, reason_ar: string) =>
+    request<unknown>("POST", "/evidence/locks/release", { framework_id, criterion, period, reason_ar }),
   confirmReview: (id: string) => request<unknown>("POST", `/evidence/${id}/review`),
 
   createSeries: (body: Record<string, unknown>) =>
@@ -428,12 +445,23 @@ export const excellence = {
     request<{ total: number; limit: number; offset: number; items: DraftEntry[] }>(
       "GET", withQuery("/drafts", { status, offset: String(offset) }),
     ),
+  /** المعتمد على إطار، من الأحدث. الخادم لا يصفّي بالإطار، فتُقرأ صفحات المعتمد كلها. */
+  approvedDrafts: async (framework: string) => {
+    const items: DraftEntry[] = [];
+    for (let total = 1; items.length < total; ) {
+      const page = await excellence.drafts("approved", items.length);
+      if (page.items.length === 0) break;
+      items.push(...page.items);
+      total = page.total;
+    }
+    return items.filter((d) => d.framework_id === framework);
+  },
   requestDraft: (body: DraftRequest) =>
     request<DraftView & { excluded_evidence: { reason: string; message_ar: string }[] }>("POST", "/drafts", body),
   /** المسار الكامل: المسودة نفسها ومعها عناوين الأدلة وسجلات القرار. */
   draft: (id: string) => request<DraftTrace>("GET", `/drafts/${id}/trace`),
   editDraft: (id: string, body: { text_ar: string; summary_ar?: string; revision: number }) =>
     request<DraftView>("PATCH", `/drafts/${id}/text`, body),
-  reviewDraft: (id: string, body: { decision: string; notes_ar?: string; revision: number }) =>
+  reviewDraft: (id: string, body: { decision: string; notes_ar?: string; revision: number; without_critique?: true }) =>
     request<DraftView>("POST", `/drafts/${id}/review`, body),
 };

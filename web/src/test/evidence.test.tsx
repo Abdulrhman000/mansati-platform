@@ -19,16 +19,13 @@ const CHANGED = {
 };
 const suspended = () => evidence({ counted: false, suspended: true, review: [CHANGED] });
 const DIFF = {
-  [`GET /frameworks/${FW}/versions/2`]: ok({ nodes: [{ id: NODE, code: "1.2", title_ar: "جديد" }] }),
-  [`GET /frameworks/${FW}/diff`]: ok({
-    changed: [
-      {
-        code: "1.2",
-        fields: ["title_ar", "evidence", "obligation", "results_periods", "rubric"],
-        from: { title_ar: "العنوان القديم", evidence: [{ description_ar: "سياسة" }], results_periods: [], rubric: null },
-        to: { title_ar: "العنوان الجديد", evidence: [{ description_ar: "سياسة معتمدة" }], results_periods: ["2025"], obligation: "mandatory", rubric: { a: 1 } },
-      },
-    ],
+  [`GET /criteria/${NODE}/changes`]: ok({
+    code: "1.2",
+    change: {
+      fields: ["title_ar", "evidence", "obligation", "results_periods", "rubric"],
+      from: { title_ar: "العنوان القديم", evidence: [{ description_ar: "سياسة" }], results_periods: [], rubric: null },
+      to: { title_ar: "العنوان الجديد", evidence: [{ description_ar: "سياسة معتمدة" }], results_periods: ["2025"], obligation: "mandatory", rubric: { a: 1 } },
+    },
   }),
 };
 
@@ -163,9 +160,12 @@ describe("دليل واحد", () => {
     expect(sentFields(api.find("POST /evidence")[0])).toMatchObject({ unit_id: UNIT });
   });
 
-  it("المراجع يرى النص قبل التغيير وبعده، ولا يؤكد قبل أن يقر بقراءته", async () => {
+  it.each([
+    ["الجهة", REVIEWER],
+    ["معياره", as("reviewer", "criterion", KEY)],
+  ])("المراجع بنطاق %s يرى النص قبل التغيير وبعده، ولا يؤكد قبل أن يقر بقراءته", async (_, who) => {
     const api = mockApi({
-      ...sessionOf(REVIEWER),
+      ...sessionOf(who),
       ...LISTS,
       ...DIFF,
       [`GET /evidence/${EV}`]: [ok(suspended()), ok(evidence())],

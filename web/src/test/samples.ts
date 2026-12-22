@@ -44,6 +44,7 @@ export const NODES: ReadinessNode[] = [
     title_ar: "إدارة الخدمات",
     criterion_key: KEY,
     scope: "criterion",
+    locked_periods: [],
     requirements: [{ requirement_id: REQ, description_ar: "سياسة معتمدة", type: "document" }],
   },
 ];
@@ -52,7 +53,7 @@ export const UNITS = { units: [{ id: UNIT, name_ar: "إدارة الخدمات �
 export const LISTS = {
   "GET /frameworks": ok(FRAMEWORKS),
   "GET /evidence/readiness": ok({ nodes: NODES }),
-  "GET /org/graph": ok(UNITS),
+  "GET /org/units": ok(UNITS),
   "GET /drafts": ok({ total: 0, limit: 20, offset: 0, items: [] }),
 };
 
@@ -239,6 +240,7 @@ export const draft = (over: Partial<DraftTrace["draft"]> = {}, view: Partial<Dra
     },
   ],
   pending: null,
+  critique: null,
   flag_reasons: [],
   evidence: [{ id: EV, title_ar: "استبيان الرضا", evidence_date: null }],
   decision_records: [{ id: uuid(70), engine_id: "claim.proof", engine_version: "1.1.0", computed_at: "2026-12-01T08:00:00Z" }],

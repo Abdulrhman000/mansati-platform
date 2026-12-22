@@ -48,6 +48,7 @@ from app.organization import record
 from app.organization.duties import drop_steps, merge_duties, review_marks
 from app.organization.events import GRAPH_CHANGED, Counts, GraphChanged
 from app.organization.graph import Entity, Graph, Issue, Parsed, changed, merge, parse
+from app.organization.reach import reach
 from app.organization.record import OrgNotFound, Row, Snapshot
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
@@ -417,6 +418,18 @@ class OrgService:
             "links": links,
             "masked": not unmask,
         }
+
+    def unit_names(self, conn: Connection, subject: Subject) -> list[dict[str, str]]:
+        """أسماء الوحدات النشطة ليختار منها المستخدم (T-117): كلها لمن يقرأ الهيكل، ولمن منحته
+        إدارة وحدته وما تحتها وحدها. لا يُعاد أصل الوحدة، فلا يظهر ما فوقها ولا ما بجانبها."""
+        whole = authorize(subject, "org.read", Resource(RESOURCE, subject.tenant_id))
+        with tenant_scope(conn, subject.tenant_id):
+            if whole.allowed:
+                return record.unit_names(conn)
+            mine = reach(conn, subject, "org.read", RESOURCE)
+            if not mine:
+                raise PermissionDenied(whole)
+            return record.unit_names(conn, mine)
 
     def unit_chain(self, conn: Connection, subject: Subject, unit_id: UUID) -> list[dict[str, Any]]:
         """الوحدة ثم آباؤها حتى القطاع."""

@@ -189,10 +189,13 @@ main .tabs a[aria-current="page"] {
   font-weight: bold;
   color: var(--fg);
 }
-blockquote {
+blockquote,
+.note {
   margin: 0.5rem 0;
   padding-inline-start: 1rem;
   border-inline-start: 4px solid var(--accent);
+}
+blockquote {
   white-space: pre-line;
 }
 .cards {

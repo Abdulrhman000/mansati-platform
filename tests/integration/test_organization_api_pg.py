@@ -22,7 +22,7 @@ XLSX = o.org_xlsx(o.org_rows(1, 2, 1))
 CRITERION = Scope(ScopeKind.CRITERION, "1.2")
 ROLES = [None, *Role]
 SCOPES = ["tenant", "criterion"]
-OPERATIONS = ["import", "graph", "unit_chain", "position_chain"]
+OPERATIONS = ["import", "graph", "units", "unit_chain", "position_chain"]
 
 
 class Licensing:
@@ -79,6 +79,8 @@ def call(http, operation, ids):
         return post(http)
     if operation == "graph":
         return http.get("/org/graph", params={"root": unit_id})
+    if operation == "units":
+        return http.get("/org/units")
     if operation == "unit_chain":
         return http.get(f"/org/units/{unit_id}/chain")
     return http.get(f"/org/positions/{position_id}/chain")
@@ -117,6 +119,34 @@ def test_chains_and_subtree(http, orgs):
     assert [p["code"] for p in chain] == ["P-S1.D1.C1", "P-S1.D1", "P-S1"]
     sub = http.get("/org/graph", params={"root": unit_id}).json()
     assert [u["code"] for u in sub["units"]] == ["S1.D1.C1"]
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_a_department_reads_the_names_of_its_own_units(http, orgs, role):
+    """T-117: الوحدة وما تحتها، لا ما فوقها ولا ما بجانبها، ولا معرّف أصلها."""
+    a, b = orgs
+    seeded(http, a)
+    codes = {u["code"]: u["id"] for u in http.get("/org/graph").json()["units"]}
+    everything = http.get("/org/units").json()["units"]
+    assert {u["id"] for u in everything} == set(codes.values())
+    names = {u["id"]: u["name_ar"] for u in everything}
+
+    def seen(org, *units):
+        grants = {Grant(role, Scope(ScopeKind.DEPARTMENT, u)) for u in units} if role else ()
+        _as(http, Subject(uuid.uuid4(), org.id, frozenset(grants)))
+        return http.get("/org/units")
+
+    for root in ("S1", "S1.D1", "S1.D1.C1"):
+        response = seen(a, codes[root])
+        if role is None:
+            assert response.status_code == 403
+            continue
+        under = sorted(i for c, i in codes.items() if c == root or c.startswith(f"{root}."))
+        units = response.json()["units"]
+        assert sorted(u["id"] for u in units) == under
+        assert all(u == {"id": u["id"], "name_ar": names[u["id"]]} for u in units)
+    assert seen(a, str(uuid.uuid4())).status_code == 403  # وحدة ليست في الهيكل
+    assert seen(b, codes["S1"]).status_code == 403  # هيكل مستأجر آخر
 
 
 def test_import_response_and_arabic_errors(http, orgs):

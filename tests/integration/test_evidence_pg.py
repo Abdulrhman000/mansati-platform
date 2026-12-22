@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from datetime import timedelta
 
 import psycopg
 import pytest
@@ -14,12 +15,13 @@ from app.commercial.api import LicenseState
 from app.evidence.api import EvidenceConflict, EvidenceInvalid, EvidenceNotFound, EvidenceSettings
 from app.integration.api import FileRejected
 from app.organization.api import OrgService, OrgSettings
-from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind, Subject
+from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind, Subject, authorize
 from app.shared.contracts import load_schema, validate
 from tests import file_samples as s
 from tests.evidence_helpers import (
     KEY,
     OTHER_KEY,
+    T0,
     audits,
     files,
     ledger,
@@ -334,6 +336,30 @@ def test_a_department_reads_readiness_of_its_own_evidence(database, world, tmp_p
     scopes = {n["criterion_key"]: n["scope"]
               for n in run(database, svc.readiness, both, fid)["nodes"]}  # fmt: skip
     assert scopes.pop(KEY) == "criterion" and set(scopes.values()) == {"units"}
+
+
+def test_unit_reads_cost_one_decision_per_grant(database, world, tmp_path, monkeypatch):
+    """T-117: عدد القرارات لا يتبع عدد الوحدات التي لها أدلة، والمقروء هو نفسه؛ والأحدث أولاً."""
+    svc, org, fid = world["svc"], world["org"], world["framework_id"]
+    org_service = OrgService(files(tmp_path), OrgSettings.from_defaults())
+    run(database, org_service.import_file, org.admin(), org_xlsx(org_rows(1, 3, 2)), "u.xlsx")
+    with database.app_scope(org.id) as conn:
+        units = dict(conn.execute("SELECT code, id::text FROM organization.units").fetchall())
+    ids = {}
+    for day, (code, unit) in enumerate(sorted(units.items())):
+        monkeypatch.setattr(svc, "_clock", lambda day=day: T0 + timedelta(days=day))
+        ids[code] = upload(database, world, s.png(), "a.png", unit_id=unit)["id"]
+    dept = person(org, Role.REVIEWER, f"unit:{units['S1.D2']}")
+    asked = []
+    for module in ("app.evidence.reads", "app.organization.reach"):
+        monkeypatch.setattr(f"{module}.authorize", lambda *a: asked.append(a) or authorize(*a))
+    page = run(database, svc.list_items, dept, {})
+    seen = [e["evidence"]["id"] for e in page["items"]]
+    assert seen == [ids[c] for c in sorted(units, reverse=True) if c.startswith("S1.D2")]
+    listed, asked[:] = len(asked), []
+    run(database, svc.readiness, dept, fid)
+    keys = {n.criterion_key for n in world["nodes"].values()}
+    assert listed == 4 and len(asked) == len(keys) + 1  # معيار ووحدة، قراءةً وكشفاً
 
 
 # --- القفل والبديل (X-11) ---

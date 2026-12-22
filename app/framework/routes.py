@@ -4,6 +4,8 @@
   ``GET /frameworks/{id}/versions/{n}/criteria/{code}`` (منحة المعيار تكفي) و
   ``GET /frameworks/{id}/diff?from=&to=`` (``framework.read``). ومن منحته معيار أو إدارة يقرأ من
   ``GET /frameworks`` أسماء الأطر المنشورة وحدها (``framework.published.read``).
+- ``GET /criteria/{id}/changes?from=&to=`` (``framework.read``، ومنحة المعيار تكفي): نص بند واحد قبل
+  التغيير وبعده بين نسختين منشورتين.
 - ``POST /frameworks`` و ``POST /frameworks/{id}/versions`` و ``POST /frameworks/{id}/criteria`` و
   ``PATCH /criteria/{id}`` و ``DELETE /criteria/{id}`` و ``POST /criteria/{id}/review`` و
   ``PUT /frameworks/{id}/rubric`` و ``POST /frameworks/import`` (XLSX) (``framework.manage``).
@@ -218,6 +220,15 @@ def get_diff(
     old: Annotated[int, Query(alias="from")], new: Annotated[int, Query(alias="to")],
 ) -> dict[str, Any]:  # fmt: skip
     found: dict[str, Any] = _call(_service(request).diff, conn, subject, framework_id, old, new)
+    return found
+
+
+@router.get("/criteria/{node_id}/changes")
+def get_node_changes(
+    node_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep,
+    old: Annotated[int, Query(alias="from")], new: Annotated[int, Query(alias="to")],
+) -> dict[str, Any]:  # fmt: skip
+    found: dict[str, Any] = _call(_service(request).node_changes, conn, subject, node_id, old, new)
     return found
 
 

@@ -1,6 +1,6 @@
 /** اختيار الإطار والبند والوحدة، وروابط الأدلة. الإطار المختار في العنوان (``?framework=``) بين الشاشات. */
 import { useId } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { excellence } from "../api/excellence";
 import type { Framework, ReadinessNode } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
@@ -57,6 +57,7 @@ export function TextArea({
   hint,
   required,
   rows = 3,
+  ref,
 }: {
   label: string;
   value: string;
@@ -65,12 +66,13 @@ export function TextArea({
   hint?: string;
   required?: boolean;
   rows?: number;
+  ref?: Ref<HTMLTextAreaElement>;
 }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <textarea id={id} dir="auto" rows={rows} value={value} maxLength={maxLength} required={required}
+      <textarea ref={ref} id={id} dir="auto" rows={rows} value={value} maxLength={maxLength} required={required}
         aria-describedby={hint ? `${id}-hint` : undefined} onChange={(e) => onChange(e.target.value)} />
       {hint ? (
         <p id={`${id}-hint`} className="hint">
@@ -126,11 +128,12 @@ export function NodeSelect({
   );
 }
 
-/** وحدات الهيكل لمن يقرؤه، وإلا وحدات منح المستخدم نفسه. */
+/** وحدات الهيكل لمن يقرؤه، ولمن منحته إدارة وحدته وما تحتها. حتى تصل الأسماء، أو إن تعذرت، وحدات منحه. */
 export function useUnits(info: SessionInfo): [string, string][] {
-  const loaded = useLoad(excellence.units, canForTenant(info, "org.read"));
+  const mine = ownUnits(info);
+  const loaded = useLoad(excellence.units, canForTenant(info, "org.read") || mine.length > 0);
   if (loaded.data) return loaded.data.units.map((u) => [u.id, u.name_ar]);
-  return ownUnits(info).map((id) => [id, `إدارتي (${id.slice(0, 8)})`]);
+  return mine.map((id) => [id, `إدارتي (${id.slice(0, 8)})`]);
 }
 
 /** معرّف طويل بأول ثماني خانات، معزولاً اتجاهياً. */

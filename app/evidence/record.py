@@ -203,6 +203,23 @@ def insert_item(conn: Connection, tenant_id: UUID, n: NewItem) -> None:
     )
 
 
+def counting(
+    conn: Connection, framework_code: str, also: Collection[UUID] = ()
+) -> list[tuple[str, str, str | None, str | None]]:
+    """(الدليل، مفتاح معياره، وحدته، ``approved`` أو ``suspended``) لكل دليل قائم في معايير الإطار،
+    بلا عنوان ولا فك: ما يقارَن به تشغيل سابق. ``also`` أدلة تُذكر ولو لم تعد قائمة، وحالها
+    ``None``."""
+    rows = conn.execute(
+        "SELECT i.id::text, i.criterion_key, i.unit_id::text,"  # noqa: S608 - شرط ثابت
+        f" CASE WHEN {counted_sql('i')} THEN 'approved'"
+        f" WHEN {standing_sql('i')} THEN 'suspended' END"
+        " FROM evidence.items i WHERE starts_with(i.criterion_key, %s)"
+        f" AND ({current_sql('i')} OR i.id = ANY(%s))",
+        (f"{framework_code}:", list(also)),
+    )
+    return [(r[0], r[1], r[2], r[3]) for r in rows.fetchall()]
+
+
 def item(conn: Connection, item_id: UUID, lock: bool = False) -> Item:
     sql = f"{_SELECT} WHERE id = %s" + (" FOR UPDATE" if lock else "")
     row = conn.execute(sql, (item_id,)).fetchone()
@@ -212,10 +229,16 @@ def item(conn: Connection, item_id: UUID, lock: bool = False) -> Item:
 
 
 def items(
-    conn: Connection, where: str = "TRUE", params: Sequence[Any] = (), lock: bool = False
+    conn: Connection,
+    where: str = "TRUE",
+    params: Sequence[Any] = (),
+    lock: bool = False,
+    newest: bool = False,
 ) -> list[Item]:
-    """``where`` شرط ثابت من هذا السياق بمعاملات، لا نص من المستخدم."""
-    sql = f"{_SELECT} WHERE {where} ORDER BY created_at, id" + (" FOR UPDATE" if lock else "")
+    """``where`` شرط ثابت من هذا السياق بمعاملات، لا نص من المستخدم. ``newest`` للعرض: الأحدث
+    أولاً؛ والقفل يبقى بترتيب الإنشاء، فلا يتعاكس قفلان."""
+    order = "created_at DESC, id DESC" if newest else "created_at, id"
+    sql = f"{_SELECT} WHERE {where} ORDER BY {order}" + (" FOR UPDATE" if lock else "")
     return [Item(*r) for r in conn.execute(sql, tuple(params)).fetchall()]
 
 

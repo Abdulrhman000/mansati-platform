@@ -115,10 +115,6 @@ class EvidenceIndex:
     def __len__(self) -> int:
         return self.frame.height
 
-    def units(self) -> list[str]:
-        """الوحدات التي لها أدلة، ليقرر المستدعي ما يقرؤه الفاعل منها."""
-        return sorted(self.frame["unit_id"].drop_nulls().unique().to_list())
-
     def restrict(self, keys: Collection[str], units: Collection[str] = ()) -> EvidenceIndex:
         """الأدلة في المعايير ``keys`` أو الوحدات ``units`` وحدها (نطاق الفاعل)."""
         mine = pl.col("criterion_key").is_in(list(keys))

@@ -14,6 +14,8 @@
 Q-248): ``POST /org/mandates`` و ``POST /org/sops`` و ``POST /org/sops/{id}/raci``، بفحص الاستيراد
 نفسه (422 ``invalid_request`` بالأخطاء العربية ورقم العنصر)، وبنطاق الإدارة على وحدة المورد.
 
+- ``GET /org/units`` (``org.read``): أسماء الوحدات النشطة للاختيار منها؛ ومن منحته إدارة يقرأ وحدته
+  وما تحتها وحدها، بلا أصلها (T-117).
 - ``GET /org/units/{id}`` (الوحدة باختصاصاتها وأرقام إجراءاتها، ``organization-unit``)، و
   ``GET /org/sops`` (``?unit=`` لشجرة وحدة)، و ``GET /org/sops/{id}`` (الخطوات و ``task_class``
   و RACI بعلامات المراجعة) (``org.read``؛ T-102e، DS-02.R001).
@@ -95,6 +97,11 @@ def get_graph(
     graph: dict[str, Any] = _call(_service(request).graph, conn, subject, root, include_inactive,
                                   client_ip(request))  # fmt: skip
     return graph
+
+
+@router.get("/units")
+def unit_names(request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    return {"units": _call(_service(request).unit_names, conn, subject)}
 
 
 @router.get("/units/{unit_id}/chain")

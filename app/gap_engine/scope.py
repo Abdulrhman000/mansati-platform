@@ -8,18 +8,17 @@
   وكذلك مراجعة مؤشر وحدته.
 - التغطية وأعدادها للمعيار كله، فلا تُعرض لمن نطاقه إدارة وحدها.
 
-القرار من ``authorize`` لكل وحدة مرة واحدة؛ لا قاعدة نطاق ثانية هنا.
+القرار من ``authorize`` لكل إدارة ممنوحة (``organization.reach``)؛ لا قاعدة نطاق ثانية هنا.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from typing import Any
-from uuid import UUID
 
 from app.engines.api import DecisionRecord
-from app.organization.api import unit_path
-from app.policy.api import PermissionDenied, Resource, ScopeKind, Subject, authorize
+from app.organization.api import reach
+from app.policy.api import PermissionDenied, Resource, Subject, authorize
 from app.shared.tenancy import Connection
 
 ACTION, RESOURCE = "gap.read", "gap"
@@ -28,29 +27,19 @@ ACTION, RESOURCE = "gap.read", "gap"
 class Reader:
     def __init__(self, conn: Connection, subject: Subject, keys: Sequence[str]) -> None:
         """يرفع ``PermissionDenied`` لمن لا يرى شيئاً: لا مستأجر ولا معيار في الإطار ولا إدارة."""
-        self._conn, self._subject = conn, subject
-        self._units: dict[str, bool] = {}
         tenant = authorize(subject, ACTION, Resource(RESOURCE, subject.tenant_id))
         self.keys: set[str] | None = None if tenant.allowed else {
             k for k in keys
             if authorize(subject, ACTION,
                          Resource(RESOURCE, subject.tenant_id, criterion_id=k)).allowed
         }  # fmt: skip
-        granted = {g.scope.id for g in subject.grants if g.scope.kind is ScopeKind.DEPARTMENT}
-        self.by_unit = self.keys is not None and any(self.unit(u) for u in sorted(granted))
+        self.units = set() if self.keys is None else reach(conn, subject, ACTION, RESOURCE)
+        self.by_unit = bool(self.units)
         if self.keys is not None and not self.keys and not self.by_unit:
             raise PermissionDenied(tenant)
 
     def unit(self, unit_id: str | None) -> bool:
-        if unit_id is None:
-            return False
-        if unit_id not in self._units:
-            path = unit_path(self._conn, UUID(unit_id))
-            resource = Resource(RESOURCE, self._subject.tenant_id, unit_path=path)
-            self._units[unit_id] = (
-                path is not None and authorize(self._subject, ACTION, resource).allowed
-            )
-        return self._units[unit_id]
+        return unit_id in self.units
 
     def sees(self, key: str | None, unit_id: str | None = None) -> bool:
         return self.keys is None or key in self.keys or (self.by_unit and self.unit(unit_id))

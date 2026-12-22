@@ -2,11 +2,12 @@
 import { describe, expect, it } from "vitest";
 import policy from "../../../app/policy/rego/mansati/tables/data.json?raw";
 import draftSchema from "../../../docs/architecture/03-data-contracts/draft-section.schema.json?raw";
+import critiqueSchema from "../../../docs/architecture/03-data-contracts/editorial-critique.schema.json?raw";
 import registry from "../../../app/framework/registry.py?raw";
 import register from "../../../config/register/register-matrix.json?raw";
 import type { SessionInfo } from "../api/identity";
-import { AUDIENCES, DOCUMENT_TYPES, DRAFT_STATUS, PURPOSES, SITUATIONS } from "../labels";
-import { ACTION_ROLES, byUnitOnly, can, canForTenant, ownUnits } from "../permissions";
+import { AUDIENCES, CRITIQUE_KINDS, DOCUMENT_TYPES, DRAFT_STATUS, PURPOSES, SITUATIONS } from "../labels";
+import { ACTION_ROLES, byUnitOnly, can, canForTenant, onCriterion, ownUnits } from "../permissions";
 import { SESSION } from "./helpers";
 
 type Named = Record<string, { label_ar: string; audience?: string | null; situation?: string | null }>;
@@ -30,6 +31,13 @@ describe("مطابقة المصدر", () => {
   it("حالات المسودة كما في عقدها", () => {
     const schema = JSON.parse(draftSchema) as { properties: { status: { enum: string[] } } };
     expect(Object.keys(DRAFT_STATUS).sort()).toEqual([...schema.properties.status.enum].sort());
+  });
+
+  it("أنواع ملاحظات الناقد كما في عقدها", () => {
+    const schema = JSON.parse(critiqueSchema) as {
+      properties: { notes: { items: { properties: { kind: { enum: string[] } } } } };
+    };
+    expect(Object.keys(CRITIQUE_KINDS)).toEqual(schema.properties.notes.items.properties.kind.enum);
   });
 
   it("أنواع المستندات وقراؤها ومواقفها", () => {
@@ -65,5 +73,9 @@ describe("ما يُعرض بحسب النطاق", () => {
     expect(byUnitOnly(as("department", "u1"), "gap.link")).toBe(true);
     expect(byUnitOnly(as("criterion", "F:1"), "gap.link")).toBe(false);
     expect(byUnitOnly(as("department", "u1"), "evidence.submit")).toBe(false);
+    expect(onCriterion(as("tenant", ""), "evidence.lock", "F:1")).toBe(true);
+    expect(onCriterion(as("criterion", "F:1"), "evidence.lock", "F:1")).toBe(true);
+    expect(onCriterion(as("criterion", "F:1"), "evidence.lock", "F:2")).toBe(false);
+    expect(onCriterion(as("department", "u1"), "evidence.lock", "F:1")).toBe(false);
   });
 });

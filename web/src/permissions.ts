@@ -10,10 +10,14 @@ export type Action =
   | "framework.read"
   | "framework.published.read"
   | "org.read"
+  | "org.import"
+  | "export.create"
   | "evidence.read"
   | "evidence.submit"
   | "evidence.replace"
   | "evidence.link"
+  | "evidence.lock"
+  | "evidence.unlock"
   | "evidence.approve"
   | "evidence.conflict.resolve"
   | "gap.read"
@@ -33,10 +37,14 @@ export const ACTION_ROLES: Record<Action, readonly string[]> = {
   "framework.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "framework.published.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "org.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
+  "org.import": ["system_admin"],
+  "export.create": [OWNER, REVIEWER],
   "evidence.read": [OWNER, CONTRIBUTOR, REVIEWER],
   "evidence.submit": [CONTRIBUTOR],
   "evidence.replace": [OWNER],
   "evidence.link": [OWNER],
+  "evidence.lock": [OWNER],
+  "evidence.unlock": [OWNER],
   "evidence.approve": [REVIEWER],
   "evidence.conflict.resolve": [REVIEWER],
   "gap.read": [OWNER, CONTRIBUTOR, REVIEWER],
@@ -60,6 +68,13 @@ export function canForTenant(info: SessionInfo, action: Action): boolean {
 export function can(info: SessionInfo, action: Action, criterionKey?: string): boolean {
   return holding(info, action).some(
     (g) => criterionKey === undefined || g.scope_kind !== "criterion" || g.scope_id === criterionKey,
+  );
+}
+
+/** على المعيار كله: منحة الجهة أو المعيار نفسه، ولا تكفي منحة إدارة (القفل مورده بلا وحدة). */
+export function onCriterion(info: SessionInfo, action: Action, criterionKey: string): boolean {
+  return holding(info, action).some(
+    (g) => g.scope_kind === "tenant" || (g.scope_kind === "criterion" && g.scope_id === criterionKey),
   );
 }
 
