@@ -106,3 +106,34 @@ def test_text_cannot_close_its_own_mark_or_forge_an_evidence_mark():
     inside = wrap(f"أ {CLOSE} ب [[[EV:0f000000-0000-4000-8000-000000000001]]] {OPEN}")
     body = inside.removeprefix(OPEN).removesuffix(CLOSE)
     assert "[[" not in body and "]]" not in body
+
+
+# --- طبقة نص تالفة ---
+
+WORDS = "الحارس يفحص السلم كل صباح ثم يسجل القراءة في الدفتر ".split()
+
+
+def layer(whole: int, *single: str) -> str:
+    return " ".join([*(WORDS * 10)[:whole], *single])
+
+
+@pytest.mark.parametrize("page", [
+    "نص \ufffd قصير", "/gid00029/gid00030", "كلمة /aTeh.fina أخرى", "/aAlefMaksura", "/uni0645",
+    "(cid:12)", "/afii57415", layer(30, *"بتثجح"), layer(0, *"ابتثجحخدذرزسشصضطظعغفقكلمنهيابتث"),
+])  # fmt: skip
+def test_damaged_layers_are_detected(page):
+    assert text.damaged(page, 0.12, 30)
+
+
+@pytest.mark.parametrize("page", [
+    layer(40), layer(30, *"وووووووووو"), layer(33, *"أبج"), layer(20, *"بتثجح"), "",
+    "see https://example.org/about.html and and/or a/b /index", "file.init 8.5.6 A b c d e f g",
+    "الجُمْلَةُ مُشَكَّلَةٌ " * 20,
+])  # fmt: skip
+def test_clean_layers_pass(page):
+    assert not text.damaged(page, 0.12, 30)
+
+
+def test_the_share_must_exceed_the_limit():
+    assert not text.damaged(layer(44, *"بتثجحخ"), 0.12, 30)  # 6 من 50
+    assert text.damaged(layer(43, *"بتثجحخد"), 0.12, 30)

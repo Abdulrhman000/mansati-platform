@@ -47,7 +47,8 @@ ObjectId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
 Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 MIN_REVIEWERS = 2
 TEXT_FAULTS = {
-    "text_unreviewed": "نص مجهّز بلا مصدره أو بلا مراجعَين مختلفَين",
+    "text_unreviewed": "نص مجهّز بلا مصدره أو مُعِدّه أو بلا مراجعَين مختلفَين",
+    "text_self_reviewed": "مُعِدّ النص بين مراجعيه",
     "text_changed": "النص المجهّز لا يطابق البصمة التي اعتمدها المراجعون",
     "file_changed": "الملف الأصلي ليس الملف الذي روجع النص عليه",
     "text_unfinished": "نص لم يكتمل، فيه [غير مقروء]",
@@ -56,7 +57,11 @@ TEXT_FAULTS = {
 
 def fault_ar(code: str, pages: Sequence[int] = ()) -> str:
     """السبب، وأرقام صفحاته إن كان له صفحات؛ بلا نص."""
-    return TEXT_FAULTS[code] + (f" في الصفحات: {ranges(pages)}" if pages else "")
+    return at_pages(TEXT_FAULTS[code], pages)
+
+
+def at_pages(reason: str, pages: Sequence[int]) -> str:
+    return reason + (f" في الصفحات: {ranges(pages)}" if pages else "")
 
 
 def ranges(pages: Sequence[int]) -> str:
@@ -77,6 +82,7 @@ def _real_day(value: str) -> str:
 
 Day = Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
                 AfterValidator(_real_day)]  # fmt: skip
+PersonId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9._-]{0,59}$")]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=500)]
 _KEY = re.compile(r"\A[0-9a-fA-F]{64}\Z")
 
@@ -92,6 +98,8 @@ class PackLimits:
     max_page_chars: int
     min_page_chars: int
     min_text_share: float
+    max_single_letter_share: float
+    min_arabic_words: int
 
     @classmethod
     def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> PackLimits:
@@ -100,7 +108,9 @@ class PackLimits:
                    int(s["library.pack.max_object_bytes"].value),
                    int(s["library.page.max_chars"].value),
                    int(s["library.page.min_chars"].value),
-                   float(s["library.page.min_text_share"].value))  # fmt: skip
+                   float(s["library.page.min_text_share"].value),
+                   float(s["library.page.max_single_letter_share"].value),
+                   int(s["library.page.min_arabic_words"].value))  # fmt: skip
 
 
 class _Closed(BaseModel):
@@ -148,7 +158,7 @@ def pages_sha256(pages: Sequence[tuple[int, str]]) -> str:
 class Review(_Closed):
     """مراجع قابل النص بأصل الصفحة. المعرّف بصيغة واحدة، فلا يُعد الشخص اثنين باختلاف حرف."""
 
-    reviewer: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9._-]{0,59}$")]
+    reviewer: PersonId
     date: Day
 
 
@@ -157,7 +167,10 @@ class TextPages(_Closed):
     حقول الاعتماد اختيارية هنا ليُذكر نقصها سبباً، ولا يُقبل نص بدونها (``fault``)."""
 
     pages: Annotated[list[TextPage], Field(min_length=1, max_length=MAX_PAGE)]
+    covers: Literal["all", "listed"] = "all"
+    """``listed``: يحل النص محل صفحاته وحدها، والباقي يُستخرج من الملف."""
     source: Literal["ocr", "transcribed"] | None = None
+    prepared_by: PersonId | None = None
     reviews: Annotated[list[Review], Field(max_length=20)] = []
     text_sha256: Sha256 | None = None
     file_sha256: Sha256 | None = None
@@ -171,8 +184,11 @@ class TextPages(_Closed):
         """سبب رفض النص، أو ``None`` لنص اعتمده مراجعان مختلفان ولم يتغير هو ولا ملفه."""
         if self.unfinished:
             return "text_unfinished"
-        if self.source is None or len({r.reviewer for r in self.reviews}) < MIN_REVIEWERS:
+        reviewers = {r.reviewer for r in self.reviews}
+        if None in (self.source, self.prepared_by) or len(reviewers) < MIN_REVIEWERS:
             return "text_unreviewed"
+        if self.prepared_by in reviewers:
+            return "text_self_reviewed"
         if self.text_sha256 != pages_sha256([(p.page, p.text) for p in self.pages]):
             return "text_changed"
         return None if self.file_sha256 == file_sha256 else "file_changed"
@@ -313,6 +329,8 @@ def _approved(raw: bytes, data: bytes, number: int) -> bool:
     try:
         count = len(pdf_page_texts(data, ImportLimits.from_defaults()))
     except FileRejected:
+        if found.covers == "listed":  # باقي الصفحات لا يأتي إلا من الملف نفسه
+            raise PackInvalid(f"السطر رقم {number}: نص جزئي لملف ليس PDF يُفتح") from None
         return False
     beyond = [p.page for p in found.pages if p.page > count]
     if beyond:

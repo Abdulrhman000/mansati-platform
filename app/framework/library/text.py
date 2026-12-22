@@ -117,6 +117,25 @@ def unfinished(text: str) -> bool:
     return _UNREADABLE.search(clean(text)) is not None
 
 
+_GLYPH_NAME = re.compile(
+    r"/(?:gid|cid|glyph|index)\d{2,}|/uni[0-9A-F]{4}|/afii\d{4,}|\(cid:\d+\)"
+    r"|/[A-Za-z][A-Za-z0-9_]*\.(?:init|medi|fina|isol|liga|rlig|calt|alt\d*|ss\d\d)\b"
+    r"|(?<![A-Za-z0-9./:-])/a(?:Alef|Beh|Teh|Theh|Jeem|Hah|Khah|Dal|Thal|Reh|Zain|Seen|Sheen|Sad|Dad"
+    r"|Tah|Zah|Ain|Ghain|Feh|Qaf|Kaf|Keheh|Lam|Meem|Noon|Heh|Waw|Yeh|Hamza)[A-Za-z]*\b"
+)
+"""أسماء رسوم خط تظهر حين لا يعرف الملف حروفها: ``/gid00029`` و ``/aTeh.fina``."""
+
+
+def damaged(text: str, max_single_share: float, min_words: int) -> bool:
+    """هل طبقة نص الصفحة تالفة: محرف بديل، أو اسم رسم خط، أو كلمات عربية مفككة إلى حروف؟"""
+    text = clean(text)
+    if "\ufffd" in text or _GLYPH_NAME.search(text) is not None:
+        return True
+    found = [w for m in _WORD.finditer(text) if _ARABIC.search(w := _DROP.sub("", m[0]))]
+    single = sum(len(w) == 1 and w != "و" for w in found)
+    return len(found) >= min_words and single > max_single_share * len(found)
+
+
 def useful_chars(text: str) -> int:
     return sum(c.isalnum() for c in text)
 

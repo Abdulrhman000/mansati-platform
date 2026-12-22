@@ -883,6 +883,18 @@ unit = "ratio"
 status = "تقدير"
 source = "CR-005 البند 2: أقل حصة صفحات ذات نص في PDF؛ دونها يُعد مصوّراً ويحتاج نصاً مراجَعاً [تقدير]"
 
+[library.page.max_single_letter_share]
+value = 0.12
+unit = "ratio"
+status = "تقدير"
+source = "T-120: حروف عربية مفردة (غير الواو) من كلمات الصفحة؛ فوقها طبقة النص تالفة. قاسه المعماري على المكتبة: السليم دون 0.03 إجمالاً وأعلى صفحة سليمة 0.11 [تقدير]"
+
+[library.page.min_arabic_words]
+value = 30
+unit = "words"
+status = "تقدير"
+source = "T-120: أقل كلمات عربية في الصفحة لتُحسب حصة الحروف المفردة؛ دونها عينة صغيرة [تقدير]"
+
 [library.search.max_query_chars]
 value = 300
 unit = "chars"

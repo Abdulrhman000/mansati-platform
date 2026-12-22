@@ -17,7 +17,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 KEY = bytes(range(32))
-DESIGN_EDITION = "2.0, 2023; 2020"
+DESIGN_EDITION = "2.0, 2023"
 
 ARABIC = [
     "1.1 نطاق دليل المنارات\nيصف هذا الدليل المخترع تشغيل المنارات الساحلية الصغيرة وحدائقها.",
@@ -121,7 +121,7 @@ def text_json(bodies: list[str], original: bytes = b"", **over) -> bytes:
     """نص مجهّز سليم؛ ``over`` يغيّر حقلاً أو يحذفه بقيمة ``None``."""
     rows = [{"page": n, "text": t} for n, t in enumerate(bodies, start=1)]
     canonical = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode()
-    doc = {"pages": rows, "source": "ocr", "reviews": REVIEWS,
+    doc = {"pages": rows, "source": "ocr", "prepared_by": "typist", "reviews": REVIEWS,
            "text_sha256": hashlib.sha256(canonical).hexdigest(),
            "file_sha256": hashlib.sha256(original).hexdigest(), **over}  # fmt: skip
     return json.dumps({k: v for k, v in doc.items() if v is not None}, ensure_ascii=False).encode()

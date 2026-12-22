@@ -20,10 +20,21 @@ from tests.evidence_helpers import ACTIVE, person
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_framework_api_pg import _as, http  # noqa: F401
 from tests.integration.test_framework_pg import audits, run, service
-from tests.library_samples import ARABIC, DESIGN_EDITION, ENGLISH, KEY, REVIEWS, standard_pack
+from tests.library_samples import (
+    ARABIC,
+    DESIGN_EDITION,
+    ENGLISH,
+    KEY,
+    REVIEWS,
+    entry,
+    pdf,
+    standard_pack,
+    write_pack,
+)
 from tests.proposed_contracts import library_contracts, without_library_contracts  # noqa: F401
 
 SETTINGS = LibrarySettings.from_defaults()
+UNDATED = "غير مؤرخة، نسخة 2026-12"
 T0 = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 SERVICE, QUALITY, KPI = "service_improvement", "quality_management", "kpi_quality"
 OPEN = LibraryService(SETTINGS, "test", clock=lambda: T0)
@@ -152,12 +163,15 @@ def test_an_approved_text_is_a_result_like_any_other(database, org, installed, l
     for word in ("text_source", "ocr", "transcri", "review", "مصو", "منسوخ", "rev-a"):
         assert word not in whole
     with database.owner_conn() as conn:  # للمشغّل
-        row = conn.execute("SELECT text_source, text_reviews FROM framework.library_documents"
-                           " WHERE reference_id = 'ae-ai-services'").fetchone()  # fmt: skip
+        row = conn.execute("SELECT DISTINCT p.text_source, d.text_reviews"
+                           " FROM framework.library_documents d"
+                           " JOIN framework.library_pages p USING (reference_id, edition, language)"
+                           " WHERE d.reference_id = 'ae-ai-services'").fetchone()  # fmt: skip
     assert row == ("ocr", REVIEWS)
-    for column in ("text_source", "text_reviews"):
+    for column in ("text_source FROM framework.library_pages",
+                   "text_reviews FROM framework.library_documents"):  # fmt: skip
         with database.app_conn() as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
-            conn.execute(f"SELECT {column} FROM framework.library_documents")  # noqa: S608
+            conn.execute(f"SELECT {column}")  # noqa: S608
 
 
 # --- الطبعة ---
@@ -244,6 +258,32 @@ def test_rights_are_checked_again_when_reading(database, org, tmp_path, library_
         install(database, standard_pack(tmp_path / "q"))
     strict = LibraryService(SETTINGS, "production")
     assert find(database, org, "تنظيف العدسة", library=strict)["results"]
+
+
+def test_a_person_reaches_unlinked_guides_and_award_guides_need_their_framework(
+    database, org, tmp_path, library_contracts
+):
+    lights = pdf(["7.1 Lamps\nThe amber lamp is lit before dusk every evening."])
+    briefing = pdf(["7.2 Lamps\nThe green lamp is lit after the evening bell rings."])
+    root = write_pack(tmp_path / "p", [
+        (lights, entry(lights, reference_id="zgb-messages", edition=UNDATED)),
+        (briefing, entry(briefing, reference_id="mbr-2026", edition="2026 cycle")),
+    ])  # fmt: skip
+    install(database, root)
+    try:
+        [found] = find(database, org, "amber lamp", "context")["results"]
+        assert (found["reference_id"], found["edition"]) == ("zgb-messages", UNDATED)
+        svc = service(tmp_path)
+        frameworks = {}
+        for code in ("GEM-2.1", "OTHER-AWARD"):
+            made = run(database, svc.create, org.admin(), code, "award", "إطار اختبار")
+            frameworks[code] = uuid.UUID(made["framework"]["id"])
+        ask = lambda fid: pages(find(database, org, "green lamp", "award_assessment", fid))  # noqa: E731
+        assert ask(frameworks["GEM-2.1"]) == [("mbr-2026", 1)]
+        assert ask(None) == ask(frameworks["OTHER-AWARD"]) == []
+    finally:
+        with database.owner_conn() as conn:
+            index.replace(conn, [])
 
 
 # --- الفهرس ---

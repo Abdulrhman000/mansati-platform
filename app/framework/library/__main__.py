@@ -2,9 +2,11 @@
 
 - ``pack --folder <مجلد> --mapping <خريطة.json> --out <مجلد جديد>``: حزمة مشفرة. الخريطة
   ``{"files": [{"path", "release", "reference_id"?, "edition"?, "language"?, "text"?}]}``،
-  و ``text`` ملف نص لملف مصوّر: ``{"pages": [{"page": 1, "text": "..."}], "source": "ocr"|
-  "transcribed", "reviews": [{"reviewer", "date"}, ...], "text_sha256", "file_sha256"}``
-  بمراجعَين مختلفَين.
+  و ``text`` ملف نص لملف مصوّر: ``{"pages": [{"page": 1, "text": "..."}], "covers": "all"|"listed",
+  "source": "ocr"|"transcribed", "prepared_by", "reviews": [{"reviewer", "date"}, ...],
+  "text_sha256", "file_sha256"}``
+  بمراجعَين مختلفَين غير مُعِدّه.
+  ``listed``: يحل النص محل صفحاته وحدها، والباقي يُستخرج ويُفحص.
 - ``fingerprint --text <ملف نص> --file <أصله>``: قيمتا ``text_sha256`` و ``file_sha256``، بلا مفتاح.
   النص يُعتمد مرة عند ``pack``، ولا تلزم مراجعة جديدة إلا إن تغيّر هو أو أصله.
 - ``install --pack <مجلد>``: يفتحها ويستبدل الفهرس بدور المالك (بيئة خدمة ``migrate``).
@@ -97,7 +99,7 @@ def _install(args: argparse.Namespace, key: bytes, env: Mapping[str, str],
         index.replace(conn, documents)
     print(f"فُهرس {len(report.documents)} مرجعاً واستُبدل الفهرس السابق")
     for d in report.documents:
-        kind = "" if d.text_source == index.EXTRACTED else "، من نصها المعتمد"
+        kind = f"، منها {d.approved} من نص معتمد" if d.approved else ""
         print(f"- {d.reference_id} ({d.edition}، {d.language}): صفحات {d.pages}{kind}")
         if d.left_out:
             print(f"  لم تُفهرس صفحات بلا نص كافٍ: {pack.ranges(d.left_out)}")
