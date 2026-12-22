@@ -430,3 +430,15 @@ test_export_follows_the_criterion_scope_and_survives_expiry if {
 	decide(req("export.create", [admin], "active", null)).code == "no_grant"
 	decide(sys_req("export.create", "active")).allowed == false
 }
+
+# مكتبة المراجع (C3، T-120؛ الحزمة 1.25.0): البحث البشري بنطاق المستأجر، وبحث الوكيل لفاعل النظام وحده.
+test_library_search_is_tenant_wide_and_agent_search_is_the_systems if {
+	decide(req("library.search", [admin], "active", null)).allowed == true
+	decide(req("library.search", [admin], "expired", null)).allowed == true
+	decide(req("library.search", [admin], "invalid", null)).allowed == false
+	decide(req("library.search", [owner_c12], "active", null)).code == "no_grant"
+	decide(sys_req("library.search", "active")).allowed == false
+	decide(sys_req("library.agent_search", "active")).allowed == true
+	decide(sys_req("library.agent_search", "expired")).allowed == false
+	decide(req("library.agent_search", [admin], "active", null)).allowed == false
+}

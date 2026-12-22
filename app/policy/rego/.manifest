@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "sha256": "1e62f6e09b9c7ef1647e7b5da557ee08aed619c60913bdedf823b2a786a6a7bc"
+    "sha256": "7ded60842e6a767db7ff52dfd20afc5237585f4334f43a85772d0708b9f8aef6"
   },
-  "revision": "1.24.0",
+  "revision": "1.25.0",
   "roots": [
     "mansati"
   ]

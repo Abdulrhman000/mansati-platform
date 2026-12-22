@@ -23,6 +23,7 @@ T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ ا
   من متغيرات البيئة (``FASTAPI_OTEL_AUTO_CONFIGURE``)، فلا يُفعّله متغير بيئة.
 """
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import UUID
@@ -48,9 +49,12 @@ from app.evidence.routes import router as evidence_router
 from app.framework.api import (
     FrameworkService,
     FrameworkSettings,
+    LibraryService,
+    LibrarySettings,
     enqueue_extraction,
     gateway_ready,
 )
+from app.framework.library.routes import router as library_router
 from app.framework.routes import router as framework_router
 from app.gap_engine.api import GapService, GapSettings
 from app.gap_engine.routes import router as gap_router
@@ -106,6 +110,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             entitlement=lambda conn, tenant: capabilities.entitlements(conn, tenant).packs,
             queue=enqueue_extraction if gateway_ready() else None,
         )  # fmt: skip
+    if getattr(app.state, "library", None) is None:
+        app.state.library = LibraryService(LibrarySettings.from_defaults(),
+                                           os.environ.get("MANSATI_ENVIRONMENT", ""))  # fmt: skip
     if getattr(app.state, "evidence", None) is None and app.state.org is not None:
         app.state.evidence = EvidenceService(app.state.org.files, EvidenceSettings.from_defaults())
     if getattr(app.state, "gaps", None) is None and getattr(app.state, "evidence", None):
@@ -208,6 +215,7 @@ def create_app() -> FastAPI:
     app.include_router(audit_router)
     app.include_router(org_router)
     app.include_router(framework_router)
+    app.include_router(library_router)
     app.include_router(conflict_router)  # قبل ``/evidence/{id}``
     app.include_router(evidence_router)
     app.include_router(gap_router)

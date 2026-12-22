@@ -182,6 +182,9 @@ class Decision:
 # T-113: ``export.create`` (ملف DOCX أو XLSX) لمن يقرأ المسودات: مالك المعيار والمراجع بنطاق
 # المعيار، ومعه صلاحية قراءة كل ما في الملف. فئته EXPORT فيبقى متاحاً بعد انتهاء الرخصة
 # (ADR-001). ليس لمدير النظام ولا لفاعل النظام [افتراض، سؤال في وصف PR].
+# T-120: ``library.search`` (مقاطع من مكتبة المراجع بمنح السجل، CR-005) لمن يعمل على الأطر: مدير
+# النظام ومالك المعيار والمراجع، بنطاق المستأجر كقراءة سجل المراجع. و ``library.agent_search`` لفاعل
+# النظام وحده: وكيل يبحث بمنح خطته؛ فئته TASK_START فيتوقف بانتهاء الرخصة [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -223,6 +226,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "framework.publish",
             "framework.reference_verify",
             "framework.reference_approve",
+            "library.search",
             "studio.read",
             "studio.design",
             "studio.approve",
@@ -236,6 +240,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
         | {"studio.read", "studio.design", "studio.supervise", "framework.clause_assess"}
         | {"advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create"}
+        | {"library.search"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
@@ -264,6 +269,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "advisor.proposal.decide",
             "advisor.run",
             "export.create",
+            "library.search",
         }
     ),
 }
@@ -273,7 +279,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
 SYSTEM_ACTIONS = frozenset(
     {"model.generate", "job.run.read", "job.run.export", "job.run.retention", "job.run.other",
      "engine.run", "decision_record.read", "connector.import", "imported_file.read",
-     "advisor.proposal.raise"}
+     "advisor.proposal.raise", "library.agent_search"}
 )  # fmt: skip
 # إجراءات أمان يملكها فاعل النظام **أيضاً** إلى جانب أدوار المستخدمين (Q-210): الإيقاف الآلي لوكلاء
 # مشرف معطّل يجري بهوية النظام، فلا يتراجع تعطيل يملكه المدير لأنه لا يملك ``agent.suspend``.
@@ -325,6 +331,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "framework.extract": Operation.TASK_START, "framework.clause_assess": _W,
     "framework.reference_verify": _W, "framework.reference_approve": _W,
     "export.create": Operation.EXPORT,
+    "library.search": _R, "library.agent_search": Operation.TASK_START,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,
