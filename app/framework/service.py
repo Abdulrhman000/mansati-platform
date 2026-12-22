@@ -44,7 +44,7 @@ from uuid import UUID
 import psycopg
 
 from app.audit.api import Actor, append, enqueue_job, publish_event
-from app.framework import clauses, record
+from app.framework import clauses, record, reviews
 from app.framework.events import PUBLISHED_EVENT, FrameworkPublished
 from app.framework.extract import Extractor, Heartbeat, parse_proposal
 from app.framework.issues import Issue
@@ -65,7 +65,7 @@ from app.framework.model import (
 from app.framework.packs import PACKS_DIR, Pack, contract_rubric, drafts, load_all, validate_all
 from app.framework.record import FrameworkNotFound, Stored, Version
 from app.framework.refs import criterion_code, criterion_key
-from app.framework.registry import Registry, applicability, cite, default_registry
+from app.framework.registry import Registry, applicability, cite
 from app.framework.registry_rules import weight_issues
 from app.framework.rubric import Rubric
 from app.framework.xlsx import WEIGHT_SOURCE, node_of, parse, read_row
@@ -453,6 +453,26 @@ class FrameworkService:
         except clauses.ClauseInvalid as exc:
             raise FrameworkInvalid([exc.issue], self.settings.max_reported_errors) from exc
 
+    # --- سجل المراجع ومراجعته (``reviews.py``، T-119) ---
+
+    def references(self, conn: Connection, subject: Subject) -> dict[str, Any]:
+        return reviews.listing(conn, subject, self._clock())
+
+    def reference(self, conn: Connection, subject: Subject, reference_id: str) -> dict[str, Any]:
+        return reviews.one(conn, subject, reference_id, self._clock())
+
+    def review_reference(
+        self, conn: Connection, subject: Subject, reference_id: str, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        return reviews.review(conn, subject, reference_id, body, self._clock, ip)
+
+    def decide_reference(
+        self, conn: Connection, subject: Subject, reference_id: str, review_id: UUID,
+        body: Mapping[str, Any], ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        return reviews.decide(conn, subject, reference_id, review_id, body, self._clock, ip)
+
     # --- النشر ---
 
     def publish(
@@ -530,6 +550,10 @@ class FrameworkService:
                 raise PackNotEntitled(license_pack)
         now = self._clock()
         created = []
+        with tenant_scope(conn, subject.tenant_id):
+            registry = self.registry(conn)
+        cited = [cite(r["reference_id"], edition=r["edition"], registry=registry)
+                 for r in pack.manifest.get("references", ())]  # fmt: skip
         with _guarded(conn, subject.tenant_id):
             conn.execute(record.LOCK, (str(subject.tenant_id),))
             for code, framework_type, draft in drafts(pack):
@@ -555,6 +579,7 @@ class FrameworkService:
             "pack_id": pack.pack_id,
             "pack_version": pack.manifest["pack_version"],
             "frameworks": created,
+            "references": cited,
         }
 
     # --- الاستيراد ---
@@ -763,7 +788,7 @@ class FrameworkService:
 
     def registry(self, conn: Connection) -> Registry:
         """سجل المراجع الساري للمستأجر، داخل ``tenant_scope``."""
-        return default_registry()
+        return reviews.effective(conn)
 
     def _unmixed(self, conn: Connection, fw: record.Framework, nodes: Sequence[Node]) -> None:
         """وزن من دليل إطار آخر يُرفض عند إدخاله، لا عند النشر وحده (T-119)."""

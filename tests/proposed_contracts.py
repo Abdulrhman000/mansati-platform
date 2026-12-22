@@ -616,3 +616,52 @@ def without_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterat
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-119: audit-event 1.32.0 (``framework.reference_*``) و agent-team-plan 1.1.0 ---
+REFERENCES_PROPOSAL = ROOT / ".pr" / "phase-a-reference-registry-contracts.md"
+
+
+def references_block(name: str) -> Any:
+    text = REFERENCES_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+
+def _reference_change(folder: Path, *, add: bool) -> None:
+    def enum(values: list[str], block: str) -> None:
+        names = references_block(block)
+        values[:] = [v for v in values if v not in names] + (names if add else [])
+
+    def plan(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = schema["properties"]["members"]["items"]["properties"]
+        enum(fields["invocation_reason"]["properties"]["code"]["enum"], "reason-codes")
+        for name, spec in references_block("member-properties").items():
+            fields.pop(name, None)
+            if add:
+                fields[name] = spec
+
+    _edit(folder, "agent-team-plan", plan)
+    _edit(folder, "audit-event",
+          lambda s: enum(s["properties"]["action"]["enum"], "audit-actions"))  # fmt: skip
+
+
+@pytest.fixture
+def reference_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-119؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _reference_change(folder, add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_reference_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _reference_change(folder, add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

@@ -14,6 +14,11 @@
   (``framework.clause_assess``): حالة تطبيق بند أيزو بحكم إنسان، لا تغطية أدلة.
 - ``GET /framework-packs`` (``framework.read``) و ``POST /framework-packs/{pack_id}/instantiate``
   (``framework.manage``، T-105): مسودة من حزمة مرجعية لا تُنشر؛ 403 إن كانت خارج ``enabled_packs``.
+- ``GET /references`` و ``GET /references/{id}`` (``framework.read``): سجل المراجع بطبعاته وروابط
+  ناشريه وما استحقت مراجعته. لا مسار يعيد ملف دليل ولا نصه.
+- ``POST /references/{id}/reviews`` (``framework.reference_verify``) و
+  ``POST /references/{id}/reviews/{review_id}/decision`` (``framework.reference_approve``): نتيجة
+  تحقق إنسان، ثم اعتماد غيره للطبعة الجديدة.
 
 الملفات بايتات الجسم (``application/octet-stream``) واسمها في ``X-File-Name`` مرمَّزاً بالنسبة المئوية،
 كـ ``/org/import``. الأخطاء بالعربية: 422 بالورقة والسطر، و 409 للحالة (نسخة مقفلة، مسودة قائمة)،
@@ -30,6 +35,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Header, HTTPException, Query, Request, Response, status
 
 from app.framework.record import FrameworkNotFound
+from app.framework.reviews import ReviewRejected
 from app.framework.service import (
     ExtractionPending,
     ExtractionUnavailable,
@@ -45,6 +51,8 @@ from app.policy.api import PermissionDenied, denial_detail
 router = APIRouter(tags=["framework"])
 _422 = status.HTTP_422_UNPROCESSABLE_CONTENT
 _503 = status.HTTP_503_SERVICE_UNAVAILABLE
+_REVIEW = {"invalid": _422, "conflict": status.HTTP_409_CONFLICT,
+           "missing": status.HTTP_404_NOT_FOUND}  # fmt: skip
 Json = Annotated[dict[str, Any], Body()]
 FileName = Annotated[str, Header(alias="X-File-Name", min_length=1, max_length=1024)]
 Octets = Annotated[bytes, Body(media_type="application/octet-stream")]
@@ -71,6 +79,8 @@ def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
     except FrameworkConflict as exc:
         detail = {"code": exc.code, "message": exc.message}
         raise HTTPException(status.HTTP_409_CONFLICT, detail) from exc
+    except ReviewRejected as exc:
+        raise HTTPException(_REVIEW[exc.kind], {"code": exc.code, "message": exc.message}) from exc
     except FileRejected as exc:
         raise HTTPException(_422, {"code": exc.code, "message": str(exc)}) from exc
     except ConnectorRefused as exc:
@@ -130,6 +140,39 @@ def instantiate_pack(
     created: dict[str, Any] = _call(_service(request).instantiate_pack, conn, subject, pack_id,
                                     client_ip(request))  # fmt: skip
     return created
+
+
+@router.get("/references")
+def list_references(request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    found: dict[str, Any] = _call(_service(request).references, conn, subject)
+    return found
+
+
+@router.get("/references/{reference_id}")
+def get_reference(
+    reference_id: str, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    found: dict[str, Any] = _call(_service(request).reference, conn, subject, reference_id)
+    return found
+
+
+@router.post("/references/{reference_id}/reviews", status_code=status.HTTP_201_CREATED)
+def review_reference(
+    reference_id: str, request: Request, subject: SubjectDep, conn: ConnDep, body: Json
+) -> dict[str, Any]:
+    done: dict[str, Any] = _call(_service(request).review_reference, conn, subject, reference_id,
+                                 body, client_ip(request))  # fmt: skip
+    return done
+
+
+@router.post("/references/{reference_id}/reviews/{review_id}/decision")
+def decide_reference(
+    reference_id: str, review_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep,
+    body: Json,
+) -> dict[str, Any]:  # fmt: skip
+    done: dict[str, Any] = _call(_service(request).decide_reference, conn, subject, reference_id,
+                                 review_id, body, client_ip(request))  # fmt: skip
+    return done
 
 
 @router.get("/frameworks/{framework_id}")
