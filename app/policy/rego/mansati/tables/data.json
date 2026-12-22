@@ -1,4 +1,7 @@
 {
+  "any_scope_actions": [
+    "framework.published.read"
+  ],
   "connector_prefix": "connector.",
   "department_actions": [
     "org.manage"
@@ -90,6 +93,7 @@
     "framework.extract": "task_start",
     "framework.manage": "write",
     "framework.publish": "write",
+    "framework.published.read": "read",
     "framework.read": "read",
     "framework.reference_approve": "write",
     "framework.reference_verify": "write",
@@ -147,6 +151,7 @@
       "evidence.unlock",
       "export.create",
       "framework.clause_assess",
+      "framework.published.read",
       "framework.read",
       "gap.link",
       "gap.read",
@@ -163,6 +168,7 @@
       "criterion.read",
       "evidence.read",
       "evidence.submit",
+      "framework.published.read",
       "framework.read",
       "gap.read",
       "org.lesson.record",
@@ -183,6 +189,7 @@
       "evidence.read",
       "evidence.reject",
       "export.create",
+      "framework.published.read",
       "framework.read",
       "gap.read",
       "gap.run",
@@ -210,6 +217,7 @@
       "framework.extract",
       "framework.manage",
       "framework.publish",
+      "framework.published.read",
       "framework.read",
       "framework.reference_approve",
       "framework.reference_verify",
@@ -239,7 +247,7 @@
       "user.update"
     ]
   },
-  "revision": "1.25.0",
+  "revision": "1.27.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",

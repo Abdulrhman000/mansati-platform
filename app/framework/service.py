@@ -2,6 +2,7 @@
 
 كل عملية خلف ``authorize()`` بحالة الرخصة وفي ``tenant_scope`` الفاعل:
 - **القراءة** (``framework.read``): الأطر ونسخها وعقدها بصيغة ``framework-criterion``، والفروق.
+  قائمة الأطر لمنحة معيار أو إدارة: أسماء المنشور وحده (``framework.published.read``، T-117).
   قراءة بند واحد تحمل رمز معياره فتكفيها منحة نطاق ذلك المعيار.
 - **التحرير** (``framework.manage``): إنشاء إطار بمسودته الأولى، ونسخة جديدة من آخر منشورة، وإضافة
   بند وتعديله وحذفه وضبط المسطرة **في المسودة وحدها**، وقبول البند المقترح من نموذج بنداً ببند.
@@ -71,7 +72,7 @@ from app.framework.rubric import Rubric
 from app.framework.xlsx import WEIGHT_SOURCE, node_of, parse, read_row
 from app.identity.api import entity_jurisdiction
 from app.integration.api import FileImport, FileRejected, read_tables, read_text
-from app.policy.api import Resource, Subject, require
+from app.policy.api import Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
@@ -215,9 +216,15 @@ class FrameworkService:
     # --- القراءة ---
 
     def frameworks(self, conn: Connection, subject: Subject) -> list[dict[str, Any]]:
-        require(subject, "framework.read", Resource(RESOURCE, subject.tenant_id))
+        """كل الأطر بنسخها لمن يملك ``framework.read`` على الجهة. ومن منحته معيار أو إدارة يرى
+        (``framework.published.read``) أسماء المنشور وأرقام نسخه وحدها: لا مسودة ولا أثر لوجودها."""
+        resource = Resource(RESOURCE, subject.tenant_id)
+        whole = authorize(subject, "framework.read", resource).allowed
+        if not whole:
+            require(subject, "framework.published.read", resource)
         with tenant_scope(conn, subject.tenant_id):
-            return [self._summary(conn, f) for f in record.frameworks(conn)]
+            found = [self._summary(conn, f) for f in record.frameworks(conn)]
+        return found if whole else [p for f in found if (p := _published_names(f))["versions"]]
 
     def get(self, conn: Connection, subject: Subject, framework_id: UUID) -> dict[str, Any]:
         require(subject, "framework.read", self._resource(subject, framework_id))
@@ -870,6 +877,13 @@ def _draft(ver: Version, stored: Sequence[Stored]) -> Draft:
 
 def _fw(fw: record.Framework) -> dict[str, Any]:
     return {"id": str(fw.id), "code": fw.code, "framework_type": fw.framework_type}
+
+
+def _published_names(summary: Mapping[str, Any]) -> dict[str, Any]:
+    return {**summary, "versions": [{k: v[k] for k in ("id", "version_no", "status", "name_ar",
+                                                       "name_en", "published_at")}
+                                    for v in summary["versions"]
+                                    if v["status"] == "published"]}  # fmt: skip
 
 
 def _references(

@@ -185,6 +185,9 @@ class Decision:
 # T-120: ``library.search`` (مقاطع من مكتبة المراجع بمنح السجل، CR-005) لمن يعمل على الأطر: مدير
 # النظام ومالك المعيار والمراجع، بنطاق المستأجر كقراءة سجل المراجع. و ``library.agent_search`` لفاعل
 # النظام وحده: وكيل يبحث بمنح خطته؛ فئته TASK_START فيتوقف بانتهاء الرخصة [افتراض، سؤال في وصف PR].
+# T-117: ``framework.published.read`` (أسماء الأطر المنشورة وأرقام نسخها المنشورة وحدها) لمن يملك
+# ``framework.read``، وبأي نطاق (``ANY_SCOPE_ACTIONS``): صاحب المعيار أو الإدارة يختار إطاره من
+# القائمة، ولا يقرأ به بنداً ولا مسودة إطار (Q-318).
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -221,6 +224,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "org.persona.manage",
             "org.persona.approve",
             "framework.read",
+            "framework.published.read",
             "framework.manage",
             "framework.extract",
             "framework.publish",
@@ -240,11 +244,12 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
         | {"studio.read", "studio.design", "studio.supervise", "framework.clause_assess"}
         | {"advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create"}
-        | {"library.search"}
+        | {"library.search", "framework.published.read"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
         | {"gap.read", "studio.supervise", "org.lesson.record", "advisor.proposal.read"}
+        | {"framework.published.read"}
     ),
     Role.REVIEWER: frozenset(
         {
@@ -252,6 +257,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "org.lexicon.approve",
             "org.lesson.approve",
             "framework.read",
+            "framework.published.read",
             "criterion.read",
             "evidence.read",
             "evidence.approve",
@@ -288,6 +294,9 @@ SYSTEM_SAFETY_ACTIONS = frozenset({"agent.suspend"})
 # (Q-298 البند 3 يلغي Q-285؛ DS-02.R001 البند 1)، أياً كان دورها. منحة المستأجر أو المعيار لا تملكها
 # إلا بدور يملكها.
 DEPARTMENT_ACTIONS = frozenset({"org.manage"})
+# إجراءات يملكها الدور بأي منحة له، أياً كان نطاقها: المورد بيانات عامة داخل المستأجر، لا معيار لها
+# ولا وحدة. قراءة فقط، ولا يدخلها إجراء يكشف محتوى معيار (T-117).
+ANY_SCOPE_ACTIONS = frozenset({"framework.published.read"})
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS | DEPARTMENT_ACTIONS
 SEPARATION_OF_DUTIES = frozenset(
     {
@@ -327,7 +336,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "org.lexicon.manage": _W, "org.lexicon.approve": _W,
     "org.lesson.record": _W, "org.lesson.approve": _W,
     "org.persona.manage": _W, "org.persona.approve": _W,
-    "framework.read": _R, "framework.manage": _W, "framework.publish": _W,
+    "framework.read": _R, "framework.published.read": _R,
+    "framework.manage": _W, "framework.publish": _W,
     "framework.extract": Operation.TASK_START, "framework.clause_assess": _W,
     "framework.reference_verify": _W, "framework.reference_approve": _W,
     "export.create": Operation.EXPORT,
