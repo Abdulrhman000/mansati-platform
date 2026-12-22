@@ -14,6 +14,7 @@ import { GAP_REASONS, GAP_TYPES, GAP_TYPE_REASONS, SEVERITY, labelOf } from "../
 import { navigate, useQuery, withQuery } from "../nav";
 import { can, canForTenant } from "../permissions";
 import { errorMessage, formatDateTime } from "../strings";
+import { GapsExport } from "./Exports";
 
 type Titles = ReadonlyMap<string, string>;
 
@@ -270,6 +271,7 @@ function FrameworkGaps({ framework, info }: { framework: string; info: SessionIn
         {(data) => (
           <>
             <Summary run={data} />
+            <GapsExport framework={framework} info={info} />
             <Suggestions run={data} framework={framework} titles={titles} info={info} onChanged={run.reload} />
             <GapList run={data} framework={framework} titles={titles} info={info} />
           </>

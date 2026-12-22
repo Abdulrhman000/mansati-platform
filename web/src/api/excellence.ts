@@ -445,6 +445,17 @@ export const excellence = {
     request<{ total: number; limit: number; offset: number; items: DraftEntry[] }>(
       "GET", withQuery("/drafts", { status, offset: String(offset) }),
     ),
+  /** المعتمد على إطار، من الأحدث. الخادم لا يصفّي بالإطار، فتُقرأ صفحات المعتمد كلها. */
+  approvedDrafts: async (framework: string) => {
+    const items: DraftEntry[] = [];
+    for (let total = 1; items.length < total; ) {
+      const page = await excellence.drafts("approved", items.length);
+      if (page.items.length === 0) break;
+      items.push(...page.items);
+      total = page.total;
+    }
+    return items.filter((d) => d.framework_id === framework);
+  },
   requestDraft: (body: DraftRequest) =>
     request<DraftView & { excluded_evidence: { reason: string; message_ar: string }[] }>("POST", "/drafts", body),
   /** المسار الكامل: المسودة نفسها ومعها عناوين الأدلة وسجلات القرار. */
