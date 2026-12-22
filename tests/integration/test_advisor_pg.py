@@ -452,14 +452,28 @@ def test_a_rerun_of_a_skill_returns_the_same_proposal_until_its_facts_change(
     [first] = play(database, adv, "institutional_innovation")["proposals"]
     [again] = play(database, adv, "institutional_innovation")["proposals"]
     assert (first["new"], again["new"], again["id"]) == (True, False, first["id"])
-    series(database, adv, {"2024": "90", "2025": "85"}, unit="S1.D1")
-    [old] = play(database, adv, "benchmarking")["proposals"]
-    # المؤشر نفسه بقيمة أعلى في وحدة أخرى: مقارنة لم تكن، فيحل مقترح جديد محل القائم
-    series(database, adv, {"2025": "99"}, unit="S1.D2")
-    [new] = play(database, adv, "benchmarking")["proposals"]
+    own = series(database, adv, {"2025": "85"}, unit="S1.D1")
+    others = [
+        series(database, adv, {"2025": v}, name=n)["id"]
+        for v, n in (("97", "رضا المتعاملين لدى جهة أولى"), ("99", "رضا المتعاملين لدى جهة ثانية"))
+    ]
+    refs = [{"series_id": own["id"], "reference_series_id": i, "kind": "leading"} for i in others]
+    [old] = play(database, adv, "benchmarking", references=refs[:1])["proposals"]
+    # مقارنة لم تكن: يحل مقترح جديد محل القائم
+    [new] = play(database, adv, "benchmarking", references=refs)["proposals"]
     assert new["new"] is True and new["id"] != old["id"]
     before = run(database, adv.service.proposal, adv.owner, uuid.UUID(old["id"]))
     assert (before["status"], before["superseded_by"]) == ("superseded", new["id"])
+
+
+def test_the_same_kpi_with_another_value_in_another_unit_is_a_conflict_not_a_benchmark(
+    database, adv, proposed_advisor
+):
+    """Q-297 البند 4: المؤشر نفسه من إدارتين حقيقة واحدة، فاختلاف قيمتيه يُحسم قبل أن يُقارن."""
+    series(database, adv, {"2024": "90", "2025": "85"}, unit="S1.D1")
+    assert len(play(database, adv, "benchmarking")["proposals"]) == 1
+    series(database, adv, {"2025": "99"}, unit="S1.D2")
+    assert play(database, adv, "benchmarking")["proposals"] == []
 
 
 def test_benchmarks_come_only_from_approved_series_of_the_ledger(database, adv, proposed_advisor):

@@ -6,11 +6,12 @@
 استعلام، فلا مدخل من مستخدم ولا من نموذج ولا وصول إلى ملف أو شبكة)، ويُبنى لكل طلب تحت RLS المستأجر
 فلا يبقى على قرص. لا DuckDB هنا: ليس له عجلة musl، وصورة Alpine شرط A9 (Q-281).
 
-**ما يُعد:** الدليل ``counted`` وحده (معتمد ولم يحل محله بديل ولم يوقفه تغيّر نص بنده، Q-298)؛ المسودة
-والمرسل ``pending``، والمرفوض لا يدخل. ``current`` المعتمد الحالي ولو أُوقف، و ``with_suspended``
-الفهرس نفسه كأن الموقوف روجع: «النتيجة لو احتُسب».
-``context_messages`` هو المسار الوحيد من هذا الفهرس إلى بوابة النماذج: مجاميع ومراجع أدلة
-معتمدة محدودة (``evidence.context.max_items``)، محددة الحدود كبيانات لا أوامر (ADR-003).
+**ما يُعد:** الدليل ``counted`` وحده (معتمد ولم يحل محله بديل ولم يوقفه تغيّر نص بنده، Q-298،
+ولا تعارض أرقام، T-116-cont)؛ المسودة والمرسل ``pending``، والمرفوض لا يدخل. ``current`` المعتمد
+القائم ولو أُوقف (وما اعتمد قرار تعارض سلسلة غيره ليس قائماً)، و ``with_suspended`` الفهرس نفسه
+كأن الموقوف روجع أو حُسم: «النتيجة لو احتُسب». ``context_messages`` هو المسار الوحيد من هذا
+الفهرس إلى بوابة النماذج: مجاميع ومراجع أدلة معتمدة محدودة (``evidence.context.max_items``)،
+محددة الحدود كبيانات لا أوامر (ADR-003).
 
 **الميزانية (C17):** ``evidence.index.max_items`` حجم مدخل أقصى، وما فوقه يُرفض؛ و
 ``evidence.index.query_budget_seconds`` زمن البناء والاستعلام المستهدف (DS-10.R032 [هدف]).
@@ -26,7 +27,7 @@ from typing import Any
 import polars as pl
 
 from app.evidence.model import period_bounds
-from app.evidence.record import counted_sql, current_sql
+from app.evidence.record import counted_sql, current_sql, standing_sql
 from app.framework.api import NodeRef
 from app.shared.config import Setting, load_defaults
 from app.shared.tenancy import Connection
@@ -51,7 +52,7 @@ FIELDS: Mapping[str, Any] = {
 _ROWS = f"""
 SELECT i.id::text, i.criterion_key, i.subcriterion_id::text, i.requirement_id::text,
        i.unit_id::text, i.kind, i.media_type, i.size_bytes, i.status,
-       {current_sql("i")}, {counted_sql("i")}, i.evidence_date,
+       {standing_sql("i")}, {counted_sql("i")}, i.evidence_date,
        i.parent_evidence_id::text, s.baseline_value IS NOT NULL, i.kpi_series_id::text
   FROM evidence.items i LEFT JOIN evidence.kpi_series s ON s.id = i.kpi_series_id
  ORDER BY i.criterion_key, i.created_at, i.id
@@ -120,7 +121,7 @@ class EvidenceIndex:
         return EvidenceIndex(frame, self.periods.filter(pl.col("id").is_in(frame["id"].implode())))
 
     def suspended(self) -> list[str]:
-        """معرّفات المعتمد الموقوف احتسابه حتى يُراجع."""
+        """معرّفات المعتمد الموقوف احتسابه حتى يبت إنسان: تغيّر نص بنده، أو رقمه محل تعارض."""
         rows = self.frame.filter(pl.col("current") & ~pl.col("counted"))
         return sorted(rows["id"].to_list())
 

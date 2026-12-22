@@ -9,7 +9,7 @@ CLAUDE.md §3.1، DS-01.R004 (الرقم غير الناتج عن محرك يُ�
 - ``PC-001`` رقم بلا وسم إسناد.
 - ``PC-002`` وسم ``EV`` ليس معرّفاً صالحاً.
 - ``PC-003`` الدليل غير موجود في المستأجر (أو في مستأجر آخر: لا يُرى أصلاً).
-- ``PC-004`` الدليل ليس ``approved``.
+- ``PC-004`` الدليل ليس ``approved``، أو الرقم نفسه محل تعارض بين مصدرين أو خسر قراره (``refused``).
 - ``PC-005`` الدليل معتمد بلا قيم مهيكلة (ملف)، فالقيمة لا تُطابَق آلياً: مراجعة بشرية.
 - ``PC-006`` قيمة الرقم لا تطابق قيم الدليل بعد التطبيع.
 
@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -49,6 +49,10 @@ class EvidenceFacts:
     id: UUID
     status: str
     values: frozenset[str] | None = None
+    refused: Mapping[str, str] = field(default_factory=dict)
+    """قيمة مطبعة ← سبب رفضها ولو كان الدليل معتمداً (``disputed`` أو ``not_adopted``)."""
+    name: str | None = None
+    """الاسم الساري لمؤشر أُعيدت تسميته بقرار تعارض."""
 
 
 class EvidenceLookup(Protocol):
@@ -74,6 +78,8 @@ class NumberFinding:
     evidence_item_id: UUID | None
     severity: Literal["block", "warn"]
     needs_review: bool
+    status: str | None = None
+    """حالة الدليل التي رُفض بها الرقم (PC-004)."""
 
 
 @dataclass(frozen=True)
@@ -88,10 +94,12 @@ class ProvenanceReport:
         return any(f.severity == "block" for f in self.findings)
 
 
-def _finding(code: str, token: NumberToken, evidence: UUID | None = None) -> NumberFinding:
+def _finding(
+    code: str, token: NumberToken, evidence: UUID | None = None, status: str | None = None
+) -> NumberFinding:
     warn = code == PC_VALUE_UNVERIFIED
     return NumberFinding(code, token.start, token.end, token.text, evidence,
-                         "warn" if warn else "block", warn)  # fmt: skip
+                         "warn" if warn else "block", warn, status)  # fmt: skip
 
 
 class NumericAuditor:
@@ -148,9 +156,13 @@ class NumericAuditor:
                     findings.append(_finding(PC_BAD_MARKER, token))
                     continue
                 evidence = UUID(raw)
-                code = _verdict(token, facts.get(evidence))
+                known = facts.get(evidence)
+                code = _verdict(token, known)
                 if code:
-                    findings.append(_finding(code, token, evidence))
+                    why = None
+                    if code == PC_NOT_APPROVED and known is not None:
+                        why = known.refused.get(token.value, known.status)
+                    findings.append(_finding(code, token, evidence, why))
                 verified = code in (None, PC_VALUE_UNVERIFIED)
                 citations.append(Citation(token.text, token.start, evidence, verified))
         return ProvenanceReport(tuple(tokens), tuple(citations), tuple(findings), tuple(exempted))
@@ -166,7 +178,7 @@ def _is_uuid(raw: str) -> bool:
 def _verdict(token: NumberToken, facts: EvidenceFacts | None) -> str | None:
     if facts is None:
         return PC_UNKNOWN
-    if facts.status != "approved":
+    if facts.status != "approved" or token.value in facts.refused:
         return PC_NOT_APPROVED
     if facts.values is None:
         return PC_VALUE_UNVERIFIED

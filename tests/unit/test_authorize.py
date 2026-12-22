@@ -63,7 +63,8 @@ EXPECTED = {
                                 "org.lesson.record", "advisor.proposal.read"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
-        "draft.read", "draft.review", "audit.read", "org.read", "framework.read",
+        "evidence.conflict.resolve", "draft.read", "draft.review", "audit.read", "org.read",
+        "framework.read",
         "evidence.personal.read", "gap.read", "gap.run", "studio.read", "studio.supervise",
         "org.lexicon.approve", "org.lesson.approve",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run",
@@ -114,7 +115,7 @@ def test_no_grants_and_unknown_actions_are_denied():
 def test_separation_of_duties_blocks_deciding_on_own_evidence():
     reviewer = _subject(Grant(Role.REVIEWER))
     evidence = Resource("evidence", TENANT, "e1", "1.2")
-    for action in ("evidence.approve", "evidence.reject"):
+    for action in ("evidence.approve", "evidence.reject", "evidence.conflict.resolve"):
         assert not authorize(reviewer, action, evidence, {"submitted_by": USER}).allowed
         assert authorize(reviewer, action, evidence, {"submitted_by": uuid.uuid4()}).allowed
 

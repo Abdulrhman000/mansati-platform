@@ -1,4 +1,6 @@
-"""تفسير هبوط التغطية بسبب دليل ينتظر المراجعة (C5، T-106-cont3؛ DS-06.R007؛ Q-298 البند 2).
+"""تفسير هبوط التغطية بسبب دليل ينتظر إنساناً (C5، T-106-cont3، T-116-cont؛ DS-06.R007؛ Q-298 البند
+2): تغيّر نص بنده (``reason: changed``)، أو رقمه محل تعارض (``disputed``)؛ لكل منهما سببه ومن
+يبت فيه.
 
 الرقمان من سجلي قرار ``coverage.weighted`` في التشغيل نفسه: المحتسب، ولو احتُسب الموقوف. لا حساب هنا.
 التغطية الكلية لمن يرى الإطار كله، كما في ``coverage-result``؛ وغيره يرى معاييره وحدها.
@@ -15,13 +17,23 @@ from typing import Any
 
 from app.engines.api import DecisionRecord
 
+CAUSE = {
+    "changed": "تغيّر نص بنودها أو متطلباتها في نسخة الإطار الجديدة",
+    "disputed": "أرقامها محل تعارض بين مصدرين معتمدين لم يحسمه إنسان",
+}
+UNKNOWN = "تغيّر نص بنودها أو صارت أرقامها محل تعارض"  # ما خرج عن نطاق القارئ: لا يُعرف سببه له
 LOWERED = (
-    "هبطت نتيجة التغطية لأن أدلة معتمدة تغيّر نص بنودها أو متطلباتها في نسخة الإطار الجديدة، فتوقف"
-    " احتسابها حتى تُراجع. الأدلة لم تُرفض ولم يتغير اعتمادها."
+    "هبطت نتيجة التغطية لأن أدلة معتمدة {cause}، فتوقف احتسابها حتى تُراجع. الأدلة لم تُرفض ولم يتغير"
+    " اعتمادها."
 )
 UNCHANGED = (
-    "توجد أدلة معتمدة تغيّر نص بنودها أو متطلباتها في نسخة الإطار الجديدة، فتوقف احتسابها حتى تُراجع."
-    " نسبة التغطية في هذا التشغيل لا تتغير باحتسابها."
+    "توجد أدلة معتمدة {cause}، فتوقف احتسابها حتى تُراجع. نسبة التغطية في هذا التشغيل لا تتغير"
+    " باحتسابها."
+)
+DECIDE = (
+    " المطلوب لتعارض الأرقام: مراجع يغطي نطاق المصادر كلها ولم يقدّم أياً من الأرقام يحسم هل هو"
+    " المؤشر"
+    " نفسه فيعتمد قيمة واحدة، أو مؤشران مختلفان فيعيد التسمية."
 )
 ACTION = (
     " المطلوب: يفتح مراجع غير رافع الدليل كل دليل في القائمة، ويؤكد أنه ما زال يثبت البند بنصه"
@@ -73,7 +85,13 @@ def explain(
     ]  # fmt: skip
     total = keys is None
     outdated = now != then
-    message = (LOWERED if nodes else UNCHANGED) + ACTION if now else ""
+    reasons = [r for r in CAUSE if any(i["reason"] == r for i in shown)]
+    cause = "، أو ".join(CAUSE[r] for r in reasons) or UNKNOWN
+    message = (LOWERED if nodes else UNCHANGED).format(cause=cause) if now else ""
+    if "changed" in reasons or (now and not reasons):
+        message += ACTION
+    if "disputed" in reasons:
+        message += DECIDE
     if any(i["requirement_lost"] for i in shown):
         message += LOST
     return {

@@ -577,7 +577,48 @@ def without_sourced_weights(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     _clear()
 
 
-# --- T-108-cont2: audit-event 1.31.0 و gap 1.2.0 (``suggestion``) ---
+# --- T-116-cont: audit-event 1.30.0 (``evidence.conflict_*``) ---
+CONFLICTS_PROPOSAL = ROOT / ".pr" / "phase-a-conflict-resolution-contracts.md"
+
+
+def conflicts_block() -> Any:
+    text = CONFLICTS_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split("```json audit-actions\n", 1)[1].split("\n```", 1)[0])
+
+
+@pytest.fixture
+def proposed_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-116-cont؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+
+    def add(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum.extend(a for a in conflicts_block() if a not in enum)
+
+    _edit(folder, "audit-event", add)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+
+    def drop(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum[:] = [a for a in enum if a not in conflicts_block()]
+
+    _edit(folder, "audit-event", drop)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+# --- T-108-cont2: audit-event 1.31.0 و gap 1.2.0 و kpi-series 1.2.0 ---
 KPI_EFFECTIVENESS_PROPOSAL = ROOT / ".pr" / "phase-a-kpi-effectiveness-contracts.md"
 
 
@@ -599,8 +640,13 @@ def kpi_effectiveness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterat
         enum = schema["properties"]["action"]["enum"]
         enum.extend(a for a in effectiveness_block("audit-actions") if a not in enum)
 
+    def series(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = schema["properties"]["methodology"]["properties"]
+        fields.update(effectiveness_block("methodology-properties"))
+
     _edit(folder, "gap", gap)
     _edit(folder, "audit-event", audit)
+    _edit(folder, "kpi-series", series)
     _clear()
     yield folder
     monkeypatch.undo()
@@ -623,8 +669,13 @@ def without_kpi_effectiveness(
         spec = schema["properties"]["action"]
         spec["enum"] = [a for a in spec["enum"] if a not in actions]
 
+    def series(schema: dict) -> None:  # type: ignore[type-arg]
+        for name in effectiveness_block("methodology-properties"):
+            schema["properties"]["methodology"]["properties"].pop(name, None)
+
     _edit(folder, "gap", gap)
     _edit(folder, "audit-event", audit)
+    _edit(folder, "kpi-series", series)
     _clear()
     yield folder
     monkeypatch.undo()

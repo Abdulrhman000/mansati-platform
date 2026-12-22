@@ -271,6 +271,12 @@ def unit_ids(conn: Connection) -> dict[str, UUID]:
     return {str(r[0]): r[1] for r in rows}
 
 
+def position_exists(conn: Connection, position_id: UUID) -> bool:
+    """هل الوظيفة في هيكل المستأجر الحالي؟ (مالك المؤشر في قرار التعارض، T-116-cont)."""
+    sql = "SELECT 1 FROM organization.positions WHERE id = %s"
+    return conn.execute(sql, (position_id,)).fetchone() is not None
+
+
 def current_graph(conn: Connection, tenant_id: UUID) -> Graph:
     """الرسم المحفوظ بالرموز لسياق آخر، قراءةً (محرك الفجوات، T-108)؛ السياق المالك يصرّح للمستخدم.
     ``conn`` داخل ``tenant_scope``."""

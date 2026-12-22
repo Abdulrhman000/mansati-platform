@@ -122,6 +122,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `framework-pack-manifest` | 1.1.0 | `references` و `rule_sources` و `clause_pages` و `edition_status` (T-105-cont2) | MINOR: حقول اختيارية |
 | `coverage-result` | 1.2.0 | `basis` و `covered_criteria` و `measured_criteria`؛ `coverage` بقيمة `null` مع `basis = unweighted` تعني مقاساً بلا نسبة (T-105-cont2) | MINOR: حقول اختيارية |
 | `audit-event` | 1.29.0 | `framework.clause_status_set` (T-105-cont2)؛ الرقمان 1.27.0 و 1.28.0 حُجزا ولم يُستعملا | MINOR: توسيع enum |
+| `audit-event` | 1.30.0 | `evidence.conflict_opened` و `evidence.conflict_resolved` (T-116-cont) | MINOR: توسيع enum |
+| `gap` | 1.1.1 | وصف `suspended_evidence_ids` يشمل الدليل المجمّد لتعارض رقمه (T-116-cont) | PATCH: وصف فقط |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 
@@ -133,6 +135,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `org.graph_changed` | 1 | C2 (T-102، T-101-cont)، عند أي تغيير فعلي في الهيكل أو الاختصاصات أو الإجراءات أو RACI، باستيراد أو بواجهة كتابة | معرّفات العقد المتغيرة وأعدادها (ومنها `counts.<الكيان>.removed` اختيارياً)، و `raci_marked`، و `file_id` (فارغ لواجهات الكتابة) |
 | `framework.published` | 1 | C3 (T-104-cont)، في معاملة النشر نفسها عند نشر نسخة إطار بإنسان غير محرريها؛ مستهلكاه C24 (إشارة فروق الأطر، T-209) و C4 (نقل الأدلة بالرمز، T-106-cont) | `framework_id` و `framework_code` و `framework_type` و `version_id` و `version_no` و `previous_version_no` (أو null لأول نشر) و `content_sha256` و `nodes` (العدد)؛ بلا عناوين ولا نصوص ولا أسماء أشخاص |
 | `gap.run_completed` | 1 | C5 (T-115)، في معاملة `gap.run` نفسها؛ مستهلكه C23 (رادار الفجوات) | `framework_id` و `version_id` و `run_id` و `gap_record_id` و `watch_record_id` (أو null) و `gaps` و `warnings` |
+| `evidence.conflict_opened` | 1 | C4 (T-116-cont)، في معاملة ما كشف التعارض (اعتماد سلسلة، أو قرار، أو مدخل قاموس)؛ بلا مستهلك بعد (تنبيه الشاشات T-117) | `conflict_id` و `unit_ids` و `evidence_ids` و `outcome` (null) |
+| `evidence.conflict_resolved` | 1 | C4 (T-116-cont)، في معاملة القرار نفسها؛ بلا مستهلك بعد | `conflict_id` و `unit_ids` و `evidence_ids` و `outcome` (`merge` أو `rename`) |
 
 ## عقود الإصدارات اللاحقة
 العقود أعلاه تحمل حقولاً اختيارية للإصدارات اللاحقة. مثال ذلك: `mandates` في الوحدة التنظيمية، و `framework_type` في البند، و `perimeter` في المهارة. إضافة هذه الحقول تغيير MINOR لا يكسر V1.0. الكيانات الجديدة في V1.1 فما بعد (RACI، الموصل، حدث القناة، سجل العائد، جلسة المتعامل) تُكتب مخططاتها في أول PR من إصدارها، وتشير إلى المنفذ الذي تدخل منه حسب [سجل المساءلة](../00-scope-accountability-ledger.md) §3.

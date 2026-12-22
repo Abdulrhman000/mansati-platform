@@ -3,6 +3,8 @@
 
 from app.evidence.base import EvidenceSettings, audit_wired
 from app.evidence.carry import install_carry
+from app.evidence.conflict_record import OPENED as CONFLICT_OPENED
+from app.evidence.conflict_record import RESOLVED as CONFLICT_RESOLVED
 from app.evidence.index import EvidenceIndex, IndexSettings, IndexTooLarge, context_messages
 from app.evidence.kpi import Kpi
 from app.evidence.links import Links
@@ -13,10 +15,12 @@ from app.evidence.reads import Reads
 
 class EvidenceService(Kpi, Links, Reads):
     """الرفع (``Lifecycle``)، والدورة والقفل (``Decisions``)، والربط والمراجعة (``Links``)،
-    والمؤشرات (``Kpi``)، والقراءات والفهرس (``Reads``)."""
+    والمؤشرات (``Kpi``)، والقراءات والفهرس وتعارض الأرقام وحسمه (``Reads`` و ``Conflicts``)."""
 
 
 __all__ = [
+    "CONFLICT_OPENED",
+    "CONFLICT_RESOLVED",
     "EvidenceConflict",
     "EvidenceIndex",
     "EvidenceInvalid",

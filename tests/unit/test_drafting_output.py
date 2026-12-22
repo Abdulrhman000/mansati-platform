@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 
-from app.drafting.assess import Content, cited_evidence, digest
+from app.drafting.assess import CHANGED, Content, changes, cited_evidence, digest
 from app.drafting.ledger import analysis, covers, requirement_text
 from app.drafting.output import OutputInvalid, messages, parse
 from app.drafting.text_gate.provenance import EvidenceFacts
@@ -116,6 +116,38 @@ def test_the_digest_changes_with_status_or_values_only():
         ("superseded", frozenset({"1", "2"})), ("approved", frozenset({"1"})),
         (None, None))]  # fmt: skip
     assert marks[0] == marks[1] and len(set(marks)) == 4
+
+
+def test_a_dispute_marks_only_the_draft_that_carries_the_number():
+    """ملف معتمد صار رقم منه محل تعارض، أو مؤشر أُعيدت تسميته: السبب بالعربية، وبلا أثر على غيره."""
+
+    class Lookup:
+        def __init__(self, facts):
+            self.found = facts
+
+        def facts(self, tenant_id, ids):
+            return self.found
+
+    def look(status="approved", **extra):
+        return Lookup({E1: EvidenceFacts(E1, status, None, **extra)})
+
+    with_number = Content(f"بلغ 85 [[EV:{E1}]]", "", ())
+    without = Content(f"تتوفر وثيقة [[EV:{E1}]]", "", ())
+    refused = look(refused={"85": "disputed"})
+    base = digest(look(), D1, {E1}, {"85"})
+    assert digest(refused, D1, {E1}, {"85"}) != base == digest(refused, D1, {E1}, {"7"})
+    assert digest(look(name="اسم جديد"), D1, {E1}) != base
+
+    def why(lookup, content=with_number):
+        return [(c["reason"], c["message_ar"]) for c in changes(lookup, D1, content, [])]
+
+    assert why(refused) == [("disputed", CHANGED["disputed"])] and why(refused, without) == []
+    assert why(look("not_adopted")) == [("not_adopted", CHANGED["not_adopted"])]
+    assert why(look("rejected"))[0][1] == CHANGED["changed"]
+    assert why(Lookup({})) == [("missing", CHANGED["missing"])]
+    [(reason, message)] = why(look(name="اسم جديد"))
+    assert reason == "renamed" and "اسم جديد" in message
+    assert why(look(name="اسم جديد", refused={"85": "disputed"}))[0][0] == "disputed"
 
 
 def test_cited_evidence_ignores_unreadable_markers():

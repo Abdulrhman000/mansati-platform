@@ -21,7 +21,7 @@ from uuid import UUID, uuid4
 from app.audit.api import Actor, enqueue_job
 from app.commercial.api import LicenseDenied
 from app.drafting import record
-from app.drafting.api import MarketNotSet
+from app.drafting.api import NOT_USABLE, MarketNotSet
 from app.drafting.assess import TG_REFUSED, TG_UNREADABLE, Content, assess, finding
 from app.drafting.base import CLASSIFICATION, TASK_TYPE, Base
 from app.drafting.context import approved_items, for_model
@@ -54,6 +54,7 @@ class Generation(Base):
         """يعيد حالة المسودة بعد المهمة (``requested`` إن بقيت معلقة)."""
         if self.ports.gateway is None or self.ports.connect is None or self.ports.licences is None:
             raise DraftingUnavailable("بوابة النماذج غير مهيأة في العامل")
+        self.ports.evidence.ensure_conflicts(conn, tenant_id)
         with tenant_scope(conn, tenant_id):
             draft = record.get(conn, draft_id)
         if draft.status not in ("requested", "generating"):
@@ -87,6 +88,8 @@ class Generation(Base):
         facts = self.ports.lookup.facts(tenant_id, draft.evidence_item_ids)
         evidence = approved_items(context, {i for i, f in facts.items() if f.status == "approved"})
         if not evidence:
+            if any(f.status == "disputed" for f in facts.values()):
+                raise _Refused(TG_REFUSED, "evidence_disputed", NOT_USABLE["disputed"])
             raise _Refused(TG_REFUSED, "no_approved_evidence", "لم يبق للبند دليل معتمد في السياق")
         result = self._ask(tenant_id, draft, context, evidence, heartbeat)
         if result.status == "drafting_pending":

@@ -4,7 +4,8 @@
 
 1. **سلاسل المؤشرات** في سجل الأدلة: كل قيمة وخط أساس. الاسم نفسه للفترة نفسها حقيقة واحدة وإن
    اختلفت الإدارة أو المعيار. المسودة والمرسل يدخلان بحالتهما فيظهر التعارض قبل الاعتماد؛ والمرفوض
-   وما حل محله بديل لا يدخلان.
+   وما حل محله بديل أو حُسم تعارضه لغيره لا يدخلون. وتعارض المعتمد يُحفظ ويُجمَّد ويُحسم في سجل الأدلة
+   (``evidence/conflicts.py``)؛ وهذه المطابقة قراءة فقط.
 2. **ادعاءات الطلب** من أدلة الملفات (عدد الموظفين، وتاريخ، واسم وحدة): قيمة ومعها معرّف دليلها.
    السجل لا يحمل محتوى الملف، فالقيمة يُدخلها قارئه.
 
@@ -201,7 +202,8 @@ class Reconciliation:
 
 def _retired(entry: Mapping[str, Any]) -> bool:
     doc = entry["evidence"]
-    return doc["status"] == "rejected" or doc["superseded_by"] is not None
+    retired = doc["status"] == "rejected" or doc["superseded_by"] is not None
+    return retired or bool(entry["not_adopted"])  # حُسم تعارضه لغيره (T-116-cont)
 
 
 def _source(

@@ -19,7 +19,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.evidence import record
+from app.evidence import conflict_record, record
 from app.evidence.base import (
     APPROVED,
     LOCKED_ACTION,
@@ -99,6 +99,9 @@ class Decisions(Lifecycle):
         with guarded(conn, tenant):
             # الأصل يُقفل قبل الدليل: ترتيب الإنشاء نفسه في نقل النسخ (``carry``)، فلا قفل متبادل
             peek = record.item(conn, item_id)
+            numbers = status == "approved" and peek.kpi_series_id is not None
+            if numbers:  # قبل أي كتابة تدقيق: ترتيب القفلين واحد في كل مسار
+                conflict_record.hold(conn, tenant)
             origin = peek.linked_from_id or peek.replaces_id
             before = None if origin is None else record.item(conn, origin, lock=True)
             it = record.item(conn, item_id, lock=True)
@@ -148,6 +151,8 @@ class Decisions(Lifecycle):
                     },
                     now,
                 )
+            if numbers:  # رقم معتمد جديد: ما خالفه يُجمَّد في المعاملة نفسها (T-116-cont)
+                conflict_record.refresh(conn, tenant, now)
         return {
             "id": str(it.id),
             "status": status,
