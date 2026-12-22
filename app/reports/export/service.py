@@ -190,8 +190,11 @@ class ExportService:
             except GapConflict as exc:
                 raise ExportRefused(exc.code, exc.message) from exc
             if view["stale"] or (view["suspension"] or {}).get("outdated"):
-                raise ExportRefused("gap_run_outdated", "تغيّر الإطار أو اختصاص الجهة أو احتساب الأدلة بعد آخر حساب "
-                                    "للفجوات؛ أعد الحساب ثم صدّر")  # fmt: skip
+                raise ExportRefused(
+                    "gap_run_outdated",
+                    "تغيّر الإطار أو اختصاص الجهة أو احتساب الأدلة بعد آخر حساب للفجوات؛ أعد الحساب"
+                    " ثم صدّر",
+                )
             keys = {n.criterion_key for n in scope.nodes}
             items = [i for i in self._counted(conn, subject, framework_id, ip)
                      if i["criterion_key"] in keys]  # fmt: skip
