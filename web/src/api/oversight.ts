@@ -20,6 +20,31 @@ export interface AuditPage {
   masked: boolean;
 }
 
+export interface Capability {
+  name: string;
+  enabled: boolean;
+  activation: string;
+  activations: string[];
+  monthly_token_cap: number | null;
+  cap_ceiling: number | null;
+  threshold: { metric: string; direction: string; value: string } | null;
+}
+
+export interface Entitlements {
+  license_state: string;
+  problem: string | null;
+  tier_name_ar: string | null;
+  quotas: Record<string, number | null>;
+  packs: string[];
+  connectors: string[];
+  deployment: string[];
+  capabilities: Capability[];
+  outside_tier: string[];
+}
+
 export const oversight = {
+  capabilities: () => request<Entitlements>("GET", "/admin/capabilities"),
+  setCapability: (name: string, body: Record<string, unknown>) =>
+    request<Entitlements>("PATCH", `/admin/capabilities/${name}`, body),
   audit: (query: Record<string, string>) => request<AuditPage>("GET", withQuery("/audit", query)),
 };

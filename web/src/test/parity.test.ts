@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import policy from "../../../app/policy/rego/mansati/tables/data.json?raw";
 import draftSchema from "../../../docs/architecture/03-data-contracts/draft-section.schema.json?raw";
 import auditSchema from "../../../docs/architecture/03-data-contracts/audit-event.schema.json?raw";
+import entitlement from "../../../app/policy/capability/entitlement.py?raw";
 import critiqueSchema from "../../../docs/architecture/03-data-contracts/editorial-critique.schema.json?raw";
 import duties from "../../../app/organization/duties.py?raw";
 import orgLabels from "../../../app/organization/labels.py?raw";
@@ -11,7 +12,7 @@ import exportTexts from "../../../app/reports/export/texts.py?raw";
 import exportContent from "../../../app/reports/export/content.py?raw";
 import register from "../../../config/register/register-matrix.json?raw";
 import type { SessionInfo } from "../api/identity";
-import { ACTOR_TYPES, AUDIENCES, AUDIT_OUTCOMES, CRITIQUE_KINDS, DOCUMENT_TYPES, DRAFT_STATUS, FINDING_CATEGORIES, FINDING_FIELDS, PURPOSES, RACI_REVIEW, RACI_ROLES, SITUATIONS, TASK_CLASSES } from "../labels";
+import { ACTIVATIONS, ACTOR_TYPES, AUDIENCES, AUDIT_OUTCOMES, CAPABILITIES, CONNECTORS, DEPLOYMENTS, ENTITLEMENT_PROBLEMS, PACKS, QUOTAS, CRITIQUE_KINDS, DOCUMENT_TYPES, DRAFT_STATUS, FINDING_CATEGORIES, FINDING_FIELDS, PURPOSES, RACI_REVIEW, RACI_ROLES, SITUATIONS, TASK_CLASSES } from "../labels";
 import { ACTION_ROLES, byUnitOnly, can, canForTenant, onCriterion, ownUnits } from "../permissions";
 import { SESSION } from "./helpers";
 
@@ -58,6 +59,20 @@ describe("مطابقة المصدر", () => {
     const { properties } = JSON.parse(auditSchema) as { properties: { actor: { properties: { type: { enum: string[] } } }; outcome: { enum: string[] } } };
     expect(Object.keys(ACTOR_TYPES)).toEqual(properties.actor.properties.type.enum);
     expect(Object.keys(AUDIT_OUTCOMES)).toEqual(properties.outcome.enum);
+  });
+
+  it("لكل قدرة وحزمة وموصل وبيئة في ملفات الباقات وسم، ولكل حصة ومانع", () => {
+    const tiers = Object.values(import.meta.glob("../../../config/tiers/*.yaml", { query: "?raw", import: "default", eager: true })).map(String).join("\n");
+    const listed = (key: string) => [...tiers.matchAll(new RegExp(`${key}: \\[([^\\]]+)\\]`, "g"))].flatMap((m) => (m[1] ?? "").split(",").map((v) => v.trim()));
+    const same = (labels: Record<string, string>, found: string[]) => expect(Object.keys(labels).sort()).toEqual([...new Set(found)].sort());
+    same(CAPABILITIES, [...tiers.matchAll(/- name: (\S+)/g)].map((m) => String(m[1])));
+    same(PACKS, listed("allowed"));
+    same(CONNECTORS, listed("connectors"));
+    same(DEPLOYMENTS, listed("deployment"));
+    same(ACTIVATIONS, listed("activations"));
+    const limits = entitlement.slice(entitlement.indexOf("limits: dict["));
+    same(QUOTAS, [...limits.slice(0, limits.indexOf("}")).matchAll(/^ +"(\w+)": /gm)].map((m) => String(m[1])));
+    same(ENTITLEMENT_PROBLEMS, [...entitlement.matchAll(/_denied\(status, tenant_id, "(\w+)"\)/g)].map((m) => String(m[1])));
   });
 
   it("حالات المسودة كما في عقدها", () => {

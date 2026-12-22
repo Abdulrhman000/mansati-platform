@@ -183,6 +183,54 @@ export const ORG_ENTITIES = {
 } as const;
 export const UNIT_LEVELS: Labels = { sector: "قطاع", department: "إدارة", section: "قسم" };
 
+/** الباقات والقدرات (``config/tiers``). ما لا وسم له هنا يُعرض برمزه. */
+export const CAPABILITIES: Labels = {
+  "excellence.draft": "مسودات التميز",
+  "iso.draft": "مسودات أيزو",
+  "bpr.draft": "مسودات تحسين الإجراءات",
+  "analysis.deep_gap": "تحليل الفجوات المتعمق",
+  "analysis.benchmarking": "المقارنات المعيارية",
+  "analysis.scenarios": "تحليل السيناريوهات",
+  "framework.custom": "أطر خاصة بالجهة",
+};
+export const PACKS: Labels = { excellence: "التميز المؤسسي", iso: "معايير أيزو", bpr: "تحسين الإجراءات" };
+export const CONNECTORS: Labels = {
+  files: "الملفات",
+  api_basic: "واجهة برمجية أساسية",
+  erp: "نظام الموارد المؤسسية",
+  bpmn: "نماذج الإجراءات BPMN",
+  process_mining: "تنقيب العمليات",
+  data_diode: "نقل باتجاه واحد",
+};
+export const DEPLOYMENTS: Labels = {
+  shared_cloud: "سحابة مشتركة",
+  dedicated_cloud: "سحابة مخصصة",
+  on_premise: "داخل الجهة",
+  air_gapped: "شبكة معزولة",
+};
+export const ACTIVATIONS: Labels = { lean: "الأساسي", on_demand: "عند الطلب", scheduled: "مجدول", threshold: "عند عتبة" };
+export const QUOTAS: Labels = {
+  users: "المستخدمون",
+  active_agents: "الوكلاء النشطون",
+  monthly_tokens: "الرموز شهرياً",
+  tenants: "الجهات",
+  packs: "الحزم المفعّلة معاً",
+};
+export const LICENSE_STATES: Labels = {
+  active: "سارية",
+  grace: "في مهلة التجديد",
+  expired: "منتهية، والقراءة والتصدير متاحان",
+  clock_rollback: "موقوفة لرجوع ساعة الخادم",
+  invalid: "غير صالحة",
+};
+export const ENTITLEMENT_PROBLEMS: Labels = {
+  license_invalid: "الرخصة غير صالحة، فلا قدرة تعمل.",
+  tenant_not_licensed: "الجهة ليست في الرخصة.",
+  unknown_tier: "باقة الرخصة غير معروفة في هذا الإصدار.",
+  deployment_outside_tier: "بيئة التشغيل خارج الباقة.",
+  packs_exceed_tier: "الحزم المفعّلة أكثر مما تسمح به الباقة.",
+};
+
 export const ACTOR_TYPES: Labels = { user: "مستخدم", system: "النظام", job: "مهمة خلفية", agent: "وكيل" };
 export const AUDIT_OUTCOMES: Labels = { success: "نجاح", denied: "مُنع", failure: "فشل" };
 

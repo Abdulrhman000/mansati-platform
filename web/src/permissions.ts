@@ -12,6 +12,8 @@ export type Action =
   | "framework.manage"
   | "framework.publish"
   | "audit.read"
+  | "capability.read"
+  | "capability.manage"
   | "audit.personal.read"
   | "org.read"
   | "org.import"
@@ -42,6 +44,8 @@ export const ACTION_ROLES: Record<Action, readonly string[]> = {
   "framework.published.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "framework.manage": ["system_admin"],
   "framework.publish": ["system_admin"],
+  "capability.read": ["system_admin"],
+  "capability.manage": ["system_admin"],
   "audit.read": ["system_admin", REVIEWER],
   "audit.personal.read": ["system_admin"],
   "org.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],

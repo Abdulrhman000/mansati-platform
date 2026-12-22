@@ -6,6 +6,7 @@ import { ErrorAlert, Status } from "./components/ui";
 import { navigate, usePathname } from "./nav";
 import type { SessionInfo } from "./api/identity";
 import { Audit } from "./screens/Audit";
+import { Capabilities } from "./screens/Capabilities";
 import { Drafts } from "./screens/Drafts";
 import { Enrolment } from "./screens/Enrolment";
 import { Evidence } from "./screens/Evidence";
@@ -36,6 +37,7 @@ const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
   "/gaps": Gaps,
   "/reports": Drafts,
   "/audit": Audit,
+  "/capabilities": Capabilities,
 };
 
 export function App() {
