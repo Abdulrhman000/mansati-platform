@@ -267,6 +267,23 @@ def test_admin_operations_succeed(http, orgs):
     assert call(http, "extract", ids).json()["detail"]["code"] == "draft_not_empty"
 
 
+def test_version_says_who_may_publish_it_and_why_not(http, orgs):
+    """الشاشة تعرض فصل الأيدي كما هو في الخادم: من فتح النسخة أو حرّرها لا ينشرها (Q-260)."""
+    a, _ = orgs
+    fid = seeded(http, a)["fid"]
+
+    def publishing(number=2):
+        return http.get(f"/frameworks/{fid}/versions/{number}").json()["publishing"]
+
+    assert publishing() == {"allowed": False, "reason": "editor"}
+    assert publishing(1) == {"allowed": False, "reason": "published"}
+    _as(http, subject(a, Role.REVIEWER))
+    assert publishing() == {"allowed": False, "reason": "no_grant"}
+    _as(http, f.publisher(a))
+    assert publishing() == {"allowed": True, "reason": None}
+    assert http.post(f"/frameworks/{fid}/publish", json={"version_no": 2}).status_code == 200
+
+
 def test_other_tenant_sees_nothing(http, orgs):
     a, b = orgs
     ids = seeded(http, a)

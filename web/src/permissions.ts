@@ -9,6 +9,8 @@ export type Action =
   | "library.search"
   | "framework.read"
   | "framework.published.read"
+  | "framework.manage"
+  | "framework.publish"
   | "org.read"
   | "org.import"
   | "export.create"
@@ -36,6 +38,8 @@ export const ACTION_ROLES: Record<Action, readonly string[]> = {
   "library.search": ["system_admin", OWNER, REVIEWER],
   "framework.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "framework.published.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
+  "framework.manage": ["system_admin"],
+  "framework.publish": ["system_admin"],
   "org.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "org.import": ["system_admin"],
   "export.create": [OWNER, REVIEWER],

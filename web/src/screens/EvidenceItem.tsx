@@ -8,6 +8,7 @@ import { excellence } from "../api/excellence";
 import type { EvidenceDetail, EvidenceEntry, KpiSeries, ReviewFlag } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
 import { Loadable, useAction, useLoad } from "../components/async";
+import { ChangeTable } from "../components/changes";
 import { EvidenceLink, TextArea } from "../components/pickers";
 import { Latin, Link, Status } from "../components/ui";
 import { EVIDENCE_KIND, EVIDENCE_STATUS, KPI_UNITS, NODE_FIELDS, REVIEW_REASONS, countingState, labelOf } from "../labels";
@@ -15,25 +16,6 @@ import { can } from "../permissions";
 import { EvidenceForm } from "./EvidenceForm";
 import { EvidenceLinkForm } from "./EvidenceLinkForm";
 import { KpiMethodology, KpiValues } from "./Kpi";
-
-/** قيمة حقل بند كما تُقرأ: نص، أو قائمة متطلبات بأوصافها، أو فترات. */
-function fieldText(value: unknown): ReactNode {
-  if (value === null || value === undefined || value === "") return "غير محدد";
-  if (Array.isArray(value))
-    return value.length === 0 ? (
-      "لا شيء"
-    ) : (
-      <ul>
-        {value.map((v, n) => (
-          <li key={n}>
-            <bdi>{typeof v === "object" && v !== null && "description_ar" in v ? String(v.description_ar) : String(v)}</bdi>
-          </li>
-        ))}
-      </ul>
-    );
-  if (typeof value === "object") return <Latin>{JSON.stringify(value)}</Latin>;
-  return <bdi>{String(value)}</bdi>;
-}
 
 /** النص قبل التغيير وبعده، ليحكم المراجع على البند الجديد لا على ذاكرته. */
 function Changes({ entry, flag }: { entry: EvidenceEntry; flag: ReviewFlag }) {
@@ -55,29 +37,8 @@ function Changes({ entry, flag }: { entry: EvidenceEntry; flag: ReviewFlag }) {
     );
   const { code, change } = compared.data;
   return (
-    <div className="scroll">
-      <table>
-        <caption>
-          ما تغيّر في البند <Latin>{code}</Latin> بين النسختين <Latin>{from}</Latin> و <Latin>{to}</Latin>
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">الحقل</th>
-            <th scope="col">قبل</th>
-            <th scope="col">بعد</th>
-          </tr>
-        </thead>
-        <tbody>
-          {change.fields.map((f) => (
-            <tr key={f}>
-              <th scope="row">{labelOf(NODE_FIELDS, f)}</th>
-              <td>{fieldText(change.from[f])}</td>
-              <td>{fieldText(change.to[f])}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ChangeTable change={change}
+      caption={<>ما تغيّر في البند <Latin>{code}</Latin> بين النسختين <Latin>{from}</Latin> و <Latin>{to}</Latin></>} />
   );
 }
 

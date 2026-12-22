@@ -56,6 +56,37 @@ export const NODE_FIELDS: Labels = {
   parent_code: "البند الأعلى",
 };
 
+export const NODE_KINDS: Labels = {
+  dimension: "محور",
+  criterion: "معيار",
+  subcriterion: "معيار فرعي",
+  requirement: "متطلب",
+  accelerator: "مسرّع",
+  outcome: "نتيجة",
+};
+
+export const OBLIGATIONS: Labels = { mandatory: "إلزامي", advisory: "إرشادي" };
+
+export const FRAMEWORK_TYPES: Labels = {
+  award: "جائزة",
+  internal_award: "جائزة داخلية",
+  star_rating: "تصنيف نجوم",
+  zero_bureaucracy: "تصفير البيروقراطية",
+  iso_standard: "معيار أيزو",
+  methodology: "منهجية",
+  custom: "مخصص",
+};
+
+export const VERSION_STATUS: Labels = { draft: "مسودة لم تُنشر", published: "منشورة" };
+
+export const VERSION_ORIGIN: Labels = {
+  manual: "إدخال يدوي",
+  copy: "نسخة من سابقتها",
+  xlsx: "ملف Excel",
+  document: "اقتراح نموذج من وثيقة",
+  pack: "حزمة مرجعية",
+};
+
 export const KPI_UNITS: Labels = {
   percent: "نسبة مئوية",
   count: "عدد",

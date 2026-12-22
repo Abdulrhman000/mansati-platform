@@ -1,4 +1,5 @@
 /** واجهات العمل على الإطار: المكتبة، والأدلة وتعارضاتها، والفجوات، والمسودات (C3 إلى C6). */
+import type { Change } from "./frameworks";
 import { withQuery } from "../nav";
 import { request, uploadWithFields } from "./client";
 
@@ -49,9 +50,13 @@ export interface FrameworkVersion {
   version_no: number;
   status: string;
   name_ar: string;
+  /** لمن يقرأ الأطر على الجهة وحده. */
+  origin?: string;
+  published_at?: string | null;
 }
 
 export interface Framework {
+  framework_type?: string;
   id: string;
   code: string;
   versions: FrameworkVersion[];
@@ -60,7 +65,7 @@ export interface Framework {
 /** ما تغيّر في بند واحد بين نسختين منشورتين؛ ``change`` فارغ حين لم يتغير. */
 export interface NodeChanges {
   code: string;
-  change: { fields: string[]; from: Record<string, unknown>; to: Record<string, unknown> } | null;
+  change: Change | null;
 }
 
 export interface OrgUnit {
