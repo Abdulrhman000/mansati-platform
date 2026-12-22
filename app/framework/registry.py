@@ -360,6 +360,21 @@ def common(a: Iterable[Grant], b: Iterable[Grant]) -> tuple[Grant, ...]:
     return tuple(Grant(i, p) for i, p in pairs if p)
 
 
+def fitting(
+    grants: Iterable[Grant], governing: Collection[str] | None, registry: Registry | None = None
+) -> list[Grant]:
+    """ما يناسب الإطار من قائمة: العامة، والمتخصصة التي تحكمه (``governing``). ودليل إطار آخر لغرض
+    ``influence_explanation`` وحده إن رُبط به: للفهم، بلا وزن ولا تقييم ولا اقتراح (Q-308، Q-310).
+    ``None``: بلا إطار، فالعامة وحدها."""
+    rows, found = (registry or default_registry()).rows, []
+    for grant in grants:
+        if rows[grant.reference_id].scope == "general" or grant.reference_id in (governing or ()):
+            found.append(grant)
+        elif governing is not None and EXPLAIN in grant.purposes:
+            found.append(Grant(grant.reference_id, frozenset({EXPLAIN})))
+    return found
+
+
 def resolve(
     grants: Collection[Grant] | None, reference_id: str, purpose: str, *,
     page: int | str | None = None, edition: str | None = None, registry: Registry | None = None,
