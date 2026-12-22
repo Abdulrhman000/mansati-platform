@@ -146,6 +146,23 @@ describe("رفع دليل", () => {
 });
 
 describe("دليل واحد", () => {
+  it("منحة الإدارة: قائمة الأطر متاحة، والوحدة الواحدة تُختار وتُرسل", async () => {
+    const api = mockApi({
+      ...LISTS, ...sessionOf(as("evidence_contributor", "department", UNIT)),
+      "GET /evidence": page([]), "POST /evidence": ok({ id: EV, sub_evidence: [], rejected_attachments: [], attachments_not_extracted: 0 }),
+    });
+    const user = userEvent.setup();
+    renderAt("/evidence");
+    await pickFramework(user, 1);
+    await user.selectOptions(await screen.findByLabelText("البند"), NODE);
+    expect(screen.getByLabelText("الوحدة")).toHaveValue(UNIT);
+    await user.type(screen.getByLabelText("عنوان الدليل"), "محضر");
+    await user.upload(screen.getByLabelText("الملف"), new File(["x"], "a.pdf", { type: "application/pdf" }));
+    fireEvent.submit(screen.getByRole("form", { name: "رفع دليل" }));
+    await waitFor(() => expect(api.find("POST /evidence")).toHaveLength(1));
+    expect(sentFields(api.find("POST /evidence")[0])).toMatchObject({ unit_id: UNIT });
+  });
+
   it("المراجع يرى النص قبل التغيير وبعده، ولا يؤكد قبل أن يقر بقراءته", async () => {
     const api = mockApi({
       ...sessionOf(REVIEWER),

@@ -11,7 +11,7 @@ import { Loadable, useAction, useLoad } from "../components/async";
 import { EvidenceLink, TextArea, useFrameworks } from "../components/pickers";
 import { Latin, Link, Status } from "../components/ui";
 import { EVIDENCE_KIND, EVIDENCE_STATUS, KPI_UNITS, NODE_FIELDS, REVIEW_REASONS, countingState, labelOf } from "../labels";
-import { can } from "../permissions";
+import { can, canForTenant } from "../permissions";
 import { EvidenceForm } from "./EvidenceForm";
 
 /** قيمة حقل بند كما تُقرأ: نص، أو قائمة متطلبات بأوصافها، أو فترات. */
@@ -37,7 +37,8 @@ function fieldText(value: unknown): ReactNode {
 function Changes({ info, entry, flag }: { info: SessionInfo; entry: EvidenceEntry; flag: ReviewFlag }) {
   const frameworks = useFrameworks(info);
   const code = entry.criterion_key.split(":")[0];
-  const framework = frameworks.list.find((f) => f.code === code)?.id;
+  // نصوص النسخ وفروقها بنطاق الجهة؛ من نطاقه معيار يقرأ أسماء الأطر وحدها.
+  const framework = canForTenant(info, "framework.read") ? frameworks.list.find((f) => f.code === code)?.id : undefined;
   const { from_version_no: from, to_version_no: to } = flag;
   const node = entry.evidence.subcriterion_id;
   const compared = useLoad(

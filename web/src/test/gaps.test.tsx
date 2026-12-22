@@ -131,13 +131,15 @@ describe("الفجوات", () => {
     expect(screen.getByRole("link", { name: "رفع دليل لهذا البند" })).toHaveAttribute("href", `/evidence?framework=${FW}&node=${NODE}&requirement=${REQ}`);
   });
 
-  it("دور لا يقرأ الفجوات، ونطاق معيار بلا إطار في الرابط", async () => {
+  it("دور لا يقرأ الفجوات، وصاحب معيار يختار إطاره من القائمة", async () => {
     mockApi({ ...LISTS, ...sessionOf(as("system_admin")) });
     const { unmount } = renderAt(at);
     expect(await screen.findByText(/دورك الحالي لا يشملها/)).toBeInTheDocument();
     unmount();
-    mockApi({ ...LISTS, ...sessionOf(as("reviewer", "criterion", KEY)) });
+    mockApi({ ...LISTS, ...sessionOf(as("reviewer", "criterion", KEY)), [GAPS]: ok(gapRun()) });
+    const user = userEvent.setup();
     renderAt("/gaps");
-    expect(await screen.findByText(/قائمة الأطر تلزمها منحة على مستوى الجهة/)).toBeInTheDocument();
+    await pickFramework(user);
+    expect(await screen.findByText(/تغطية متطلبات الأدلة/)).toBeInTheDocument();
   });
 });

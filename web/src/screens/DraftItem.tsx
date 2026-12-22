@@ -203,7 +203,6 @@ function Review({ view, info, onChanged }: ActionProps) {
   const [notes, setNotes] = useState("");
   const [read, setRead] = useState(false);
   const { draft } = view;
-  const key = view.claims[0]?.criterion_key;
   if (draft.status !== "awaiting_review") return null;
   const blocked = draft.flags.length > 0 || draft.invalidated !== null;
   const send = (decision: "approve" | "request_changes") =>
@@ -217,15 +216,21 @@ function Review({ view, info, onChanged }: ActionProps) {
       return null;
     });
   let body: ReactNode;
-  if (!can(info, "draft.approve", key) && !can(info, "draft.review", key))
+  if (view.decision.reason === "author") {
+    const requested = view.authors.some((a) => a.user_id === info.user_id && a.requested);
+    body = (
+      <p>
+        {requested ? "طلبت هذه المسودة" : "حررت هذه المسودة"}، فيعتمدها غيرك: من كتبها لا يبت فيها. تظهر
+        لمراجعي المعيار في قائمة مسوداتهم.
+      </p>
+    );
+  } else if (!view.decision.can_decide)
     body = <p>يعتمدها مالك المعيار أو المراجع في نطاق هذا المعيار.</p>;
-  else if (draft.requested_by === info.user_id)
-    body = <p>طلبت هذه المسودة، فيعتمدها غيرك. أرسل رابط الصفحة أو معرّف المسودة إلى من يراجعها.</p>;
   else
     body = (
       <>
         <TextArea label="ملاحظات المراجعة" value={notes} onChange={setNotes} maxLength={2000}
-          hint="إلزامية عند طلب التعديل. من حرر المسودة لا يبت فيها، والخادم يرفض قراره." />
+          hint="إلزامية عند طلب التعديل." />
         <p>
           <label>
             <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} /> قرأت النص وأدلة
@@ -255,7 +260,7 @@ function Edit({ view, info, onChanged }: ActionProps) {
   const [text, setText] = useState(draft.text_ar ?? "");
   const [summary, setSummary] = useState(draft.summary_ar ?? "");
   if (!draft.text_ar || !EDITABLE.includes(draft.status) || draft.flags.length) return null;
-  if (!can(info, "draft.request", view.claims[0]?.criterion_key)) return null;
+  if (!can(info, "draft.request", view.place.criterion_key)) return null;
   return (
     <details>
       <summary>تحرير النص</summary>
@@ -316,6 +321,26 @@ export function DraftItem({ id, info }: { id: string; info: SessionInfo }) {
             <>
               {notice ? <Status>{notice}</Status> : null}
               <dl className="facts">
+                <div>
+                  <dt>البند</dt>
+                  <dd>
+                    <Latin>{view.place.node_code}</Latin> · <bdi>{view.place.node_title_ar}</bdi>، في{" "}
+                    <bdi>{view.place.framework_name_ar}</bdi>
+                  </dd>
+                </div>
+                <div>
+                  <dt>من كتبها</dt>
+                  <dd>
+                    <ul className="sources">
+                      {view.authors.map((a) => (
+                        <li key={a.user_id}>
+                          <bdi>{a.name ?? "مستخدم غير معروف"}</bdi>:{" "}
+                          {[a.requested && "طلبها", a.edited && "حررها"].filter(Boolean).join(" و")}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
                 <div>
                   <dt>الحالة</dt>
                   <dd>{labelOf(DRAFT_STATUS, draft.status)}</dd>

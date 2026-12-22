@@ -142,9 +142,7 @@ export function Evidence({ info }: { info: SessionInfo }) {
               غير رافعه أنه ما زال يثبت البند.
             </p>
           ) : null}
-          {frameworks.allowed ? (
-            <FrameworkSelect of={frameworks} value={framework} onChange={setFramework} empty="كل الأطر" />
-          ) : null}
+          <FrameworkSelect of={frameworks} value={framework} onChange={setFramework} empty="كل الأطر" />
           <EvidenceList key={`${view ?? ""}:${version}`} framework={framework}
             initial={view === "review" ? "needs_review" : ""} />
           {can(info, "evidence.submit") && view !== "review" ? (

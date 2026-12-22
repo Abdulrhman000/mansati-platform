@@ -16,7 +16,7 @@ import {
 } from "../components/pickers";
 import { Field } from "../components/ui";
 import { useQuery } from "../nav";
-import { can } from "../permissions";
+import { byUnitOnly, can } from "../permissions";
 
 const FORMATS = ".pdf,.docx,.xlsx,.pptx,.csv,.eml,.msg,.png,.jpg,.jpeg,.webp";
 
@@ -47,7 +47,10 @@ export function EvidenceForm({
   );
   const [node, setNode] = useState(query.get("node") ?? "");
   const [requirement, setRequirement] = useState(query.get("requirement") ?? "");
-  const [unit, setUnit] = useState("");
+  const [chosenUnit, setUnit] = useState("");
+  // منحته على إدارات وحدها: الخادم لا يقبل منه دليلاً بلا وحدة.
+  const unitNeeded = !replaces && byUnitOnly(info, "evidence.submit");
+  const unit = chosenUnit || (unitNeeded && units.length === 1 ? (units[0]?.[0] ?? "") : "");
   const [title, setTitle] = useState(replaces?.title_ar ?? "");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(replaces?.evidence_date ?? "");
@@ -116,13 +119,14 @@ export function EvidenceForm({
         <Field label="تاريخ الدليل (اختياري)" type="date" value={date} onChange={(e) => setDate(e.target.value)}
           latin />
         {units.length ? (
-          <Select label="الوحدة (اختياري)" value={unit} onChange={setUnit}
-            empty={replaces ? "وحدة الدليل الأصل" : "بلا وحدة"} options={units} />
+          <Select label={unitNeeded ? "الوحدة" : "الوحدة (اختياري)"} value={unit} onChange={setUnit}
+            required={unitNeeded} options={units}
+            empty={replaces ? "وحدة الدليل الأصل" : unitNeeded ? "اختر الوحدة" : "بلا وحدة"} />
         ) : null}
         <Field key={saved.n} label="الملف" type="file" accept={FORMATS} required
           onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </div>
-      <button type="submit" disabled={busy || !file || !title.trim() || !target}>
+      <button type="submit" disabled={busy || !file || !title.trim() || !target || (unitNeeded && !unit)}>
         {busy ? "جارٍ الرفع…" : "حفظ مسودة"}
       </button>
       {outcome}

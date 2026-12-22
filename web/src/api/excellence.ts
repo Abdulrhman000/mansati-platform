@@ -82,6 +82,8 @@ export interface ReadinessNode {
   code: string;
   title_ar: string;
   criterion_key: string;
+  /** ``units``: الأعداد من أدلة وحدات القارئ وحدها. */
+  scope: "criterion" | "units";
   requirements: { requirement_id: string; description_ar: string; type: string }[];
 }
 
@@ -304,8 +306,33 @@ export interface Claim {
   proof_degree: string | null;
 }
 
+/** إطار المسودة وبندها. */
+export interface DraftPlace {
+  framework_id: string;
+  framework_code: string;
+  framework_name_ar: string;
+  node_id: string;
+  node_code: string;
+  node_title_ar: string;
+  criterion_key: string;
+}
+
+export interface DraftEntry extends DraftPlace {
+  id: string;
+  status: string;
+  document_type: string;
+  revision: number;
+  invalidated: boolean;
+  authored_by_me: boolean;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
 export interface DraftView {
   draft: Draft;
+  place: DraftPlace;
+  authors: { user_id: string; name: string | null; requested: boolean; edited: boolean }[];
+  decision: { can_decide: boolean; reason: "author" | "no_grant" | null };
   claims: Claim[];
   pending: { message: string; retry_at: string } | null;
   flag_reasons: { evidence_item_id: string; reason: string; message_ar: string }[];
@@ -370,6 +397,10 @@ export const excellence = {
   rejectPractice: (id: string, code: string, node: string) =>
     request<unknown>("PUT", practice(id, "practice-rejections", code, node)),
 
+  drafts: (status: string, offset: number) =>
+    request<{ total: number; limit: number; offset: number; items: DraftEntry[] }>(
+      "GET", withQuery("/drafts", { status, offset: String(offset) }),
+    ),
   requestDraft: (body: DraftRequest) =>
     request<DraftView & { excluded_evidence: { reason: string; message_ar: string }[] }>("POST", "/drafts", body),
   /** المسار الكامل: المسودة نفسها ومعها عناوين الأدلة وسجلات القرار. */
