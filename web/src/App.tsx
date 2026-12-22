@@ -5,6 +5,7 @@ import { AREAS } from "./areas";
 import { ErrorAlert, Status } from "./components/ui";
 import { navigate, usePathname } from "./nav";
 import type { SessionInfo } from "./api/identity";
+import { Drafts } from "./screens/Drafts";
 import { Enrolment } from "./screens/Enrolment";
 import { Evidence } from "./screens/Evidence";
 import { Gaps } from "./screens/Gaps";
@@ -28,6 +29,7 @@ const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
   "/library": Library,
   "/evidence": Evidence,
   "/gaps": Gaps,
+  "/reports": Drafts,
 };
 
 export function App() {
