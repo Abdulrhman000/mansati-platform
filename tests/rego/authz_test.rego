@@ -409,3 +409,13 @@ test_clause_assess_is_the_owners_in_scope if {
 	decide(req("framework.clause_assess", [owner_c12], "expired", "FW:1.2")).allowed == false
 	decide(sys_req("framework.clause_assess", "active")).allowed == false
 }
+
+# مراجعة المراجع (C3، T-119؛ الحزمة 1.22.0): لمدير النظام وحده، ولا يملكها فاعل النظام.
+test_reference_reviews_are_the_admins_and_never_the_systems if {
+	every action in ["framework.reference_verify", "framework.reference_approve"] {
+		decide(req(action, [admin], "active", null)).allowed == true
+		decide(req(action, [admin], "expired", null)).allowed == false
+		decide(req(action, [owner, reviewer_c12], "active", null)).code == "no_grant"
+		decide(sys_req(action, "active")).allowed == false
+	}
+}

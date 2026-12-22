@@ -90,6 +90,8 @@
     "framework.manage": "write",
     "framework.publish": "write",
     "framework.read": "read",
+    "framework.reference_approve": "write",
+    "framework.reference_verify": "write",
     "gap.link": "write",
     "gap.read": "read",
     "gap.run": "task_start",
@@ -202,6 +204,8 @@
       "framework.manage",
       "framework.publish",
       "framework.read",
+      "framework.reference_approve",
+      "framework.reference_verify",
       "license.manage",
       "org.import",
       "org.lexicon.manage",
@@ -227,7 +231,7 @@
       "user.update"
     ]
   },
-  "revision": "1.21.0",
+  "revision": "1.22.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",

@@ -176,6 +176,9 @@ class Decision:
 # T-116-cont: ``evidence.conflict.resolve`` (حسم تعارض رقمين معتمدين) للمراجع الذي يعتمد الأدلة، على
 # نطاق كل المصادر المتعارضة، وبفصل المهام عن كل من قدّم رقماً؛ وليس لفاعل النظام ولا لمدير النظام
 # [افتراض، سؤال في وصف PR].
+# T-119: ``framework.reference_verify`` (تسجيل نتيجة مراجعة مرجع على موقع ناشره) و
+# ``framework.reference_approve`` (اعتماد طبعة جديدة، بيد غير من سجلها كما في النشر) لمدير النظام
+# وحده، وليسا لفاعل النظام [افتراض، سؤال في وصف PR]. القراءة ``framework.read``.
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -215,6 +218,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "framework.manage",
             "framework.extract",
             "framework.publish",
+            "framework.reference_verify",
+            "framework.reference_approve",
             "studio.read",
             "studio.design",
             "studio.approve",
@@ -314,6 +319,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "org.persona.manage": _W, "org.persona.approve": _W,
     "framework.read": _R, "framework.manage": _W, "framework.publish": _W,
     "framework.extract": Operation.TASK_START, "framework.clause_assess": _W,
+    "framework.reference_verify": _W, "framework.reference_approve": _W,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,

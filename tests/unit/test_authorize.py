@@ -47,6 +47,7 @@ EXPECTED = {
         "org.read", "org.import", "org.manage", "org.personal.read",
         "org.lexicon.manage", "org.persona.manage", "org.persona.approve",
         "framework.read", "framework.manage", "framework.extract", "framework.publish",
+        "framework.reference_verify", "framework.reference_approve",
         "studio.read", "studio.design", "studio.approve", "studio.supervise",
     },
     Role.CRITERION_OWNER: {
