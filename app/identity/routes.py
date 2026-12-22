@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -41,28 +42,47 @@ class GrantBody(BaseModel):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
+class GrantOut(GrantBody):
+    """المنحة كما تُعرض: ومعها صلاحية تعديل الهيكل (Q-298 البند 3). تُضبط بـ
+    ``POST /users/{id}/roles/structure`` وحدها؛ منح الدور وسحبه يتجاهلان الحقل."""
+
+    manages_structure: bool = False
+
+    @classmethod
+    def of(cls, grants: Iterable[Grant]) -> list[GrantOut]:
+        out = [
+            cls(
+                role=g.role,
+                scope_kind=g.scope.kind,
+                scope_id=g.scope.id,
+                manages_structure=g.manages_structure,
+            )
+            for g in grants
+        ]
+        return sorted(out, key=lambda g: (g.role.value, g.scope_kind.value, g.scope_id))
+
+
+class StructureBody(GrantBody):
+    """منحة الإدارة المقصودة، و ``allowed``: ``true`` يضيف صلاحية الهيكل و ``false`` يسحبها."""
+
+    allowed: bool
+
+
 class UserOut(BaseModel):
     id: UUID
     email: str
     display_name: str
     status: str
-    roles: list[GrantBody]
+    roles: list[GrantOut]
 
     @classmethod
     def of(cls, user: users.User) -> UserOut:
-        roles = sorted(
-            (
-                GrantBody(role=g.role, scope_kind=g.scope.kind, scope_id=g.scope.id)
-                for g in user.grants
-            ),
-            key=lambda g: (g.role.value, g.scope_kind.value, g.scope_id),
-        )
         return cls(
             id=user.id,
             email=user.email,
             display_name=user.display_name,
             status=user.status,
-            roles=roles,
+            roles=GrantOut.of(user.grants),
         )
 
 
@@ -109,6 +129,8 @@ def _errors(exc: Exception) -> HTTPException:
         return HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(exc.decision))
     if isinstance(exc, users.UserNotFound):
         return HTTPException(status.HTTP_404_NOT_FOUND, "المستخدم غير موجود")
+    if isinstance(exc, users.GrantNotFound):
+        return HTTPException(status.HTTP_404_NOT_FOUND, "المستخدم لا يحمل هذه المنحة")
     if isinstance(exc, users.DuplicateEmail):
         return HTTPException(status.HTTP_409_CONFLICT, "البريد مستخدم في هذا المستأجر")
     if isinstance(exc, users.LastSystemAdmin):
@@ -119,7 +141,7 @@ def _errors(exc: Exception) -> HTTPException:
 
 
 _HANDLED = (PermissionDenied, users.UserNotFound, users.DuplicateEmail, users.LastSystemAdmin,
-            ValueError)  # fmt: skip
+            users.GrantNotFound, ValueError)  # fmt: skip
 
 
 @router.get("", response_model=list[UserOut])
@@ -200,6 +222,20 @@ def revoke_role(user_id: UUID, body: GrantBody, subject: SubjectDep, conn: ConnD
             return ChangeResult(changed=users.revoke_role(conn, subject, user_id, grant))
     except _HANDLED as exc:
         raise _errors(exc) from exc
+
+
+@router.post("/{user_id}/roles/structure", response_model=ChangeResult)
+def set_structure(
+    user_id: UUID, body: StructureBody, subject: SubjectDep, conn: ConnDep
+) -> ChangeResult:
+    """صلاحية تعديل الهيكل على منحة إدارة قائمة (Q-298 البند 3)، لمدير النظام وحده."""
+    grant = body.to_grant()
+    try:
+        with tenant_scope(conn, subject.tenant_id):
+            changed = users.set_structure(conn, subject, user_id, grant, allowed=body.allowed)
+    except _HANDLED as exc:
+        raise _errors(exc) from exc
+    return ChangeResult(changed=changed)
 
 
 @router.post("/{user_id}/mfa/reset", response_model=InvitationOut)

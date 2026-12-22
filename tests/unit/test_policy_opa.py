@@ -145,7 +145,8 @@ def test_input_document_carries_grants_in_order_and_uuid_submitter_only(use):
         "action": "evidence.approve",
         "subject": {"user_id": str(USER), "tenant_id": str(TENANT), "system": False,
                     "license_state": None,
-                    "grants": [{"role": "reviewer", "scope": {"kind": "criterion", "id": "1.2"}}]},
+                    "grants": [{"role": "reviewer", "scope": {"kind": "criterion", "id": "1.2"},
+                                "manages_structure": False}]},
         "resource": {"type": "evidence", "tenant_id": str(TENANT), "id": "e",
                      "criterion_id": "1.2", "unit_path": None},
         "context": {"submitted_by": str(USER)},
@@ -338,6 +339,7 @@ GRANT_SETS = [frozenset()] + [
 GRANT_SETS.append(frozenset({Grant(Role.REVIEWER, DEPARTMENT), Grant(Role.CRITERION_OWNER)}))
 GRANT_SETS.append(frozenset({Grant(Role.REVIEWER, CRITERION), Grant(Role.CRITERION_OWNER)}))
 GRANT_SETS.append(frozenset(Grant(r) for r in Role))
+GRANT_SETS += [frozenset({Grant(r, DEPARTMENT, True)}) for r in Role]  # Q-298 (T-101-cont3)
 STATES = [*LicenseState, None]
 
 

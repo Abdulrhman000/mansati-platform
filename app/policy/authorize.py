@@ -86,6 +86,13 @@ TENANT_SCOPE = Scope(ScopeKind.TENANT)
 class Grant:
     role: Role
     scope: Scope = TENANT_SCOPE
+    manages_structure: bool = False
+    """صلاحية تعديل الهيكل (``DEPARTMENT_ACTIONS``) التي يضيفها مدير النظام صراحة إلى منحة إدارة
+    (Q-298 البند 3)؛ لا تأتي مع المنحة نفسها."""
+
+    def __post_init__(self) -> None:
+        if self.manages_structure and self.scope.kind is not ScopeKind.DEPARTMENT:
+            raise ValueError("صلاحية تعديل الهيكل تُضاف إلى منحة على إدارة محددة فقط")
 
 
 @dataclass(frozen=True)
@@ -130,8 +137,8 @@ class Decision:
 # المستأجر (المورد بلا معيار)، و ``org.import`` لمدير النظام وحده [افتراض، سؤال في وصف PR].
 # T-101-cont: ``org.personal.read`` يكشف أسماء الأشخاص في الرسم (Q-235، كـ ``audit.personal.read``)
 # لمدير النظام وحده. و ``org.manage`` لواجهات الكتابة (Q-248) لمدير النظام، ولمنحة نطاق الإدارة
-# على وحدتها وما تحتها أياً كان دورها (``DEPARTMENT_ACTIONS``)، لا لمالك المعيار بدوره (Q-254،
-# T-101-cont2).
+# على وحدتها وما تحتها إن أضاف إليها مدير النظام صلاحية الهيكل صراحة (``DEPARTMENT_ACTIONS``)، لا
+# لأي دور بدوره ولا لمنحة إدارة بلا الإضافة (Q-254، Q-298 البند 3؛ T-101-cont3).
 # محرك الأطر (C3، T-104؛ DS-03.R027): ``framework.read`` لكل الأدوار (منحة المعيار تقرأ بند معيارها،
 # فالمورد يحمل رمز المعيار)، و ``framework.manage`` (الإنشاء والتحرير والاستيراد ومراجعة المقترح)،
 # و ``framework.extract`` (مقترح من وثيقة عبر بوابة النماذج)، و ``framework.publish`` (النشر بإنسان،
@@ -256,8 +263,9 @@ SYSTEM_ACTIONS = frozenset(
 # إجراءات أمان يملكها فاعل النظام **أيضاً** إلى جانب أدوار المستخدمين (Q-210): الإيقاف الآلي لوكلاء
 # مشرف معطّل يجري بهوية النظام، فلا يتراجع تعطيل يملكه المدير لأنه لا يملك ``agent.suspend``.
 SYSTEM_SAFETY_ACTIONS = frozenset({"agent.suspend"})
-# إجراءات تملكها **منحة نطاق الإدارة** نفسها أياً كان دورها، على وحدتها وما تحتها (Q-254؛ DS-02.R001
-# البند 1): من يُمنح إدارة يدير هيكلها. منحة المستأجر أو المعيار لا تملكها إلا بدور يملكها.
+# إجراءات الهيكل: تملكها منحة نطاق الإدارة على وحدتها وما تحتها **إن حملت ``manages_structure``**
+# (Q-298 البند 3 يلغي Q-285؛ DS-02.R001 البند 1)، أياً كان دورها. منحة المستأجر أو المعيار لا تملكها
+# إلا بدور يملكها.
 DEPARTMENT_ACTIONS = frozenset({"org.manage"})
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS | DEPARTMENT_ACTIONS
 SEPARATION_OF_DUTIES = frozenset(
@@ -423,7 +431,8 @@ def _input(
             "system": bool(subject.system),
             "license_state": None if subject.license_state is None else subject.license_state.value,
             "grants": [{"role": g.role.value,
-                        "scope": {"kind": g.scope.kind.value, "id": g.scope.id}}
+                        "scope": {"kind": g.scope.kind.value, "id": g.scope.id},
+                        "manages_structure": g.manages_structure}
                        for g in subject.grants],
         },
         "resource": {"type": resource.type, "tenant_id": str(resource.tenant_id),

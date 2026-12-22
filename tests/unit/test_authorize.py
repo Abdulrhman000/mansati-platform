@@ -279,20 +279,49 @@ def test_department_scope_covers_the_unit_and_its_descendants_only():
         assert not authorize(subject, "org.read", Resource("u", TENANT, unit_path=path)).allowed
 
 
-# --- org.manage لمدير النظام ولمنحة نطاق الإدارة وحدهما (Q-254؛ DS-02.R001؛ T-101-cont2) ---
+# --- org.manage لمدير النظام ولمنحة إدارة بصلاحية الهيكل الصريحة (Q-298؛ T-101-cont3) ---
 
 
 @pytest.mark.parametrize("role", list(Role))
-def test_org_manage_needs_the_admin_or_a_department_grant(role):
-    unit, other = str(uuid.uuid4()), str(uuid.uuid4())
-    inside = Resource("org_graph", TENANT, unit_path=(str(uuid.uuid4()), unit))
-    elsewhere = Resource("org_graph", TENANT, unit_path=(other,))
-    department = _subject(Grant(role, Scope(ScopeKind.DEPARTMENT, unit)))
-    assert authorize(department, "org.manage", inside).reason == f"{role}:department"
-    assert not authorize(department, "org.manage", elsewhere).allowed
-    assert not authorize(department, "org.manage", Resource("org_graph", TENANT)).allowed
-    for scope in (TENANT_SCOPE, CRITERION):
-        allowed = authorize(_subject(Grant(role, scope)), "org.manage", inside).allowed
-        assert allowed is (role is Role.SYSTEM_ADMIN and scope == TENANT_SCOPE), scope
-    assert "org.manage" in DEPARTMENT_ACTIONS and "org.manage" not in PERMISSIONS[
-        Role.CRITERION_OWNER]  # fmt: skip
+def test_org_manage_needs_the_admin_or_an_explicit_department_permission(role):
+    parent, unit, child, sibling = (str(uuid.uuid4()) for _ in range(4))
+    scope = Scope(ScopeKind.DEPARTMENT, unit)
+    plain, explicit = _subject(Grant(role, scope)), _subject(Grant(role, scope, True))
+
+    def graph(*path):
+        return Resource("org_graph", TENANT, unit_path=path or None)
+
+    for path in ((unit, parent), (child, unit, parent)):
+        assert authorize(explicit, "org.manage", graph(*path)).reason == f"{role}:department"
+        # system_admin:department لا يُخزن (قيد القاعدة)، ودوره يملك الإجراء بذاته
+        allowed = authorize(plain, "org.manage", graph(*path)).allowed
+        assert allowed is (role is Role.SYSTEM_ADMIN)
+    for path in ((), (parent,), (sibling, parent)):  # الجهة كلها، والأصل، والإدارة الأخت
+        assert not authorize(explicit, "org.manage", graph(*path)).allowed
+    for other in (TENANT_SCOPE, CRITERION):
+        allowed = authorize(_subject(Grant(role, other)), "org.manage", graph(unit, parent)).allowed
+        assert allowed is (role is Role.SYSTEM_ADMIN and other == TENANT_SCOPE), other
+    assert {"org.manage"} == DEPARTMENT_ACTIONS
+    assert [r for r in Role if "org.manage" in PERMISSIONS[r]] == [Role.SYSTEM_ADMIN]
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_the_structure_permission_adds_org_manage_and_nothing_else(role):
+    """لا قراءة شخصية ولا اعتماد ولا منح أدوار: الفرق بين المنحتين إجراء واحد."""
+    unit = str(uuid.uuid4())
+    scope = Scope(ScopeKind.DEPARTMENT, unit)
+    resource = Resource("thing", TENANT, "r", unit_path=(unit,))
+    held = [
+        {a for a in ACTIONS if authorize(_subject(Grant(role, scope, s)), a, resource).allowed}
+        for s in (False, True)
+    ]
+    assert held[1] == held[0] | {"org.manage"}
+    if role is not Role.SYSTEM_ADMIN:
+        assert "org.manage" not in held[0]
+        assert not held[1] & {"org.personal.read", "org.import", "user.role.assign"}
+
+
+@pytest.mark.parametrize("scope", [TENANT_SCOPE, CRITERION])
+def test_the_structure_permission_belongs_to_a_department_grant_only(scope):
+    with pytest.raises(ValueError, match="إدارة محددة"):
+        Grant(Role.REVIEWER, scope, manages_structure=True)
