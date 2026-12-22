@@ -19,7 +19,6 @@ from app.evidence.api import EvidenceInvalid
 from app.framework.api import published
 from app.framework.model import WeightSource
 from app.gap_engine.api import GapConflict, GapNotFound, GapService, GapSettings, gap_hub
-from app.gap_engine.effectiveness import CARDS
 from app.policy.api import PermissionDenied, Role, Subject
 from app.shared.contracts import validate
 from tests import framework_samples as f
@@ -68,7 +67,7 @@ def build(database, tmp_path, monkeypatch, code, name="kpi-a", titles=None):
 
 @pytest.fixture
 def adaep(database, tmp_path, monkeypatch):
-    return build(database, tmp_path, monkeypatch, next(iter(CARDS)))
+    return build(database, tmp_path, monkeypatch, "ADAEP-2026-V2")
 
 
 def latest(database, w, who):
