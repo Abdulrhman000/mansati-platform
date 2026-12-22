@@ -23,7 +23,7 @@ from uuid import UUID
 from app.advisor.base import Ports
 from app.evidence.api import EvidenceIndex
 from app.framework.api import NodeRef
-from app.gap_engine.api import GapNotFound
+from app.gap_engine.api import GapNotFound, confirmed_places
 from app.organization.api import unit_path
 from app.policy.api import PermissionDenied, Resource, Subject, authorize
 from app.shared.tenancy import Connection
@@ -180,7 +180,7 @@ class LensView:
     def _gaps(self) -> list[dict[str, Any]]:
         rows = []
         mine = {r["id"] for r in self._index} if self.unit_id is not None else set()
-        for g in self._latest["gaps"]:
+        for g in confirmed_places(self._latest):
             refs = {s["ref"] for s in g["sources"] if s["kind"] == "evidence_item"}
             if self.unit_id is not None and not mine & (refs | set(g["evidence_item_ids"])):
                 continue

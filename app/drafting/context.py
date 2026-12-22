@@ -19,7 +19,7 @@ from app.drafting.base import Ports
 from app.drafting.proof import ClaimProof, ProofInputs, measured_improvement
 from app.evidence.api import mask_personal
 from app.framework.api import NodeRef
-from app.gap_engine.api import GapConflict, GapNotFound
+from app.gap_engine.api import GapConflict, GapNotFound, confirmed_places
 from app.organization.api import unit_path
 from app.policy.api import PermissionDenied, Subject
 from app.shared.tenancy import Connection
@@ -52,7 +52,7 @@ def _gaps(conn: Connection, subject: Subject, ports: Ports, node: NodeRef) -> li
     if ports.gaps is None:
         return []
     try:
-        found = ports.gaps.latest(conn, subject, node.framework_id)["gaps"]
+        found = confirmed_places(ports.gaps.latest(conn, subject, node.framework_id))
     except (GapNotFound, GapConflict, PermissionDenied):
         return []
     return [{k: g[k] for k in ("type", "severity", "reason", "decision_record_id")}

@@ -68,7 +68,7 @@ def gap_drafts(gaps: DecisionRecord, framework_id: UUID) -> Iterator[Draft]:
             decision_record_id=gaps.id, engine_id=gaps.engine_id,
             engine_version=gaps.engine_version, severity=g["severity"],
             detail={"sources": g["sources"], "reason": g["reason"], "period": g["period"],
-                    "suspended": len(held)},
+                    "suspended": len(held), "suggested": bool(g.get("suggestion"))},
             evidence_item_ids=[UUID(i) for i in g["evidence_item_ids"]],
             framework_id=framework_id, criterion_key=g["criterion_key"],
             node_code=g["node_code"], unit_id=unit_id,
