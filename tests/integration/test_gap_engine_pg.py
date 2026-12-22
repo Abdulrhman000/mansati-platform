@@ -180,7 +180,7 @@ def test_a_run_of_the_first_engine_version_stays_readable(database, world, propo
     with database.app_scope(world["org"].id) as conn, pytest.raises(EngineVersionMismatch):
         now.replay(conn, system, uuid.UUID(view["gaps"][0]["decision_record_id"]))
     again = detect(database, world)
-    assert again["coverage"]["engine_version"] == "1.2.0"
+    assert again["coverage"]["engine_version"] == "1.3.0"
     assert [g["id"] for g in again["gaps"]] == [g["id"] for g in view["gaps"]]
 
 

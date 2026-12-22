@@ -197,6 +197,10 @@ class LensView:
                   for s in c["subcriteria"]]  # fmt: skip
         leaves += [(c["criterion_id"], c) for c in self._latest["coverage"]["criteria"]
                    if not c["subcriteria"]]  # fmt: skip
-        return [{"node_code": n["code"], "node_id": i, "covered": n["coverage"] == "1.0000",
+        summary = self._latest["coverage_summary"]  # بند بلا رقم لأن أجزاءه بلا أوزان يبقى ظاهراً
+        own = dict.fromkeys(summary["covered_codes"], True)
+        own |= dict.fromkeys(summary["uncovered_codes"], False)
+        return [{"node_code": n["code"], "node_id": i,
+                 "covered": own[n["code"]] if n["coverage"] is None else n["coverage"] == "1.0000",
                  "evidence_ids": list(n["evidence_item_ids"])}
-                for i, n in leaves if n["coverage"] is not None]  # fmt: skip
+                for i, n in leaves if n["coverage"] is not None or n["code"] in own]  # fmt: skip

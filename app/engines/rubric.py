@@ -8,11 +8,13 @@
 1. درجة كل خاصية (0–100) بأدلتها المعتمدة؛ الدرجة الموجبة بلا دليل مرفوضة (CLAUDE.md §3.1).
 2. السقوف: الخاصية المحدودة لا تتجاوز ما يحدّها (مثل «A تحدّ B و C»)، ويُذكر من حدّها.
 3. نطاق كل خاصية ونطاق الدرجة الكلية (آخر نطاق بلغت بدايته).
-4. الدرجة الكلية ``weighted_mean`` على الدرجات بعد السقوف: بأوزان ممررة، أو متساوية إن لم تُمرَّر.
+4. الدرجة الكلية ``weighted_mean`` على الدرجات بعد السقوف: بأوزان ممررة. بلا أوزان: لا درجة كلية
+   ولا نطاق لها ولا نجوم ولا مستوى، وتبقى درجة كل خاصية بعد سقفها (``weights_rule = "unpublished"``،
+   منذ 1.1.0: لا أوزان متساوية مخترعة، T-105-cont2). خاصية واحدة وحدها درجتها هي الكلية.
 5. النجوم: أعلى مستوى بلغت الدرجة أدناه؛ والمستوى: أعلى مستوى بلغت الدرجة درجته.
 
-**الأوزان المؤقتة (Q-268):** الأوزان المتساوية الافتراضية، أو أوزان حزمة تطلب تأكيد المالك
-(``owner_confirmation_required``)، تجعل النتيجة ``provisional``: لا تُنشر درجة معتمدة عليها قبل
+**النتيجة المؤقتة (Q-268):** غياب الأوزان المنشورة، أو أوزان حزمة تطلب تأكيد المالك
+(``owner_confirmation_required``)، يجعل النتيجة ``provisional``: لا تُنشر درجة معتمدة عليها قبل
 التأكيد. والنطاقان None و All كما رمّزتهما الحزمة (Q-269) دون تفسير هنا.
 
 **المعادلة (Q-271، Q-272؛ T-105-cont):** مسطرة بمعادلة (``rubric.formula``) تُحسب بـ
@@ -187,17 +189,17 @@ class AttributeOut(Frozen):
     score: Fixed
     capped_by: AttrCode | None
     band: AttrCode | None
-    weight: Fixed
+    weight: Fixed | None
     evidence_item_ids: EvidenceIds
 
 
 class RubricOutput(Frozen):
     scope: Key
-    score: Fixed
+    score: Fixed | None
     band: AttrCode | None
     stars: int | None
     level: AttrCode | None
-    weights_rule: Literal["stated", "equal"]
+    weights_rule: Literal["stated", "unpublished", "single"]
     provisional: bool
     attributes: list[AttributeOut]
     evidence_item_ids: EvidenceIds
@@ -205,7 +207,7 @@ class RubricOutput(Frozen):
 
 class MaturityRubric(Engine[RubricInputs, RubricOutput]):
     engine_id = "maturity.rubric"
-    version = "1.0.0"
+    version = "1.1.0"
     determinism = "exact"
     inputs_model = RubricInputs
     outputs_model = RubricOutput
@@ -214,10 +216,14 @@ class MaturityRubric(Engine[RubricInputs, RubricOutput]):
         rubric = inputs.rubric.to_rubric()
         raw = {s.attribute: s.score for s in inputs.scores}
         capped = apply_caps(rubric, raw)
-        weights = {w.attribute: w.weight for w in inputs.weights} or dict.fromkeys(raw, Decimal(1))
-        total = weighted_mean((weights[a], capped[a]) for a in sorted(raw)) or Decimal(0)
+        weights = {w.attribute: w.weight for w in inputs.weights}
+        total: Decimal | None = None
+        if weights:
+            total = weighted_mean((weights[a], capped[a]) for a in sorted(raw)) or Decimal(0)
+        elif len(raw) == 1:
+            total = capped[inputs.scores[0].attribute]
         formula = rubric.formula
-        if formula is not None:
+        if formula is not None and total is not None:
             with localcontext(CONTEXT):
                 total = formula.multiplier * total / formula.divisor
         keys: list[str] = []
@@ -230,20 +236,25 @@ class MaturityRubric(Engine[RubricInputs, RubricOutput]):
             attributes.append(AttributeOut(
                 attribute=s.attribute, raw=score(s.score), score=score(capped[s.attribute]),
                 capped_by=by, band=None if band is None else band.code,
-                weight=score(weights[s.attribute]), evidence_item_ids=s.evidence_item_ids,
+                weight=score(weights[s.attribute]) if weights else None,
+                evidence_item_ids=s.evidence_item_ids,
             ))  # fmt: skip
-        band = band_for(rubric, total)
-        stars = max((st.stars for st in rubric.stars if st.min_score <= total), default=None)
-        reached = [lv for lv in rubric.levels if formula is None and lv.score <= total]
+        band = None if total is None else band_for(rubric, total)
+        stars = max((st.stars for st in rubric.stars
+                     if total is not None and st.min_score <= total), default=None)  # fmt: skip
+        reached = [lv for lv in rubric.levels
+                   if formula is None and total is not None and lv.score <= total]  # fmt: skip
         level = max(reached, key=lambda lv: (lv.score, lv.code)) if reached else None
-        rule: Literal["stated", "equal"] = "stated" if inputs.weights else "equal"
-        provisional = inputs.owner_confirmation_required or rule == "equal"
+        rule: Literal["stated", "unpublished", "single"] = (
+            "stated" if weights else "single" if len(raw) == 1 else "unpublished")  # fmt: skip
+        provisional = inputs.owner_confirmation_required or rule == "unpublished"
         keys += [f"formula:{formula.kind}"] if formula is not None else []
         keys += [f"band:{band.code}"] if band is not None else []
         keys += [f"stars:{stars}"] if stars is not None else []
         keys += ["provisional"] if provisional else []
         output = RubricOutput(
-            scope=inputs.scope, score=score(total), band=None if band is None else band.code,
+            scope=inputs.scope, score=None if total is None else score(total),
+            band=None if band is None else band.code,
             stars=stars, level=None if level is None else level.code, weights_rule=rule,
             provisional=provisional, attributes=attributes,
             evidence_item_ids=union(s.evidence_item_ids for s in inputs.scores),
@@ -259,6 +270,9 @@ def framework_inputs(
     درجة كل بند طرفي وأدلته المعتمدة. بند بلا درجة أو درجة لبند غير طرفي يرفضها المحرك."""
     if draft.rubric is None or draft.rubric.formula is None:
         raise ValueError("نسخة الإطار بلا معادلة درجة")
+    leaves = {code: w for code, w in leaf_weights(draft.nodes).items() if w is not None}
+    if len(leaves) < len(leaf_weights(draft.nodes)):
+        raise ValueError("المعادلة تتطلب أوزاناً منشورة لكل بند، وفي النسخة بنود بلا وزن")
     return {
         "scope": scope, "rubric": draft.rubric.as_dict(), "aggregation": "formula",
         "owner_confirmation_required": owner_confirmation_required,
@@ -266,7 +280,7 @@ def framework_inputs(
                     "evidence_item_ids": [str(i) for i in evidence]}
                    for code, (value, evidence) in scores.items()],
         "weights": [{"attribute": code, "weight": format(weight.normalize(), "f")}
-                    for code, weight in leaf_weights(draft.nodes).items()],
+                    for code, weight in leaves.items()],
     }  # fmt: skip
 
 

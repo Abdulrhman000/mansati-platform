@@ -5,7 +5,8 @@
   المؤشرات تُقرأ من سجل الأدلة بصلاحية المستخدم نفسه (``evidence.read``). ومعه الإنذار المبكر
   (``kpi.early_warning``) وحدث ``gap.run_completed`` لرادار الفجوات في C23 (T-115).
 - ``latest`` (``gap.read``): آخر تشغيل. كل قارئ يرى فجوات معاييره؛ وفجوات الإطار كله (ممارسة غير
-  مربوطة) والتغطية الكلية لمنحة المستأجر وحدها. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل، و
+  مربوطة) والتغطية الكلية لمنحة المستأجر وحدها.
+  ``coverage_summary`` عدد المغطى وغير المغطى. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل، و
   ``suspension`` تفسير الهبوط بسبب دليل ينتظر المراجعة (``app.gap_engine.suspension``، Q-298).
 - ``link`` و ``unlink`` (``gap.link`` على معيار البند): ربط إنسان لإجراء أو اختصاص ببند.
 
@@ -26,7 +27,7 @@ from app.audit.api import Actor, append, publish_event
 from app.engines.api import DecisionRecord, EngineHub, coverage_inputs, v1_hub
 from app.evidence.api import EvidenceIndex, EvidenceService
 from app.framework.api import FrameworkNotFound, NodeRef, published
-from app.gap_engine.documents import coverage_document, gap_documents, wired
+from app.gap_engine.documents import coverage_document, coverage_summary, gap_documents, wired
 from app.gap_engine.engine import GapDetect
 from app.gap_engine.events import RUN_COMPLETED_EVENT, GapRunCompleted
 from app.gap_engine.sources import gap_inputs, live_kpis, own_evidence
@@ -264,7 +265,8 @@ class GapService:
         return {"run_id": str(run_id), "framework_id": str(framework_id),
                 "computed_at": computed_at.isoformat(),
                 "stale": version_id != nodes[0].version_id, "partial": mine is not None,
-                "coverage": result, "gaps": gaps, "practice_links": links,
+                "coverage": result, "coverage_summary": coverage_summary(record, mine),
+                "gaps": gaps, "practice_links": links,
                 "suspension": suspension}  # fmt: skip
 
     def _linkable(
