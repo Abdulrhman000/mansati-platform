@@ -209,7 +209,8 @@ def test_extraction_runs_as_a_job_and_needs_human_review(database, tmp_path, org
     assert doc["version"]["llm_assisted"] is True and doc["version"]["origin"] == "document"
     assert doc["version"]["source_file_id"] == out["file_id"]
     assert all(n["llm_assisted"] and n["review_status"] == "pending" for n in doc["nodes"])
-    assert {e["code"] for e in doc["publish_issues"]} == {"weights_sum", "review_pending"}
+    # النموذج اقترح وزناً لبند وترك أخاه بلا وزن: خلط يُرفض، لا صفر مخترع (T-105-cont2)
+    assert {e["code"] for e in doc["publish_issues"]} == {"weights_mixed", "review_pending"}
     ((_, details),) = audits(database, a, "framework.extracted")
     assert details["job_id"] == out["job_id"] and details["nodes"] == 3
     assert details["invocation_id"]

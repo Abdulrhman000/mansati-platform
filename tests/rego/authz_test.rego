@@ -399,3 +399,13 @@ test_the_system_actor_raises_proposals_and_never_decides_them if {
 		decide(sys_req(action, "active")).allowed == false
 	}
 }
+
+# حالة تطبيق بند أيزو (C3، T-105-cont2؛ الحزمة 1.20.0): لمالك المعيار بنطاقه، ولا يملكها فاعل النظام.
+test_clause_assess_is_the_owners_in_scope if {
+	decide(req("framework.clause_assess", [owner_c12], "active", "FW:1.2")).allowed == true
+	decide(req("framework.clause_assess", [owner_c12], "active", "FW:1.3")).code == "no_grant"
+	decide(req("framework.clause_assess", [reviewer_c12], "active", "1.2")).code == "no_grant"
+	decide(req("framework.clause_assess", [admin], "active", null)).code == "no_grant"
+	decide(req("framework.clause_assess", [owner_c12], "expired", "FW:1.2")).allowed == false
+	decide(sys_req("framework.clause_assess", "active")).allowed == false
+}

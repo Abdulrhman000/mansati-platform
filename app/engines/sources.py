@@ -45,7 +45,7 @@ def coverage_inputs(index: EvidenceIndex, nodes: Sequence[NodeRef]) -> dict[str,
         reqs = []
         for r in n.requirements:
             approved, baseline, pending = got["requirements"].get(str(r.id), ([], [], 0))
-            reqs.append({"requirement_id": str(r.id), "weight": dec(r.weight),
+            reqs.append({"requirement_id": str(r.id), "weight": optional(r.weight),
                          "requires_baseline": r.requires_baseline,
                          "approved_evidence_ids": approved, "baseline_evidence_ids": baseline,
                          "pending": pending})  # fmt: skip
@@ -53,7 +53,7 @@ def coverage_inputs(index: EvidenceIndex, nodes: Sequence[NodeRef]) -> dict[str,
                    for p in n.results_periods]  # fmt: skip
         parent = n.parent_code if n.parent_code in codes else None
         out.append({"node_id": str(n.id), "code": n.code, "kind": n.kind, "parent_code": parent,
-                    "weight": dec(n.weight), "requirements": reqs,
+                    "weight": optional(n.weight), "requirements": reqs,
                     "results_periods": periods})  # fmt: skip
     first = nodes[0]
     return {"framework_version_id": str(first.version_id), "framework_code": first.framework_code,
@@ -62,6 +62,11 @@ def coverage_inputs(index: EvidenceIndex, nodes: Sequence[NodeRef]) -> dict[str,
 
 def dec(value: Decimal) -> str:
     return format(value.normalize(), "f")
+
+
+def optional(weight: Decimal | None) -> str | None:
+    """الوزن الغائب يبقى غائباً: لا وزن منشوراً في المصدر (T-105-cont2)."""
+    return None if weight is None else dec(weight)
 
 
 def analytics_rows(index: EvidenceIndex) -> list[dict[str, Any]]:

@@ -50,6 +50,12 @@ def _nodes(record: DecisionRecord) -> dict[str, Any]:
     return {n["code"]: n["coverage"] for n in record.output["nodes"]}
 
 
+def _covered(record: DecisionRecord) -> int | None:
+    """عدد البنود المغطاة، وهو وحده ما يُقارن في إطار بلا أوزان؛ ``None`` لسجل قبل 1.2.0."""
+    count: int | None = record.output.get("covered_criteria")
+    return count
+
+
 def explain(
     coverage: DecisionRecord, counterfactual: DecisionRecord | None, gaps: DecisionRecord,
     items: Sequence[Mapping[str, Any]], hidden: Mapping[str, str],
@@ -92,6 +98,8 @@ def explain(
         "coverage": {
             "counted": coverage.output["coverage"] if total else None,
             "with_suspended": before.output["coverage"] if total else None,
+            "covered_criteria": _covered(coverage) if total else None,
+            "covered_criteria_with_suspended": _covered(before) if total else None,
             "counted_record_id": str(coverage.id), "with_suspended_record_id": str(before.id),
         },
         "nodes": nodes, "items": shown, "hidden": len(unseen), "outdated": outdated,

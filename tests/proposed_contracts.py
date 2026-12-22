@@ -495,6 +495,88 @@ def without_changed_evidence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     _clear()
 
 
+# --- T-105-cont2: framework-criterion 1.6.0 و framework-pack-manifest 1.1.0 و coverage-result 1.2.0
+# و audit-event 1.29.0 ---
+SOURCED_WEIGHTS_PROPOSAL = ROOT / ".pr" / "phase-a-sourced-weights-contracts.md"
+
+
+def sourced_block(name: str) -> Any:
+    text = SOURCED_WEIGHTS_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+
+def _entries(schema: dict) -> list[dict]:  # type: ignore[type-arg]
+    entry = schema["properties"]["criteria"]["items"]["properties"]
+    return [entry, entry["subcriteria"]["items"]["properties"]]
+
+
+@pytest.fixture
+def sourced_weights(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-105-cont2؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+
+    def criterion(schema: dict) -> None:  # type: ignore[type-arg]
+        schema["properties"].update(sourced_block("criterion-properties"))
+        items = schema["properties"]["evidence_requirements"]["items"]
+        items["properties"]["weight"] = sourced_block("evidence-weight")
+
+    def coverage(schema: dict) -> None:  # type: ignore[type-arg]
+        schema["properties"].update(sourced_block("coverage-properties"))
+        for entry in _entries(schema):
+            entry["basis"] = sourced_block("coverage-entry-basis")
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum.extend(a for a in sourced_block("audit-actions") if a not in enum)
+
+    def manifest(schema: dict) -> None:  # type: ignore[type-arg]
+        schema["properties"].update(sourced_block("manifest-properties"))
+
+    _edit(folder, "framework-criterion", criterion)
+    _edit(folder, "framework-pack-manifest", manifest)
+    _edit(folder, "coverage-result", coverage)
+    _edit(folder, "audit-event", audit)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_sourced_weights(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+
+    def criterion(schema: dict) -> None:  # type: ignore[type-arg]
+        schema["properties"].pop("weight_source", None)
+        items = schema["properties"]["evidence_requirements"]["items"]
+        for spec in (schema["properties"], items["properties"]):
+            spec["weight"] = {**spec["weight"], "type": "string"}
+
+    def coverage(schema: dict) -> None:  # type: ignore[type-arg]
+        for name in sourced_block("coverage-properties"):
+            schema["properties"].pop(name, None)
+        for entry in _entries(schema):
+            entry.pop("basis", None)
+
+    def manifest(schema: dict) -> None:  # type: ignore[type-arg]
+        for name in sourced_block("manifest-properties"):
+            schema["properties"].pop(name, None)
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum[:] = [a for a in enum if a not in sourced_block("audit-actions")]
+
+    _edit(folder, "framework-criterion", criterion)
+    _edit(folder, "framework-pack-manifest", manifest)
+    _edit(folder, "coverage-result", coverage)
+    _edit(folder, "audit-event", audit)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
 # --- T-116-cont: audit-event 1.30.0 (``evidence.conflict_*``) ---
 CONFLICTS_PROPOSAL = ROOT / ".pr" / "phase-a-conflict-resolution-contracts.md"
 

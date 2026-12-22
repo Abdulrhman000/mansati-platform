@@ -119,8 +119,14 @@ def digest(value: Mapping[str, Any]) -> str:
     return hashlib.sha256(canonical_json(value)).hexdigest()
 
 
+class StatedRefusal(ValueError):  # noqa: N818 - رفض بقرار لا خطأ
+    """رفض من مدقق مدخلات برسالة عربية تُعرض كما هي: لا تحمل قيمة من المدخلات، خلاف سائر الأخطاء."""
+
+
 def _fields(exc: ValidationError) -> str:
-    return ", ".join(sorted({".".join(map(str, e["loc"])) or "." for e in exc.errors()}))
+    where = ", ".join(sorted({".".join(map(str, e["loc"])) or "." for e in exc.errors()}))
+    found = (e.get("ctx", {}).get("error") for e in exc.errors())
+    return "؛ ".join([where, *(str(e) for e in found if isinstance(e, StatedRefusal))])
 
 
 def validate_inputs(engine: Engine[Any, Any], inputs: Mapping[str, Any]) -> BaseModel:

@@ -1,7 +1,7 @@
 {
  "format_version": 1,
  "pack_id": "adaep-model-2026-v2",
- "pack_version": "1.1.0",
+ "pack_version": "2.0.0",
  "kind": "reference",
  "framework_type": "award",
  "title_ar": "منظومة أبوظبي للأداء والتميز الحكومي 2026، الإصدار الثاني",
@@ -37,12 +37,35 @@
    "code": "ADAEP-2026-V2"
   }
  ],
+ "references": [
+  {
+   "reference_id": "adaep-model-2026-v2",
+   "edition": "Version 2, 2026"
+  }
+ ],
+ "rule_sources": [
+  {
+   "framework": "ADAEP-2026-V2",
+   "rule": "caps",
+   "status": "published",
+   "reference_id": "adaep-model-2026-v2",
+   "edition": "Version 2, 2026",
+   "page": 25
+  },
+  {
+   "framework": "ADAEP-2026-V2",
+   "rule": "bands",
+   "status": "published",
+   "reference_id": "adaep-model-2026-v2",
+   "edition": "Version 2, 2026",
+   "page": 25
+  }
+ ],
  "weights": {
   "status": "unspecified_by_source",
-  "rule": "equal_siblings",
   "owner_confirmation_required": true,
-  "note_ar": "الأوزان غير مذكورة في الوثيقة الرسمية؛ أوزان متساوية بين الإخوة هي الحد الأدنى الذي يتطلبه المحرك (مجموع 100 لكل مستوى)، ولا تُعتمد قبل تأكيد المالك.",
-  "note_en": "Weights unspecified by source — owner confirmation required. Equal sibling weights are only the minimum the engine needs (siblings sum to 100)."
+  "note_ar": "لم تنشر الوثيقة الرسمية أوزاناً، فالحزمة بلا أوزان. التغطية تُعرض لكل معيار، والرقم الكلي عدد معايير مغطاة لا درجة.",
+  "note_en": "Not published: the source states no weights, so the pack carries none. Coverage is shown per criterion; an overall figure is a plain count, not a score."
  },
  "scorecard": {
   "source_pages": {

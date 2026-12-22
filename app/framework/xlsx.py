@@ -8,6 +8,7 @@
 - **الإطار** (إلزامية، سطر واحد): الرمز والاسم والنوع.
 - **البنود** (إلزامية): الرمز والعنوان والنوع ورمز الأصل والوزن، واختيارياً الترتيب ورقم البند
   وفترات النتائج (مفصولة بفواصل) ونية المعيار والإلزام (إلزامي أو إرشادي؛ CR-004 البند 2).
+  الوزن الفارغ = لم ينشره المصدر، ومصدر الوزن ثلاثة أعمدة معاً: المرجع والإصدار والصفحة.
 - **متطلبات الأدلة**، و **الخصائص**، و **نطاقات التغطية**، و **السقوف**، و **النجوم**، و
   **المستويات**، و **الأبعاد** (خصائص كل بُعد مفصولة بفواصل)، و **المعادلة** (سطر واحد لكل مسطرة)
   (اختيارية): المسطرة؛ عمود «رمز البند» الفارغ = مسطرة الإطار، وغيره مسطرة ذلك البند.
@@ -30,13 +31,16 @@ from app.framework.model import (
     HUNDRED,
     MAX_CLAUSE,
     MAX_DESCRIPTION,
+    MAX_EDITION,
     MAX_INTENT,
     MAX_TITLE,
     PERIOD,
+    REFERENCE,
     WEIGHT,
     Draft,
     EvidenceRequirement,
     Node,
+    WeightSource,
     check,
 )
 from app.framework.rubric import (
@@ -100,7 +104,11 @@ SHEETS: Mapping[str, tuple[str, tuple[str, ...], tuple[Column, ...]]] = {
         Column("title_en", ("العنوان بالإنجليزية", "title_en"), "text"),
         Column("kind", ("النوع", "kind"), "kind", True),
         Column("parent_code", ("رمز الأصل", "parent_code"), "code"),
-        Column("weight", ("الوزن", "weight"), "decimal", True),
+        Column("weight", ("الوزن", "weight"), "decimal"),
+        Column("weight_reference", ("مرجع الوزن", "weight_reference"), "reference"),
+        Column("weight_edition", ("إصدار مرجع الوزن", "weight_edition"), "text",
+               limit=MAX_EDITION),
+        Column("weight_page", ("صفحة الوزن", "weight_page"), "page"),
         Column("ordinal", ("الترتيب", "ordinal"), "int"),
         Column("clause_ref", ("رقم البند", "clause_ref"), "text", limit=MAX_CLAUSE),
         Column("results_periods", ("فترات النتائج", "results_periods"), "periods"),
@@ -109,7 +117,7 @@ SHEETS: Mapping[str, tuple[str, tuple[str, ...], tuple[Column, ...]]] = {
     "evidence": ("متطلبات الأدلة", ("evidence",), (
         Column("node_code", ("رمز البند", "node_code"), "code", True),
         Column("description_ar", ("الوصف", "description_ar"), "text", True, MAX_DESCRIPTION),
-        Column("weight", ("الوزن", "weight"), "decimal", True),
+        Column("weight", ("الوزن", "weight"), "decimal"),
         Column("type", ("النوع", "type"), "evidence"),
         Column("requires_baseline", ("خط أساس", "requires_baseline"), "bool"))),
     "attributes": ("الخصائص", ("attributes",), (
@@ -145,6 +153,7 @@ SHEETS: Mapping[str, tuple[str, tuple[str, ...], tuple[Column, ...]]] = {
         Column("scale_max", ("أعلى المقياس", "scale_max"), "decimal", True),
         Column("step", ("الخطوة", "step"), "decimal"))),
 }  # fmt: skip
+WEIGHT_SOURCE = ("weight_reference", "weight_edition", "weight_page")
 RUBRIC_PARTS = ("attributes", "bands", "caps", "stars", "levels", "dimensions", "formula")
 Row = dict[str, Any]
 
@@ -186,6 +195,12 @@ def _value(column: Column, raw: str) -> tuple[Any, str | None]:
     if kind == "int":
         digits = raw.isascii() and raw.isdigit() and len(raw) <= 6
         return (int(raw), None) if digits else (None, "عدد صحيح غير سالب")
+    if kind == "page":
+        digits = raw.isascii() and raw.isdigit() and len(raw) <= 4 and int(raw) > 0
+        return (int(raw), None) if digits else (None, "رقم صفحة موجب")
+    if kind == "reference":
+        return (raw, None) if REFERENCE.match(raw) else (
+            None, "معرّف مرجع بحروف لاتينية صغيرة وأرقام و . و - مثل adaep-collab-2026")  # fmt: skip
     if kind == "periods":
         periods = tuple(p.strip() for p in raw.replace("،", ",").split(",") if p.strip())
         bad = [p for p in periods if not PERIOD.match(p)]
@@ -260,14 +275,24 @@ def read_row(
                                 f"{column.names[0]} «{text[:40]}»: {error}"))  # fmt: skip
             ok = False
         row[column.field] = value
+    if entity == "nodes" and ok:
+        given = [f for f in WEIGHT_SOURCE if row[f] is not None]
+        if given and (len(given) < len(WEIGHT_SOURCE) or row["weight"] is None):
+            issues.append(Issue(sheet, line, "weight_source_incomplete",
+                                "مصدر الوزن يتطلب الوزن نفسه والمرجع والإصدار والصفحة "
+                                "معاً"))  # fmt: skip
+            ok = False
     return row if ok else None
 
 
 def node_of(row: Row, ordinal: int, evidence: Sequence[EvidenceRequirement] = ()) -> Node:
+    source = None if row["weight_page"] is None else WeightSource(
+        row["weight_reference"], row["weight_edition"], row["weight_page"])  # fmt: skip
     return Node(row["code"], row["title_ar"], row["kind"], row["parent_code"], row["weight"],
                 ordinal if row["ordinal"] is None else row["ordinal"], row["title_en"],
                 row["clause_ref"], row["results_periods"] or (), tuple(evidence),
-                intent_ar=row["intent_ar"], obligation=row["obligation"])  # fmt: skip
+                intent_ar=row["intent_ar"], obligation=row["obligation"],
+                weight_source=source)  # fmt: skip
 
 
 def parse(tables: Sequence[Table], max_depth: int) -> Parsed:

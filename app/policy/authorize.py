@@ -143,6 +143,8 @@ class Decision:
 # فالمورد يحمل رمز المعيار)، و ``framework.manage`` (الإنشاء والتحرير والاستيراد ومراجعة المقترح)،
 # و ``framework.extract`` (مقترح من وثيقة عبر بوابة النماذج)، و ``framework.publish`` (النشر بإنسان،
 # وليس لفاعل النظام) لمدير النظام وحده [افتراض، سؤال في وصف PR].
+# T-105-cont2: ``framework.clause_assess`` (حالة تطبيق بند أيزو) لمالك المعيار بنطاقه، كـ
+# ``gap.link``: حكم إنسان، فلا فاعل نظام يملكه ولا مدير النظام [افتراض، سؤال في وصف PR].
 # سجل الأدلة (C4، T-106؛ DS-06.R007، DS-07.R011): الرفع والإرسال ``evidence.submit``، والبت
 # ``evidence.approve`` و ``evidence.reject`` بفصل المهام، والقراءة ``evidence.read`` كما في ADR-003.
 # جديد: ``evidence.lock`` (قفل فترة قبل الصياغة، X-11) و ``evidence.replace`` (فتح بديل لدليل فترة
@@ -224,7 +226,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"draft.read"}
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
-        | {"studio.read", "studio.design", "studio.supervise"}
+        | {"studio.read", "studio.design", "studio.supervise", "framework.clause_assess"}
         | {"advisor.proposal.read", "advisor.proposal.decide", "advisor.run"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
@@ -311,7 +313,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "org.lesson.record": _W, "org.lesson.approve": _W,
     "org.persona.manage": _W, "org.persona.approve": _W,
     "framework.read": _R, "framework.manage": _W, "framework.publish": _W,
-    "framework.extract": Operation.TASK_START,
+    "framework.extract": Operation.TASK_START, "framework.clause_assess": _W,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,

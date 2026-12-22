@@ -318,7 +318,7 @@ class Reads(Conflicts):
                         "requirement_id": str(r.id),
                         "description_ar": r.description_ar,
                         "type": r.type,
-                        "weight": format(r.weight, "f"),
+                        "weight": None if r.weight is None else format(r.weight, "f"),
                         "requires_baseline": r.requires_baseline,
                         "approved": approved,
                         "pending": pending,

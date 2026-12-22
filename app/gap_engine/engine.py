@@ -376,7 +376,7 @@ def priority(gap: Gap) -> tuple[object, ...]:
 
 class GapDetect(Engine[GapInputs, GapOutput]):
     engine_id = "gap.detect"
-    version = "1.2.0"  # 1.2.0: الدليل الموقوف للمراجعة (Q-298)
+    version = "1.3.0"  # 1.2.0: الدليل الموقوف (Q-298)؛ 1.3.0: أساس التغطية في اللقطة
     determinism = "exact"
     inputs_model = GapInputs
     outputs_model = GapOutput
