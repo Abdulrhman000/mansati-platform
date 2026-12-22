@@ -8,6 +8,9 @@
 
 **الوكيل** اختياري في التشغيل: إن ذُكر فهو منشور، والمهارة في فريقه، والعدسة والوحدة عدسته ووحدته.
 الصلاحية صلاحية الإنسان الطالب في الحالين، والوكيل يقصرها ولا يزيدها.
+
+**المراجع** (T-119): للمهارة قائمتها (``config/references/skills.json``)، ومع وكيل ما تشترك فيه مع
+قائمته المختومة وحدها. الاستشهاد خارجها يُرفض بسببه ويظهر في ``citations``، والحساب لا يتغير.
 """
 
 from __future__ import annotations
@@ -31,11 +34,20 @@ from app.agents.api import AgentNotFound, LoadRejected, SkillManifest
 from app.audit.api import Actor, append
 from app.engines.api import EngineHub, canonical_json
 from app.evidence.api import EvidenceNotFound
-from app.framework.api import FrameworkNotFound, NodeRef, published
+from app.framework.api import (
+    FrameworkNotFound,
+    NodeRef,
+    common,
+    effective_registry,
+    published,
+    resolve,
+    skill_grants,
+)
 from app.gap_engine.api import gap_hub
 from app.organization.api import unit_path
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
 from app.shared.tenancy import Connection, tenant_scope
+from app.studio.api import grants_of
 
 NAMESPACE = UUID("5b7a2c1e-0f64-5c3b-9a4d-7e1f2d3c4b55")
 DECISIONS = ("accepted", "rejected", "deferred")
@@ -131,7 +143,10 @@ class AdvisorService:
             m = self._manifest(skill_id)
             out.append({"id": m.id, "version": m.version, "name_ar": NAMES_AR[m.id],
                         "kind": m.kind, "stage": m.stage, "engine_ref": m.engine_ref,
-                        "activation": m.activation})  # fmt: skip
+                        "activation": m.activation,
+                        "references": [{"reference_id": g.reference_id,
+                                        "purposes": sorted(g.purposes)}
+                                       for g in skill_grants(m.id)]})  # fmt: skip
         return out
 
     def run(
@@ -162,11 +177,16 @@ class AdvisorService:
         if agent_id is not None:
             self._agent(conn, subject, agent_id, manifest, view)
         cited = self._references(conn, subject, skill_id, references, view)
+        allowed = skill_grants(skill_id)
+        if agent_id is not None:
+            allowed = common(allowed, grants_of(conn, agent_id))
+        registry = effective_registry(conn)
         system = Subject.for_system(subject.tenant_id, subject.license_state)
         run = SkillRun(
             view, self.settings,
             compute=lambda e, i: self.hub.run(conn, system, e, i, triggered_by="user"),
             load=lambda i: self.hub.get(conn, system, i), references=cited,
+            guide=lambda r, p, page: resolve(allowed, r, p, page=page, registry=registry),
         )  # fmt: skip
         activate(skill_id)(run)
         now = self._clock()
@@ -175,13 +195,15 @@ class AdvisorService:
         details = {"skill_id": skill_id, "lens": lens, "framework_id": str(framework_id),
                    "unit_id": _str(unit_id), "agent_id": _str(agent_id),
                    "steps": {s.id: s.status for s in run.steps},
+                   "references_refused": sorted(c["reference_id"] for c in run.citations
+                                                if c["status"] == "refused"),
                    "raised": sum(new for _, new in raised)}  # fmt: skip
         self._audit(conn, subject, ip, "advisor.skill_run", "skill", skill_id, details, now)
         return {
             "skill_id": skill_id, "version": manifest.version, "kind": manifest.kind,
             "lens": lens, "framework_id": str(framework_id), "unit_id": _str(unit_id),
             "agent_id": _str(agent_id), "computed_at": now.isoformat(),
-            "steps": [s.document() for s in run.steps],
+            "steps": [s.document() for s in run.steps], "citations": run.citations,
             "proposals": [{"id": str(i), "new": new} for i, new in raised],
             "findings_not_raised": len(run.findings) - len(shown),
         }  # fmt: skip
