@@ -265,6 +265,12 @@ def unit_path(conn: Connection, unit_id: UUID) -> tuple[str, ...] | None:
     return tuple(str(r[0]) for r in rows) or None
 
 
+def unit_ids(conn: Connection) -> dict[str, UUID]:
+    """رمز الوحدة ← معرّفها للمستأجر الحالي، داخل ``tenant_scope`` (نطاق الفجوات، T-108-cont2)."""
+    rows = conn.execute("SELECT code, id FROM organization.units").fetchall()
+    return {str(r[0]): r[1] for r in rows}
+
+
 def current_graph(conn: Connection, tenant_id: UUID) -> Graph:
     """الرسم المحفوظ بالرموز لسياق آخر، قراءةً (محرك الفجوات، T-108)؛ السياق المالك يصرّح للمستخدم.
     ``conn`` داخل ``tenant_scope``."""
