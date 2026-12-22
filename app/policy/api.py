@@ -14,6 +14,7 @@ from app.policy.authorize import (
     authorize,
     denial_detail,
     require,
+    roles_with,
 )
 from app.policy.capability.catalog import CatalogInvalid, TierCatalog
 from app.policy.capability.entitlement import Decision as CapabilityDecision
@@ -39,4 +40,5 @@ __all__ = [
     "authorize",
     "denial_detail",
     "require",
+    "roles_with",
 ]

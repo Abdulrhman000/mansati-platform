@@ -8,8 +8,9 @@
 - ``org_graph``: الرسم العام لمحركات ``graph.*`` من الرسم التنظيمي (``organization.api.Graph``):
   الوحدات والاختصاصات والإجراءات، بلا أشخاص.
 
-**ما يُعد:** الدليل ``current`` وحده (معتمد ولم يحل محله بديل)؛ المعلّق عدد فقط، والمرفوض لا يدخل.
-المستدعي يقصر الفهرس على نطاق الفاعل (``restrict``) قبل البناء، ثم يشغّل المحرك عبر ``EngineHub``.
+**ما يُعد:** الدليل ``counted`` وحده (معتمد حالي غير موقوف للمراجعة، Q-298)؛ المعلّق عدد
+فقط، والمرفوض لا يدخل. المستدعي يقصر الفهرس على نطاق الفاعل (``restrict``) قبل
+البناء، ثم يشغّل المحرك عبر ``EngineHub``.
 """
 
 from __future__ import annotations
@@ -64,8 +65,8 @@ def dec(value: Decimal) -> str:
 
 
 def analytics_rows(index: EvidenceIndex) -> list[dict[str, Any]]:
-    """الأدلة المعتمدة الحالية وحدها، بأعمدة وصفية (``analytics.Row``)."""
-    current = index.frame.filter(pl.col("current")).sort("id")
+    """الأدلة المحتسبة وحدها، بأعمدة وصفية (``analytics.Row``)."""
+    current = index.frame.filter(pl.col("counted")).sort("id")
     return [
         {"evidence_item_id": r["id"], "status": "approved",
          **{f: r[f] for f in ROW_FIELDS},

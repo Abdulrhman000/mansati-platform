@@ -437,6 +437,11 @@ def _decision(result: Mapping[str, Any], action: str) -> tuple[Decision, bool, s
     raise PolicyFailure("policy_error")
 
 
+def roles_with(action: str) -> list[str]:
+    """الأدوار التي تملك ``action`` (بنطاق منحتها): توجيه للقارئ إلى من يفعل، لا قرار صلاحية."""
+    return sorted(role.value for role, actions in PERMISSIONS.items() if action in actions)
+
+
 def denial_detail(decision: Decision) -> str | dict[str, str]:
     """تفاصيل 403: رفض الرخصة برمز ثابت ``license_<الحالة>`` ورسالة، وغيره "غير مصرح" وحده."""
     if decision.license_state is None:

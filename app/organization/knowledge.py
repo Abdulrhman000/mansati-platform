@@ -264,6 +264,10 @@ class KnowledgeService:
         doc = entry["evidence"]
         if doc["status"] == "rejected" or doc["superseded_by"] is not None:
             raise KnowledgeConflict("source_retired", "دليل الدرس مرفوض أو حل محله بديل")
+        if approved and entry["suspended"]:
+            raise KnowledgeConflict(
+                "source_suspended", "تغيّر نص بند دليل الدرس في الإطار، ولا يُحتسب حتى يُراجع"
+            )
         if approved and not entry["counted"]:
             raise KnowledgeConflict("source_not_approved", "دليل الدرس لم يُعتمد بعد")
 
