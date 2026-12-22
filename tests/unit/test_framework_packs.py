@@ -44,7 +44,8 @@ def tree(tmp_path):
     shutil.copytree(ROOT / "docs/inputs/g1/adaep", tmp_path / "docs/inputs/g1/adaep")
     stars = "docs/inputs/g1/services/global-star-rating-2022-ed2-ar.pdf"
     (tmp_path / stars).parent.mkdir(parents=True)
-    for name in (stars, ci.REFERENCE_MAP):
+    (tmp_path / ci.REGISTRY_NAME).parent.mkdir(parents=True)
+    for name in (stars, ci.REFERENCE_MAP, ci.REGISTRY_NAME):
         shutil.copyfile(ROOT / name, tmp_path / name)
     return tmp_path
 
@@ -247,7 +248,8 @@ def test_every_scoring_rule_needs_a_page_or_an_open_statement(tree):
     edit(tree, "adaep-model-2026-v2", "manifest.json", change)
     _, issues = ci.run(tree)
     assert codes(issues) == {"rule_source_invalid", "rule_source_missing", "rule_source_unused",
-                             "rule_source_repeated", "manifest_contract"}  # fmt: skip
+                             "rule_source_repeated", "rule_not_published",
+                             "manifest_contract"}  # fmt: skip
 
     def openly(doc):
         doc["rule_sources"] = [

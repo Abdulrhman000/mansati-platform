@@ -14,6 +14,8 @@
 5. **مصدر كل رقم** (T-105-cont2): لا وزن بلا مرجع وإصدار وصفحة، ولا وزن في معيار أيزو، ولا سقف ولا
    نطاق ولا معادلة ولا نجوم ولا مستوى بلا صفحة أو إعلان أنه غير منشور؛ وكل مرجع في
    ``docs/inputs/reference-map.md``.
+6. **سجل المراجع** (T-119): معرّفات ``config/references/registry.json`` هي معرّفات الخريطة، وكل مرجع
+   وطبعة في حزمة معروفان في السجل، والملغى أو الانتقالي معلن بحاله، ولا قاعدة من دليل إطار آخر.
 
 الاستعمال من جذر المستودع::
 
@@ -40,6 +42,8 @@ from app.framework.packs import (
     source_issues,
     validate_all,
 )
+from app.framework.registry import read as read_registry
+from app.framework.registry_rules import REGISTRY_NAME, map_issues
 from app.framework.service import FrameworkSettings
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,7 +84,9 @@ def reference_issues(pack: Pack, root: Path) -> list[Issue]:
 
 def run(root: Path = ROOT) -> tuple[Mapping[str, Pack], list[Issue]]:
     packs = load_all(FrameworkSettings.from_defaults().max_depth, root / PACKS)
-    _, issues = validate_all(packs)
+    registry = read_registry(root / REGISTRY_NAME)
+    issues = map_issues(registry, (root / REFERENCE_MAP).read_text(encoding="utf-8"))
+    issues += validate_all(packs, registry)[1]
     for pack in packs.values():
         issues += gate_issues(pack)
         issues += source_issues(pack, root)

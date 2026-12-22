@@ -9,7 +9,8 @@ DS-06.R006، DS-03.R020، DS-03.R027): صافٍ بلا قاعدة ولا شبك�
 
 **لا وزن ولا قاعدة بلا مصدر** (T-105-cont2). كل وزن في حزمة يحمل مرجعه وإصداره وصفحته، والمرجع
 مذكور في ``references`` البيان. وكل جزء حساب في المسطرة (``RULES``) له سطر في ``rule_sources``:
-منشور بصفحته، أو معلن ``not_published``. وما لا وزن له في وثيقته بلا وزن، لا بوزن متساوٍ.
+منشور بصفحته، أو معلن ``not_published``. وما لا وزن له في وثيقته بلا وزن، لا بوزن متساوٍ. والمرجع
+وإصداره في سجل المراجع، ولا قاعدة من دليل إطار آخر (T-119، ``registry_rules.py``).
 
 **الأنطولوجيا المغلقة (G-23).** حزمة ``domain-ontology`` (``methodology``): المنهجيات لكل مجال عقداً،
 وفي بيانها مفردات مغلقة بإصدار: أنواع العقد وأنواع الإطار وأنواع العلاقات وقيم البيانات. كل حزمة
@@ -28,6 +29,8 @@ from typing import Any
 
 from app.framework.issues import Issue
 from app.framework.model import KINDS, Draft, ordered, weight_text
+from app.framework.registry import Registry, cite
+from app.framework.registry_rules import manifest_issues
 from app.framework.rubric import Rubric
 from app.framework.xlsx import KIND_VALUES, SHEETS, TYPES, Parsed, parse
 from app.integration.api import Table
@@ -78,6 +81,8 @@ class Pack:
                 "owner_confirmation_required": bool(
                     m["weights"].get("owner_confirmation_required")),
                 "edition_status": m.get("edition_status"),
+                "references": [cite(r["reference_id"], edition=r["edition"])
+                               for r in m.get("references", ())],
                 "frameworks": [f.code for f in self.frameworks], "sha256": self.sha256}  # fmt: skip
 
 
@@ -153,8 +158,8 @@ def load_all(max_depth: int, root: Path = PACKS_DIR) -> dict[str, Pack]:
 # --- الفحص ---
 
 
-def check(pack: Pack, ontology: Ontology) -> list[Issue]:
-    """البيان، ثم كل إطار بالمحرك (البنية والأوزان = 100 والمسطرة) والعقد والأنطولوجيا."""
+def check(pack: Pack, ontology: Ontology, registry: Registry | None = None) -> list[Issue]:
+    """البيان، ثم سجل المراجع، ثم كل إطار بالمحرك والعقد والأنطولوجيا."""
     where = f"{pack.pack_id}/{MANIFEST}"
     m = pack.manifest
     issues = [Issue(where, 0, "manifest_field", f"الحقل {k} إلزامي في البيان")
@@ -170,6 +175,9 @@ def check(pack: Pack, ontology: Ontology) -> list[Issue]:
         except ContractError as exc:
             issues.append(Issue(where, 0, "manifest_contract", str(exc)[:500]))
     issues += _rule_sources(pack, where)
+    parsed = [(f.code, f.parsed.framework_type, f.parsed.draft) for f in pack.frameworks
+              if f.parsed.draft is not None and f.parsed.framework_type is not None]  # fmt: skip
+    issues += manifest_issues(m, parsed, where, registry)
     used: set[str] = set()
     for fw in pack.frameworks:
         issues += _framework(pack, fw, ontology, used)
@@ -444,13 +452,15 @@ def ontology_issues(ontology: Ontology) -> list[Issue]:
     return issues
 
 
-def validate_all(packs: Mapping[str, Pack]) -> tuple[Ontology | None, list[Issue]]:
+def validate_all(
+    packs: Mapping[str, Pack], registry: Registry | None = None
+) -> tuple[Ontology | None, list[Issue]]:
     if ONTOLOGY_PACK not in packs:
         return None, [Issue(ONTOLOGY_PACK, 0, "ontology_missing", "حزمة الأنطولوجيا غير موجودة")]
     ontology = Ontology.of(packs[ONTOLOGY_PACK])
     issues = ontology_issues(ontology)
     for pack in packs.values():
-        issues += check(pack, ontology)
+        issues += check(pack, ontology, registry)
     return ontology, issues
 
 
