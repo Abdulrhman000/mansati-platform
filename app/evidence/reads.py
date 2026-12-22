@@ -10,6 +10,8 @@
 - ``readiness``: قائمة جاهزية اليوم الأول (X-11) لآخر نسخة منشورة من إطار: لكل بند متطلباته بعدد
   المعتمد والمعلّق والمرفوض، وتغطية فترات النتائج المطلوبة، وأقفاله، وعدد أدلته الموسومة للمراجعة؛ و
   ``detached_evidence`` الموسوم على بند ليس في آخر نسخة. المعيار خارج النطاق لا يظهر.
+  ومن منحته إدارة يرى بنود الإطار كلها ليختار ما يرفع إليه، والأعداد من أدلة وحداته وحدها، وعلى
+  البند ``scope = "units"`` (T-117، Q-318)، فـ ``ready`` عنده جاهزية ما قدمته وحداته لا البند كله.
 
 كل وثيقة بصيغة ``evidence-item``، وحقولها الشخصية ``***`` ما لم يملك الفاعل
 ``evidence.personal.read`` في نطاقها؛ الكشف الفعلي يُدقَّق (``evidence.personal_read`` خلف العقد).
@@ -35,7 +37,14 @@ from app.evidence.index import EvidenceIndex, context_messages
 from app.evidence.model import EvidenceInvalid, EvidenceNotFound, mask_personal, uuid_of
 from app.evidence.record import Item
 from app.framework.api import FrameworkNotFound, published
-from app.policy.api import PermissionDenied, Subject, authorize, require, roles_with
+from app.policy.api import (
+    PermissionDenied,
+    ScopeKind,
+    Subject,
+    authorize,
+    require,
+    roles_with,
+)
 from app.shared.tenancy import Connection, tenant_scope
 
 FILTERS = {
@@ -292,16 +301,20 @@ class Reads(Conflicts):
                 for k in keys
             }
             allowed = [k for k in keys if decisions[k].allowed]
-            if not allowed:
+            by_unit = len(allowed) < len(keys) and self._reads_a_unit(conn, subject)
+            if not allowed and not by_unit:
                 raise PermissionDenied(decisions[keys[0]]) if keys else EvidenceNotFound("لا بنود")
+            shown = keys if by_unit else allowed
             mine = [
                 n
                 for n in nodes
-                if n.criterion_key in allowed and (n.requirements or n.results_periods)
+                if n.criterion_key in shown and (n.requirements or n.results_periods)
             ]
-            index = EvidenceIndex.load(conn, self.settings.index).restrict(allowed)
-            locks = record.locks(conn, allowed)
-            flagged = record.flagged(conn, framework_id, allowed)
+            index = EvidenceIndex.load(conn, self.settings.index)
+            units = [u for u in index.units() if self._reads(conn, subject, u)] if by_unit else []
+            index = index.restrict(allowed, units)
+            locks = record.locks(conn, shown)
+            flagged = record.flagged(conn, framework_id, allowed, units)
         found = index.readiness(mine)
         latest = {n.id for n in nodes}
         out = []
@@ -337,6 +350,7 @@ class Reads(Conflicts):
                     "kind": n.kind,
                     "title_ar": n.title_ar,
                     "criterion_key": n.criterion_key,
+                    "scope": "criterion" if n.criterion_key in allowed else "units",
                     "requirements": reqs,
                     "results_periods": periods,
                     "locked_periods": [p for k, p in locks if k == n.criterion_key],
@@ -355,6 +369,15 @@ class Reads(Conflicts):
         }
 
     # --- مساعدات ---
+
+    def _reads(self, conn: Connection, subject: Subject, unit: str) -> bool:
+        resource = self._resource(conn, subject, None, UUID(unit))
+        return authorize(subject, "evidence.read", resource).allowed
+
+    def _reads_a_unit(self, conn: Connection, subject: Subject) -> bool:
+        """هل تقرأ إحدى منح الإدارة أدلة وحدتها؟ القرار من ``authorize`` لا من المنحة."""
+        granted = {g.scope.id for g in subject.grants if g.scope.kind is ScopeKind.DEPARTMENT}
+        return any(self._reads(conn, subject, u) for u in sorted(granted))
 
     @staticmethod
     def _where(query: Mapping[str, str | None]) -> tuple[str, list[Any]]:

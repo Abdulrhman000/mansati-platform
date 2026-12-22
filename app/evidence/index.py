@@ -115,9 +115,14 @@ class EvidenceIndex:
     def __len__(self) -> int:
         return self.frame.height
 
-    def restrict(self, keys: Collection[str]) -> EvidenceIndex:
-        """الأدلة في المعايير ``keys`` وحدها (نطاق الفاعل)."""
-        frame = self.frame.filter(pl.col("criterion_key").is_in(list(keys)))
+    def units(self) -> list[str]:
+        """الوحدات التي لها أدلة، ليقرر المستدعي ما يقرؤه الفاعل منها."""
+        return sorted(self.frame["unit_id"].drop_nulls().unique().to_list())
+
+    def restrict(self, keys: Collection[str], units: Collection[str] = ()) -> EvidenceIndex:
+        """الأدلة في المعايير ``keys`` أو الوحدات ``units`` وحدها (نطاق الفاعل)."""
+        mine = pl.col("criterion_key").is_in(list(keys))
+        frame = self.frame.filter(mine | pl.col("unit_id").is_in(list(units)).fill_null(False))
         return EvidenceIndex(frame, self.periods.filter(pl.col("id").is_in(frame["id"].implode())))
 
     def suspended(self) -> list[str]:
