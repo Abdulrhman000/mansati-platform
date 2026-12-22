@@ -118,6 +118,10 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `license-claims` | 1.0.0 (جديد) | غلاف التثبيت (`installation_id`، و `environment`، و `issued_at`، و `valid_from`) والاستحقاق متداخلاً بـ `$ref` (Q-56) | عقد جديد |
 | `skill-manifest` | 1.1.0 | `register` يضيف قيم C26: `top_leadership`، و `department_head`، و `executive_staff`، و `customer`؛ القيم الثلاث القديمة مهجورة (T-010) | MINOR: توسيع enum |
 | `model-invocation` | 1.1.0 | فئات المحولات الأربع (`local`، و `sovereign_private`، و `hosted_public`، و `mock`)؛ الحالة `blocked_by_g2`؛ `task_type` يضيف `g2_evaluation`؛ حقول اختيارية: `adapter_name`، و `reasoning_effort`، و `max_tokens`، و `cost`، و `currency`، و `department_id`، و `capability`؛ قاعدة التصنيف تشمل `hosted_public` و `mock` (T-009) | MINOR: توسيع enum وحقول اختيارية |
+| `framework-criterion` | 1.6.0 | `weight` يقبل `null` (المصدر لم ينشر وزناً، وليس صفراً) في البند ومتطلب الدليل، و `weight_source` اختياري: المرجع والإصدار والصفحة (T-105-cont2، Q-306) | توسيع نوع: قارئ يفترض `weight` نصاً دائماً يجب أن يعالج `null`؛ لا مستهلك خارجي بعد |
+| `framework-pack-manifest` | 1.1.0 | `references` و `rule_sources` و `clause_pages` و `edition_status` (T-105-cont2) | MINOR: حقول اختيارية |
+| `coverage-result` | 1.2.0 | `basis` و `covered_criteria` و `measured_criteria`؛ `coverage` بقيمة `null` مع `basis = unweighted` تعني مقاساً بلا نسبة (T-105-cont2) | MINOR: حقول اختيارية |
+| `audit-event` | 1.29.0 | `framework.clause_status_set` (T-105-cont2)؛ الرقمان 1.27.0 و 1.28.0 حُجزا ولم يُستعملا | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

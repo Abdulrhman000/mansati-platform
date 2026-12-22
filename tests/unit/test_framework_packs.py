@@ -247,7 +247,7 @@ def test_every_scoring_rule_needs_a_page_or_an_open_statement(tree):
     edit(tree, "adaep-model-2026-v2", "manifest.json", change)
     _, issues = ci.run(tree)
     assert codes(issues) == {"rule_source_invalid", "rule_source_missing", "rule_source_unused",
-                             "rule_source_repeated"}  # fmt: skip
+                             "rule_source_repeated", "manifest_contract"}  # fmt: skip
 
     def openly(doc):
         doc["rule_sources"] = [

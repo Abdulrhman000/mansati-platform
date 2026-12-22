@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:framework-pack-manifest:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "title": "FrameworkPackManifest",
   "description": "بيان حزمة مرجعية (config/framework_packs/<pack_id>/manifest.json): المصادر وبصماتها، والإصدار، وحالة الأوزان، وملفات الأطر. قيم المفردات المغلقة تُفحص أيضاً بأنطولوجيا المجال (G-23).",
   "type": "object",
@@ -372,6 +372,125 @@
     },
     "star_scale_note_en": {
       "type": "string",
+      "x-sensitivity": "public"
+    },
+    "references": {
+      "type": "array",
+      "description": "المراجع التي أخذت منها الحزمة أوزانها وقواعدها، بمعرّفاتها في docs/inputs/reference-map.md (1.1.0)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reference_id",
+          "edition"
+        ],
+        "properties": {
+          "reference_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]{0,59}$"
+          },
+          "edition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      },
+      "x-sensitivity": "public"
+    },
+    "rule_sources": {
+      "type": "array",
+      "description": "صفحة كل قاعدة حساب في مسطرة الحزمة، أو إعلان أنها غير منشورة (1.1.0)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "framework",
+          "rule",
+          "status"
+        ],
+        "properties": {
+          "framework": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,40}$"
+          },
+          "rule": {
+            "type": "string",
+            "enum": [
+              "caps",
+              "bands",
+              "stars",
+              "levels",
+              "formula"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "published",
+              "not_published"
+            ]
+          },
+          "reference_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]{0,59}$"
+          },
+          "edition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "note_en": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "x-sensitivity": "public"
+    },
+    "clause_pages": {
+      "type": "object",
+      "description": "صفحة كل بند في وثيقة المعيار، بالرمز؛ لا نص من المعيار (1.1.0)",
+      "propertyNames": {
+        "pattern": "^[0-9A-Za-z.]{1,20}$"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9999
+      },
+      "x-sensitivity": "public"
+    },
+    "edition_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "description": "حالة إصدار المصدر، والحزمة التي حلت محله (1.1.0)",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "current",
+            "transitional",
+            "withdrawn"
+          ]
+        },
+        "superseded_by": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,60}$"
+        },
+        "note_ar": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
       "x-sensitivity": "public"
     }
   },
