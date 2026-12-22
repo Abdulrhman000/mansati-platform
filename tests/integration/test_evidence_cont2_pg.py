@@ -209,6 +209,26 @@ def series(database, world, **extra):
     return run(database, world["svc"].create_series, reader(world, Role.EVIDENCE_CONTRIBUTOR), body)
 
 
+def valued(database, world, created):
+    """قيمة بمصدر معتمد: سلسلة بلا قيمة لا تُرسل."""
+    source = approved(database, world, evidence_date="2024-12-31")
+    value = {"period": "2024", "value": "80", "source_evidence_item_id": str(source)}
+    run(database, world["svc"].add_values, reader(world, Role.EVIDENCE_CONTRIBUTOR),
+        uuid.UUID(created["id"]), {"values": [value]})  # fmt: skip
+
+
+def test_a_series_without_values_is_not_submitted(database, world):
+    """الإرسال يقفل القيم، فسلسلة فارغة تبقى مسودة حتى تُضاف قيمة (Q-319)."""
+    svc, contributor = world["svc"], reader(world, Role.EVIDENCE_CONTRIBUTOR)
+    created = series(database, world)
+    item = uuid.UUID(created["evidence_id"])
+    with pytest.raises(EvidenceConflict) as err:
+        run(database, svc.submit, contributor, item)
+    assert err.value.code == "empty_series"
+    valued(database, world, created)
+    assert run(database, svc.submit, contributor, item)["status"] == "submitted"
+
+
 def doc(database, world, created):
     return run(database, world["svc"].series, reader(world), uuid.UUID(created["id"]))["series"]
 
@@ -277,6 +297,7 @@ def test_the_owner_unit_is_one_of_the_tenant_own_units(database, world, tmp_path
 def test_methodology_is_edited_on_an_approved_series_and_audited(database, world):
     svc, contributor = world["svc"], reader(world, Role.EVIDENCE_CONTRIBUTOR)
     created = series(database, world)
+    valued(database, world, created)
     item = uuid.UUID(created["evidence_id"])
     run(database, svc.submit, contributor, item)
     run(database, svc.approve, reader(world), item)
@@ -318,6 +339,7 @@ def test_methodology_edit_is_refused_out_of_scope_retired_or_locked(database, wo
         run(database, svc.set_methodology, contributor, sid, body)
     assert err.value.code == "period_locked"
     other = series(database, world, evidence_date="2025-06-01")
+    valued(database, world, other)
     item = uuid.UUID(other["evidence_id"])
     run(database, svc.submit, contributor, item)
     run(database, svc.reject, reader(world), item, "ناقص")

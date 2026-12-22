@@ -63,6 +63,9 @@ class Decisions(Lifecycle):
             require(subject, action, self._item_resource(conn, subject, it))
             if it.status != "draft":
                 raise EvidenceConflict("not_draft", "يُرسل الدليل وهو مسودة فقط")
+            if it.kpi_series_id is not None and not record.values(conn, [it.kpi_series_id]):
+                # الإرسال يقفل القيم، فسلسلة فارغة تبقى فارغة بعده.
+                raise EvidenceConflict("empty_series", "أضف قيمة واحدة على الأقل قبل إرسال المؤشر")
             record.set_submitted(conn, it.id, now)
             self._audit(
                 conn, subject, ip, SUBMITTED, it.id, {"criterion_key": it.criterion_key}, now
