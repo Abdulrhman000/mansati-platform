@@ -65,6 +65,8 @@ from app.framework.model import (
 from app.framework.packs import PACKS_DIR, Pack, contract_rubric, drafts, load_all, validate_all
 from app.framework.record import FrameworkNotFound, Stored, Version
 from app.framework.refs import criterion_code, criterion_key
+from app.framework.registry import Registry, applicability, cite, default_registry
+from app.framework.registry_rules import weight_issues
 from app.framework.rubric import Rubric
 from app.framework.xlsx import WEIGHT_SOURCE, node_of, parse, read_row
 from app.integration.api import FileImport, FileRejected, read_tables, read_text
@@ -230,10 +232,13 @@ class FrameworkService:
             fw = record.framework(conn, framework_id)
             ver = record.version(conn, framework_id, version_no)
             stored = record.nodes(conn, ver.id)
+            registry = self.registry(conn)
         docs = _docs(fw, ver, stored)
-        issues = [] if ver.status == "published" else self._publish_issues(fw, ver, stored)
+        issues = ([] if ver.status == "published"
+                  else self._publish_issues(fw, ver, stored, registry))  # fmt: skip
         return {"framework": _fw(fw), "version": ver.summary(), "rubric": _rubric(ver.rubric),
-                "nodes": docs, "review_pending": sum(n.node.review_status == "pending"
+                "nodes": docs, "references": _references(fw, stored, registry),
+                "review_pending": sum(n.node.review_status == "pending"
                                                      for n in stored),
                 "publish_issues": [i.as_dict() for i in issues]}  # fmt: skip
 
@@ -334,6 +339,7 @@ class FrameworkService:
             ver = self._draft(conn, framework_id)
             stored = record.nodes(conn, ver.id)
             self._structure([s.node for s in stored] + [node])
+            self._unmixed(conn, fw, [node])
             record.write_nodes(conn, subject.tenant_id, ver.id, [node], now)
             record.touch(conn, ver.id, subject.user_id, now)
             self._audit(conn, subject, ip, "framework.draft_updated", framework_id,
@@ -357,6 +363,7 @@ class FrameworkService:
                            review_status=current.node.review_status)  # fmt: skip
             stored = record.nodes(conn, ver.id)
             self._structure([node if s.id == node_id else s.node for s in stored])
+            self._unmixed(conn, fw, [node])
             record.update_node(conn, current, node, now)
             record.touch(conn, ver.id, subject.user_id, now)
             self._audit(conn, subject, ip, "framework.draft_updated", fw.id,
@@ -477,7 +484,7 @@ class FrameworkService:
             if subject.user_id in ver.editors:
                 raise _SAME_HANDS
             stored = record.nodes(conn, ver.id)
-            issues = self._publish_issues(fw, ver, stored)
+            issues = self._publish_issues(fw, ver, stored, self.registry(conn))
             if issues:
                 raise FrameworkInvalid(issues, self.settings.max_reported_errors,
                                        f"النسخة غير قابلة للنشر: {len(issues)} خطأ")  # fmt: skip
@@ -694,6 +701,9 @@ class FrameworkService:
         llm: bool = False, current: Version | None = None,
     ) -> Version:  # fmt: skip
         tenant = subject.tenant_id
+        issues = weight_issues(code, framework_type, draft, self.registry(conn))
+        if issues and not llm:  # مقترح النموذج يُكتب للمراجعة، ويمنعه فحص النشر
+            raise FrameworkInvalid(issues, self.settings.max_reported_errors)
         if fw is None:
             fw = record.insert_framework(conn, tenant, code, framework_type, subject.user_id, now)
             self._audit(conn, subject, None, "framework.created", fw.id,
@@ -751,12 +761,24 @@ class FrameworkService:
         if issues:
             raise FrameworkInvalid(issues, self.settings.max_reported_errors)
 
+    def registry(self, conn: Connection) -> Registry:
+        """سجل المراجع الساري للمستأجر، داخل ``tenant_scope``."""
+        return default_registry()
+
+    def _unmixed(self, conn: Connection, fw: record.Framework, nodes: Sequence[Node]) -> None:
+        """وزن من دليل إطار آخر يُرفض عند إدخاله، لا عند النشر وحده (T-119)."""
+        issues = weight_issues(fw.code, fw.framework_type, Draft("-", tuple(nodes)),
+                               self.registry(conn))  # fmt: skip
+        if issues:
+            raise FrameworkInvalid(issues, self.settings.max_reported_errors)
+
     def _publish_issues(
-        self, fw: record.Framework, ver: Version, stored: Sequence[Stored]
+        self, fw: record.Framework, ver: Version, stored: Sequence[Stored], registry: Registry
     ) -> list[Issue]:
         draft = _draft(ver, stored)
         issues = [] if draft.nodes else [Issue("البنود", 0, "empty", "النسخة بلا بنود")]
         issues += check(fw.framework_type, draft, self.settings.max_depth, publishing=True)
+        issues += weight_issues(fw.code, fw.framework_type, draft, registry)
         return issues + review_pending(draft.nodes)
 
     def _summary(self, conn: Connection, fw: record.Framework) -> dict[str, Any]:
@@ -820,6 +842,30 @@ def _draft(ver: Version, stored: Sequence[Stored]) -> Draft:
 
 def _fw(fw: record.Framework) -> dict[str, Any]:
     return {"id": str(fw.id), "code": fw.code, "framework_type": fw.framework_type}
+
+
+def _references(
+    fw: record.Framework, stored: Sequence[Stored], registry: Registry
+) -> list[dict[str, Any]]:
+    """أدلة النسخة بمعرّفها وطبعتها وتحذيرها: مصادر الأوزان، ثم الدليل الرسمي للإطار. اختصاص الجهة
+    غير مسجل في النظام، فالمرجع المقيد بنطاق «غير محدد» لا ملزم ولا مخالَف."""
+    cited = {(s.node.weight_source.reference_id, s.node.weight_source.edition): None
+             for s in stored if s.node.weight_source is not None}  # fmt: skip
+    owner = registry.owner(fw.code)
+    if owner is not None and owner.reference_id not in {i for i, _ in cited}:
+        cited[(owner.reference_id, owner.edition or "")] = None
+    out = []
+    for reference_id, edition in cited:
+        known = registry.rows.get(reference_id)
+        if known is None or (edition and not known.knows(edition)):
+            note = {"code": "reference_unregistered", "message_ar": "المرجع أو طبعته ليس في السجل"}
+            out.append({"reference_id": reference_id, "edition": edition, "warnings": [note]})
+            continue
+        scope = applicability(known, None)
+        out.append({**cite(reference_id, edition=edition or None, registry=registry),
+                    "applicability": scope.status, "applicability_ar": scope.message_ar,
+                    })  # fmt: skip
+    return out
 
 
 def _rubric(rubric: Rubric | None) -> dict[str, Any] | None:
