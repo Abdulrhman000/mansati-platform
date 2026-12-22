@@ -10,11 +10,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from app.advisor import radar
 from app.engines import jobs
 from app.gap_engine import subscriber as gap_subscriber
 from app.gap_engine.api import gap_hub
 
-INSTALLERS: tuple[Callable[[Any], None], ...] = (gap_subscriber.install,)
+INSTALLERS: tuple[Callable[[Any], None], ...] = (gap_subscriber.install, radar.install)
 
 
 def install(registry: Any) -> None:
@@ -24,5 +25,8 @@ def install(registry: Any) -> None:
 
 
 def configure_engines(licensing: Any) -> None:
-    """مهمة ``engines.run`` بكل محركات V1.0 ومعها ``gap.detect``."""
-    jobs.configure(gap_hub(), licensing)
+    """مهمة ``engines.run`` بكل محركات V1.0 ومعها محركا الفجوات،
+    ورادار الفجوات (C23) بالمركز نفسه."""
+    hub = gap_hub()
+    jobs.configure(hub, licensing)
+    radar.configure(hub, licensing)

@@ -18,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import subscribers
+from app.advisor import radar
 from app.audit.events import EventBus, EventRegistry, EventSettings, dispatch_in
 from app.audit.jobs import JobWorker, PermanentJobError, Registry
 from app.engines import jobs as engine_jobs
@@ -25,7 +26,15 @@ from app.engines.api import v1_hub
 from app.engines.hub import EngineVersionMismatch
 from app.evidence.api import EvidenceIndex
 from app.framework.api import PUBLISHED_EVENT, FrameworkPublished, published
-from app.gap_engine.api import GapDetect, GapNotFound, GapService, GapSettings, gap_hub
+from app.gap_engine.api import (
+    RUN_COMPLETED_EVENT,
+    GapDetect,
+    GapNotFound,
+    GapRunCompleted,
+    GapService,
+    GapSettings,
+    gap_hub,
+)
 from app.gap_engine.documents import _criteria
 from app.gap_engine.subscriber import SOURCE, framework_coverage
 from app.identity import routes
@@ -371,6 +380,7 @@ def runtime():
     subscribers.configure_engines(LICENCE)
     yield
     engine_jobs.configure(None)
+    radar.configure(None)
 
 
 def records(database, org):
@@ -385,6 +395,7 @@ def test_publishing_a_framework_records_its_coverage_baseline(database, tmp_path
     publish_framework(database, org, tmp_path)
     events, jobs = EventRegistry(), Registry()
     events.define(PUBLISHED_EVENT, FrameworkPublished)
+    events.define(RUN_COMPLETED_EVENT, GapRunCompleted)
     subscribers.install(events)
     bus = EventBus(events, EventSettings(deliver_batch=100, dispatch_batch=100, **RETRY))
     bus.install(jobs)

@@ -14,4 +14,19 @@
 | `excellence.gap_detection` | راجع | حتمية (`gap.detect`) | `coverage-result` ← `gap` |
 | `excellence.draft_subcriterion` | نفّذ | `llm_assisted` بلا أدوات | `evidence-item` ← `draft-section` |
 
-الاستشاري المؤسسي يحمل الأوليين، والمتخصص الثلاث. المهارات المخضرمة الخمس تأتي مع T-115.
+الاستشاري المؤسسي يحمل الأوليين، والمتخصص الثلاث.
+
+## المهارات المخضرمة الخمس (`excellence`، C23، T-115)
+كلها حتمية بلا نموذج، وتُنشَّط عند الطلب (`on_demand`): الكتالوج يعرض الملف وحده، وخطواتها في
+`app/advisor/skills/` لا تُحمَّل حتى تُطلب. نتيجتها مقترح يقرره إنسان. خطوة لم يُبنَ محركها أو مصدرها
+تُعلن `unavailable` بسببها.
+
+| المهارة | المرحلة | المحرك | المخرج | غير متاح بعد |
+|---|---|---|---|---|
+| `excellence.value_chain` | فكّر | `graph.value_chain` | `decision-record` | الأثر المتتابع (لا معاملات موثقة) |
+| `excellence.core_issue_sensing` | فكّر | `graph.dependency` و `gap.detect` | `proposal` | الانحراف والترتيب متعدد المعايير (T-210) |
+| `excellence.benchmarking` | راجع | `benchmark.gap` | `proposal` | الخارجية ما لم يخترها العميل من سجل أدلته |
+| `excellence.proactive_scenarios` | نفّذ | `kpi.early_warning` و `graph.dependency` | `proposal` | التوقع و «ماذا لو» والجدولة (T-210) |
+| `excellence.institutional_innovation` | حسّن | `graph.capability_gap` | `proposal` | توليد الأفكار (لا نموذج معتمد) والإشارات (T-209) |
+
+`lens = platform` لأن كل مهارة تعمل بالعدستين، والعدسة يحددها الطلب والوكيل.

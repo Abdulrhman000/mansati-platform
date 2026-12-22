@@ -122,6 +122,16 @@ class AgentRegistry:
             raise AgentRejected("not_deployed", "الوكيل غير منشور", "conflict")
         return self._team(agent)
 
+    def deployed(
+        self, conn: Connection, tenant_id: UUID, agent_id: UUID
+    ) -> tuple[AgentDefinition, Team]:
+        """وكيل منشور وفريقه لسياق آخر صرّح للمستخدم بإجرائه (الاستشاري C23، T-115)، داخل
+        ``tenant_scope``؛ ليس مساراً لعرض الوكلاء (``agent.read``)."""
+        agent = record.load(conn, agent_id)
+        if agent.status != "deployed" or agent.tenant_id != tenant_id:
+            raise AgentRejected("not_deployed", "الوكيل غير منشور", "conflict")
+        return agent, self._team(agent)
+
     # --- التغيير ---
 
     def register(

@@ -12,6 +12,7 @@ from app import subscribers
 from app.audit.events import EventRegistry
 from app.framework.api import PUBLISHED_EVENT, FrameworkPublished
 from app.gap_engine import sources
+from app.gap_engine.api import RUN_COMPLETED_EVENT, GapRunCompleted
 
 
 def graph(**inactive):
@@ -80,7 +81,9 @@ def test_evidence_status_comes_from_the_index_columns():
 def test_one_subscriber_list_serves_the_worker_and_the_operator_tool():
     events = EventRegistry()
     events.define(PUBLISHED_EVENT, FrameworkPublished)
+    events.define(RUN_COMPLETED_EVENT, GapRunCompleted)
     subscribers.install(events)
-    assert [s.name for s in events.subscribers()] == ["gap_engine.framework_baseline"]
+    assert [s.name for s in events.subscribers()] == ["advisor.gap_radar",
+                                                      "gap_engine.framework_baseline"]  # fmt: skip
     with pytest.raises(ValueError, match="مسجل مسبقاً"):
         subscribers.install(events)

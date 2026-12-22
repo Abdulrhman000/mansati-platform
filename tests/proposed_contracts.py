@@ -413,3 +413,42 @@ def without_studio_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+ADVISOR_PROPOSAL = ROOT / ".pr" / "phase-a-advisor-contracts.md"
+
+
+def advisor_block(name: str) -> Any:
+    text = ADVISOR_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+
+@pytest.fixture
+def proposed_advisor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-115؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    target = folder / "proposal.schema.json"
+    if not target.exists():
+        target.write_text(json.dumps(advisor_block("proposal"), ensure_ascii=False),
+                          encoding="utf-8")  # fmt: skip
+
+    def add(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum.extend(a for a in advisor_block("audit-actions") if a not in enum)
+
+    _edit(folder, "audit-event", add)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_advisor_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    (folder / "proposal.schema.json").unlink(missing_ok=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
