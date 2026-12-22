@@ -16,9 +16,51 @@ const GRAPH = {
 };
 const UNITS = ok({ units: [{ id: NODE, name_ar: "إدارة المتعاملين" }] });
 
+const SOP = { id: OTHER, code: "SOP-1", title_ar: "استقبال الطلب", unit_id: UNIT, needs_review: 1 };
+const DETAILS = {
+  "GET /org/sops": ok([SOP, { ...SOP, id: DRAFT, code: "SOP-2", title_ar: "إجراء بلا خطوات", needs_review: 0 }]),
+  [`GET /org/units/${UNIT}`]: ok({ mandates: [{ code: "M1", text_ar: "خدمة المتعاملين" }] }),
+  [`GET /org/units/${NODE}`]: ok({ mandates: [] }),
+  [`GET /org/sops/${DRAFT}`]: ok({ code: "SOP-2", steps: [] }),
+  [`GET /org/sops/${OTHER}`]: ok({ code: "SOP-1", steps: [
+    { id: FW, step_no: 1, title_ar: "تسجيل الطلب", mandate_code: "M1", task_class: "approval_gated", raci: [
+      { role: "R", position_id: FW, position_code: "P1", needs_review: true, review_reason: "position_changed" },
+      { role: "A", position_id: UNIT, position_code: "P-OUT", needs_review: false, review_reason: null },
+    ] },
+    { id: UNIT, step_no: 2, title_ar: "إغلاق الطلب", mandate_code: "M1", task_class: "scheduled", raci: [] },
+  ] }),
+};
+
 describe("الهيكل", () => {
+  it("اختصاصات الوحدة وإجراءاتها وخطواتها بمسؤولياتها، وعلامات المراجعة بأسبابها", async () => {
+    const api = mockApi({ ...sessionOf(as("reviewer")), ...LISTS, "GET /org/units": UNITS, "GET /org/graph": ok(GRAPH), ...DETAILS });
+    const user = userEvent.setup();
+    const { container } = renderAt("/organization");
+    const waiting = await screen.findByRole("region", { name: "تعيينات RACI تنتظر المراجعة" });
+    expect(within(waiting).getAllByRole("listitem")).toHaveLength(1);
+    await user.click(within(waiting).getByRole("button", { name: "SOP-1 استقبال الطلب" }));
+    const steps = await within(waiting).findByRole("table", { name: "خطوات الإجراء SOP-1" });
+    const [, first, second] = within(steps).getAllByRole("row");
+    expect(first).toHaveTextContent("1 · تسجيل الطلبتتطلب اعتماداًM1");
+    expect(first).toHaveTextContent("منفذ (R): رئيس القطاع ينتظر المراجعة: تغيّرت الوظيفة أو خط رفعها");
+    expect(first).toHaveTextContent("مساءل (A): P-OUT");
+    expect(second).toHaveTextContent("مجدولةM1لا تعيين لهذه الخطوة");
+    await user.click(screen.getByRole("button", { name: "الاختصاصات والإجراءات: قطاع الخدمات" }));
+    const details = await screen.findByRole("region", { name: "اختصاصات قطاع الخدمات وإجراءاتها" });
+    expect(details).toHaveTextContent("M1 خدمة المتعاملين");
+    await user.click(within(details).getByRole("button", { name: "SOP-2 إجراء بلا خطوات" }));
+    expect(await within(details).findByText("لا خطوات مسجلة لهذا الإجراء.")).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(within(details).getByRole("button", { name: "SOP-2 إجراء بلا خطوات" }));
+    expect(within(details).queryByText("لا خطوات مسجلة لهذا الإجراء.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "الاختصاصات والإجراءات: إدارة المتعاملين", hidden: true }));
+    expect(await screen.findByText("لا اختصاصات مسجلة.")).toBeInTheDocument();
+    expect(screen.getByText("لا إجراءات مسجلة.")).toBeInTheDocument();
+    expect(api.find("GET /org/sops")).toHaveLength(1);
+  });
+
   it("شجرة الوحدات بوظائفها، والوحدة التي غاب أصلها تظهر رأساً، والأسماء المحجوبة تُشرح", async () => {
-    const api = mockApi({ ...sessionOf(as("reviewer")), ...LISTS, "GET /org/units": UNITS, "GET /org/graph": ok(GRAPH) });
+    const api = mockApi({ ...sessionOf(as("reviewer")), ...LISTS, "GET /org/units": UNITS, "GET /org/graph": ok(GRAPH), "GET /org/sops": ok([]) });
     const user = userEvent.setup();
     const { container } = renderAt("/organization");
     const sector = (await screen.findByText("قطاع الخدمات")).closest("li") as HTMLElement;
@@ -36,7 +78,7 @@ describe("الهيكل", () => {
   });
 
   it("من منحته إدارة تُفتح له وحدته بلا طلب الهيكل كله، ومن منحته معيار يُشرح له", async () => {
-    const api = mockApi({ ...sessionOf(as("evidence_contributor", "department", NODE)), ...LISTS, "GET /org/units": UNITS, "GET /org/graph": ok({ ...GRAPH, units: [], positions: [], people: [] }) });
+    const api = mockApi({ ...sessionOf(as("evidence_contributor", "department", NODE)), ...LISTS, "GET /org/units": UNITS, "GET /org/graph": ok({ ...GRAPH, units: [], positions: [], people: [] }), "GET /org/sops": ok([]) });
     const { unmount } = renderAt("/organization");
     expect(await screen.findByText("لا وحدات في هذا الهيكل بعد.")).toBeInTheDocument();
     expect(new Set(api.find("GET /org/graph").map((c) => c.path))).toEqual(new Set([`/org/graph?root=${NODE}`]));
@@ -49,7 +91,7 @@ describe("الهيكل", () => {
 
   it("الاستيراد: أخطاء الصفوف بأسطرها، ثم النتيجة وتحديث الشجرة، وملف CSV يُسأل عن محتواه", async () => {
     const api = mockApi({
-      ...sessionOf(as("system_admin")), ...LISTS, "GET /org/units": UNITS, "GET /org/graph": ok(GRAPH),
+      ...sessionOf(as("system_admin")), ...LISTS, "GET /org/units": UNITS, "GET /org/graph": ok(GRAPH), "GET /org/sops": ok([]),
       "POST /org/import": [
         { status: 422, json: { detail: { code: "invalid_rows", message: "لم يُستورد شيء", errors: [{ line: 4, message: "الوحدات، السطر 4: الرمز مكرر" }] } } },
         ok({ file_id: FW, units: { created: 3, updated: 1 }, people: { created: 0, updated: 0 }, raci_marked: 2, ignored_sheets: ["ملاحظات"] }),

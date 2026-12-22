@@ -183,6 +183,21 @@ export const ORG_ENTITIES = {
 } as const;
 export const UNIT_LEVELS: Labels = { sector: "قطاع", department: "إدارة", section: "قسم" };
 
+/** كما في ``app/organization/labels.py``. */
+export const TASK_CLASSES: Labels = { scheduled: "مجدولة", approval_gated: "تتطلب اعتماداً" };
+export const RACI_ROLES: Labels = { R: "منفذ", A: "مساءل", C: "مستشار", I: "مبلغ" };
+
+/** لماذا ينتظر تعيين RACI المراجعة (``app/organization/duties.py``). */
+export const RACI_REVIEW: Labels = {
+  unit_inactive: "حُلّت وحدة",
+  position_changed: "تغيّرت الوظيفة أو خط رفعها",
+  unit_changed: "تغيّر موقع الوحدة أو مستواها",
+  step_changed: "تغيّر اختصاص الخطوة أو نوعها",
+  sop_changed: "انتقل الإجراء إلى وحدة أخرى",
+  mandate_changed: "انتقل الاختصاص إلى وحدة أخرى",
+  step_removed: "حُذفت خطوة من الإجراء",
+};
+
 /** أنواع ملاحظات الناقد التحريري. */
 export const CRITIQUE_KINDS: Labels = {
   literal_translation: "ترجمة حرفية",
