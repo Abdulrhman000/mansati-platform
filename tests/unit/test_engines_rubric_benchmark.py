@@ -47,23 +47,43 @@ def test_the_pack_rubric_drives_bands_and_caps():
     assert attrs["F"]["capped_by"] is None  # 60 دون سقف D (90)
     assert attrs["A"]["band"] == "some" and attrs["B"]["band"] == "some"
     assert attrs["D"]["band"] == "all" and attrs["F"]["band"] == "most"
-    # (20 + 20 + 20 + 90 + 90 + 60 × 4) ÷ 9 = 53.33
-    assert out["score"] == "53.33" and out["band"] == "most"
-    assert out["weights_rule"] == "equal" and out["provisional"]
-    assert "cap:A>B" in keys and "band:most" in keys and keys[-1] == "provisional"
+    # الدليل لا ينشر أوزاناً للخصائص: لا درجة كلية ولا نطاق لها (T-105-cont2)
+    assert out["score"] is None and out["band"] is None and attrs["A"]["weight"] is None
+    assert out["weights_rule"] == "unpublished" and out["provisional"]
+    assert "cap:A>B" in keys and keys[-1] == "provisional"
 
 
 def test_q269_band_edges_are_read_from_the_pack_not_the_code():
-    out = compute(RUBRIC_ENGINE, rubric_inputs(dict.fromkeys("ABCDEFGHI", "0")))[0]
-    assert out["band"] == "none" and out["score"] == "0.00"
-    out = compute(RUBRIC_ENGINE, rubric_inputs(dict.fromkeys("ABCDEFGHI", "85")))[0]
-    assert out["band"] == "all"
-    out = compute(RUBRIC_ENGINE, rubric_inputs(dict.fromkeys("ABCDEFGHI", "84")))[0]
-    assert out["band"] == "most"
+    def bands(data):
+        return {a["band"] for a in compute(RUBRIC_ENGINE, data)[0]["attributes"]}
+
+    for value, band in (("0", "none"), ("84", "most"), ("85", "all")):
+        assert bands(rubric_inputs(dict.fromkeys("ABCDEFGHI", value))) == {band}
     data = rubric_inputs(dict.fromkeys("ABCDEFGHI", "84"))
     data["rubric"]["bands"][-1]["low"] = "84"  # قراءة العربية: البيانات تحكم لا الكود
     data["rubric"]["bands"][-2]["high"] = "83"
-    assert compute(RUBRIC_ENGINE, data)[0]["band"] == "all"
+    assert bands(data) == {"all"}
+
+
+def test_no_weights_means_no_total_unless_there_is_one_attribute():
+    rubric = {"attributes": [{"code": "X", "label_ar": "س"}],
+              "stars": [{"stars": 2, "min_score": "31"}],
+              "levels": [{"code": "L1", "label_ar": "أولي", "score": "10"}]}  # fmt: skip
+    one = {"attribute": "X", "score": "40", "evidence_item_ids": [EV[0]]}
+    out = compute(RUBRIC_ENGINE, {"scope": "S", "rubric": rubric, "scores": [one]})[0]
+    assert (out["score"], out["stars"], out["level"]) == ("40.00", 2, "L1")
+    assert out["weights_rule"] == "single" and not out["provisional"]
+    rubric["attributes"].append({"code": "Y", "label_ar": "ص"})
+    data = {"scope": "S", "rubric": rubric, "scores": [one, {**one, "attribute": "Y"}]}
+    out = compute(RUBRIC_ENGINE, data)[0]
+    assert (out["score"], out["stars"], out["level"], out["band"]) == (None,) * 4
+
+
+def test_a_formula_refuses_a_node_without_a_published_weight():
+    draft = initiative(0)[0]
+    nodes = tuple(replace(n, weight=None, weight_source=None) for n in draft.nodes)
+    with pytest.raises(ValueError, match="بلا وزن"):
+        framework_inputs("X", replace(draft, nodes=nodes), {}, owner_confirmation_required=False)
 
 
 def test_stated_weights_stars_and_levels():

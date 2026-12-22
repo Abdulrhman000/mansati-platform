@@ -7,6 +7,10 @@ DS-06.R006، DS-03.R020، DS-03.R027): صافٍ بلا قاعدة ولا شبك�
 لا XLSX: يُراجع سطراً بسطر في الـ PR، والقراءة تمر بمحلل القالب نفسه (``xlsx.parse``) فلا محلل موازٍ
 ولا كود لكل إطار.
 
+**لا وزن ولا قاعدة بلا مصدر** (T-105-cont2). كل وزن في حزمة يحمل مرجعه وإصداره وصفحته، والمرجع
+مذكور في ``references`` البيان. وكل جزء حساب في المسطرة (``RULES``) له سطر في ``rule_sources``:
+منشور بصفحته، أو معلن ``not_published``. وما لا وزن له في وثيقته بلا وزن، لا بوزن متساوٍ.
+
 **الأنطولوجيا المغلقة (G-23).** حزمة ``domain-ontology`` (``methodology``): المنهجيات لكل مجال عقداً،
 وفي بيانها مفردات مغلقة بإصدار: أنواع العقد وأنواع الإطار وأنواع العلاقات وقيم البيانات. كل حزمة
 تُفحص بها: نوع عقدة أو علاقة أو قيمة خارجها ← خطأ.
@@ -23,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from app.framework.issues import Issue
-from app.framework.model import KINDS, Draft, dec, ordered
+from app.framework.model import KINDS, Draft, ordered, weight_text
 from app.framework.rubric import Rubric
 from app.framework.xlsx import KIND_VALUES, SHEETS, TYPES, Parsed, parse
 from app.integration.api import Table
@@ -37,6 +41,10 @@ MANIFEST = "manifest.json"
 REQUIRED = ("format_version", "pack_id", "pack_version", "kind", "framework_type", "title_ar",
             "languages", "market", "license_pack", "ontology_version", "relations", "sources",
             "frameworks", "weights", "verbatim_exceptions")  # fmt: skip
+RULES = ("caps", "bands", "stars", "levels", "formula")
+"""أجزاء المسطرة التي تحدد درجة أو تحدّها؛ الخصائص والأبعاد تسميات لا تدخل الحساب."""
+MANIFEST_1_1 = ("references", "rule_sources", "clause_pages", "edition_status")
+"""حقول مقترح ``framework-pack-manifest`` 1.1.0: لا تُفحص بالعقد حتى يضمها."""
 _NAMESPACE = uuid.UUID("6f0b8f3e-5b1a-4d0e-9c55-0d3f5e2b7a10")
 
 
@@ -69,6 +77,7 @@ class Pack:
                 "license_pack": m["license_pack"], "weights": m["weights"]["status"],
                 "owner_confirmation_required": bool(
                     m["weights"].get("owner_confirmation_required")),
+                "edition_status": m.get("edition_status"),
                 "frameworks": [f.code for f in self.frameworks], "sha256": self.sha256}  # fmt: skip
 
 
@@ -154,10 +163,13 @@ def check(pack: Pack, ontology: Ontology) -> list[Issue]:
         return issues
     issues += _manifest(pack, ontology, where)
     if MANIFEST_CONTRACT in list_contracts():  # مقترح T-105-cont: يُفحص به حين يضمه المعماري
+        known = load_schema(MANIFEST_CONTRACT)["properties"]
         try:
-            validate(MANIFEST_CONTRACT, m)
+            validate(MANIFEST_CONTRACT, {k: v for k, v in m.items()
+                                         if k in known or k not in MANIFEST_1_1})  # fmt: skip
         except ContractError as exc:
             issues.append(Issue(where, 0, "manifest_contract", str(exc)[:500]))
+    issues += _rule_sources(pack, where)
     used: set[str] = set()
     for fw in pack.frameworks:
         issues += _framework(pack, fw, ontology, used)
@@ -203,6 +215,9 @@ def _manifest(pack: Pack, ontology: Ontology, where: str) -> list[Issue]:
                 "أوزان لم تذكرها الوثيقة تتطلب owner_confirmation_required",
             )
         )
+    if "rule" in m["weights"]:
+        issues.append(Issue(where, 0, "weights_rule",
+                            "لا قاعدة لتوليد الأوزان: وزن غير منشور يبقى بلا وزن"))  # fmt: skip
     for relation in m["relations"]:
         if relation not in ontology.relations:
             issues.append(Issue(where, 0, "unknown_relation",
@@ -234,6 +249,7 @@ def _framework(pack: Pack, fw: PackFramework, ontology: Ontology, used: set[str]
     if "scoring" in fw.meta and (draft.rubric is None or draft.rubric.formula is None):
         issues.append(Issue(where, 0, "formula_missing",
                             "البيان يذكر معادلة مطبوعة ولا معادلة في بيانات الإطار"))  # fmt: skip
+    issues += _weight_sources(pack, draft, where)
     used.update(relations(draft))
     codes = {n.code for n in draft.nodes}
     for tag, values in ontology.tags.items():
@@ -247,6 +263,64 @@ def _framework(pack: Pack, fw: PackFramework, ontology: Ontology, used: set[str]
             validate("framework-criterion", doc)
     except ContractError as exc:
         issues.append(Issue(where, 0, "contract", str(exc)[:500]))
+    return issues
+
+
+def references(pack: Pack) -> set[tuple[str, str]]:
+    """(المعرّف، الإصدار) لكل مرجع يذكره البيان."""
+    return {(r.get("reference_id"), r.get("edition")) for r in pack.manifest.get("references", ())}
+
+
+def _weight_sources(pack: Pack, draft: Draft, where: str) -> list[Issue]:
+    known = references(pack)
+    issues = []
+    for n in ordered(draft.nodes):
+        source = n.weight_source
+        if any(e.weight is not None for e in n.evidence) or (n.weight is not None
+                                                             and source is None):  # fmt: skip
+            issues.append(Issue(where, 0, "weight_source_missing",
+                                f"وزن البند {n.code} أو أدلته بلا مرجع وصفحة"))  # fmt: skip
+        elif source is not None and (source.reference_id, source.edition) not in known:
+            issues.append(Issue(where, 0, "weight_reference_unknown",
+                                f"مرجع وزن البند {n.code} ليس في references البيان"))  # fmt: skip
+    if pack.manifest["weights"].get("status") != "stated_by_source" and any(
+        n.weight is not None for n in draft.nodes
+    ):
+        issues.append(Issue(where, 0, "weights_status",
+                            "البيان يعلن أن الأوزان غير منشورة وفي البيانات أوزان"))  # fmt: skip
+    return issues
+
+
+def _rule_sources(pack: Pack, where: str) -> list[Issue]:
+    """كل قاعدة حساب مستعملة لها سطر واحد في ``rule_sources``، ولا سطر لقاعدة غير مستعملة."""
+    known, issues, listed = references(pack), [], []
+    for row in pack.manifest.get("rule_sources", ()):
+        key = (str(row.get("framework")), str(row.get("rule")))
+        listed.append(key)
+        page = row.get("page")
+        published = (row.get("status") == "published"
+                     and (row.get("reference_id"), row.get("edition")) in known
+                     and isinstance(page, int) and not isinstance(page, bool)
+                     and page > 0)  # fmt: skip
+        if not published and not (row.get("status") == "not_published" and page is None):
+            issues.append(Issue(where, 0, "rule_source_invalid",
+                                f"مصدر القاعدة {key[1]} للإطار {key[0]}: منشورة بمرجع وإصدار "
+                                "وصفحة، أو not_published بلا صفحة"))  # fmt: skip
+    used = set()
+    for fw in pack.frameworks:
+        draft = fw.parsed.draft
+        if draft is None:
+            continue
+        for rubric in (draft.rubric, *(n.rubric for n in draft.nodes)):
+            used |= {(fw.code, r) for r in RULES if rubric is not None and getattr(rubric, r)}
+    for code, rule in sorted(used - set(listed)):
+        issues.append(Issue(where, 0, "rule_source_missing",
+                            f"القاعدة {rule} في الإطار {code} بلا مصدر في البيان"))  # fmt: skip
+    for code, rule in sorted(set(listed) - used):
+        issues.append(Issue(where, 0, "rule_source_unused",
+                            f"البيان يذكر مصدراً لقاعدة {rule} غير موجودة في {code}"))  # fmt: skip
+    if len(listed) != len(set(listed)):
+        issues.append(Issue(where, 0, "rule_source_repeated", "قاعدة بمصدرين في البيان"))
     return issues
 
 
@@ -268,15 +342,20 @@ def contract_docs(code: str, framework_type: str, draft: Draft) -> list[dict[str
     version = uuid.uuid5(_NAMESPACE, code)
     ids = {n.code: str(uuid.uuid5(version, n.code)) for n in draft.nodes}
     props = load_schema("framework-criterion")["properties"]
+    # قبل ضم 1.6.0 الوزن نص إلزامي: يُفحص بقية العقد بصفر بديل، ولا يُحفظ ولا يُعرض
+    absent = None if "null" in props["weight"]["type"] else "0"
     scale = None if draft.rubric is None else draft.rubric.star_scale()
     docs = []
     for n in ordered(draft.nodes):
-        evidence = [{"id": str(uuid.uuid5(version, f"{n.code}#{i}")), **e.as_dict()}
+        evidence = [{"id": str(uuid.uuid5(version, f"{n.code}#{i}")), **e.as_dict(),
+                     "weight": weight_text(e.weight) or absent}
                     for i, e in enumerate(n.evidence)]  # fmt: skip
         doc = {"id": ids[n.code], "framework_version_id": str(version), "code": n.code,
                "title_ar": n.title_ar, "kind": n.kind,
                "parent_id": None if n.parent_code is None else ids[n.parent_code],
-               "weight": dec(n.weight), "results_periods_required": list(n.results_periods),
+               "weight": weight_text(n.weight) or absent,
+               "weight_source": None if n.weight_source is None else n.weight_source.as_dict(),
+               "results_periods_required": list(n.results_periods),
                "evidence_requirements": evidence, "framework_type": framework_type,
                "clause_ref": n.clause_ref,
                "star_scale": scale if framework_type == "star_rating" else None,

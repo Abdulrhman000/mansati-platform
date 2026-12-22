@@ -84,6 +84,7 @@
     "evidence.replace": "write",
     "evidence.submit": "write",
     "evidence.unlock": "write",
+    "framework.clause_assess": "write",
     "framework.extract": "task_start",
     "framework.manage": "write",
     "framework.publish": "write",
@@ -138,6 +139,7 @@
       "evidence.read",
       "evidence.replace",
       "evidence.unlock",
+      "framework.clause_assess",
       "framework.read",
       "gap.link",
       "gap.read",
@@ -223,7 +225,7 @@
       "user.update"
     ]
   },
-  "revision": "1.19.0",
+  "revision": "1.20.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",

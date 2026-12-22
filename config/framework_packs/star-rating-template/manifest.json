@@ -1,7 +1,7 @@
 {
  "format_version": 1,
  "pack_id": "star-rating-template",
- "pack_version": "1.0.0",
+ "pack_version": "2.0.0",
  "kind": "template",
  "framework_type": "star_rating",
  "title_ar": "قالب تصنيف النجوم (للنسخ والتعديل)",
@@ -16,19 +16,41 @@
  "relations": [
   "contains"
  ],
- "sources": [],
+ "sources": [
+  {
+   "path": "docs/inputs/g1/services/global-star-rating-2022-ed2-ar.pdf",
+   "sha256": "80d912258a38bba3dc1d84b706ca75c7edaab13a24f4de06bb363136e78f38c8",
+   "language": "ar"
+  }
+ ],
  "frameworks": [
   {
    "file": "framework.json",
    "code": "TPL-STAR-RATING"
   }
  ],
+ "references": [
+  {
+   "reference_id": "gsr-2022-ed2",
+   "edition": "Second edition, 2022"
+  }
+ ],
+ "rule_sources": [
+  {
+   "framework": "TPL-STAR-RATING",
+   "rule": "stars",
+   "status": "published",
+   "reference_id": "gsr-2022-ed2",
+   "edition": "Second edition, 2022",
+   "page": 9
+  }
+ ],
  "weights": {
   "status": "template_placeholder",
   "owner_confirmation_required": true,
-  "note_ar": "قالب للنسخ والتعديل: الأسماء والأوزان والعتبات أمثلة يضبطها المستأجر قبل النشر.",
-  "note_en": "Template placeholders: tenants set names, weights and thresholds before publishing."
+  "note_ar": "معادلة النظام في الصفحة 8 تستعمل أوزان المحاور والمعايير ولا تنشر قيمها، فالقالب بلا أوزان.",
+  "note_en": "Not published: the formula on p.8 uses axis and criterion weights but the guide gives no values, so the template ships none."
  },
- "star_scale_note_en": "Five placeholder levels within the engine's hard cap of 7 stars; the thresholds are examples, not a published rating system.",
+ "star_scale_note_en": "Score ranges from p.9: 0-30 unrated, 31-50 two, 51-70 three, 71-80 four, 81-90 five, 91-96 six stars. There is no one-star level. Seven stars (above 96) needs three further conditions the score alone does not show, so it is not encoded and 91 and above reads as six.",
  "verbatim_exceptions": []
 }

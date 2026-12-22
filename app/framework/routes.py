@@ -9,6 +9,9 @@
 - ``POST /frameworks/{id}/import/document`` (``framework.extract``): 202 بمعرّف مهمة في طابور المهام
   (Q-263)؛ العامل يكتب مسودة عقدها ``llm_assisted`` تنتظر المراجعة، وتُقرأ بقراءة النسخة.
 - ``POST /frameworks/{id}/publish`` بجسم ``{"version_no": n}`` (``framework.publish``).
+- ``GET /frameworks/{id}/clause-statuses`` (``framework.read``، ومنحة المعيار ترى بنوده) و
+  ``PUT /frameworks/{id}/clause-statuses/{code}`` بجسم ``{"version_no", "status", "reason"}``
+  (``framework.clause_assess``): حالة تطبيق بند أيزو بحكم إنسان، لا تغطية أدلة.
 - ``GET /framework-packs`` (``framework.read``) و ``POST /framework-packs/{pack_id}/instantiate``
   (``framework.manage``، T-105): مسودة من حزمة مرجعية لا تُنشر؛ 403 إن كانت خارج ``enabled_packs``.
 
@@ -190,6 +193,23 @@ def put_rubric(
     rubric: dict[str, Any] | None = _call(_service(request).set_rubric, conn, subject,
                                           framework_id, body, client_ip(request))  # fmt: skip
     return rubric
+
+
+@router.get("/frameworks/{framework_id}/clause-statuses")
+def get_clause_statuses(
+    framework_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    found: dict[str, Any] = _call(_service(request).clause_statuses, conn, subject, framework_id)
+    return found
+
+
+@router.put("/frameworks/{framework_id}/clause-statuses/{code}")
+def put_clause_status(
+    framework_id: UUID, code: str, request: Request, subject: SubjectDep, conn: ConnDep, body: Json
+) -> dict[str, Any]:
+    done: dict[str, Any] = _call(_service(request).set_clause_status, conn, subject, framework_id,
+                                 code, body, client_ip(request))  # fmt: skip
+    return done
 
 
 @router.post("/frameworks/{framework_id}/publish")

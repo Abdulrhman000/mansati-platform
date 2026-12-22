@@ -33,7 +33,7 @@ SYSTEM_PROMPT = (
     '{"nodes": [{"code": "1.1", "title_ar": "...", "kind": "criterion", "parent_code": "1", '
     '"weight": "20"}]}. القيم المسموحة لـ kind: dimension و criterion و subcriterion و requirement '
     "و accelerator و outcome. انقل العناوين كما وردت في الوثيقة حرفياً دون صياغة جديدة، ولا تضف "
-    "بنداً غير موجود فيها. إن لم تذكر الوثيقة وزناً فاكتب 0."
+    "بنداً غير موجود فيها. إن لم تذكر الوثيقة وزناً فاترك weight فارغاً (null) ولا تقدّر وزناً."
 )
 
 
@@ -141,5 +141,4 @@ def _texts(item: Any) -> Mapping[str, str | None] | None:
         if value is not None and not isinstance(value, (str, int, float)):
             return None
         out[name] = None if value is None else str(value)
-    out["weight"] = out["weight"] or "0"
     return out

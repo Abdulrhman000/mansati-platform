@@ -223,7 +223,12 @@ def test_review_pending_lists_unreviewed_model_nodes():
     ["جائزة", "جائزة داخلية", "تصفير البيروقراطية", "معيار أيزو", "منهجية", "مخصص", "custom"],
 )
 def test_every_framework_type_is_data(framework_type):
-    assert parse(f.minimal_rows("T", framework_type)).issues == []
+    rows = f.minimal_rows("T", framework_type)
+    if framework_type == "معيار أيزو":  # بنوده تُطبَّق ولا تُوزن (T-105-cont2)
+        assert {i.code for i in parse(rows).issues} == {"iso_weight"}
+        for row in rows["البنود"][1:]:
+            row[5] = ""
+    assert parse(rows).issues == []
 
 
 # --- نية المعيار والإلزام (T-108؛ CR-004 البند 2، framework-criterion 1.4.0) ---

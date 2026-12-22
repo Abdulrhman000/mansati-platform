@@ -400,7 +400,8 @@ class StudioService(ApprovalSteps):
             if gap["criterion_key"] is not None:
                 code = gap["criterion_key"].rsplit(":", 1)[-1]
                 counts[code] = counts.get(code, 0) + 1
-        return [{"code": c["code"], "measured": c["coverage"] is not None,
+        measured = set(view["coverage_summary"]["measured_codes"])  # بلا وزن ≠ غير مقاس
+        return [{"code": c["code"], "measured": c["code"] in measured,
                  "gaps": counts.get(c["code"], 0),
                  "member": by_code.get(c["code"], members[0]["key"])}
                 for c in view["coverage"]["criteria"]]  # fmt: skip

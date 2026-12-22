@@ -249,5 +249,6 @@ def test_v1_catalog_registers_every_engine_once_with_its_schema():
         "analytics.query"}  # fmt: skip
     assert all(d["determinism"] == "exact" for d in described)
     versions = {d["engine_id"]: d["version"] for d in described}
-    assert versions.pop("coverage.weighted") == "1.1.0"  # ترتيب طبيعي للبنود (T-108، Q-284)
+    assert versions.pop("coverage.weighted") == "1.2.0"  # بلا أوزان منشورة (T-105-cont2)
+    assert versions.pop("maturity.rubric") == "1.1.0"  # لا أوزان متساوية مخترعة
     assert set(versions.values()) == {"1.0.0"}

@@ -6,6 +6,9 @@
 ``suspended_evidence_ids`` (``gap`` 1.1.0، المقترح في ``.pr/phase-a-changed-evidence-contracts.md``)
 لا يظهر في الوثيقة حتى يضمه العقد؛ وقائمة الموقوف وأثره في رد التشغيل نفسه لا ينتظرانه.
 
+``basis`` وعددا المغطى والمقاس (``coverage-result`` 1.2.0، المقترح في
+``.pr/phase-a-sourced-weights-contracts.md``) كذلك؛ و ``coverage_summary`` في رد التشغيل لا ينتظرها.
+
 **العقود:** ``wired`` يتحقق أن ``gap`` موجود وأن ``coverage-result`` بلغ 1.1.0 (المقترح في
 ``.pr/phase-a-gap-engine-contracts.md``)؛ وإلا فلا تشغيل ولا قراءة (409)، فلا وثيقة خارج عقد.
 """
@@ -31,6 +34,42 @@ def wired() -> bool:
 
 def _has_suspended() -> bool:
     return "suspended_evidence_ids" in load_schema("gap")["properties"]
+
+
+def _has_basis() -> bool:
+    return "basis" in load_schema("coverage-result")["properties"]
+
+
+def _basis(node: Mapping[str, Any]) -> str | None:
+    """سجلات ما قبل ``coverage.weighted`` 1.2.0 كلها بأوزان."""
+    basis: str | None = node.get("basis", None if node["coverage"] is None else "weighted")
+    return basis
+
+
+COUNT_AR = (
+    "البنود المستوفاة كل متطلبات أدلتها: {covered} من {measured}. هذا عدد بنود لا درجة، ولا توقع"
+    " لنتيجة جائزة."
+)
+UNWEIGHTED_AR = " لم ينشر مصدر الإطار أوزاناً لكل المستويات، فلا نسبة كلية موزونة."
+
+
+def coverage_summary(gaps: DecisionRecord, keys: Collection[str] | None = None) -> dict[str, Any]:
+    """العدد الصريح والبنود المغطاة وغير المغطاة والمقاسة، ضمن معايير القارئ. البند الذي بلا أوزان
+    منشورة يظهر هنا وإن كانت ``coverage`` في الوثيقة ``null``."""
+    coverage = gaps.inputs["coverage"]
+    place = {c["code"]: c["criterion_key"] for c in gaps.inputs["criteria"]}
+    nodes = [n for n in coverage["nodes"] if keys is None or place[n["code"]] in keys]
+    own = [n for n in nodes if n["requirements"]]
+    covered = [n["code"] for n in own if all(r["satisfied"] for r in n["requirements"])]
+    unweighted = any(_basis(n) in ("count", "unweighted") for n in nodes) or (
+        _basis(coverage) == "unweighted")  # fmt: skip
+    message = COUNT_AR.format(covered=len(covered), measured=len(own))
+    return {"basis": _basis(coverage) if keys is None else None,
+            "covered_criteria": len(covered), "measured_criteria": len(own),
+            "covered_codes": covered,
+            "uncovered_codes": [n["code"] for n in own if n["code"] not in covered],
+            "measured_codes": [n["code"] for n in nodes if _basis(n) is not None],
+            "message_ar": message + (UNWEIGHTED_AR if unweighted else "")}  # fmt: skip
 
 
 def timestamp(record: DecisionRecord) -> str:
@@ -71,7 +110,8 @@ def _criteria(gaps: DecisionRecord) -> dict[str, dict[str, Any]]:
 
     def entry(c: Mapping[str, Any], id_field: str) -> dict[str, Any]:
         node = coverage[c["code"]]
-        return {id_field: c["node_id"], "code": c["code"], "coverage": node["coverage"],
+        extra = {"basis": _basis(node)} if _has_basis() else {}
+        return {id_field: c["node_id"], "code": c["code"], "coverage": node["coverage"], **extra,
                 "evidence_item_ids": node["evidence_item_ids"],
                 "gaps": by_node.get(c["code"], [])}  # fmt: skip
 
@@ -91,6 +131,10 @@ def coverage_document(
 ) -> dict[str, Any]:  # fmt: skip
     criteria = _criteria(gaps)
     whole: Any = list(criteria.values())  # العقد: بصمة ``criteria`` نفسها لا غلافها
+    counts: dict[str, Any] = {}
+    if _has_basis():
+        summary = coverage_summary(gaps, keys)
+        counts = {k: summary[k] for k in ("basis", "covered_criteria", "measured_criteria")}
     digest = hashlib.sha256(canonical_json(whole)).hexdigest()
     return {
         "id": str(run_id), "tenant_id": str(gaps.tenant_id),
@@ -99,5 +143,6 @@ def coverage_document(
         "input_hash": gaps.input_hash, "output_hash": digest,
         "decision_record_id": str(coverage.id),
         "coverage": gaps.inputs["coverage"]["coverage"] if keys is None else None,
+        **counts,
         "criteria": [c for k, c in criteria.items() if keys is None or k in keys],
     }  # fmt: skip

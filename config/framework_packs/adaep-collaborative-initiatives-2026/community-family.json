@@ -17,6 +17,9 @@
     "kind": "criterion",
     "parent_code": null,
     "weight": "25",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "17",
     "ordinal": "1",
     "clause_ref": "A"
    },
@@ -27,6 +30,9 @@
     "kind": "subcriterion",
     "parent_code": "A",
     "weight": "35",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "17",
     "ordinal": "2",
     "clause_ref": null
    },
@@ -37,6 +43,9 @@
     "kind": "subcriterion",
     "parent_code": "A",
     "weight": "40",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "17",
     "ordinal": "3",
     "clause_ref": null
    },
@@ -47,6 +56,9 @@
     "kind": "subcriterion",
     "parent_code": "A",
     "weight": "25",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "17",
     "ordinal": "4",
     "clause_ref": null
    },
@@ -57,6 +69,9 @@
     "kind": "criterion",
     "parent_code": null,
     "weight": "50",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "17",
     "ordinal": "5",
     "clause_ref": "B"
    },
@@ -67,6 +82,9 @@
     "kind": "subcriterion",
     "parent_code": "B",
     "weight": "45",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "17",
     "ordinal": "6",
     "clause_ref": null
    },
@@ -77,6 +95,9 @@
     "kind": "subcriterion",
     "parent_code": "B",
     "weight": "55",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "17",
     "ordinal": "7",
     "clause_ref": null
    },
@@ -87,6 +108,9 @@
     "kind": "criterion",
     "parent_code": null,
     "weight": "20",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "18",
     "ordinal": "8",
     "clause_ref": "C"
    },
@@ -97,6 +121,9 @@
     "kind": "subcriterion",
     "parent_code": "C",
     "weight": "40",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "18",
     "ordinal": "9",
     "clause_ref": null
    },
@@ -107,6 +134,9 @@
     "kind": "subcriterion",
     "parent_code": "C",
     "weight": "30",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "18",
     "ordinal": "10",
     "clause_ref": null
    },
@@ -117,6 +147,9 @@
     "kind": "subcriterion",
     "parent_code": "C",
     "weight": "30",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "18",
     "ordinal": "11",
     "clause_ref": null
    },
@@ -127,6 +160,9 @@
     "kind": "criterion",
     "parent_code": null,
     "weight": "5",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "19",
     "ordinal": "12",
     "clause_ref": "D"
    },
@@ -137,6 +173,9 @@
     "kind": "subcriterion",
     "parent_code": "D",
     "weight": "55",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "19",
     "ordinal": "13",
     "clause_ref": null
    },
@@ -147,6 +186,9 @@
     "kind": "subcriterion",
     "parent_code": "D",
     "weight": "45",
+    "weight_reference": "adaep-collab-2026",
+    "weight_edition": "2026-09-21",
+    "weight_page": "19",
     "ordinal": "14",
     "clause_ref": null
    }
