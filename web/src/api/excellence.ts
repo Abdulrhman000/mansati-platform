@@ -1,0 +1,381 @@
+/** واجهات العمل على الإطار: المكتبة، والأدلة وتعارضاتها، والفجوات، والمسودات (C3 إلى C6). */
+import { withQuery } from "../nav";
+import { request } from "./client";
+
+export interface Note {
+  code: string;
+  message_ar: string;
+}
+
+// --- المكتبة والمراجع ---
+
+export interface LibraryResult {
+  reference_id: string;
+  title_ar: string;
+  edition: string;
+  edition_status: "current" | "old";
+  page: number | string;
+  language: string;
+  passage: string;
+  strength_ar: string;
+  applicability: { status: string; message_ar: string | null };
+  warnings: Note[];
+  note_ar: string | null;
+}
+
+export interface LibraryAnswer {
+  message_ar: string | null;
+  guidance_ar: string;
+  results: LibraryResult[];
+}
+
+export interface LibraryQuery {
+  query: string;
+  purpose: string;
+  framework_id?: string;
+  reference_id?: string;
+}
+
+export interface Reference {
+  reference_id: string;
+  title_ar: string;
+  edition: string | null;
+  purposes: string[];
+}
+
+// --- الأطر والهيكل ---
+
+export interface FrameworkVersion {
+  version_no: number;
+  status: string;
+  name_ar: string;
+}
+
+export interface Framework {
+  id: string;
+  code: string;
+  versions: FrameworkVersion[];
+}
+
+export interface FrameworkNode {
+  id: string;
+  code: string;
+  title_ar: string;
+}
+
+export interface FrameworkDiff {
+  changed: {
+    code: string;
+    fields: string[];
+    from: Record<string, unknown>;
+    to: Record<string, unknown>;
+  }[];
+}
+
+export interface OrgUnit {
+  id: string;
+  name_ar: string;
+}
+
+export interface ReadinessNode {
+  node_id: string;
+  code: string;
+  title_ar: string;
+  criterion_key: string;
+  requirements: { requirement_id: string; description_ar: string; type: string }[];
+}
+
+// --- الأدلة ---
+
+export interface ReviewFlag {
+  reason: string;
+  changed_fields?: string[];
+  from_version_no?: number;
+  to_version_no?: number;
+}
+
+export interface EvidenceDoc {
+  id: string;
+  subcriterion_id: string;
+  requirement_id: string | null;
+  kind: "file" | "kpi_series";
+  title_ar: string;
+  description_ar: string | null;
+  file: { sha256: string; media_type: string; size_bytes: number; original_name: string } | null;
+  evidence_date: string | null;
+  status: string;
+  submitted_by: string;
+  rejection_reason_ar: string | null;
+  replaces_id: string | null;
+  superseded_by: string | null;
+  parent_evidence_id: string | null;
+}
+
+export interface EvidenceEntry {
+  evidence: EvidenceDoc;
+  criterion_key: string;
+  counted: boolean;
+  suspended: boolean;
+  disputed: boolean;
+  not_adopted: boolean;
+  locked: boolean;
+  linked_from_id: string | null;
+  review: ReviewFlag[];
+}
+
+export interface KpiSeries {
+  name_ar: string;
+  unit: string;
+  target: string | null;
+  baseline: { period: string; value: string } | null;
+  methodology: { formula_ar: string; source_ar: string } | null;
+  values: { period: string; value: string; source_evidence_item_id: string }[];
+}
+
+export interface EvidenceDetail extends EvidenceEntry {
+  sub_evidence: EvidenceEntry[];
+  kpi_series: KpiSeries | null;
+}
+
+export interface EvidencePage {
+  total: number;
+  limit: number;
+  offset: number;
+  items: EvidenceEntry[];
+}
+
+export interface UploadResult {
+  id: string;
+  sub_evidence: { id: string }[];
+  rejected_attachments: { name: string; code: string }[];
+  attachments_not_extracted: number;
+}
+
+// --- تعارض الأرقام ---
+
+export interface ConflictSource {
+  evidence_item_id: string;
+  kpi_series_id: string;
+  name_ar: string;
+  origin: "kpi_value" | "kpi_baseline";
+  raw: string;
+  unit: string;
+  criterion_key: string;
+  standing: boolean;
+}
+
+export interface ConflictKpi {
+  series_id: string;
+  name_ar: string;
+  unit: string;
+  formula_ar: string | null;
+  source_ar: string | null;
+  frequency: string | null;
+  owner_unit_id: string | null;
+  periods: string[];
+  missing_ar: string[];
+}
+
+export interface Conflict {
+  id: string;
+  state: "open" | "resolved";
+  fact_ar: string;
+  names_ar: string[];
+  opened_at: string;
+  revision: number;
+  message_ar: string;
+  periods: { period: string; values: { value: string; unit: string; sources: ConflictSource[] }[] }[];
+  hidden_sources: number;
+  kpis: ConflictKpi[];
+  differences_ar: { field: string; label_ar: string; values: { series_id: string; value: unknown }[] }[];
+  decider: { can_decide: boolean };
+  decision: {
+    outcome: "merge" | "rename";
+    decided_at: string;
+    complete: boolean;
+    reason_ar?: string;
+    adopted_evidence_id?: string | null;
+    renames?: { series_id: string; old_name_ar: string; new_name_ar: string }[];
+  } | null;
+}
+
+export type ConflictDecision =
+  | {
+      outcome: "merge";
+      revision: number;
+      reason_ar: string;
+      adopted_series_id: string;
+      values: { period: string; value: string }[];
+      definition: Record<string, string>;
+    }
+  | {
+      outcome: "rename";
+      revision: number;
+      reason_ar: string;
+      names: { series_id: string; name_ar: string }[];
+    };
+
+// --- الفجوات ---
+
+export interface Gap {
+  id: string;
+  type: string;
+  severity: "high" | "medium" | "low";
+  violation: boolean;
+  obligation: "mandatory" | "advisory" | null;
+  node_id: string | null;
+  node_code: string | null;
+  criterion_key: string | null;
+  requirement_id: string | null;
+  period: string | null;
+  subject: string | null;
+  reason: string | null;
+  sources: { kind: string; ref: string }[];
+  evidence_item_ids: string[];
+  suspended_evidence_ids?: string[];
+  /** بند اقترحه النظام لممارسة غير مربوطة؛ يبقى في الحساب حتى يُعاد. */
+  suggestion?: { node_code: string } | null;
+}
+
+export interface PracticeSuggestion {
+  gap_id: string;
+  practice: string;
+  node_code: string;
+  matched_terms: string[];
+  matched_links: string[];
+  label_ar: string;
+}
+
+export interface GapRun {
+  computed_at: string;
+  stale: boolean;
+  stale_reasons: Note[];
+  partial: boolean;
+  coverage: { coverage: string | null };
+  coverage_summary: { message_ar: string; uncovered_codes: string[] };
+  gaps: Gap[];
+  gap_order: { message_ar: string };
+  practice_links: { practice: string; node_code: string }[];
+  practice_suggestions: PracticeSuggestion[];
+  suspension: {
+    message_ar: string;
+    hidden: number;
+    items: { evidence_id: string; node_code: string; reason: string; conflict_ids: string[] }[];
+  } | null;
+}
+
+// --- المسودات ---
+
+export interface DraftSentence {
+  offset: number;
+  end_offset: number;
+  kind: "judgement" | "fact" | "heading";
+  claim_ids: string[];
+  evidence_item_ids: string[];
+}
+
+export interface Draft {
+  id: string;
+  status: string;
+  text_ar?: string | null;
+  summary_ar?: string | null;
+  sentences?: DraftSentence[];
+  reasoning_steps?: { text_ar: string; refs: { kind: string; id: string }[] }[];
+  gate_findings?: { rule_id: string; severity: "block" | "warn"; message_ar: string; alternative_ar?: string | null }[];
+  requested_by: string;
+  created_at: string;
+  revision: number;
+  flags: string[];
+  invalidated: { at: string } | null;
+  review: { decision: string; notes_ar?: string | null; decided_at: string } | null;
+}
+
+export interface Claim {
+  id: string;
+  node_code: string;
+  criterion_key: string;
+  requirement_ar: string;
+  statement_ar: string;
+  evidence_item_ids: string[];
+  sufficiency_ar: string;
+  limits_ar: string;
+  assessment_ar: string;
+  recommendation_ar: string;
+  proof_degree: string | null;
+}
+
+export interface DraftView {
+  draft: Draft;
+  claims: Claim[];
+  pending: { message: string; retry_at: string } | null;
+  flag_reasons: { evidence_item_id: string; reason: string; message_ar: string }[];
+}
+
+export interface DraftTrace extends DraftView {
+  evidence: { id: string; title_ar: string; evidence_date: string | null }[];
+  decision_records: { id: string; engine_id: string; engine_version: string; computed_at: string }[];
+}
+
+export interface DraftRequest {
+  subcriterion_id: string;
+  document_type: string;
+  audience_level?: string;
+  situation?: string;
+}
+
+const framework = (id: string) => `/frameworks/${id}`;
+const practice = (id: string, kind: string, code: string, node: string) =>
+  withQuery(`${framework(id)}/${kind}`, { practice: code, node_code: node });
+
+export const excellence = {
+  search: (body: LibraryQuery) => request<LibraryAnswer>("POST", "/library/search", body),
+  references: () => request<{ references: Reference[] }>("GET", "/references"),
+
+  frameworks: () => request<Framework[]>("GET", "/frameworks"),
+  version: (id: string, no: number) =>
+    request<{ nodes: FrameworkNode[] }>("GET", `${framework(id)}/versions/${no}`),
+  diff: (id: string, from: number, to: number) =>
+    request<FrameworkDiff>("GET", `${framework(id)}/diff?from=${from}&to=${to}`),
+  units: () => request<{ units: OrgUnit[] }>("GET", "/org/graph"),
+  readiness: (id: string) =>
+    request<{ nodes: ReadinessNode[] }>("GET", withQuery("/evidence/readiness", { framework_id: id })),
+
+  evidenceList: (query: Record<string, string>) =>
+    request<EvidencePage>("GET", withQuery("/evidence", query)),
+  evidence: (id: string) => request<EvidenceDetail>("GET", `/evidence/${id}`),
+  upload: (file: File, fields: Record<string, string>) =>
+    request<UploadResult>("POST", withQuery("/evidence", fields), file),
+  replace: (id: string, file: File, fields: Record<string, string>) =>
+    request<UploadResult>("POST", withQuery(`/evidence/${id}/replace`, fields), file),
+  submit: (id: string) => request<unknown>("POST", `/evidence/${id}/submit`),
+  approve: (id: string) => request<unknown>("POST", `/evidence/${id}/approve`),
+  reject: (id: string, reason: string) =>
+    request<unknown>("POST", `/evidence/${id}/reject`, { reason_ar: reason }),
+  confirmReview: (id: string) => request<unknown>("POST", `/evidence/${id}/review`),
+
+  conflicts: (state: string, offset: number) =>
+    request<{ total: number; limit: number; offset: number; items: Conflict[] }>(
+      "GET", withQuery("/evidence/conflicts", { state, offset: String(offset) }),
+    ),
+  conflict: (id: string) => request<Conflict>("GET", `/evidence/conflicts/${id}`),
+  decideConflict: (id: string, body: ConflictDecision) =>
+    request<{ conflict: Conflict; opened: string[] }>("POST", `/evidence/conflicts/${id}/decision`, body),
+
+  gaps: (id: string) => request<GapRun>("GET", `${framework(id)}/gaps`),
+  runGaps: (id: string) => request<GapRun>("POST", `${framework(id)}/gaps`),
+  linkPractice: (id: string, code: string, node: string) =>
+    request<unknown>("PUT", practice(id, "practice-links", code, node)),
+  unlinkPractice: (id: string, code: string, node: string) =>
+    request<undefined>("DELETE", practice(id, "practice-links", code, node)),
+  rejectPractice: (id: string, code: string, node: string) =>
+    request<unknown>("PUT", practice(id, "practice-rejections", code, node)),
+
+  requestDraft: (body: DraftRequest) =>
+    request<DraftView & { excluded_evidence: { reason: string; message_ar: string }[] }>("POST", "/drafts", body),
+  /** المسار الكامل: المسودة نفسها ومعها عناوين الأدلة وسجلات القرار. */
+  draft: (id: string) => request<DraftTrace>("GET", `/drafts/${id}/trace`),
+  editDraft: (id: string, body: { text_ar: string; summary_ar?: string; revision: number }) =>
+    request<DraftView>("PATCH", `/drafts/${id}/text`, body),
+  reviewDraft: (id: string, body: { decision: string; notes_ar?: string; revision: number }) =>
+    request<DraftView>("POST", `/drafts/${id}/review`, body),
+};
