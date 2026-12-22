@@ -66,6 +66,12 @@ class DraftingService(Generation):
                 raise DraftConflict("market_not_set", str(exc)) from exc
             context = snapshot(conn, subject, self.ports, node, self.settings.max_evidence, ip)
             if not context["evidence"]:
+                held, _ = self.ports.evidence.suspended(conn, subject, node.framework_id)
+                if any(i["node_id"] == str(node.id) for i in held):
+                    raise DraftConflict(
+                        "evidence_suspended", "تغيّر نص البند في نسخة الإطار الجديدة، وأدلته"
+                        " المعتمدة تنتظر المراجعة؛ يؤكدها المراجع ثم تُطلب المسودة"
+                    )  # fmt: skip
                 raise DraftConflict(
                     "no_approved_evidence", "لا دليل معتمداً لهذا البند في نطاقك، فلا نص يستند إليه"
                 )

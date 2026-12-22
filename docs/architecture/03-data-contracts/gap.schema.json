@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:gap:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "title": "Gap",
   "description": "فجوة حتمية بين القائم ومتطلب الإطار (C5)، يكشفها gap.detect بلا نموذج لغوي من سجلات معروفة. لا تحمل رقماً: الرقم في coverage-result.",
   "type": "object",
@@ -226,6 +226,16 @@
       },
       "uniqueItems": true,
       "description": "الأدلة المعتمدة وحدها",
+      "x-sensitivity": "internal"
+    },
+    "suspended_evidence_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "uniqueItems": true,
+      "description": "أدلة معتمدة تغيّر نص بندها في نسخة الإطار الجديدة فتوقف احتسابها حتى تُراجع، وإيقافها هو سبب الفجوة؛ فارغة أو غائبة: الفجوة قائمة ولو احتُسبت (1.1.0، Q-298)",
       "x-sensitivity": "internal"
     }
   }

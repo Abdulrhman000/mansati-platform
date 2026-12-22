@@ -145,7 +145,7 @@ class LensView:
                  "kind": r["kind"],
                  "evidence_date": None if r["evidence_date"] is None
                  else r["evidence_date"].isoformat()}
-                for r in self._index if r["current"]]  # fmt: skip
+                for r in self._index if r["counted"]]  # fmt: skip
 
     @cached_property
     def _series(self) -> list[tuple[dict[str, Any], dict[str, Any]]]:

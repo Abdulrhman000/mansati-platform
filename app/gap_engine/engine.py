@@ -14,6 +14,9 @@ CR-004 البندان 1 و 2).
 | ``existence_without_effectiveness`` | بند له دليل ممارسة معتمد (ملف): إما مؤشراته المعتمدة لا فعال بينها: لم يتحسن أي منها في آخر ``trend_periods`` فترات ولم يبلغ مستهدفه (``not_improving``)، أو يطلب الإطار نتائج ولا مؤشر معتمداً بقيم (``no_results``) |
 
 - **غير المقاس** (بند بلا متطلبات أدلة): تغطيته ``null`` لا صفر، ولا فجوة تغطية له (Q-284 البند 3).
+- **الدليل الموقوف** (``suspended``، Q-298 البند 2): معتمد تغيّر نص بنده، فلا يسند شيئاً هنا حتى
+  يُراجع، ولا يُعامل مرفوضاً ولا غائباً عن السجل. الفجوة التي سببها الإيقاف تبقى بنوعها وشدتها
+  ومعرّفها، وتحمل ``suspended_evidence_ids`` فتتميز عن دليل مفقود فعلاً.
 - **الإلزام:** الغائب إلزامي. الإرشادي أخف بدرجة، و ``violation = false`` فلا يُعرض مخالفة. الممارسة
   غير الموثقة ليست مخالفة.
 - **شدة الممارسة غير الموثقة** (Q-297 البند 2): بلا توثيق لا يثبت أنها ليست ادعاء، فهي ``high``؛ و
@@ -102,6 +105,8 @@ class Gap(Frozen):
     intent_ar: str | None = None
     sources: Annotated[list[Source], Field(min_length=1)]
     evidence_item_ids: EvidenceIds
+    suspended_evidence_ids: EvidenceIds = Field(default_factory=list)
+    """المعتمدة الموقوفة التي سبّب إيقافها الفجوة؛ فارغة: الفجوة قائمة ولو احتُسبت."""
 
 
 class GapOutput(Frozen):
@@ -261,7 +266,7 @@ class _Detector:
         for node in self.nodes.values():
             for e in self.at.get(node.node_id, []):
                 kpi = self.kpis.get(e.evidence_item_id)
-                if kpi is None or e.status not in ("approved", "pending"):
+                if kpi is None or e.status not in ("approved", "suspended", "pending"):
                     continue
                 refs: list[Ref] = [
                     ("kpi_series", kpi.series_id), ("evidence_item", e.evidence_item_id),
@@ -320,12 +325,47 @@ class _Detector:
                 self.add("undocumented_practice", None, [(source, code)], subject=p.practice)
         known = {c.node_id for c in self.inputs.criteria}
         for e in (i for n, items in self.at.items() if n not in known for i in items):
-            if e.status == "approved":
+            if e.status in ("approved", "suspended"):
                 i = e.evidence_item_id
                 flag = next((f for f in ("moved", "removed") if f in e.review), None)
                 self.add("undocumented_practice", None, [("evidence_item", i)],
-                         subject=f"evidence:{i}", cited=[i], reason=flag,
+                         subject=f"evidence:{i}", cited=[i] if e.status == "approved" else [],
+                         reason=flag,
                          severity=DOCUMENTED)  # fmt: skip
+
+    def detect(self) -> list[Gap]:
+        for rule in (self.coverage, self.rejected, self.claims, self.kpi_definitions,
+                     self.effectiveness, self.practices):  # fmt: skip
+            rule()
+        return self.found
+
+    def held(self, gap: Gap) -> list[UUID]:
+        """الأدلة الموقوفة في موضع الفجوة: أدلة الادعاء، أو متطلبها، أو بندها كله."""
+        held = {i for i, e in self.items.items() if e.status == "suspended"}
+        kind, _, key = (gap.subject or "").partition(":")
+        if kind == "claim":
+            claim = next(c for c in self.inputs.claims if c.claim_key == key)
+            return union([held & set(claim.evidence_item_ids)])
+        here = {i for i in held if self.items[i].node_id == gap.node_id}
+        if gap.requirement_id is not None:
+            here = {i for i in here if self.items[i].requirement_id == gap.requirement_id}
+        return union([here])
+
+
+def _detect(inputs: GapInputs) -> list[Gap]:
+    """الفجوات، وما كان منها سيغيب لو احتُسب الموقوف يحمل أدلته الموقوفة (Q-298): المقارنة بالقواعد
+    نفسها على اللقطة نفسها، فلا قاعدة ثانية لسبب الفجوة."""
+    run = _Detector(inputs)
+    gaps = run.detect()
+    if inputs.coverage_with_suspended is None:
+        return gaps
+    evidence = [e.model_copy(update={"status": "approved"}) if e.status == "suspended" else e
+                for e in inputs.evidence]  # fmt: skip
+    whole = inputs.model_copy(update={"coverage": inputs.coverage_with_suspended,
+                                      "evidence": evidence})  # fmt: skip
+    stays = {g.id for g in _Detector(whole).detect()}
+    return [g if g.id in stays else g.model_copy(update={"suspended_evidence_ids": run.held(g)})
+            for g in gaps]  # fmt: skip
 
 
 def priority(gap: Gap) -> tuple[object, ...]:
@@ -336,19 +376,15 @@ def priority(gap: Gap) -> tuple[object, ...]:
 
 class GapDetect(Engine[GapInputs, GapOutput]):
     engine_id = "gap.detect"
-    version = "1.1.0"
+    version = "1.2.0"  # 1.2.0: الدليل الموقوف للمراجعة (Q-298)
     determinism = "exact"
     inputs_model = GapInputs
     outputs_model = GapOutput
 
     def compute(self, inputs: GapInputs, seed: int | None) -> EngineResult[GapOutput]:
-        run = _Detector(inputs)
-        for rule in (run.coverage, run.rejected, run.claims, run.kpi_definitions,
-                     run.effectiveness, run.practices):  # fmt: skip
-            rule()
-        gaps = sorted(run.found, key=priority)
+        gaps = sorted(_detect(inputs), key=priority)
         counts = Counter(g.type for g in gaps)
-        output = GapOutput(framework_version_id=run.version, gaps=gaps,
+        output = GapOutput(framework_version_id=inputs.coverage.framework_version_id, gaps=gaps,
                            by_type={t: counts[t] for t in sorted(counts)})  # fmt: skip
         keys = dict.fromkeys(f"{g.node_code or '*'}:{g.type}" for g in gaps)
         return EngineResult(output, tuple(keys))

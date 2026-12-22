@@ -105,6 +105,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.25.0 | 12 إجراء `studio.*` (T-114) | MINOR: توسيع enum |
 | `proposal` | 1.0.0 | عقد جديد: إنذار الرادار ونتيجة المهارة بسجل قرارهما وأدلتهما وقراراتهما البشرية (C23، T-115) | جديد |
 | `audit-event` | 1.26.0 | 3 إجراءات `advisor.*` (T-115) | MINOR: توسيع enum |
+| `gap` | 1.1.0 | اختياري: `suspended_evidence_ids` (أدلة موقوفة للمراجعة سبّبت الفجوة، Q-298، T-106-cont3) | MINOR: حقل اختياري |
 | `model-invocation` | 1.3.0 | `task_type` يضيف `agent_charter` (T-114) | MINOR: توسيع enum |
 | `model-invocation` | 1.2.0 | `task_type` يضيف `framework_extraction` (استخراج بنية إطار من وثيقة عبر طابور المهام، T-104-cont، Q-263) | MINOR: توسيع enum |
 | `draft-section` | 1.2.0 | اختياريان: `market` (`ae`/`sa`، سوق المستأجر الذي فُحص به النص، Q-242) و `ruleset_version` (T-109-cont2) | MINOR: حقول اختيارية |

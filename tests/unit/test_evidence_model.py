@@ -121,7 +121,7 @@ def _index(rows, periods=()):
     )
 
 
-def _row(key="FW:1.1", status="approved", current=True, media="image/png"):
+def _row(key="FW:1.1", status="approved", current=True, media="image/png", suspended=False):
     return (
         str(uuid.uuid4()),
         key,
@@ -133,6 +133,7 @@ def _row(key="FW:1.1", status="approved", current=True, media="image/png"):
         10,
         status,
         current and status == "approved",
+        current and status == "approved" and not suspended,
         date(2025, 1, 1),
         None,
         False,
@@ -141,10 +142,11 @@ def _row(key="FW:1.1", status="approved", current=True, media="image/png"):
 
 
 def test_index_counts_only_current_approved_without_a_query_engine():
-    index = _index([_row(), _row(status="draft"), _row(current=False), _row(key="FW:1.2")])
-    assert len(index) == 4 and index.keys() == ["FW:1.1", "FW:1.2"]
+    rows = [_row(), _row(status="draft"), _row(current=False), _row(suspended=True)]
+    index = _index([*rows, _row(key="FW:1.2")])
+    assert len(index) == 5 and index.keys() == ["FW:1.1", "FW:1.2"]
     summary = index.summary("FW:1.1")
-    assert summary["total"] == 3 and summary["counted"] == 1
+    assert summary["total"] == 4 and summary["counted"] == 1
     assert len(index.restrict(["FW:1.2"])) == 1
     assert [r["media_type"] for r in index.approved_refs("FW:1.1", 5)] == ["image/png"]
     # لا محرك استعلام في الفهرس (Q-281): تعابير Polars ثابتة، فلا SQL ولا قراءة ملف ممكنة منه.

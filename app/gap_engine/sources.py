@@ -47,7 +47,8 @@ def evidence_facts(
     """``review``: معرّف الدليل ← أعلام مراجعته المفتوحة (``needs_review`` في سجل الأدلة)."""
     flags = review or {}
     status = (
-        pl.when(pl.col("current")).then(pl.lit("approved"))
+        pl.when(pl.col("counted")).then(pl.lit("approved"))
+        .when(pl.col("current")).then(pl.lit("suspended"))
         .when(pl.col("status") == "approved").then(pl.lit("superseded"))
         .when(pl.col("status") == "rejected").then(pl.lit("rejected"))
         .otherwise(pl.lit("pending"))
@@ -96,7 +97,7 @@ def practice_facts(graph: Graph, links: Iterable[tuple[str, str]]) -> list[dict[
 
 
 def live_kpis(index: EvidenceIndex) -> dict[str, str]:
-    """دليل السلسلة ← معرّف السلسلة، للمعتمدة الحالية والمعلّقة: ما تُقرأ وثيقته."""
+    """دليل السلسلة ← معرّف السلسلة، للمعتمدة الحالية (ومنها الموقوفة) والمعلّقة: ما تُقرأ وثيقته."""
     live = pl.col("current") | pl.col("status").is_in(["draft", "submitted"])
     rows = index.frame.filter((pl.col("kind") == "kpi_series") & live).sort("id")
     return dict(zip(rows["id"], rows["kpi_series_id"], strict=True))
@@ -107,8 +108,11 @@ def gap_inputs(
     kpis: Mapping[str, Mapping[str, Any]], graph: Graph, links: Collection[tuple[str, str]],
     claims: Sequence[Mapping[str, Any]], trend_periods: int,
     review: Mapping[str, Collection[str]] | None = None,
+    with_suspended: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
-    return {"coverage": dict(coverage), "criteria": criteria_facts(nodes),
+    return {"coverage": dict(coverage),
+            "coverage_with_suspended": None if with_suspended is None else dict(with_suspended),
+            "criteria": criteria_facts(nodes),
             "evidence": evidence_facts(index, review), "kpis": kpi_facts(kpis),
             "practices": practice_facts(graph, links), "claims": [dict(c) for c in claims],
             "trend_periods": trend_periods}  # fmt: skip

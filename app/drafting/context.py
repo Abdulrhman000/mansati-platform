@@ -1,6 +1,7 @@
 """لقطة سياق المسودة وما يراه النموذج منها (C6، T-111؛ ADR-003، DS-10.R017، DS-10.R032).
 
-``snapshot`` تُؤخذ وقت الطلب **بصلاحية الطالب نفسه**: أدلة البند المعتمدة الحالية في نطاقه وحدها،
+``snapshot`` تُؤخذ وقت الطلب **بصلاحية الطالب نفسه**: أدلة البند المحتسبة
+(معتمدة حالية غير موقوفة للمراجعة، Q-298) في نطاقه وحدها،
 وقيم مؤشراتها، وفجوات البند من آخر تشغيل. المهمة لا تقرأ أوسع منها، وتُسقط منها ما فقد اعتماده.
 الحقول الشخصية مخفية دائماً، حتى لطالب يملك كشفها.
 
@@ -63,9 +64,9 @@ def snapshot(
     ip: str | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     page = ports.evidence.list_items(
-        conn, subject, {"subcriterion_id": str(node.id), "status": "approved"}, limit, 0, ip
+        conn, subject, {"subcriterion_id": str(node.id), "counted": "1"}, limit, 0, ip
     )
-    items = [mask_personal(e["evidence"]) for e in page["items"] if e["counted"]]
+    items = [mask_personal(e["evidence"]) for e in page["items"]]
     series = [UUID(i["kpi_series_id"]) for i in items if i["kpi_series_id"]]
     kpis = ports.evidence.series_batch(conn, subject, series) if series else {}
     departments = _departments(conn, subject, ports)

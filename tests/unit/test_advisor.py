@@ -6,24 +6,26 @@ from __future__ import annotations
 import re
 import sys
 import uuid
+from dataclasses import fields
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import polars as pl
 import pytest
 
-from app.advisor import radar
+from app.advisor import documents, radar, record
 from app.advisor.base import AdvisorSettings
 from app.advisor.lens import COLUMNS, LensView, Table, metric_key
 from app.advisor.record import Seen
 from app.advisor.skills import NAMES_AR, SKILLS, activate
 from app.advisor.steps import Reference, SkillRun, supply_graph
-from app.advisor.texts import PREFIX, TEXTS
+from app.advisor.texts import PREFIX, TEXTS, action
 from app.agents.api import SkillCatalog
 from app.engines.api import EngineBudgetExceeded, InvalidEngineInput, canonical_json
 from app.engines.port import validate_inputs, validate_output
 from app.gap_engine.api import GapNotFound, GapRunCompleted, gap_hub
 from app.gap_engine.engine import SEVERITY
-from app.gap_engine.watch import KpiEarlyWarning
+from app.gap_engine.watch import KpiEarlyWarning, watched
 from app.shared.contracts import load_schema
 from tests.proposed_contracts import proposed_advisor  # noqa: F401
 
@@ -363,3 +365,45 @@ def test_proposed_contract_requires_a_decision_record(proposed_advisor):
     assert "decision_record_id" in schema["required"]
     assert schema["properties"]["decision_record_id"]["type"] == "string"
     assert schema["properties"]["requires_human_approval"]["const"] is True
+
+
+def test_a_gap_caused_by_suspension_asks_for_a_review_not_for_new_evidence(proposed_advisor):
+    """Q-298، Q-304: الدليل موجود وموقوف؛ المقترح في وحدته ويطلب مراجعته."""
+    held, home, framework = str(uuid.uuid4()), str(uuid.uuid4()), uuid.uuid4()
+    base = {"type": "missing_evidence", "severity": "high", "reason": None, "period": None,
+            "criterion_key": "FW:1", "node_code": "1.1", "evidence_item_ids": [],
+            "sources": [{"kind": "requirement", "ref": str(uuid.uuid4())}]}  # fmt: skip
+    gaps = SimpleNamespace(
+        id=uuid.uuid4(), engine_id="gap.detect", engine_version="1.2.0",
+        inputs={"evidence": [{"evidence_item_id": held, "unit_id": home}]},
+        output={"gaps": [{**base, "id": str(uuid.uuid4()), "suspended_evidence_ids": [held]},
+                         {**base, "id": str(uuid.uuid4())}]},
+    )  # fmt: skip
+    suspended, missing = radar.gap_drafts(gaps, framework)
+    assert (suspended.lens, str(suspended.unit_id)) == ("micro", home)
+    assert (missing.lens, missing.unit_id) == ("macro", None)
+    assert suspended.evidence_item_ids == []  # ليس سنداً ما دام موقوفاً
+    now = datetime(2026, 12, 22, tzinfo=UTC)
+    texts = []
+    for d in (suspended, missing):
+        values = {f.name: getattr(d, f.name) for f in fields(record.Draft)}
+        p = record.Proposal(
+            **values, id=uuid.uuid4(), status="open", suggested_register="department_head",
+            situation="early_warning", supersedes=None, superseded_by=None, created_at=now,
+            updated_at=now,
+        )  # fmt: skip
+        doc = documents.view(uuid.uuid4(), p, [], present=True, reader=uuid.uuid4(), unmask=False)
+        texts.append(doc["action_ar"])
+    assert "راجعه" in texts[0]
+    assert texts[1] == action("missing_evidence")
+
+
+def test_only_counted_kpis_are_watched():
+    """دليل موقوف للمراجعة لا يُبنى عليه إنذار (Q-298)."""
+    row = {"criterion_key": "FW:1", "subcriterion_id": "n", "unit_id": None, "current": True}
+    frame = pl.DataFrame(
+        [{**row, "id": "a", "counted": True}, {**row, "id": "b", "counted": False}]
+    )
+    doc = {"id": "s", "direction": "higher_is_better", "values": []}
+    rows = watched(SimpleNamespace(frame=frame), {"a": doc, "b": doc}, [])
+    assert [r["evidence_item_id"] for r in rows] == ["a"]

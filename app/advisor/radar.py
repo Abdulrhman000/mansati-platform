@@ -59,14 +59,16 @@ def gap_drafts(gaps: DecisionRecord, framework_id: UUID) -> Iterator[Draft]:
     unit = {e["evidence_item_id"]: e["unit_id"] for e in gaps.inputs["evidence"]}
     for g in gaps.output["gaps"]:
         refs = [s["ref"] for s in g["sources"] if s["kind"] == "evidence_item"]
-        units = {unit.get(i) for i in (*refs, *g["evidence_item_ids"])}
+        held = g.get("suspended_evidence_ids", [])  # سجل قبل gap.detect 1.2.0 بلا الحقل
+        units = {unit.get(i) for i in (*refs, *g["evidence_item_ids"], *held)}
         units |= {s["ref"] for s in g["sources"] if s["kind"] == "organization_unit"}
         lens, unit_id = _lens({u for u in units if u is not None})
         yield Draft(
             subject_id=UUID(g["id"]), kind="gap_new", code=g["type"], lens=lens,
             decision_record_id=gaps.id, engine_id=gaps.engine_id,
             engine_version=gaps.engine_version, severity=g["severity"],
-            detail={"sources": g["sources"], "reason": g["reason"], "period": g["period"]},
+            detail={"sources": g["sources"], "reason": g["reason"], "period": g["period"],
+                    "suspended": len(held)},
             evidence_item_ids=[UUID(i) for i in g["evidence_item_ids"]],
             framework_id=framework_id, criterion_key=g["criterion_key"],
             node_code=g["node_code"], unit_id=unit_id,

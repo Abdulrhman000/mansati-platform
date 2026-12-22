@@ -3,6 +3,9 @@
 الوثائق تُبنى عند القراءة من السجلين ولا تُحفظ نسخة ثانية. ``output_hash`` في ``coverage-result`` بصمة
 ``criteria`` كاملة كما حُسبت، لا بصمة ما يراه نطاق القارئ.
 
+``suspended_evidence_ids`` (``gap`` 1.1.0، المقترح في ``.pr/phase-a-changed-evidence-contracts.md``)
+لا يظهر في الوثيقة حتى يضمه العقد؛ وقائمة الموقوف وأثره في رد التشغيل نفسه لا ينتظرانه.
+
 **العقود:** ``wired`` يتحقق أن ``gap`` موجود وأن ``coverage-result`` بلغ 1.1.0 (المقترح في
 ``.pr/phase-a-gap-engine-contracts.md``)؛ وإلا فلا تشغيل ولا قراءة (409)، فلا وثيقة خارج عقد.
 """
@@ -26,6 +29,10 @@ def wired() -> bool:
     return "decision_record_id" in load_schema("coverage-result")["properties"]
 
 
+def _has_suspended() -> bool:
+    return "suspended_evidence_ids" in load_schema("gap")["properties"]
+
+
 def timestamp(record: DecisionRecord) -> str:
     return str(record.to_contract()["computed_at"])
 
@@ -35,10 +42,12 @@ def gap_documents(
 ) -> list[dict[str, Any]]:
     """الفجوات بترتيب أولويتها. ``keys`` مفاتيح المعايير التي يراها القارئ؛ ``None`` الكل، ومعها
     فجوات الإطار التي لا معيار لها."""
+    extra = set() if _has_suspended() else {"suspended_evidence_ids"}
     return [
         {"tenant_id": str(gaps.tenant_id),
          "framework_version_id": gaps.output["framework_version_id"],
-         "decision_record_id": str(gaps.id), "computed_at": timestamp(gaps), **g}
+         "decision_record_id": str(gaps.id), "computed_at": timestamp(gaps),
+         **{k: v for k, v in g.items() if k not in extra}}
         for g in gaps.output["gaps"]
         if keys is None or g["criterion_key"] in keys
     ]  # fmt: skip

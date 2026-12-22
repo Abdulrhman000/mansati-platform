@@ -102,9 +102,9 @@ class KpiEarlyWarning(Engine[WatchInputs, WatchOutput]):
 def watched(
     index: EvidenceIndex, docs: Mapping[str, Mapping[str, Any]], nodes: Collection[NodeRef]
 ) -> list[dict[str, Any]]:
-    """المؤشرات **المعتمدة الحالية** وحدها من الوثائق التي قرأها الطالب بصلاحيته."""
+    """المؤشرات **المحتسبة** وحدها (لا الموقوف للمراجعة، Q-298) مما قرأه الطالب بصلاحيته."""
     codes = {str(n.id): n.code for n in nodes}
-    rows = index.frame.filter(pl.col("current") & pl.col("id").is_in(list(docs)))
+    rows = index.frame.filter(pl.col("counted") & pl.col("id").is_in(list(docs)))
     return [
         {"evidence_item_id": r["id"], "series_id": docs[r["id"]]["id"],
          "criterion_key": r["criterion_key"], "node_code": codes.get(r["subcriterion_id"]),
