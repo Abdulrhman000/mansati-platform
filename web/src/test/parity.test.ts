@@ -6,7 +6,7 @@ import registry from "../../../app/framework/registry.py?raw";
 import register from "../../../config/register/register-matrix.json?raw";
 import type { SessionInfo } from "../api/identity";
 import { AUDIENCES, DOCUMENT_TYPES, DRAFT_STATUS, PURPOSES, SITUATIONS } from "../labels";
-import { ACTION_ROLES, byUnitOnly, can, canForTenant, ownUnits } from "../permissions";
+import { ACTION_ROLES, byUnitOnly, can, canForTenant, onCriterion, ownUnits } from "../permissions";
 import { SESSION } from "./helpers";
 
 type Named = Record<string, { label_ar: string; audience?: string | null; situation?: string | null }>;
@@ -65,5 +65,9 @@ describe("ما يُعرض بحسب النطاق", () => {
     expect(byUnitOnly(as("department", "u1"), "gap.link")).toBe(true);
     expect(byUnitOnly(as("criterion", "F:1"), "gap.link")).toBe(false);
     expect(byUnitOnly(as("department", "u1"), "evidence.submit")).toBe(false);
+    expect(onCriterion(as("tenant", ""), "evidence.lock", "F:1")).toBe(true);
+    expect(onCriterion(as("criterion", "F:1"), "evidence.lock", "F:1")).toBe(true);
+    expect(onCriterion(as("criterion", "F:1"), "evidence.lock", "F:2")).toBe(false);
+    expect(onCriterion(as("department", "u1"), "evidence.lock", "F:1")).toBe(false);
   });
 });

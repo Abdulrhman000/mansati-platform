@@ -126,11 +126,12 @@ export function NodeSelect({
   );
 }
 
-/** وحدات الهيكل لمن يقرؤه، وإلا وحدات منح المستخدم نفسه. */
+/** وحدات الهيكل لمن يقرؤه، ولمن منحته إدارة وحدته وما تحتها. حتى تصل الأسماء، أو إن تعذرت، وحدات منحه. */
 export function useUnits(info: SessionInfo): [string, string][] {
-  const loaded = useLoad(excellence.units, canForTenant(info, "org.read"));
+  const mine = ownUnits(info);
+  const loaded = useLoad(excellence.units, canForTenant(info, "org.read") || mine.length > 0);
   if (loaded.data) return loaded.data.units.map((u) => [u.id, u.name_ar]);
-  return ownUnits(info).map((id) => [id, `إدارتي (${id.slice(0, 8)})`]);
+  return mine.map((id) => [id, `إدارتي (${id.slice(0, 8)})`]);
 }
 
 /** معرّف طويل بأول ثماني خانات، معزولاً اتجاهياً. */

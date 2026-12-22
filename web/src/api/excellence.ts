@@ -75,6 +75,8 @@ export interface ReadinessNode {
   criterion_key: string;
   /** ``units``: الأعداد من أدلة وحدات القارئ وحدها. */
   scope: "criterion" | "units";
+  /** فترات المعيار المقفلة؛ ``null`` قفل كل الفترات. */
+  locked_periods: (string | null)[];
   requirements: { requirement_id: string; description_ar: string; type: string }[];
 }
 
@@ -364,19 +366,15 @@ export const excellence = {
   frameworks: () => request<Framework[]>("GET", "/frameworks"),
   nodeChanges: (id: string, from: number, to: number) =>
     request<NodeChanges>("GET", `/criteria/${id}/changes?from=${from}&to=${to}`),
-  units: () => request<{ units: OrgUnit[] }>("GET", "/org/graph"),
+  units: () => request<{ units: OrgUnit[] }>("GET", "/org/units"),
   readiness: (id: string) =>
     request<{ nodes: ReadinessNode[] }>("GET", withQuery("/evidence/readiness", { framework_id: id })),
 
   evidenceList: (query: Record<string, string>) =>
     request<EvidencePage>("GET", withQuery("/evidence", query)),
-  /** أحدث المعتمد: الخادم يرتب من الأقدم، فإن زاد العدد على صفحة طُلبت آخرها. */
-  approvedEvidence: async () => {
-    const from = (offset: number) =>
-      request<EvidencePage>("GET", withQuery("/evidence", { status: "approved", limit: String(SOURCES), offset: String(offset) }));
-    const first = await from(0);
-    return first.total > SOURCES ? from(first.total - SOURCES) : first;
-  },
+  /** أحدث المعتمد: صفحة واحدة، والخادم يرتب من الأحدث. */
+  approvedEvidence: () =>
+    request<EvidencePage>("GET", withQuery("/evidence", { status: "approved", limit: String(SOURCES) })),
   evidence: (id: string) => request<EvidenceDetail>("GET", `/evidence/${id}`),
   upload: (file: File, fields: Record<string, string>) =>
     uploadWithFields<UploadResult>("/evidence", file, fields),
@@ -386,6 +384,12 @@ export const excellence = {
   approve: (id: string) => request<unknown>("POST", `/evidence/${id}/approve`),
   reject: (id: string, reason: string) =>
     request<unknown>("POST", `/evidence/${id}/reject`, { reason_ar: reason }),
+  link: (id: string, place: Record<string, string>) =>
+    request<{ id: string }>("POST", `/evidence/${id}/link`, place),
+  lock: (framework_id: string, criterion: string, period: string | null) =>
+    request<{ created: boolean }>("POST", "/evidence/locks", { framework_id, criterion, period }),
+  releaseLock: (framework_id: string, criterion: string, period: string | null, reason_ar: string) =>
+    request<unknown>("POST", "/evidence/locks/release", { framework_id, criterion, period, reason_ar }),
   confirmReview: (id: string) => request<unknown>("POST", `/evidence/${id}/review`),
 
   createSeries: (body: Record<string, unknown>) =>

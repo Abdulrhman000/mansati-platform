@@ -28,7 +28,7 @@ export function EvidenceForm({
   replaces?: EvidenceDoc;
   onDone: () => void;
 }) {
-  const place = usePlace(info, replaces !== undefined);
+  const place = usePlace(info, { replaces: replaces !== undefined });
   const [title, setTitle] = useState(replaces?.title_ar ?? "");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(replaces?.evidence_date ?? "");

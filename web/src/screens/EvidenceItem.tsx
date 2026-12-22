@@ -13,6 +13,7 @@ import { Latin, Link, Status } from "../components/ui";
 import { EVIDENCE_KIND, EVIDENCE_STATUS, KPI_UNITS, NODE_FIELDS, REVIEW_REASONS, countingState, labelOf } from "../labels";
 import { can } from "../permissions";
 import { EvidenceForm } from "./EvidenceForm";
+import { EvidenceLinkForm } from "./EvidenceLinkForm";
 import { KpiMethodology, KpiValues } from "./Kpi";
 
 /** قيمة حقل بند كما تُقرأ: نص، أو قائمة متطلبات بأوصافها، أو فترات. */
@@ -266,6 +267,7 @@ function Facts({ entry }: { entry: EvidenceDetail }) {
   if (evidence.rejection_reason_ar) rows.push(["سبب الرفض", <bdi key="r">{evidence.rejection_reason_ar}</bdi>]);
   if (entry.locked) rows.push(["القفل", "فترته مقفلة؛ لا يتغير إلا ببديل مُدقَّق"]);
   if (evidence.replaces_id) rows.push(["بديل عن", <EvidenceLink key="o" id={evidence.replaces_id} />]);
+  if (entry.linked_from_id) rows.push(["ملفه من", <EvidenceLink key="l" id={entry.linked_from_id} />]);
   if (evidence.superseded_by) rows.push(["حل محله", <EvidenceLink key="s" id={evidence.superseded_by} />]);
   if (evidence.parent_evidence_id) rows.push(["مرفق في", <EvidenceLink key="p" id={evidence.parent_evidence_id} />]);
   return (
@@ -291,8 +293,8 @@ export function EvidenceItem({ id, info }: { id: string; info: SessionInfo }) {
     <Loadable of={loaded}>
       {(entry) => {
         const { evidence } = entry;
-        const replaceable =
-          evidence.status === "approved" && !evidence.superseded_by && !evidence.parent_evidence_id && evidence.kind === "file";
+        const linkable = evidence.status === "approved" && !evidence.superseded_by && evidence.kind === "file";
+        const replaceable = linkable && !evidence.parent_evidence_id;
         // الخادم يقبل المنهجية في كل حالة حية لم تُقفل فترتها، والقيم في المسودة وحدها.
         const editable =
           can(info, "evidence.submit", entry.criterion_key) && evidence.status !== "rejected" &&
@@ -337,6 +339,7 @@ export function EvidenceItem({ id, info }: { id: string; info: SessionInfo }) {
             {replaceable && can(info, "evidence.replace", entry.criterion_key) ? (
               <EvidenceForm info={info} replaces={evidence} onDone={loaded.reload} />
             ) : null}
+            {linkable && can(info, "evidence.link") ? <EvidenceLinkForm info={info} id={evidence.id} /> : null}
           </>
         );
       }}
