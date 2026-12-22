@@ -232,3 +232,35 @@ dl.facts dd {
 .scroll {
   overflow-x: auto;
 }
+
+/* الشاشة الضيقة: عمود واحد، والجداول العريضة تُمرَّر داخل إطارها لا مع الصفحة (WCAG 1.4.10). */
+@media (max-width: 48rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "top" "nav" "main";
+    grid-template-rows: auto auto 1fr;
+  }
+  .topbar,
+  .tabs {
+    flex-wrap: wrap;
+  }
+  .topbar span {
+    overflow-wrap: anywhere;
+  }
+  .sidenav {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border);
+  }
+  .sidenav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+  }
+  .content {
+    padding: 1rem;
+  }
+  dl.facts div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

@@ -33,12 +33,16 @@ describe("تعارض الأرقام", () => {
     const values = await screen.findByRole("table", { name: "القيم المختلف عليها" });
     expect(within(values).getAllByRole("row")).toHaveLength(4);
     expect(values).toHaveTextContent("(خط أساس)");
+    expect(within(values).getByRole("row", { name: /88/ })).toHaveTextContent("المصدر 2: رضا المتعاملين");
     const differences = screen.getByRole("table", { name: "ما يختلف في تعريف القياس" });
     expect(differences).toHaveTextContent("سنوي");
     expect(differences).toHaveTextContent("غير مسجل");
     await user.click(screen.getByRole("radio", { name: /المؤشر نفسه/ }));
     // لا رقم مختاراً سلفاً
     expect(screen.getByLabelText("السلسلة المعتمدة")).toHaveValue("");
+    // الاسمان متطابقان، فيميّز كلَّ خيار رقمُ مصدره في الجدول وقيمتُه
+    expect(screen.getByRole("option", { name: "المصدر 1: رضا المتعاملين، 81.0 في 2025" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "المصدر 2: رضا المتعاملين، 88 في 2025" })).toBeInTheDocument();
     const save = screen.getByRole("button", { name: "اعتماد هذه السلسلة" });
     await user.type(screen.getByLabelText("سبب القرار"), "طابق كشف الاستبيان");
     expect(save).toBeDisabled();
