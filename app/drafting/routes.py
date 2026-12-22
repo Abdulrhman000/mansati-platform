@@ -5,7 +5,8 @@
 - ``GET /drafts/{id}`` و ``GET /drafts/{id}/trace`` (``draft.read``): النص بإسناد كل جملة والسطر
   والخطوات، ثم المسار الكامل.
 - ``PATCH /drafts/{id}/text`` (``draft.request``): تحرير يعيد البوابات.
-- ``POST /drafts/{id}/review`` (``draft.approve`` أو ``draft.review`` بفصل المهام).
+- ``POST /drafts/{id}/review`` (``draft.approve`` أو ``draft.review`` بفصل المهام). الاعتماد
+  ينتظر الناقد التحريري (409 ``critique_pending``) إلا مع ``without_critique``.
 
 الأخطاء بالعربية: 403، و 404، و 409 للحالة والعقد المعلّق، و 422 للمدخل، و 503 بلا خدمة.
 """
@@ -52,6 +53,8 @@ class ReviewDecision(_Body):
     decision: Literal["approve", "request_changes"]
     notes_ar: Annotated[str, Field(max_length=MAX_NOTES)] | None = None
     revision: Revision
+    without_critique: bool = False
+    """إقرار صريح باعتماد نسخة لم ينته منها الناقد التحريري."""
 
 
 def _call(request: Request, name: str, *args: Any) -> dict[str, Any]:

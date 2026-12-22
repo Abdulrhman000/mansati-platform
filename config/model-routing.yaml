@@ -39,6 +39,16 @@ task_types:
       - adapter: local
         model: local-instruct
 
+  editorial_critique:
+    # الناقد التحريري العربي (C7، T-112): ملاحظات على مسودة، لا تعديل. النص العربي يصل إلى المراجع، فيلزمه
+    # نموذج معتمد في G2 كالصياغة؛ والمسودة confidential، فمحلي فقط.
+    timeout_seconds: 120
+    reasoning_effort: medium
+    arabic_drafting: true
+    fallback_chain:
+      - adapter: local
+        model: local-instruct
+
   framework_extraction:
     # استخراج بنية إطار من وثيقة (C3، T-104-cont، Q-263) في مهمة على الطابور. نقل حرفي للعناوين لا
     # صياغة، ويُوسم llm_assisted وتُراجع كل عقدة بإنسان قبل النشر؛ لذلك arabic_drafting: false.

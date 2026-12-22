@@ -92,9 +92,11 @@ def rules(view, severity="block"):
 
 
 def decide(database, service, who, view, decision="approve", **fields):
+    """القرار بلا انتظار الناقد؛ قاعدة انتظاره في ``test_critic_pg``."""
     revision = view["draft"]["revision"]
     return run(database, service.review, who, draft_id(view),
-               {"decision": decision, "revision": revision, **fields})  # fmt: skip
+               {"decision": decision, "revision": revision, "without_critique": True,
+                **fields})  # fmt: skip
 
 
 def refused(code, fn, *args, **kwargs):
@@ -119,7 +121,9 @@ def test_from_request_to_a_human_approval(database, world, proposed_drafting):
     assert doc["evidence_item_ids"] == [str(item)]
     assert (doc["register"], doc["situation"]) == ("top_leadership", "achievement")
     assert doc["register_matrix_version"] == load_matrix().version
-    assert doc["model_invocation_id"] == str(harness.log.records[-1].id)
+    assert doc["model_invocation_id"] == str(
+        next(r.id for r in harness.log.records if r.task_type == "draft_subcriterion"
+             and r.status == "success"))  # fmt: skip
     [claim] = view["claims"]
     assert claim["proof_degree"] == "exists" and doc["claim_ids"] == [claim["id"]]
     assert doc["sentences"][0]["claim_ids"] == [claim["id"]]
@@ -135,7 +139,8 @@ def test_the_confidential_context_never_reaches_a_hosted_model(database, world, 
     run(database, service.request, owner(world), body(world))
     work(database, world, service)
     assert harness.calls("pub") == 0 and len(model.calls) == 1
-    [record] = [r for r in harness.log.records if r.status == "success"]
+    [record] = [r for r in harness.log.records
+                if r.status == "success" and r.task_type == "draft_subcriterion"]  # fmt: skip
     assert record.data_classification == "confidential"
     system, user = (m["content"] for m in model.calls[0]["messages"])
     assert user.count("</draft_context>") == 1  # نص الدليل لا يغلق الحد
@@ -564,7 +569,10 @@ def call(http, world, operation, view=None):
         case "edit":
             text = view["draft"]["text_ar"] if view else "نص"
             return http.patch(f"{base}/text", json={"text_ar": text, "revision": revision})
-    return http.post(f"{base}/review", json={"decision": "approve", "revision": revision})
+    return http.post(
+        f"{base}/review",
+        json={"decision": "approve", "without_critique": True, "revision": revision},
+    )
 
 
 OPERATIONS = ("request", "read", "trace", "edit", "review")

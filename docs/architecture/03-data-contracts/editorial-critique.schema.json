@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:editorial-critique:v1",
+  "x-version": "1.0.0",
+  "title": "EditorialCritique",
+  "description": "ملاحظات الناقد التحريري العربي (C7) على نسخة واحدة من مسودة. مشورة لإنسان: لا تغيّر نصاً ولا حالة، ولا يُطبَّق اقتراحها آلياً.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "draft_id", "revision", "kind", "status", "code", "message_ar", "critic_version", "notes", "dropped_notes", "model_invocation_id", "retry_at", "created_at", "finished_at"],
+  "properties": {
+    "id": {"type": "string", "format": "uuid", "x-sensitivity": "internal"},
+    "tenant_id": {"type": "string", "format": "uuid", "x-sensitivity": "internal"},
+    "draft_id": {"type": "string", "format": "uuid", "x-sensitivity": "internal"},
+    "revision": {"type": "integer", "minimum": 1, "description": "نسخة المسودة التي قرأها الناقد (draft-section.revision)", "x-sensitivity": "internal"},
+    "kind": {"const": "llm_assisted", "description": "تسمية صادقة لطبيعة الملاحظات", "x-sensitivity": "public"},
+    "status": {"type": "string", "enum": ["requested", "completed", "failed"], "x-sensitivity": "internal"},
+    "code": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]{1,59}$", "description": "سبب failed", "x-sensitivity": "internal"},
+    "message_ar": {"type": "string", "minLength": 1, "maxLength": 500, "description": "حالة التمريرة للمراجع", "x-sensitivity": "internal"},
+    "critic_version": {"type": "integer", "minimum": 1, "description": "إصدار موجّه الناقد", "x-sensitivity": "internal"},
+    "notes": {
+      "type": "array",
+      "x-sensitivity": "confidential",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "offset", "end_offset", "quote_ar", "quote_offset", "quote_end_offset", "kind", "pack_rule_id", "comment_ar", "suggestion_ar", "suggestion_refused_ar"],
+        "properties": {
+          "field": {"type": "string", "enum": ["text_ar", "summary_ar"], "description": "حقل draft-section"},
+          "offset": {"type": "integer", "minimum": 0, "description": "بداية الجملة في الحقل"},
+          "end_offset": {"type": "integer", "minimum": 0},
+          "quote_ar": {"type": "string", "minLength": 1, "maxLength": 500, "description": "العبارة المنتقدة كما هي في النص"},
+          "quote_offset": {"type": "integer", "minimum": 0},
+          "quote_end_offset": {"type": "integer", "minimum": 0},
+          "kind": {"type": "string", "enum": ["literal_translation", "word_order", "connector", "register", "rhythm", "punctuation", "exaggeration", "unsupported", "clarity"]},
+          "pack_rule_id": {"type": ["string", "null"], "pattern": "^[A-R]\\d{2}$", "description": "بند حزمة الأسلوب الذي يستند إليه"},
+          "comment_ar": {"type": "string", "minLength": 1, "maxLength": 500, "description": "بلا رقم ولا وسم إسناد"},
+          "suggestion_ar": {"type": ["string", "null"], "maxLength": 2000, "description": "بديل الجملة كاملة بأرقامها ووسومها نفسها؛ اجتاز البوابات، ولا يُطبَّق آلياً"},
+          "suggestion_refused_ar": {"type": ["string", "null"], "maxLength": 200, "description": "لماذا حُذف اقتراح النموذج"}
+        }
+      }
+    },
+    "dropped_notes": {"type": "integer", "minimum": 0, "description": "ملاحظات لم تجتز الفحص الحتمي فلم تُعرض", "x-sensitivity": "internal"},
+    "model_invocation_id": {"type": ["string", "null"], "format": "uuid", "x-sensitivity": "internal"},
+    "retry_at": {"type": ["string", "null"], "format": "date-time", "description": "موعد المحاولة التالية حين تكون معلقة", "x-sensitivity": "internal"},
+    "created_at": {"type": "string", "format": "date-time", "x-sensitivity": "internal"},
+    "finished_at": {"type": ["string", "null"], "format": "date-time", "x-sensitivity": "internal"}
+  }
+}

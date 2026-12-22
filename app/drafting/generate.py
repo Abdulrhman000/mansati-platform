@@ -23,8 +23,9 @@ from app.commercial.api import LicenseDenied
 from app.drafting import record
 from app.drafting.api import NOT_USABLE, MarketNotSet
 from app.drafting.assess import TG_REFUSED, TG_UNREADABLE, Content, assess, finding
-from app.drafting.base import CLASSIFICATION, TASK_TYPE, Base
+from app.drafting.base import CLASSIFICATION, TASK_TYPE, DraftingUnavailable
 from app.drafting.context import approved_items, for_model
+from app.drafting.critic import Critic
 from app.drafting.ledger import analysis, covers, proof_inputs, requirement_text
 from app.drafting.output import OutputInvalid, Proposed, messages, parse
 from app.drafting.record import ClaimRow, DraftRow
@@ -36,17 +37,13 @@ DONE_ACTION = {"awaiting_review": "draft.generated", "gate_failed": "draft.gate_
                "provenance_failed": "draft.provenance_failed"}  # fmt: skip
 
 
-class DraftingUnavailable(RuntimeError):
-    """العامل بلا بوابة نماذج أو اتصال أو رخصة: المهمة تُعاد لاحقاً."""
-
-
 class _Refused(Exception):  # noqa: N818 - نتيجة نهائية بملاحظة
     def __init__(self, rule: str, code: str, message: str) -> None:
         super().__init__(message)
         self.rule, self.code, self.message = rule, code, message
 
 
-class Generation(Base):
+class Generation(Critic):
     def generate(
         self, conn: Connection, tenant_id: UUID, draft_id: UUID, *,
         heartbeat: Callable[[], object] | None = None,
@@ -121,6 +118,8 @@ class Generation(Base):
         self._audit(conn, tenant_id, SYSTEM, DONE_ACTION[done.status], draft.id,
                     {"claims": len(claims), "invocation_id": str(result.invocation_id)},
                     "success" if done.status == "awaiting_review" else "failure")  # fmt: skip
+        if done.status == "awaiting_review":
+            self._request_critique(conn, tenant_id, draft.id, draft.revision)
         return done.status
 
     def _ask(
