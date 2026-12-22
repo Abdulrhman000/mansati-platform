@@ -11,11 +11,14 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: string | null;
+  /** الرمز الثابت حين يرسل الخادم ``{"code", "message"}``. */
+  readonly code: string | null;
 
-  constructor(status: number, detail: string | null) {
+  constructor(status: number, detail: string | null, code: string | null = null) {
     super(`HTTP ${status}`);
     this.status = status;
     this.detail = detail;
+    this.code = code;
   }
 }
 
@@ -31,12 +34,26 @@ function csrfFromCookie(): string | null {
   return entry ? decodeURIComponent(entry.slice(prefix.length)) : null;
 }
 
-export type Method = "GET" | "POST" | "PATCH";
+export type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
+/** نص الخطأ ورمزه: ``detail`` نص، أو كائن ``{"code", "message", "errors"}`` كما في مسارات α. */
+function readDetail(data: unknown): [string | null, string | null] {
+  const detail = data && typeof data === "object" && "detail" in data ? data.detail : null;
+  if (typeof detail === "string") return [detail, null];
+  if (!detail || typeof detail !== "object") return [null, null];
+  const { message, code } = detail as { message?: unknown; code?: unknown };
+  return [typeof message === "string" ? message : null, typeof code === "string" ? code : null];
+}
+
+/** ``body`` كائن JSON، أو ``File`` يُرسل بايتاته واسمه في ``X-File-Name`` مرمَّزاً بالنسبة المئوية. */
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const init: RequestInit = { method, headers, credentials: "same-origin", cache: "no-store" };
-  if (body !== undefined) {
+  if (body instanceof File) {
+    headers["Content-Type"] = "application/octet-stream";
+    headers["X-File-Name"] = encodeURIComponent(body.name);
+    init.body = body;
+  } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
@@ -52,15 +69,13 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
   }
   if (!response.ok) {
     let detail: string | null = null;
+    let code: string | null = null;
     try {
-      const data: unknown = await response.json();
-      if (data && typeof data === "object" && "detail" in data && typeof data.detail === "string") {
-        detail = data.detail;
-      }
+      [detail, code] = readDetail(await response.json());
     } catch {
       // جسم غير JSON: يكفي رمز الحالة.
     }
-    throw new ApiError(response.status, detail);
+    throw new ApiError(response.status, detail, code);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
