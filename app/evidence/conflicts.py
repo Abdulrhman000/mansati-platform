@@ -28,6 +28,7 @@ from app.evidence import record
 from app.evidence.base import PERSONAL_READ, Base, audit_wired, guarded
 from app.evidence.conflict_record import Conflict, Decision, Origin
 from app.evidence.model import (
+    FREQUENCIES,
     MAX_REASON,
     MAX_TITLE,
     EvidenceConflict,
@@ -42,9 +43,6 @@ from app.policy.api import PermissionDenied, Resource, Subject, authorize, requi
 from app.shared.tenancy import Connection, tenant_scope
 
 RESOLVE = "evidence.conflict.resolve"
-FREQUENCIES = {
-    "monthly": "شهري", "quarterly": "ربعي", "semiannual": "نصف سنوي", "annual": "سنوي",
-}  # fmt: skip
 LABELS = {
     "formula_ar": "معادلة القياس", "source_ar": "مصدر البيانات", "frequency": "دورية القياس",
     "owner": "المالك (وحدة أو وظيفة)", "baseline": "خط الأساس", "target": "المستهدف",
@@ -78,7 +76,7 @@ def _definition(s: Series, periods: Sequence[str]) -> dict[str, Any]:
         "series_id": str(s.id), "name_ar": s.name_ar, "unit": s.unit, "direction": s.direction,
         "formula_ar": m and m.formula_ar, "source_ar": m and m.source_ar,
         "scope_ar": m and m.scope_ar, "sample_ar": m and m.sample_ar,
-        "owner_unit_id": _s(m.owner_unit_id) if m else None, "frequency": None,
+        "owner_unit_id": _s(m.owner_unit_id) if m else None, "frequency": m and m.frequency,
         "baseline": baseline, "target": s.target, "periods": list(periods),
     }  # fmt: skip
     empty = [f for f in ("formula_ar", "source_ar", "frequency", "baseline", "target")
@@ -88,8 +86,8 @@ def _definition(s: Series, periods: Sequence[str]) -> dict[str, Any]:
 
 
 def _differences(kpis: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    fields = ("unit", "direction", "formula_ar", "source_ar", "scope_ar", "sample_ar", "baseline",
-              "target", "periods")  # fmt: skip
+    fields = ("unit", "direction", "formula_ar", "source_ar", "scope_ar", "sample_ar", "frequency",
+              "baseline", "target", "periods")  # fmt: skip
     return [
         {"field": f, "label_ar": LABELS[f],
          "values": [{"series_id": k["series_id"], "value": k[f]} for k in kpis]}
@@ -352,7 +350,7 @@ class Conflicts(Base):
         m = s.methodology
         formula = text(given.get("formula_ar"), "formula_ar", 1000, False) or (m and m.formula_ar)
         source = text(given.get("source_ar"), "source_ar", 300, False) or (m and m.source_ar)
-        frequency = given.get("frequency")
+        frequency = given.get("frequency") or (m and m.frequency)
         if frequency is not None and frequency not in FREQUENCIES:
             raise EvidenceInvalid(
                 "invalid_frequency", f"دورية القياس من: {'، '.join(FREQUENCIES)}"

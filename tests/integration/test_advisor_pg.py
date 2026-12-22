@@ -400,11 +400,11 @@ def test_lenses_follow_the_humans_permissions_and_the_unit(database, adv, propos
     assert micro["coverage"]["status"] == "no_data"
     for table in (*macro.values(), *micro.values()):
         assert table["columns"] == list(COLUMNS[table["name"]])
-    # منحة الإدارة: ترى وحدتها، والفجوات خارج صلاحيتها فتُعلن كذلك لا فارغة
+    # منحة الإدارة: ترى وحدتها، و ``gap.read`` بنطاق الوحدة (Q-303 البند 5، T-108-cont2)
     head = person(adv.org, Role.CRITERION_OWNER, f"unit:{unit}")
     seen = tables(run(database, lens, head, "micro", fid, unit))
     assert {r["evidence_id"] for r in seen["evidence"]["rows"]} == {mine, child}
-    assert seen["gaps"]["status"] == "not_permitted"
+    assert seen["gaps"] == micro["gaps"] and seen["gaps"]["status"] == "no_data"
     for args in (("macro", fid), ("micro", fid, uuid.UUID(adv.units["S1.D2"]))):
         with pytest.raises(PermissionDenied):
             run(database, lens, head, *args)

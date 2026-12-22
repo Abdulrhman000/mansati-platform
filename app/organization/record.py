@@ -265,6 +265,12 @@ def unit_path(conn: Connection, unit_id: UUID) -> tuple[str, ...] | None:
     return tuple(str(r[0]) for r in rows) or None
 
 
+def unit_ids(conn: Connection) -> dict[str, UUID]:
+    """رمز الوحدة ← معرّفها للمستأجر الحالي، داخل ``tenant_scope`` (نطاق الفجوات، T-108-cont2)."""
+    rows = conn.execute("SELECT code, id FROM organization.units").fetchall()
+    return {str(r[0]): r[1] for r in rows}
+
+
 def position_exists(conn: Connection, position_id: UUID) -> bool:
     """هل الوظيفة في هيكل المستأجر الحالي؟ (مالك المؤشر في قرار التعارض، T-116-cont)."""
     sql = "SELECT 1 FROM organization.positions WHERE id = %s"

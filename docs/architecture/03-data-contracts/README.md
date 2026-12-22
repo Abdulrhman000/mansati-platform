@@ -123,6 +123,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `coverage-result` | 1.2.0 | `basis` و `covered_criteria` و `measured_criteria`؛ `coverage` بقيمة `null` مع `basis = unweighted` تعني مقاساً بلا نسبة (T-105-cont2) | MINOR: حقول اختيارية |
 | `audit-event` | 1.29.0 | `framework.clause_status_set` (T-105-cont2)؛ الرقمان 1.27.0 و 1.28.0 حُجزا ولم يُستعملا | MINOR: توسيع enum |
 | `audit-event` | 1.30.0 | `evidence.conflict_opened` و `evidence.conflict_resolved` (T-116-cont) | MINOR: توسيع enum |
+| `audit-event` | 1.31.0 | `gap.practice_rejected` و `gap.kpi_assessed` (T-108-cont2) | MINOR: توسيع enum |
+| `gap` | 1.2.0 | `suggestion` اختياري: يميز بنداً اقترحته المطابقة لممارسة عن مكان مؤكد (T-108-cont2، Q-300) | MINOR: حقل اختياري |
+| `kpi-series` | 1.2.0 | `methodology.frequency` اختياري: دورية القياس (T-108-cont2، Q-307) | MINOR: حقل اختياري |
 | `gap` | 1.1.1 | وصف `suspended_evidence_ids` يشمل الدليل المجمّد لتعارض رقمه (T-116-cont) | PATCH: وصف فقط |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.

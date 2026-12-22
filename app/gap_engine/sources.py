@@ -6,13 +6,15 @@ DS-06.R007، DS-10.R032).
 - **المؤشرات:** وثائق ``kpi-series`` 1.1.0 من سجل الأدلة بقراءة دفعة (``series_batch``، Q-293)،
   بلا عنوان الدليل ولا وصفه. ``methodology`` يحفظها C4، ومؤشر بلا معادلة ومصدر موثقين فجوة.
 - **الممارسات:** الإجراءات والاختصاصات في الوحدات النشطة من الرسم التنظيمي (``organization.api``)،
-  وما ربطه بها إنسان (``practice_links``). اختصاص تنفذه خطوة إجراء يمثله الإجراء، فلا يتكرر.
+  وما ربطه بها إنسان (``practice_links``)، وما اقترحته ``candidates``. اختصاص تنفذه
+  خطوة إجراء يمثله الإجراء، فلا يتكرر.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
+from uuid import UUID
 
 import polars as pl
 
@@ -41,6 +43,7 @@ def obligation_of(node: NodeRef, entity: str | None = None) -> str | None:
 def criteria_facts(nodes: Sequence[NodeRef]) -> list[dict[str, Any]]:
     return [
         {"node_id": str(n.id), "code": n.code, "kind": n.kind, "criterion_key": n.criterion_key,
+         "parent_code": n.parent_code, "weight": n.published_weight,
          "obligation": obligation_of(n), "intent_ar": n.intent_ar,
          "results_periods": list(n.results_periods),
          "requirements": [{"requirement_id": str(r.id), "type": r.type}
@@ -75,9 +78,11 @@ def evidence_facts(
 
 def documented(methodology: object) -> bool:
     """منهجية موثقة: معادلة ومصدر غير فارغين (``kpi-series`` 1.1.0)."""
-    if not isinstance(methodology, Mapping):
-        return False
-    return all(str(methodology.get(f) or "").strip() for f in METHODOLOGY)
+    return all(has_text(methodology, f) for f in METHODOLOGY)
+
+
+def has_text(methodology: object, field: str) -> bool:
+    return isinstance(methodology, Mapping) and bool(str(methodology.get(field) or "").strip())
 
 
 def kpi_facts(docs: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -91,17 +96,32 @@ def kpi_facts(docs: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def practice_facts(graph: Graph, links: Iterable[tuple[str, str]]) -> list[dict[str, Any]]:
+def practice_facts(
+    graph: Graph, links: Iterable[tuple[str, str]],
+    suggested: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+    units: Mapping[str, UUID] | None = None,
+) -> list[dict[str, Any]]:  # fmt: skip
+    """``suggested``: ممارسة ← اقتراحاتها (``candidates.suggest``)، و ``units``: رمز الوحدة
+    ← معرّفها."""
     linked: dict[str, set[str]] = {}
     for practice, code in links:
         linked.setdefault(practice, set()).add(code)
+    ids, why = units or {}, suggested or {}
+    return [{"practice": p, "unit_id": ids.get(unit),
+             "linked_node_codes": sorted(linked.get(p, ())),
+             "candidate_node_codes": [s["node_code"] for s in why.get(p, ())],
+             "suggestions": [dict(s) for s in why.get(p, ())]}
+            for p, unit in sorted(practice_units(graph).items())]  # fmt: skip
+
+
+def practice_units(graph: Graph) -> dict[str, str]:
+    """الممارسات القائمة: الإجراء، والاختصاص الذي لا ينفذه إجراء، في وحدة نشطة ← رمز وحدتها."""
     active = {c for c, u in graph.units.items() if u.status != "inactive"}
     sops = {c for c, s in graph.sops.items() if s.unit_code in active}
     implemented = {s.mandate_code for s in graph.steps.values() if s.sop_code in sops}
-    found = [f"sop:{c}" for c in sops]
-    found += [f"mandate:{c}" for c, m in graph.mandates.items()
-              if m.unit_code in active and c not in implemented]  # fmt: skip
-    return [{"practice": p, "linked_node_codes": sorted(linked.get(p, ()))} for p in sorted(found)]
+    found = {f"sop:{c}": graph.sops[c].unit_code for c in sops}
+    return found | {f"mandate:{c}": m.unit_code for c, m in graph.mandates.items()
+                    if m.unit_code in active and c not in implemented}  # fmt: skip
 
 
 def live_kpis(index: EvidenceIndex) -> dict[str, str]:
@@ -117,10 +137,13 @@ def gap_inputs(
     claims: Sequence[Mapping[str, Any]], trend_periods: int,
     review: Mapping[str, Collection[str]] | None = None,
     with_suspended: Mapping[str, Any] | None = None,
+    suggested: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+    units: Mapping[str, UUID] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     return {"coverage": dict(coverage),
             "coverage_with_suspended": None if with_suspended is None else dict(with_suspended),
             "criteria": criteria_facts(nodes),
             "evidence": evidence_facts(index, review), "kpis": kpi_facts(kpis),
-            "practices": practice_facts(graph, links), "claims": [dict(c) for c in claims],
+            "practices": practice_facts(graph, links, suggested, units),
+            "claims": [dict(c) for c in claims],
             "trend_periods": trend_periods}  # fmt: skip

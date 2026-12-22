@@ -75,6 +75,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/frameworks/{framework_id}/clause-statuses/{code}",
         "/frameworks/{framework_id}/gaps",
         "/frameworks/{framework_id}/practice-links",
+        "/frameworks/{framework_id}/practice-rejections",
+        "/frameworks/{framework_id}/kpi-assessments",
         "/drafts",
         "/drafts/{draft_id}",
         "/drafts/{draft_id}/trace",

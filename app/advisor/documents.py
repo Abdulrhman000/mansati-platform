@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from app.advisor.record import Decision, Proposal
-from app.advisor.texts import AWAITING_REVIEW, action, title
+from app.advisor.texts import AWAITING_REVIEW, SUGGESTED_PLACE, action, title
 from app.register.api import choose
 from app.shared.contracts import UnknownContractError, load_schema, validate
 
@@ -59,7 +59,8 @@ def view(
         "id": str(p.id), "tenant_id": str(tenant_id), "kind": p.kind, "code": p.code,
         "skill_id": p.skill_id, "lens": p.lens, "status": p.status,
         "title_ar": title(p.kind, p.code),
-        "action_ar": AWAITING_REVIEW if p.detail.get("suspended") else action(p.code),
+        "action_ar": AWAITING_REVIEW if p.detail.get("suspended") else
+        SUGGESTED_PLACE if p.detail.get("suggested") else action(p.code),
         "subject_id": str(p.subject_id), "framework_id": _text(p.framework_id),
         "criterion_key": p.criterion_key, "node_code": p.node_code, "unit_id": _text(p.unit_id),
         "severity": p.severity, "previous_severity": p.detail.get("previous_severity"),

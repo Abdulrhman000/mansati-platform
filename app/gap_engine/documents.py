@@ -6,6 +6,10 @@
 ``suspended_evidence_ids`` (``gap`` 1.1.0، المقترح في ``.pr/phase-a-changed-evidence-contracts.md``)
 لا يظهر في الوثيقة حتى يضمه العقد؛ وقائمة الموقوف وأثره في رد التشغيل نفسه لا ينتظرانه.
 
+``suggestion`` (``gap`` 1.2.0، المقترح في ``.pr/phase-a-kpi-effectiveness-contracts.md``) كذلك، و
+``practice_suggestions`` في رد التشغيل لا تنتظره. والبند المقترح لا يدخل فجوات البنود في
+``coverage-result``: لا يُنسب إلى بند ما لم يؤكده إنسان.
+
 ``basis`` وعددا المغطى والمقاس (``coverage-result`` 1.2.0، المقترح في
 ``.pr/phase-a-sourced-weights-contracts.md``) كذلك؛ و ``coverage_summary`` في رد التشغيل لا ينتظرها.
 
@@ -16,11 +20,12 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
 from app.engines.api import DecisionRecord, canonical_json, natural_key
+from app.gap_engine.review_texts import ADVICE, ITEMS, REACHED, REASONS, STATUSES, SUGGESTED
 from app.shared.contracts import UnknownContractError, load_schema
 
 
@@ -34,6 +39,10 @@ def wired() -> bool:
 
 def _has_suspended() -> bool:
     return "suspended_evidence_ids" in load_schema("gap")["properties"]
+
+
+def _has_suggestion() -> bool:
+    return "suggestion" in load_schema("gap")["properties"]
 
 
 def _has_basis() -> bool:
@@ -77,18 +86,48 @@ def timestamp(record: DecisionRecord) -> str:
 
 
 def gap_documents(
-    gaps: DecisionRecord, keys: Collection[str] | None = None
+    gaps: DecisionRecord, shown: Sequence[Mapping[str, Any]] | None = None
 ) -> list[dict[str, Any]]:
-    """الفجوات بترتيب أولويتها. ``keys`` مفاتيح المعايير التي يراها القارئ؛ ``None`` الكل، ومعها
-    فجوات الإطار التي لا معيار لها."""
+    """الفجوات بترتيب أولويتها. ``shown`` ما يراه القارئ منها (``scope.Reader.gaps``)؛ ``None``
+    الكل."""
     extra = set() if _has_suspended() else {"suspended_evidence_ids"}
+    extra |= set() if _has_suggestion() else {"suggestion"}
     return [
         {"tenant_id": str(gaps.tenant_id),
          "framework_version_id": gaps.output["framework_version_id"],
          "decision_record_id": str(gaps.id), "computed_at": timestamp(gaps),
          **{k: v for k, v in g.items() if k not in extra}}
-        for g in gaps.output["gaps"]
-        if keys is None or g["criterion_key"] in keys
+        for g in (gaps.output["gaps"] if shown is None else shown)
+    ]  # fmt: skip
+
+
+def suggestion_documents(shown: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """البنود المقترحة لممارسات غير مربوطة، موسومة ومعها سببها ومعرّف فجوتها."""
+    return [{"gap_id": g["id"], "practice": g["subject"], **g["suggestion"], "label_ar": SUGGESTED}
+            for g in shown if g.get("suggestion")]  # fmt: skip
+
+
+def confirmed_places(view: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """فجوات رد التشغيل للمستهلك الذي يبني على مكان الفجوة (الصياغة، والمصنع، والعدسة): فجوة بندها
+    مقترح لم يؤكده إنسان تعود فجوة على الإطار كله. يعمل قبل ضم ``gap`` 1.2.0 وبعده."""
+    guessed = {s["gap_id"] for s in view.get("practice_suggestions", ())}
+    nowhere = {"node_id": None, "node_code": None, "criterion_key": None}
+    return [{**g, **nowhere} if g["id"] in guessed else dict(g) for g in view["gaps"]]
+
+
+def kpi_documents(shown: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """مراجعات المؤشرات من سجل ``kpi.effectiveness`` بنصوصها، ومع كل مؤشر أحكام الإنسان السارية الآن
+    (``assessments``)؛ ما سُجل بعد التشغيل يدخل البنود في التشغيل التالي."""
+
+    def finding(f: Mapping[str, Any]) -> dict[str, Any]:
+        reason = f["reason"]
+        return {**f, "label_ar": ITEMS[f["item"]], "status_ar": STATUSES[f["status"]],
+                "reason_ar": None if reason is None else REASONS[reason]}  # fmt: skip
+
+    return [
+        {**r, "findings": [finding(f) for f in r["findings"]],
+         "message_ar": f"{REACHED} {ADVICE}" if r["target_reached"] else ADVICE}
+        for r in shown
     ]  # fmt: skip
 
 
@@ -104,7 +143,7 @@ def _criteria(gaps: DecisionRecord) -> dict[str, dict[str, Any]]:
     facts = sorted(gaps.inputs["criteria"], key=lambda c: natural_key(c["code"]))
     by_node: dict[str, list[dict[str, Any]]] = {}
     for g in gaps.output["gaps"]:
-        if g["node_code"] is not None:
+        if g["node_code"] is not None and not g.get("suggestion"):
             by_node.setdefault(g["node_code"], []).append(_short(g))
     out: dict[str, dict[str, Any]] = {}
 

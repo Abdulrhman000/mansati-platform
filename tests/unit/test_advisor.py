@@ -377,15 +377,16 @@ def test_a_gap_caused_by_suspension_asks_for_a_review_not_for_new_evidence(propo
         id=uuid.uuid4(), engine_id="gap.detect", engine_version="1.2.0",
         inputs={"evidence": [{"evidence_item_id": held, "unit_id": home}]},
         output={"gaps": [{**base, "id": str(uuid.uuid4()), "suspended_evidence_ids": [held]},
-                         {**base, "id": str(uuid.uuid4())}]},
+                         {**base, "id": str(uuid.uuid4())},
+                         {**base, "id": str(uuid.uuid4()), "suggestion": {"node_code": "1.1"}}]},
     )  # fmt: skip
-    suspended, missing = radar.gap_drafts(gaps, framework)
+    suspended, missing, suggested = radar.gap_drafts(gaps, framework)
     assert (suspended.lens, str(suspended.unit_id)) == ("micro", home)
     assert (missing.lens, missing.unit_id) == ("macro", None)
     assert suspended.evidence_item_ids == []  # ليس سنداً ما دام موقوفاً
     now = datetime(2026, 12, 22, tzinfo=UTC)
     texts = []
-    for d in (suspended, missing):
+    for d in (suspended, missing, suggested):
         values = {f.name: getattr(d, f.name) for f in fields(record.Draft)}
         p = record.Proposal(
             **values, id=uuid.uuid4(), status="open", suggested_register="department_head",
@@ -396,6 +397,7 @@ def test_a_gap_caused_by_suspension_asks_for_a_review_not_for_new_evidence(propo
         texts.append(doc["action_ar"])
     assert "راجعه" in texts[0]
     assert texts[1] == action("missing_evidence")
+    assert "لم يؤكده إنسان" in texts[2]  # بند مقترح للممارسة (T-108-cont2)
 
 
 def test_only_counted_kpis_are_watched():

@@ -618,6 +618,70 @@ def without_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterat
     _clear()
 
 
+# --- T-108-cont2: audit-event 1.31.0 و gap 1.2.0 و kpi-series 1.2.0 ---
+KPI_EFFECTIVENESS_PROPOSAL = ROOT / ".pr" / "phase-a-kpi-effectiveness-contracts.md"
+
+
+def effectiveness_block(name: str) -> Any:
+    text = KPI_EFFECTIVENESS_PROPOSAL.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+
+@pytest.fixture
+def kpi_effectiveness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-108-cont2؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+
+    def gap(schema: dict) -> None:  # type: ignore[type-arg]
+        for name, spec in effectiveness_block("gap-properties").items():
+            schema["properties"].setdefault(name, spec)
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum.extend(a for a in effectiveness_block("audit-actions") if a not in enum)
+
+    def series(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = schema["properties"]["methodology"]["properties"]
+        fields.update(effectiveness_block("methodology-properties"))
+
+    _edit(folder, "gap", gap)
+    _edit(folder, "audit-event", audit)
+    _edit(folder, "kpi-series", series)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_kpi_effectiveness(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Path]:  # fmt: skip
+    """العقود قبل المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path / "before", monkeypatch)  # قد يسبقه مثبّت المقترح
+
+    def gap(schema: dict) -> None:  # type: ignore[type-arg]
+        for name in effectiveness_block("gap-properties"):
+            schema["properties"].pop(name, None)
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        actions = effectiveness_block("audit-actions")
+        spec = schema["properties"]["action"]
+        spec["enum"] = [a for a in spec["enum"] if a not in actions]
+
+    def series(schema: dict) -> None:  # type: ignore[type-arg]
+        for name in effectiveness_block("methodology-properties"):
+            schema["properties"]["methodology"]["properties"].pop(name, None)
+
+    _edit(folder, "gap", gap)
+    _edit(folder, "audit-event", audit)
+    _edit(folder, "kpi-series", series)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
 # --- T-119: audit-event 1.32.0 (``framework.reference_*``) و agent-team-plan 1.1.0 ---
 REFERENCES_PROPOSAL = ROOT / ".pr" / "phase-a-reference-registry-contracts.md"
 

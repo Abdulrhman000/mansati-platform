@@ -25,7 +25,11 @@ CR-004 البندان 1 و 2).
   يعني لا أرقام. الدليل المعتمد الذي حُذف بنده أو انتقل موثق، فيبقى ``low``.
 - **المؤشر الفعال** (Q-297 البند 3): تحسن، أو بلغت آخر قيمة له مستهدفه ولو ثبت أو ساء اتجاهه؛ فقد
   يكون بلغ أقصى تحسين ممكن. إنذار الاتجاه السيئ لمؤشر عند مستهدفه من T-115 لا من هنا.
-- **الترتيب** أولوية: المخالفات أولاً، ثم الشدة، ثم رمز البند طبيعياً، ثم النوع.
+- **البند المقترح** (``suggestion``، T-108-cont2): ممارسة غير مربوطة اقتُرح لها بند ولم يؤكده إنسان.
+  الفجوة تبقى ``undocumented_practice`` وتحمل سبب الاقتراح، فلا يُقرأ البند مكاناً مؤكداً للممارسة.
+- **الترتيب** أولوية: المخالفات أولاً، ثم الشدة، ثم الوزن المنشور الأعلى (جداء أوزان المسار، Q-297
+  البند 1) إن نُشرت أوزان الإطار كلها، ثم رمز البند طبيعياً، ثم النوع. ``order_basis`` يذكر أيهما طُبق؛
+  لا وزن يُخترع، ولا تُحسب درجة.
 - **المعرّف** ``uuid5`` من نسخة الإطار والنوع والموضع؛ لا يتغير بإعادة التشغيل ولا بتغير الشدة أو
   السبب أو الأدلة، فتُتابَع الفجوة عبر التشغيلات. نسخة إطار جديدة = معرّفات جديدة.
 - **الإسناد:** ``evidence_item_ids`` للمعتمد وحده؛ المعلّق والمرفوض في ``sources`` مرجعاً لا سنداً.
@@ -34,8 +38,8 @@ CR-004 البندان 1 و 2).
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
-from decimal import Decimal
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from decimal import Decimal, localcontext
 from functools import partial
 from typing import Annotated, Literal, cast
 from uuid import UUID, uuid5
@@ -51,6 +55,7 @@ from app.gap_engine.facts import (
     KpiFacts,
     KpiValue,
     Obligation,
+    Suggestion,
 )
 
 GapType = Literal[
@@ -65,6 +70,7 @@ Reason = Literal[
     "requirements", "scope", "no_approved_evidence", "rejected_evidence", "not_improving",
     "no_results", "moved", "removed",
 ]  # fmt: skip
+OrderBasis = Literal["published_weights", "code"]
 SourceKind = Literal["framework_node", "evidence_requirement", "results_period", "evidence_item",
                      "kpi_series", "sop", "mandate", "claim", "organization_unit"]  # fmt: skip
 NAMESPACE = UUID("6f0b7a52-5c1e-5d0f-9a57-0c5d3e1b7a10")
@@ -107,12 +113,15 @@ class Gap(Frozen):
     evidence_item_ids: EvidenceIds
     suspended_evidence_ids: EvidenceIds = Field(default_factory=list)
     """المعتمدة الموقوفة التي سبّب إيقافها الفجوة؛ فارغة: الفجوة قائمة ولو احتُسبت."""
+    suggestion: Suggestion | None = None
+    """سبب اقتراح البند حين لم يؤكده إنسان؛ ``None`` لبند الفجوة فيه من سجل أو من ربط."""
 
 
 class GapOutput(Frozen):
     framework_version_id: UUID
     gaps: list[Gap]
     by_type: dict[GapType, int]
+    order_basis: OrderBasis = "code"
 
 
 def period_key(period: str) -> tuple[int, int]:
@@ -174,7 +183,7 @@ class _Detector:
         self, type_: GapType, node: CriterionFacts | None, sources: Iterable[Ref], *,
         requirement: UUID | None = None, period: str | None = None, subject: str | None = None,
         reason: Reason | None = None, cited: Iterable[UUID] = (),
-        severity: Severity | None = None,
+        severity: Severity | None = None, suggestion: Suggestion | None = None,
     ) -> None:  # fmt: skip
         """``severity``: شدتها على بند إلزامي إن خالفت ``SEVERITY``."""
         obligation: Obligation | None = None
@@ -196,7 +205,7 @@ class _Detector:
             criterion_key=None if node is None else node.criterion_key,
             intent_ar=None if node is None else node.intent_ar, requirement_id=requirement,
             period=period, subject=subject, reason=reason, sources=refs,
-            evidence_item_ids=union([cited]),
+            evidence_item_ids=union([cited]), suggestion=suggestion,
         ))  # fmt: skip
 
     def ids(
@@ -311,6 +320,7 @@ class _Detector:
         for p in self.inputs.practices:
             kind, _, code = p.practice.partition(":")
             source: SourceKind = "sop" if kind == "sop" else "mandate"
+            why = {s.node_code: s for s in p.suggestions}
             if p.candidate_node_codes:
                 for c in p.candidate_node_codes:
                     if c in p.linked_node_codes:
@@ -320,7 +330,8 @@ class _Detector:
                     refs += [("kpi_series", k.series_id) for k in numbers]
                     self.add("undocumented_practice", self.nodes[c], refs, subject=p.practice,
                              cited=[k.evidence_item_id for k in numbers],
-                             severity=MEASURED if numbers else None)  # fmt: skip
+                             severity=MEASURED if numbers else None,
+                             suggestion=why.get(c))  # fmt: skip
             elif not set(p.linked_node_codes) & set(self.nodes):
                 self.add("undocumented_practice", None, [(source, code)], subject=p.practice)
         known = {c.node_id for c in self.inputs.criteria}
@@ -368,23 +379,42 @@ def _detect(inputs: GapInputs) -> list[Gap]:
             for g in gaps]  # fmt: skip
 
 
-def priority(gap: Gap) -> tuple[object, ...]:
+def shares(criteria: Sequence[CriterionFacts]) -> dict[str, Decimal]:
+    """وزن كل بند من الإطار كله: جداء أوزان مساره. فارغ ما لم يُنشر وزن كل بند، فلا يُقارن موزون بغير
+    موزون."""
+    by_code = {c.code: c for c in criteria}
+    if any(c.weight is None or c.parent_code not in {None, *by_code} for c in criteria):
+        return {}
+    out: dict[str, Decimal] = {}
+    with localcontext(prec=100):  # بلا تقريب، كـ ``framework.leaf_weights``
+        for c in criteria:
+            share, up = c.weight or Decimal(0), c.parent_code
+            while up is not None:
+                share, up = share * (by_code[up].weight or 0) / 100, by_code[up].parent_code
+            out[c.code] = share
+    return out
+
+
+def priority(gap: Gap, weights: Mapping[str, Decimal]) -> tuple[object, ...]:
     return (not gap.violation, LEVELS.index(gap.severity), gap.node_code is None,
-            natural_key(gap.node_code or ""), gap.type, str(gap.requirement_id), gap.period or "",
+            -weights.get(gap.node_code or "", Decimal(0)), natural_key(gap.node_code or ""),
+            gap.type, str(gap.requirement_id), gap.period or "",
             gap.subject or "")  # fmt: skip
 
 
 class GapDetect(Engine[GapInputs, GapOutput]):
     engine_id = "gap.detect"
-    version = "1.3.0"  # 1.2.0: الدليل الموقوف (Q-298)؛ 1.3.0: أساس التغطية في اللقطة
+    version = "1.4.0"  # 1.3.0: أساس التغطية في اللقطة؛ 1.4.0: البند المقترح والترتيب بالوزن المنشور
     determinism = "exact"
     inputs_model = GapInputs
     outputs_model = GapOutput
 
     def compute(self, inputs: GapInputs, seed: int | None) -> EngineResult[GapOutput]:
-        gaps = sorted(_detect(inputs), key=priority)
+        weights = shares(inputs.criteria)
+        gaps = sorted(_detect(inputs), key=partial(priority, weights=weights))
         counts = Counter(g.type for g in gaps)
         output = GapOutput(framework_version_id=inputs.coverage.framework_version_id, gaps=gaps,
-                           by_type={t: counts[t] for t in sorted(counts)})  # fmt: skip
+                           by_type={t: counts[t] for t in sorted(counts)},
+                           order_basis="published_weights" if weights else "code")  # fmt: skip
         keys = dict.fromkeys(f"{g.node_code or '*'}:{g.type}" for g in gaps)
         return EngineResult(output, tuple(keys))

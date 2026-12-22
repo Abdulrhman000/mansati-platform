@@ -31,7 +31,7 @@ from app.framework.api import (
     published,
     resolve,
 )
-from app.gap_engine.api import GapConflict, GapNotFound, GapService
+from app.gap_engine.api import GapConflict, GapNotFound, GapService, confirmed_places
 from app.organization.api import OrgService, current_graph
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
 from app.shared.tenancy import Connection, tenant_scope
@@ -191,7 +191,7 @@ class StudioService(ApprovalSteps):
             raise StudioRejected("gaps_stale", "نُشرت نسخة أحدث من الإطار؛ أعد تشغيل الفجوات")
         with tenant_scope(conn, subject.tenant_id):
             nodes, guides = self._nodes(conn, framework_id), governing(conn, framework_id)
-        snapshot = plan.GapSnapshot(view["gaps"], {
+        snapshot = plan.GapSnapshot(confirmed_places(view), {
             n.code: n.criterion_key.rsplit(":", 1)[-1] for n in nodes}, view["practice_links"],
             self._practice_units(conn, subject))  # fmt: skip
         room = self.settings.max_members - len(extra)
@@ -468,7 +468,7 @@ class StudioService(ApprovalSteps):
     ) -> list[dict[str, Any]]:
         by_code = {c: m["key"] for m in members for c in m["criterion_codes"]}
         counts: dict[str, int] = {}
-        for gap in view["gaps"]:
+        for gap in confirmed_places(view):
             if gap["criterion_key"] is not None:
                 code = gap["criterion_key"].rsplit(":", 1)[-1]
                 counts[code] = counts.get(code, 0) + 1

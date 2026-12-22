@@ -3,7 +3,8 @@ T-102، والسجل في T-110، وتسكين الوكلاء)، و ``unit_exist
 في identity (Q-250، Q-257)، و ``unit_path`` لنطاق الإدارة على موارد سياق آخر (الأدلة T-106)، و
 ``approved_synonyms`` لقراءة مترادفات القاموس المؤسسي المعتمد (T-103، Q-292 البند 3)، و
 ``reconcile`` وما يلزمه (T-116) ليكشف سجل الأدلة تعارض أرقامه بالمقارنة نفسها، و ``position_exists``
-لمالك المؤشر في قرار التعارض (T-116-cont)."""
+لمالك المؤشر في قرار التعارض (T-116-cont)، و ``stems`` و ``unit_ids`` لاقتراح بنود الممارسة ونطاق
+وحدتها في محرك الفجوات (T-108-cont2)."""
 
 from app.organization.facts import Claim, Source, number, reconcile, term_key
 from app.organization.graph import Graph, Issue, Link, Person, Position, Unit
@@ -13,10 +14,12 @@ from app.organization.record import (
     current_graph,
     position_exists,
     unit_exists,
+    unit_ids,
     unit_path,
     unit_status,
 )
 from app.organization.service import OrgImportInvalid, OrgService, OrgSettings, audit_wired
+from app.organization.similarity import stems
 
 __all__ = [
     "Claim",
@@ -37,8 +40,10 @@ __all__ = [
     "number",
     "position_exists",
     "reconcile",
+    "stems",
     "term_key",
     "unit_exists",
+    "unit_ids",
     "unit_path",
     "unit_status",
 ]
