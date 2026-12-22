@@ -28,7 +28,8 @@ EV = f"[[EV:{uuid.UUID(int=1)}]]"
         ("إن النظام يقوم بتحليل البيانات", "TG-050", "يقوم ب"),
         ("وقامت بإعداد الخطة", "TG-050", "وقامت ب"),
         ("رُوجع الطلب من طرف الإدارة", "TG-051", "من طرف"),
-        ("بلغت النسبتان هذا الحد على التوالي", "TG-052", "على التوالي"),
+        ("يقوم النظام بتحليل بيانات المتعاملين", "TG-050", "يقوم النظام ب"),
+        ("وقامت الإدارة المختصة بإعداد الخطة", "TG-050", "وقامت الإدارة المختصة ب"),
         ("أنا آكل السمك، أحمد لا", "TG-053", "أحمد لا"),
         (f"راجعت الإدارة الطلب واللجنة لا {EV}.", "TG-053", "واللجنة لا"),
         ("راجعت الإدارة الطلب, ثم أقرته", "TG-054", ","),
@@ -54,6 +55,14 @@ def test_a_translated_pattern_is_noted_where_it_stands(text, code, shown):
         "تستعمل الجهة نظام ERP, CRM",
         "هل اكتملت الخطة؟",
         "يقومون عليه",
+        "تسلّم الفريق الأول والثاني ملفي التدريب والمشتريات على التوالي",
+        "قام المدير من مكانه لاستقبال الوفد",
+        "تقوم العلاقة بينهم على الثقة",
+        "يقوم التقرير بالأساس على الأدلة",
+        "يقوم العمل بشكل منتظم",
+        "تقوم الخطة على برامج تدريب",
+        "قام الفريق وبدأ العمل",
+        "يقوم النظام. بتحليل البيانات تتضح الصورة",
     ],
 )
 def test_sound_arabic_is_left_alone(text):
@@ -77,7 +86,7 @@ def test_notes_warn_in_the_draft_and_never_change_its_state_or_text():
     done = assess(tenant, Content(text, f"تتوفر وثيقة [[CL:{claim}]].", ()), [row], (), Ports(),
                   Ports(), improved=())  # fmt: skip
     assert done.status == "awaiting_review" and done.document["text_ar"] == text
-    assert done.ruleset_version.endswith("+editorial-v1") and len(done.ruleset_version) <= 100
+    assert done.ruleset_version.endswith("+editorial-v2") and len(done.ruleset_version) <= 100
     notes = [f for f in done.document["gate_findings"] if f["rule_id"].startswith("TG-05")]
     assert {(f["rule_id"], f["severity"], f["needs_review"]) for f in notes} == {
         ("TG-050", "warn", True), ("TG-054", "warn", True)}  # fmt: skip
@@ -102,10 +111,12 @@ def _broken(change):
         lambda d: d["rules"][0].update(id="TG-001"),
         lambda d: d["rules"].append(d["rules"][0]),
         lambda d: d["rules"][0].update(patterns=[]),
+        lambda d: d["rules"][0].update(patterns=["يقوم … على"]),
+        lambda d: d["rules"][0].update(id="TG-052"),
         lambda d: d["rules"][0].update(message_ar=" "),
     ],
 )
 def test_a_malformed_rule_file_fails_closed(change):
-    assert load_editorial().version == 1
+    assert load_editorial().version == 2
     with pytest.raises(RulesetError):
         parse_editorial(_broken(change))

@@ -2,7 +2,8 @@
 
 الجزء الحتمي من تمريرة المحرر الذي لا ترصده حزمة الأسلوب. كلها تنبيه ``warn`` لا يحجب:
 
-- ``TG-050`` إلى ``TG-052``: عبارات من ``editorial-patterns.yaml``.
+- ``TG-050`` و ``TG-051``: عبارات من ``editorial-patterns.yaml``. و ``TG-052`` («على التوالي») أُلغي
+  بقرار المالك (Q-324) لأنه نبّه على استعمال سليم، ولا يُعاد رمزه لقاعدة أخرى.
 - ``TG-053``: نفي مبتور بأسلوب الإنجليزية في آخر الجملة («أنا آكل السمك، أحمد لا»).
 - ``TG-054``: علامة ترقيم لاتينية بعد كلمة عربية (بند الحزمة G13)، أو علامة مكررة.
 
@@ -22,7 +23,7 @@ import yaml
 
 from app.drafting.text_gate.judgement import split_sentences
 from app.drafting.text_gate.matcher import Pattern, compile_pattern
-from app.drafting.text_gate.normalize import normalize
+from app.drafting.text_gate.normalize import normalize, normalize_key
 from app.drafting.text_gate.numbers import mask_markers
 from app.drafting.text_gate.ruleset import CONFIG_DIR, RulesetError, _UniqueKeyLoader
 
@@ -31,7 +32,16 @@ FORMAT_VERSION = 1
 TG_ELLIPSIS, TG_PUNCTUATION = "TG-053", "TG-054"
 _PACK_PUNCTUATION = "G13"
 _FIELDS = {"id", "message_ar", "alternative_ar", "patterns"}
-_ID = re.compile(r"TG-05[0-2]")
+_ID = re.compile(r"TG-05[01]")
+_GAP = " … "
+"""في عبارة من الملف: كلمة أو كلمتان بين الفعل والباء («يقوم النظام بتحليل»)."""
+_NOT_BETWEEN = "من إلى على في عن مع و ثم لا أن بين بينهم بينها بها به"
+"""ليس بين الفعل ومصدره: بعدها معنى آخر («تقوم الخطة على برامج»)."""
+_NOT_MASDAR = (
+    "بين بينهم بينها بينهما بها به بهم بهما بعد بعض بل بلا بدون بدأ بدأت"
+    " بدوره بدورها بدورهم بشكل بصورة بسبب"
+)
+"""ما يبدأ بالباء وليس مصدراً. والمعرّف («بالأساس») لا يُرصد مع الفاصل، تجنباً للتنبيه الخاطئ."""
 _ELLIPSIS = re.compile(r"(?:^|[\s،؛,])(?P<word>[^\W\d_]+) لا[\s.!؟?￼]*$")
 _NOT_ELLIPSIS = frozenset({"ام", "او", "ان", "الا", "كلا", "لا", "لم", "بلا"})
 """قبل «لا» في آخر الجملة، فتكون تخييراً لا نفياً مبتوراً («حضر أم لا»)."""
@@ -65,6 +75,23 @@ class EditorialFinding:
     pack_rule_id: str | None = None
 
 
+def _any_of(words: str) -> str:
+    keys = "|".join(re.escape(normalize_key(w, loose=True)) for w in words.split())
+    return rf"(?:{keys})(?![^\W\d_])"
+
+
+def _compile(key: str) -> Pattern:
+    verb, gap, tail = key.partition(_GAP)
+    if not gap:
+        return compile_pattern(key, loose=True)
+    if tail != "بـ" or not verb.strip():
+        raise RulesetError(f"الفاصل في عبارة السبك لا يأتي إلا بين فعل و «بـ»: {key}")
+    head = compile_pattern(verb, loose=True).regex.pattern
+    between = rf"(?: (?!{_any_of(_NOT_BETWEEN)})[^\W\d_]+){{1,2}}?"
+    masdar = rf"(?!بال|{_any_of(_NOT_MASDAR)})ب(?=[^\W\d_]{{3}})"
+    return Pattern(re.compile(f"{head}{between} {masdar}"), needs_end=False, strict_end=False)
+
+
 def parse_editorial(document: Any) -> EditorialRules:
     if not isinstance(document, dict) or document.get("format_version") != FORMAT_VERSION:
         raise RulesetError("صيغة ملف ملاحظات السبك غير مدعومة")
@@ -84,8 +111,7 @@ def parse_editorial(document: Any) -> EditorialRules:
         ):  # fmt: skip
             raise RulesetError(f"نصوص قاعدة السبك {rule} غير صالحة")
         items.append(EditorialRule(rule, entry["message_ar"], entry["alternative_ar"],
-                                   tuple(compile_pattern(p, loose=True)
-                                         for p in patterns)))  # fmt: skip
+                                   tuple(_compile(p) for p in patterns)))  # fmt: skip
     return EditorialRules(version, tuple(items))
 
 
