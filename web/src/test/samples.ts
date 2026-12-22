@@ -166,6 +166,7 @@ export const gapRun = (over: Partial<GapRun> = {}): GapRun => ({
   computed_at: "2026-12-01T08:00:00Z",
   stale: false,
   stale_reasons: [],
+  stale_scope_ar: null,
   partial: false,
   coverage: { coverage: "0.625" },
   coverage_summary: { message_ar: "البنود المستوفاة كل متطلبات أدلتها: 5 من 8.", uncovered_codes: [] },

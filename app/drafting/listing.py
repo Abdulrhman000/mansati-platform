@@ -2,7 +2,8 @@
 
 - ``drafts`` (``GET /drafts``): قرار ``draft.read`` واحد لكل معيار فيه مسودات، وما لا تغطيه منح
   القارئ لا يُعد ولا يُذكر: عددها ``total`` عدد ما يقرؤه وحده، ومن لا منحة له يرى قائمة فارغة لا رفضاً
-  يفرّق بين وجود مسودات وعدمه. بلا فك نص؛ أعلام تغيّر الدليل تُحسب عند فتح المسودة لا هنا.
+  يفرّق بين وجود مسودات وعدمه. ومرشح ``framework_id`` لإطار لا يعرفه المستأجر يعيد قائمة
+  فارغة. بلا فك نص؛ أعلام تغيّر الدليل تُحسب عند فتح المسودة لا هنا.
 - ``around``: مكان المسودة (الإطار والبند)، ومن كتبها بأسمائهم، وهل للقارئ أن يقرر ولماذا لا. خارج
   وثيقة ``draft-section`` لأنه ليس من عقدها. الأسماء لمن يقرأ المسودة: فصل المهام لا يُفهم بلا اسم
   [افتراض].
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
+from uuid import UUID
 
 from app.drafting import record
 from app.drafting.base import Base, DraftInvalid
@@ -42,7 +44,7 @@ def _place(row: DraftRow, place: Place) -> dict[str, Any]:
 class Listing(Base):
     def drafts(
         self, conn: Connection, subject: Subject, status: str | None = None,
-        limit: int | None = None, offset: int = 0,
+        limit: int | None = None, offset: int = 0, framework_id: UUID | None = None,
     ) -> dict[str, Any]:  # fmt: skip
         if status is not None and status not in _statuses():
             raise DraftInvalid("invalid_status", "حالة المسودة غير معروفة")
@@ -54,7 +56,7 @@ class Listing(Base):
                 k for k in record.criteria(conn)
                 if authorize(subject, "draft.read", self._resource(subject, k)).allowed
             ]  # fmt: skip
-            total, rows = record.page(conn, keys, status, size, offset)
+            total, rows = record.page(conn, keys, status, framework_id, size, offset)
             market = self.ports.markets.market(subject.tenant_id)
             where = places(conn, {r.node_id for r in rows})
             items = [

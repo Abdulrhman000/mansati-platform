@@ -255,6 +255,8 @@ export interface GapRun {
   computed_at: string;
   stale: boolean;
   stale_reasons: Note[];
+  /** جملة ثابتة لمن نطاقه دون الجهة: فحص القِدَم يخص نطاقه. */
+  stale_scope_ar: string | null;
   partial: boolean;
   coverage: { coverage: string | null };
   coverage_summary: { message_ar: string; uncovered_codes: string[] };
@@ -441,20 +443,20 @@ export const excellence = {
   rejectPractice: (id: string, code: string, node: string) =>
     request<unknown>("PUT", practice(id, "practice-rejections", code, node)),
 
-  drafts: (status: string, offset: number) =>
+  drafts: (status: string, offset: number, more: Record<string, string> = {}) =>
     request<{ total: number; limit: number; offset: number; items: DraftEntry[] }>(
-      "GET", withQuery("/drafts", { status, offset: String(offset) }),
+      "GET", withQuery("/drafts", { status, offset: String(offset), ...more }),
     ),
-  /** المعتمد على إطار، من الأحدث. الخادم لا يصفّي بالإطار، فتُقرأ صفحات المعتمد كلها. */
+  /** المعتمد على إطار كله، من الأحدث. */
   approvedDrafts: async (framework: string) => {
     const items: DraftEntry[] = [];
     for (let total = 1; items.length < total; ) {
-      const page = await excellence.drafts("approved", items.length);
+      const page = await excellence.drafts("approved", items.length, { framework_id: framework, limit: "100" });
       if (page.items.length === 0) break;
       items.push(...page.items);
       total = page.total;
     }
-    return items.filter((d) => d.framework_id === framework);
+    return items;
   },
   requestDraft: (body: DraftRequest) =>
     request<DraftView & { excluded_evidence: { reason: string; message_ar: string }[] }>("POST", "/drafts", body),

@@ -121,11 +121,13 @@ describe("الفجوات", () => {
       ...LISTS, ...sessionOf(as("evidence_contributor", "criterion", KEY)),
       [GAPS]: ok(gapRun({
         stale: true, stale_reasons: [{ code: "evidence", message_ar: "اعتُمد دليل بعد الحساب" }],
+        stale_scope_ar: "الفحص يخص نطاقك",
         suspension: { message_ar: "أدلة موقوف احتسابها", hidden: 2, items: [{ evidence_id: EV, node_code: "1.2", reason: "kpi_conflict", conflict_ids: [CONFLICT] }] },
       })),
     });
     renderAt(at);
     expect(await screen.findByRole("alert")).toHaveTextContent("اعتُمد دليل بعد الحساب");
+    expect(screen.getByText("الفحص يخص نطاقك")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "افتح التعارض" })).toHaveAttribute("href", `/evidence?conflict=${CONFLICT}`);
     expect(screen.getByText(/أدلة أخرى خارج نطاقك/)).toHaveTextContent("2");
     expect(screen.getByRole("link", { name: "رفع دليل لهذا البند" })).toHaveAttribute("href", `/evidence?framework=${FW}&node=${NODE}&requirement=${REQ}`);
