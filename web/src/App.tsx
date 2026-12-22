@@ -8,6 +8,7 @@ import type { SessionInfo } from "./api/identity";
 import { Drafts } from "./screens/Drafts";
 import { Enrolment } from "./screens/Enrolment";
 import { Evidence } from "./screens/Evidence";
+import { Frameworks } from "./screens/Frameworks";
 import { Gaps } from "./screens/Gaps";
 import { Library } from "./screens/Library";
 import { Login } from "./screens/Login";
@@ -28,6 +29,7 @@ const PUBLIC: Record<string, () => JSX.Element> = {
 /** مساحات لها شاشة؛ وغيرها يعرض «قيد البناء». */
 const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
   "/organization": Structure,
+  "/frameworks": Frameworks,
   "/library": Library,
   "/evidence": Evidence,
   "/gaps": Gaps,
