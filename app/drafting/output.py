@@ -63,12 +63,19 @@ class Proposed:
 
 
 def messages(register: Mapping[str, Any], context: Mapping[str, Any]) -> list[dict[str, str]]:
+    return framed(RULES, register, "draft_context", context)
+
+
+def framed(
+    rules: str, register: Mapping[str, Any], tag: str, payload: Mapping[str, Any]
+) -> list[dict[str, str]]:
+    """قواعد ثابتة وتوجيه السجل، ثم البيانات JSON بين حدّين لا يغلقهما محتواها."""
     guide = "\n".join(f"- {v}" for k, v in sorted(register.items()) if k.endswith("_ar") and v)
-    payload = json.dumps(context, ensure_ascii=False, sort_keys=True)
-    payload = payload.replace("<", "\\u003c").replace(">", "\\u003e")
+    data = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    data = data.replace("<", "\\u003c").replace(">", "\\u003e")
     return [
-        {"role": "system", "content": f"{RULES}\n\nتوجيه الأسلوب لهذا القارئ والموقف:\n{guide}"},
-        {"role": "user", "content": f"<draft_context>\n{payload}\n</draft_context>"},
+        {"role": "system", "content": f"{rules}\n\nتوجيه الأسلوب لهذا القارئ والموقف:\n{guide}"},
+        {"role": "user", "content": f"<{tag}>\n{data}\n</{tag}>"},
     ]
 
 
@@ -107,7 +114,7 @@ def _ref(raw: Any, keys: Mapping[str, UUID]) -> dict[str, str]:
     return {"kind": _REF_KINDS[prefix], "id": str(_id(rest, "reasoning"))}
 
 
-def parse(raw: str, new_id: Callable[[], UUID]) -> Proposed:
+def json_object(raw: str) -> Mapping[str, Any]:
     start, end = raw.find("{"), raw.rfind("}")
     try:
         data = json.loads(raw[start : end + 1])
@@ -115,6 +122,11 @@ def parse(raw: str, new_id: Callable[[], UUID]) -> Proposed:
         raise OutputInvalid("المخرج ليس كائن JSON") from exc
     if start < 0 or not isinstance(data, Mapping):
         raise OutputInvalid("المخرج ليس كائن JSON")
+    return data
+
+
+def parse(raw: str, new_id: Callable[[], UUID]) -> Proposed:
+    data = json_object(raw)
     keys: dict[str, UUID] = {}
     items = _items(data.get("claims"), "claims", MAX_CLAIMS)
     for item in items:
