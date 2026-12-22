@@ -7,6 +7,7 @@ import { navigate, usePathname } from "./nav";
 import type { SessionInfo } from "./api/identity";
 import { Enrolment } from "./screens/Enrolment";
 import { Evidence } from "./screens/Evidence";
+import { Gaps } from "./screens/Gaps";
 import { Library } from "./screens/Library";
 import { Login } from "./screens/Login";
 import { Password } from "./screens/Password";
@@ -26,6 +27,7 @@ const PUBLIC: Record<string, () => JSX.Element> = {
 const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
   "/library": Library,
   "/evidence": Evidence,
+  "/gaps": Gaps,
 };
 
 export function App() {
