@@ -32,19 +32,54 @@ def _suspending(alias: str) -> str:
     )
 
 
+def _losing(alias: str) -> str:
+    """قرارات دمج اعتمدت سلسلة غير الدليل ``alias`` (``conflict_decisions``، 0047)."""
+    return (
+        "FROM evidence.conflict_sources cs JOIN evidence.conflict_decisions cd"
+        f" ON cd.conflict_id = cs.conflict_id WHERE cs.evidence_id = {alias}.id"
+        " AND cd.outcome = 'merge' AND cd.adopted_evidence_id <> cs.evidence_id"
+    )
+
+
+def _disputing(alias: str) -> str:
+    """تعارضات مفتوحة بلا قرار بشري رقم الدليل ``alias`` طرف فيها."""
+    return (
+        f"FROM evidence.conflict_sources cs WHERE cs.evidence_id = {alias}.id AND NOT EXISTS"  # noqa: S608
+        " (SELECT 1 FROM evidence.conflict_decisions cd WHERE cd.conflict_id = cs.conflict_id)"
+    )
+
+
 def current_sql(alias: str) -> str:
     """معتمد ولم يحل محله بديل: يُستبدل ويُراجع."""
     return f"({alias}.status = 'approved' AND {alias}.superseded_by IS NULL)"
 
 
 def suspended_sql(alias: str) -> str:
-    """``current`` موقوف احتسابه حتى يُراجع (Q-298). ``evidence.items`` باسم ``alias``."""
-    return f"({current_sql(alias)} AND EXISTS (SELECT 1 {_suspending(alias)}))"
+    """قائم موقوف احتسابه حتى يُراجع (Q-298). ``evidence.items`` باسم ``alias``."""
+    return f"({standing_sql(alias)} AND EXISTS (SELECT 1 {_suspending(alias)}))"
+
+
+def standing_sql(alias: str) -> str:
+    """``current`` ولم يعتمد قرار تعارض سلسلة غيره (T-116-cont): يُحتسب أو ينتظر إنساناً."""
+    return f"({current_sql(alias)} AND NOT EXISTS (SELECT 1 {_losing(alias)}))"
+
+
+def not_adopted_sql(alias: str) -> str:
+    """``current`` اعتمد قرار تعارض سلسلة غيره: يبقى معتمداً في التاريخ ولا يُحتسب."""
+    return f"({current_sql(alias)} AND EXISTS (SELECT 1 {_losing(alias)}))"
+
+
+def disputed_sql(alias: str) -> str:
+    """قائم رقمه محل تعارض لم يحسمه إنسان: مجمّد (T-116-cont)."""
+    return f"({standing_sql(alias)} AND EXISTS (SELECT 1 {_disputing(alias)}))"
 
 
 def counted_sql(alias: str) -> str:
     """التعريف الواحد لما يُحتسب: في التغطية والفجوات والإسناد والصياغة."""
-    return f"({current_sql(alias)} AND NOT EXISTS (SELECT 1 {_suspending(alias)}))"
+    return (
+        f"({standing_sql(alias)} AND NOT EXISTS (SELECT 1 {_suspending(alias)})"
+        f" AND NOT EXISTS (SELECT 1 {_disputing(alias)}))"
+    )
 
 
 _SELECT = (  # شرط ثابت بلا قيم من المستخدم
@@ -52,7 +87,8 @@ _SELECT = (  # شرط ثابت بلا قيم من المستخدم
     " file_id, sha256, media_type, size_bytes, parent_evidence_id, kpi_series_id, evidence_date,"
     " status, submitted_by, submitted_at, decided_by, decided_at, rejection_reason_ar, replaces_id,"
     " superseded_by, created_at, title_enc, description_enc, linked_from_id,"
-    f" {suspended_sql('items')} FROM evidence.items"
+    f" {suspended_sql('items')}, {disputed_sql('items')}, {not_adopted_sql('items')}"
+    " FROM evidence.items"
 )
 
 
@@ -86,6 +122,10 @@ class Item:
     linked_from_id: UUID | None = None
     suspended: bool = False
     """معتمد حالي تغيّر نص بنده أو متطلباته ولم يراجعه إنسان بعد (Q-298)؛ حالته لا تتغير."""
+    disputed: bool = False
+    """رقمه محل تعارض مفتوح بين مصدرين معتمدين (T-116-cont)؛ حالته لا تتغير."""
+    not_adopted: bool = False
+    """حسم إنسان التعارض لسلسلة غيره؛ يبقى في التاريخ ولا يُحتسب."""
 
     @property
     def current(self) -> bool:
@@ -94,8 +134,8 @@ class Item:
 
     @property
     def counted(self) -> bool:
-        """يدخل الحساب والصياغة: حالي وغير موقوف (كـ ``counted_sql``)."""
-        return self.current and not self.suspended
+        """يدخل الحساب والصياغة (كـ ``counted_sql``)."""
+        return self.current and not (self.suspended or self.disputed or self.not_adopted)
 
 
 @dataclass(frozen=True)
@@ -179,8 +219,9 @@ def items(
 
 
 def title(conn: Connection, tenant_id: UUID, it: Item) -> tuple[str, str | None]:
-    """العنوان والوصف بعد الفك."""
-    t = decrypt_field(conn, tenant_id, TITLE_COLUMN, it.id, it.title_enc)
+    """العنوان والوصف بعد الفك؛ وعنوان سلسلة أُعيدت تسميتها بقرار تعارض اسمها الساري."""
+    renamed = None if it.kpi_series_id is None else renamed_to(conn, it.kpi_series_id)
+    t = renamed or decrypt_field(conn, tenant_id, TITLE_COLUMN, it.id, it.title_enc)
     d = (
         None
         if it.description_enc is None
@@ -457,6 +498,30 @@ def suspensions(conn: Connection, framework_id: UUID) -> list[Suspension]:
     return [Suspension(*r) for r in conn.execute(_SUSPENSIONS, (framework_id,)).fetchall()]
 
 
+@dataclass(frozen=True)
+class Dispute:
+    evidence_id: UUID
+    kind: str
+    criterion_key: str
+    unit_id: UUID | None
+    node_id: UUID
+    node_code: str
+    conflict_ids: list[UUID]
+
+
+_DISPUTES = (  # شرط ثابت، والقيم معاملات
+    "SELECT i.id, i.kind, i.criterion_key, i.unit_id, n.id, n.code,"  # noqa: S608
+    f" ARRAY(SELECT DISTINCT cs.conflict_id {_disputing('i')} ORDER BY 1)"
+    " FROM evidence.items i JOIN framework.nodes n ON n.id = i.subcriterion_id"
+    f" WHERE i.framework_id = %s AND {disputed_sql('i')} ORDER BY i.created_at, i.id"
+)
+
+
+def disputes(conn: Connection, framework_id: UUID) -> list[Dispute]:
+    """أدلة الإطار المجمدة لتعارض أرقامها، بلا رقم ولا اسم."""
+    return [Dispute(*r) for r in conn.execute(_DISPUTES, (framework_id,)).fetchall()]
+
+
 def suspended_by(conn: Connection, event_id: UUID) -> dict[str, int]:
     """مفتاح المعيار ← عدد أدلته المعتمدة التي أوقفها نقل هذا الحدث."""
     rows = conn.execute(
@@ -518,8 +583,25 @@ class Series:
 
 
 _METHODOLOGY = 5  # أعمدة methodology_* (0039)
+
+
+def renamed_sql(series: str) -> str:
+    """الاسم الساري بعد قرار تعارض «مؤشران مختلفان»؛ اسم الصف الأصلي لا يتغير (0047).
+    ``series`` عمود أو ``%s``."""
+    return (
+        f"SELECT r.new_name_ar FROM evidence.kpi_renames r WHERE r.series_id = {series}"  # noqa: S608
+        " ORDER BY r.seq DESC LIMIT 1"
+    )
+
+
+def renamed_to(conn: Connection, series_id: UUID) -> str | None:
+    row = conn.execute(renamed_sql("%s"), (series_id,)).fetchone()
+    return None if row is None else row[0]
+
+
 _SERIES = (
-    "SELECT id, name_ar, unit, direction, target, baseline_period, baseline_value,"
+    f"SELECT id, coalesce(({renamed_sql('kpi_series.id')}), name_ar), unit, direction, target,"  # noqa: S608
+    " baseline_period, baseline_value,"
     " baseline_evidence_id, methodology_formula_ar, methodology_source_ar, methodology_scope_ar,"
     " methodology_sample_ar, methodology_owner_unit_id FROM evidence.kpi_series"
 )
