@@ -18,10 +18,12 @@ from app.framework.packs import Pack, PackError
 from app.framework.record import FrameworkNotFound
 from app.framework.refs import (
     NodeRef,
+    Place,
     Requirement,
     criterion_key,
     governing,
     locate,
+    places,
     published,
     version_name,
 )
@@ -101,6 +103,7 @@ __all__ = [
     "Pack",
     "PackError",
     "PackNotEntitled",
+    "Place",
     "Proposal",
     "Requirement",
     "Rubric",
@@ -115,6 +118,7 @@ __all__ = [
     "gateway_ready",
     "leaf_weights",
     "locate",
+    "places",
     "published",
     "valid_packs",
     "version_name",

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -218,6 +219,15 @@ def load_grants(conn: Connection, user_id: UUID) -> frozenset[Grant]:
 def list_users(conn: Connection, subject: Subject) -> list[User]:
     require(subject, "user.read", _user_resource(subject))
     return _to_users(conn, conn.execute(_SELECT + " ORDER BY email").fetchall())
+
+
+def display_names(conn: Connection, user_ids: Collection[UUID]) -> dict[UUID, str]:
+    """أسماء العرض وحدها لسياق آخر صرّح لقارئه (كُتّاب المسودة، T-117)، داخل ``tenant_scope``.
+    بلا بريد ولا دور؛ والمعرّف غير الموجود لا يرد."""
+    rows = conn.execute(
+        "SELECT id, display_name FROM identity.users WHERE id = ANY(%s)", (list(user_ids),)
+    ).fetchall()
+    return {r[0]: str(r[1]) for r in rows}
 
 
 def get_user(conn: Connection, subject: Subject, user_id: UUID) -> User:
