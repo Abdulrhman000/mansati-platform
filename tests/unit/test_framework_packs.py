@@ -196,7 +196,7 @@ def test_iso_2026_clauses_have_numbers_titles_pages_and_our_own_guidance():
 
 def test_the_text_gate_reads_the_guidance_too(tree, capsys):
     def boast(doc):
-        doc["sheets"]["nodes"][1]["intent_ar"] = "نتائج مضمونة 100% للعميل"
+        doc["sheets"]["nodes"][1]["intent_ar"] = "سجل بلا تقييم للفاعلية"
 
     edit(tree, "iso-9001-2026", "framework.json", boast)
     assert ci.main(["--check"], root=tree) == 1
