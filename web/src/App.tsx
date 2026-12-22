@@ -6,6 +6,7 @@ import { ErrorAlert, Status } from "./components/ui";
 import { navigate, usePathname } from "./nav";
 import type { SessionInfo } from "./api/identity";
 import { Enrolment } from "./screens/Enrolment";
+import { Evidence } from "./screens/Evidence";
 import { Library } from "./screens/Library";
 import { Login } from "./screens/Login";
 import { Password } from "./screens/Password";
@@ -24,6 +25,7 @@ const PUBLIC: Record<string, () => JSX.Element> = {
 /** مساحات لها شاشة؛ وغيرها يعرض «قيد البناء». */
 const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
   "/library": Library,
+  "/evidence": Evidence,
 };
 
 export function App() {
