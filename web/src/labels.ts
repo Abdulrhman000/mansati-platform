@@ -51,6 +51,7 @@ export const NODE_FIELDS: Labels = {
   weight_edition: "طبعة مرجع الوزن",
   weight_page: "صفحة الوزن",
   clause_ref: "رقم البند في المصدر",
+  ordinal: "الترتيب",
   rubric: "مسطرة التقييم",
   kind: "نوع البند",
   parent_code: "البند الأعلى",

@@ -122,9 +122,10 @@ function NewVersion({ of, onDone }: { of: Framework; onDone: () => void }) {
   );
 }
 
-function Whole({ of, no, manage, onListed }: { of: Framework; no: number; manage: boolean; onListed: () => void }) {
+function Whole({ of, no, manage, onListed, onEdited }: { of: Framework; no: number; manage: boolean; onListed: () => void; onEdited: () => void }) {
   const [adding, setAdding] = useState(false);
   const view = useLoad(useCallback(() => frameworks.version(of.id, no), [of.id, no]));
+  const edited = () => { view.reload(); onEdited(); };
   return (
     <section aria-labelledby="version-title">
       <h2 id="version-title">النسخة {no}</h2>
@@ -141,9 +142,9 @@ function Whole({ of, no, manage, onListed }: { of: Framework; no: number; manage
             ) : null}
             <h3>البنود</h3>
             <NodeTree nodes={data.nodes} iso={data.framework.framework_type === ISO}
-              extra={manage && data.version.status === "draft" ? (node) => <NodeActions view={data} node={node} onChanged={view.reload} /> : undefined} />
+              extra={manage && data.version.status === "draft" ? (node) => <NodeActions view={data} node={node} onChanged={edited} /> : undefined} />
             {manage && data.version.status === "draft" ? (
-              adding ? <NodeForm view={data} node={null} onDone={() => { setAdding(false); view.reload(); }} /> : (
+              adding ? <NodeForm view={data} node={null} onDone={() => { setAdding(false); edited(); }} /> : (
                 <button type="button" onClick={() => setAdding(true)}>إضافة بند في الأعلى</button>
               )
             ) : null}
@@ -184,6 +185,7 @@ export function Frameworks({ info }: { info: SessionInfo }) {
   const query = useQuery();
   const [imports, setImports] = useState(0); // الاستيراد يستبدل المسودة المعروضة برقمها نفسه
   const whole = canForTenant(info, "framework.read");
+  const [edits, setEdits] = useState(0); // الفرق المعروض قُرئ قبل التحرير
   const manage = canForTenant(info, "framework.manage");
   const loaded = useLoad(excellence.frameworks);
   const open = (id: string) => navigate(withQuery("/frameworks", { framework: id }), { replace: true });
@@ -206,9 +208,9 @@ export function Frameworks({ info }: { info: SessionInfo }) {
               {chosen && version ? (
                 <>
                   <Versions of={chosen} shown={version.version_no} />
-                  {whole && chosen.versions.length > 1 ? <Compare key={`${chosen.id}:${chosen.versions.length}`} of={chosen} /> : null}
+                  {whole && chosen.versions.length > 1 ? <Compare key={`${chosen.id}:${chosen.versions.length}:${imports}:${edits}`} of={chosen} /> : null}
                   {manage && latest(chosen).status === "published" ? <NewVersion key={chosen.id} of={chosen} onDone={() => { loaded.reload(); open(chosen.id); }} /> : null}
-                  {whole ? <Whole key={`${chosen.id}:${version.version_no}:${imports}`} of={chosen} no={version.version_no} manage={manage} onListed={loaded.reload} /> : <Mine info={info} of={chosen} no={version.version_no} />}
+                  {whole ? <Whole key={`${chosen.id}:${version.version_no}:${imports}`} of={chosen} no={version.version_no} manage={manage} onListed={loaded.reload} onEdited={() => setEdits((n) => n + 1)} /> : <Mine info={info} of={chosen} no={version.version_no} />}
                 </>
               ) : null}
             </>

@@ -178,7 +178,7 @@ export function ImportFramework({ onDone }: { onDone: (frameworkId: string) => v
             const done = await frameworks.importFile(file);
             onDone(done.framework_id);
             const skipped = done.ignored_sheets.length ? ` أوراق لم تُقرأ: ${done.ignored_sheets.join("، ")}.` : "";
-            return `استُورد ${done.nodes} بنداً في النسخة ${done.version.version_no} مسودةً.${skipped}`;
+            return `اكتمل الاستيراد في مسودة النسخة ${done.version.version_no}. عدد البنود: ${done.nodes}.${skipped}`;
           });
         }}>
         <p>إن كان للإطار مسودة قائمة استبدلها الملف كلها. ومنه وحده تُسجل متطلبات الأدلة والمسطرة.</p>

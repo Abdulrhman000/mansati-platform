@@ -43,6 +43,7 @@ describe("تحرير الإطار", () => {
     await waitFor(() => expect(screen.queryByRole("form", { name: "تعديل البند 1" })).toBeNull());
     expect(api.find(PATCH)[0]?.body).toEqual({ title_ar: "القيادة والحوكمة", results_periods: ["2024", "2025"] });
     expect(api.find(V2)).toHaveLength(2);
+    expect(api.find(`GET /frameworks/${FW}/diff`)).toHaveLength(2); // الفرق يُقرأ بعد كل تحرير
 
     await user.click(screen.getByRole("button", { name: "تعديل 1" }));
     const weight = within(form()).getByLabelText("الوزن");
@@ -156,7 +157,7 @@ describe("تحرير الإطار", () => {
     expect(api.find("POST /frameworks/import")).toHaveLength(0);
     await user.upload(within(upload).getByLabelText("ملف الإطار"), new File(["x"], "إطار.xlsx"));
     fireEvent.submit(upload);
-    expect(await within(upload).findByRole("status")).toHaveTextContent("استُورد 7 بنداً في النسخة 2 مسودةً. أوراق لم تُقرأ: ملاحظات.");
+    expect(await within(upload).findByRole("status")).toHaveTextContent("اكتمل الاستيراد في مسودة النسخة 2. عدد البنود: 7. أوراق لم تُقرأ: ملاحظات.");
     expect(window.location.search).toBe(`?framework=${FW}`);
   });
 });
