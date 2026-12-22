@@ -8,7 +8,8 @@ DS-09.R001، DS-12.R005).
 2. **النطاق:** عدسة ``front_office`` أو محيط ``dmz`` (للوكيل أو مهارة) ← V1.4، مرفوض في V1.0.
 3. **R2 الحاجة وعدم التكرار:** مهارتان بالدور نفسه (المخرج والمرحلة)؛ ``deterministic`` بلا
    ``engine_ref``؛ ``llm_assisted`` بأدوات (CLAUDE.md §3.5) أو بلا اعتماد بشري.
-4. **الأدوات:** أداة غير مدرجة في قائمة الأدوات المسموحة (فارغة في V1.0: لا أدوات خارجية قبل V1.1).
+4. **الأدوات:** أداة غير مدرجة في ``PLATFORM_TOOLS``. فيها البحث في مكتبة المراجع وحده (T-120،
+   CR-005): قراءة داخلية بلا اتصال، ولا أدوات خارجية قبل V1.1.
 5. **النضج:** ``autonomy_level`` للوكيل فوق ``maturity_level`` المعتمد ← رفض.
    ``autonomy_max`` لمهارة سقف لا رفض (Q-161): الاستقلالية الفعلية للمهارة = الأدنى من
    ``autonomy_max`` ونضج الوكيل و ``autonomy_level`` له (Q-211؛ ``Team.autonomy``).
@@ -41,6 +42,9 @@ from app.agents.manifest import (
 )
 from app.policy.api import CapabilityDecision
 from app.shared.config import load_defaults
+
+LIBRARY_TOOL = "library.search"
+PLATFORM_TOOLS = frozenset({LIBRARY_TOOL})
 
 Entitled = Callable[[str], CapabilityDecision]
 """``capability_check`` (C15) لطلب صريح من المستأجر، لقدرة باسمها."""
@@ -214,7 +218,7 @@ def check_team(
     *,
     settings: LoaderSettings,
     entitled: Entitled,
-    tools: frozenset[str] = frozenset(),
+    tools: frozenset[str] = PLATFORM_TOOLS,
 ) -> Team:
     """``agent`` وثيقة ``agent-definition`` متحقق منها بعقدها؛ يعيد الفريق أو ``LoadRejected``."""
     skills = _resolve(agent, catalog)

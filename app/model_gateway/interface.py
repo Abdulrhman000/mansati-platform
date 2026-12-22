@@ -25,6 +25,7 @@ from app.commercial.api import LicenseState
 from app.model_gateway.adapters import Message
 from app.model_gateway.invocations import Classification
 from app.model_gateway.routing import AdapterClass
+from app.shared.library_text import carries
 
 SYSTEM_ACTOR = Actor(type="system", id="model_gateway")
 CONFIDENTIAL = frozenset({"confidential", "secret"})
@@ -110,6 +111,17 @@ class GenerationResult:
     def llm_assisted(self) -> bool:
         """نص احتمالي يمر بالمراجعة البشرية (CLAUDE.md §3.2)."""
         return self.status == "generated"
+
+
+def effective_classification(
+    messages: Sequence[Message], declared: Classification
+) -> Classification:
+    """تصنيف الطلب: المعلن، ولا يقل عن ``confidential`` إن حملت أي رسالة نصاً من مكتبة المراجع
+    (CR-005 البند 5، T-120). يُرفع هنا ولا يُخفض، فلا يصل النص إلى ``hosted_public`` ولو أعلنه
+    المستدعي ``public``."""
+    if declared in CONFIDENTIAL or not any(carries(m["content"]) for m in messages):
+        return declared
+    return "confidential"
 
 
 def validate_request(messages: Sequence[Message], max_tokens: int, classification: str) -> None:

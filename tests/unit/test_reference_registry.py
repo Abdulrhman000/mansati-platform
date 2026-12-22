@@ -16,6 +16,7 @@ from app.framework.registry import Grant, ReferenceRefused, RegistryInvalid, Ver
 from app.framework.registry_rules import map_issues, rule_issue, weight_issues
 from app.identity.tenant_settings import JURISDICTIONS
 from scripts.ci import framework_packs as ci
+from tests.proposed_map import proposed
 from tests.unit.test_framework_packs import INITIATIVES, codes, edit, tree  # noqa: F401
 
 R = reg.default_registry()
@@ -45,7 +46,8 @@ def weighed(source, weight="100"):
 
 
 def test_registry_and_map_list_the_same_references():
-    text = (ci.ROOT / ci.REFERENCE_MAP).read_text(encoding="utf-8")
+    text = proposed((ci.ROOT / ci.REFERENCE_MAP).read_text(encoding="utf-8"))
+    assert proposed(text) == text  # بلا أثر بعد الضم
     assert map_issues(R, text) == []
     assert R.rows["mbr-2026"].publishability == "restricted"
     for row in R.rows.values():
@@ -147,8 +149,8 @@ def test_a_superseded_edition_or_reference_always_warns():
 def test_unsupported_citations_are_refused():
     refused("reference_unknown", reg.cite, "nope")
     refused("edition_unknown", reg.cite, "kpi-racer", 1, "2030")
-    refused("edition_not_established", reg.cite, "ae-services-code", 5)
-    assert reg.cite("ae-services-code")["edition"] is None
+    refused("edition_not_established", reg.cite, "internal-award", 5)
+    assert reg.cite("internal-award")["edition"] is None
     for page in (0, True, "x", "9-2", "1-2-3", "", -1):
         refused("page_invalid", reg.cite, "kpi-racer", page)
 
@@ -276,9 +278,9 @@ def test_a_pack_that_borrows_another_guides_ruler_fails_ci(tree):  # noqa: F811
 @pytest.mark.parametrize(
     ("reference_id", "entity", "status", "violation"),
     [
-        ("ae-data-policies-2026", "uae_federal", "applies", True),
-        ("ae-data-policies-2026", "abu_dhabi", "practice_only", False),
-        ("ae-data-policies-2026", None, "not_determined", False),
+        ("ae-data-sharing-policy-2026", "uae_federal", "applies", True),
+        ("ae-data-sharing-policy-2026", "abu_dhabi", "practice_only", False),
+        ("ae-data-sharing-policy-2026", None, "not_determined", False),
         ("gem-2.1", "dubai", "practice_only", False),
         ("gem-2.1", None, "not_determined", False),
         ("adaep-model-2026-v2", "abu_dhabi", "applies", True),
@@ -309,3 +311,46 @@ def test_the_tenant_setting_and_the_registry_name_the_same_jurisdictions():
 def test_an_unknown_jurisdiction_is_an_error_not_a_guess():
     with pytest.raises(ValueError, match="اختصاص"):
         reg.applicability(R.rows["gem-2.1"], "mars")
+
+
+# --- T-120: وثيقة لكل صف، وما يبحث فيه إنسان ---
+
+UNDATED = "غير مؤرخة، نسخة 2026-12"
+
+
+def test_each_row_is_one_document_and_the_undated_say_so():
+    gone = {"ae-digital-policies-2021", "ae-data-policies-2026"}
+    assert not gone & set(R.rows)
+    undated = {i for i, r in R.rows.items() if r.edition == UNDATED}
+    assert undated == {"ae-services-code", "zgb-platform-guide", "gsr-impact-uae",
+                       "gsr-application-uae", "zgb-messages"}  # fmt: skip
+    assert {i for i, r in R.rows.items() if r.edition is None} == {"internal-award"}
+    for i in ("gsr-impact-uae", "gsr-application-uae", "zgb-messages"):
+        assert R.rows[i].purposes == ("context",) and R.rows[i].publishability == "copyright"
+    assert reg.cite("ae-services-code", 5)["edition"] == UNDATED
+
+
+def readable(governing=frozenset(), code=None):
+    return {g.reference_id: g.purposes for g in reg.readable(R, governing, code)}
+
+
+def test_a_person_reads_unlinked_guides_for_their_purposes_and_award_guides_with_their_framework():
+    alone = readable()
+    for i, row in R.rows.items():
+        if row.scope == "general" or (
+            not row.frameworks and i not in ("mbr-2026", "internal-award")
+        ):
+            assert alone[i] == set(row.purposes), i
+        else:
+            assert i not in alone, i
+    gem = readable({"gem-2.1"}, "GEM-2.1")
+    assert gem["mbr-2026"] == {"award_assessment"} and "award_assessment" in gem["gem-2.1"]
+    other = readable({"adaep-model-2026-v2"}, "ADAEP-2026-V2")
+    assert "mbr-2026" not in other and "dgep-2025-ed2" not in other
+    assert other["gem-2.1"] == {"influence_explanation"}
+    assert other["zgb-award-2025"] == {"zero_bureaucracy"}
+
+
+def test_read_with_names_a_registered_framework():
+    with pytest.raises(reg.RegistryInvalid):
+        changed("mbr-2026", read_with=["GHOST"])

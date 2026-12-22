@@ -1,6 +1,6 @@
 {
   "id": "excellence.benchmarking",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "pack": "excellence",
   "kind": "deterministic",
   "lens": "platform",
@@ -9,7 +9,7 @@
   "engine_ref": "benchmark.gap",
   "inputs_schema": "urn:mansati:contracts:kpi-series:v1",
   "outputs_schema": "urn:mansati:contracts:proposal:v1",
-  "allowed_tools": [],
+  "allowed_tools": ["library.search"],
   "data_scope": "lens_approved_kpi_series",
   "max_tokens_per_run": null,
   "requires_human_approval": true,

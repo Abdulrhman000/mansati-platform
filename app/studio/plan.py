@@ -25,7 +25,7 @@ from typing import Any
 
 from app.agents.api import autonomy_display
 from app.engines.api import natural_key
-from app.framework.api import EXPLAIN, Grant, default_registry, skill_grants
+from app.framework.api import Grant, fitting, skill_grants
 from app.studio.blueprints import Blueprint, Specialist, TeamTemplate
 
 START_LEVEL = "L0"
@@ -59,16 +59,8 @@ class GapSnapshot:
 
 
 def offered(blueprint: Blueprint, governing: Collection[str] | None = None) -> list[Grant]:
-    """مراجع المجال التي تناسب الإطار: العامة، والمتخصصة التي تحكم هذا الإطار (``governing``). ودليل
-    إطار آخر لغرض ``influence_explanation`` وحده إن رُبط به: للفهم، بلا وزن ولا تقييم ولا اقتراح
-    (Q-308، Q-310). ``None``: فرقة بلا إطار، فالعامة وحدها."""
-    rows, found = default_registry().rows, []
-    for grant in (r.grant() for r in blueprint.domain.references):
-        if rows[grant.reference_id].scope == "general" or grant.reference_id in (governing or ()):
-            found.append(grant)
-        elif governing is not None and EXPLAIN in grant.purposes:
-            found.append(Grant(grant.reference_id, frozenset({EXPLAIN})))
-    return found
+    """مراجع المجال التي تناسب الإطار (``framework.registry.fitting``)."""
+    return fitting((r.grant() for r in blueprint.domain.references), governing)
 
 
 def reference_docs(grants: Collection[Grant]) -> list[dict[str, Any]]:

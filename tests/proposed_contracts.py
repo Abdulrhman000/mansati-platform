@@ -766,3 +766,40 @@ def without_export_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-120: audit-event 1.34.0 (``library.searched``) ---
+LIBRARY_PROPOSAL = ROOT / ".pr" / "phase-a-library-search-contracts.md"
+
+
+def _library_change(folder: Path, *, add: bool) -> None:
+    text = LIBRARY_PROPOSAL.read_text(encoding="utf-8")
+    names = json.loads(text.split("```json audit-actions\n", 1)[1].split("\n```", 1)[0])
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum[:] = [v for v in enum if v not in names] + (names if add else [])
+
+    _edit(folder, "audit-event", audit)
+
+
+@pytest.fixture
+def library_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-120؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _library_change(folder, add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_library_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _library_change(folder, add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

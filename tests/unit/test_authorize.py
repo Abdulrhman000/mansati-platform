@@ -48,7 +48,7 @@ EXPECTED = {
         "org.lexicon.manage", "org.persona.manage", "org.persona.approve",
         "framework.read", "framework.manage", "framework.extract", "framework.publish",
         "framework.reference_verify", "framework.reference_approve",
-        "studio.read", "studio.design", "studio.approve", "studio.supervise",
+        "studio.read", "studio.design", "studio.approve", "studio.supervise", "library.search",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -58,6 +58,7 @@ EXPECTED = {
         "gap.read", "gap.run", "gap.link", "org.lesson.record", "framework.clause_assess",
         "studio.read", "studio.design", "studio.supervise",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
+        "library.search",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",
@@ -69,6 +70,7 @@ EXPECTED = {
         "evidence.personal.read", "gap.read", "gap.run", "studio.read", "studio.supervise",
         "org.lexicon.approve", "org.lesson.approve",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
+        "library.search",
     },
 }  # fmt: skip
 
@@ -153,7 +155,7 @@ ALL_GRANTS = [Grant(role) for role in Role]
 def test_every_action_has_one_operation_class():
     assert set(ACTION_OPERATIONS) == ACTIONS
     reads = {a for a, op in ACTION_OPERATIONS.items() if op is Operation.READ}
-    assert all(a.endswith(".read") or a == "job.run.read" for a in reads)
+    assert all(a.endswith(".read") or a in ("job.run.read", "library.search") for a in reads)
     assert ACTION_OPERATIONS["license.manage"] is Operation.LICENSE_RENEW
     assert ACTION_OPERATIONS["model.generate"] is Operation.TASK_START
     assert ACTION_OPERATIONS["engine.run"] is Operation.TASK_START

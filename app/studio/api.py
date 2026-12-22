@@ -3,6 +3,7 @@
 from app.studio.base import StudioRejected, StudioSettings
 from app.studio.blueprints import BlueprintInvalid
 from app.studio.jobs import JOB_TYPE, configure, enqueue
+from app.studio.library import LibraryAnswer, LibraryPassage, LibraryPort, open_library
 from app.studio.proposal import GatewayProposer, gateway_ready, text_gate
 from app.studio.record import BuildNotFound
 from app.studio.service import ProposalPending, StudioService, grants_of
@@ -12,6 +13,9 @@ __all__ = [
     "BlueprintInvalid",
     "BuildNotFound",
     "GatewayProposer",
+    "LibraryAnswer",
+    "LibraryPassage",
+    "LibraryPort",
     "ProposalPending",
     "StudioRejected",
     "StudioService",
@@ -20,5 +24,6 @@ __all__ = [
     "enqueue",
     "gateway_ready",
     "grants_of",
+    "open_library",
     "text_gate",
 ]

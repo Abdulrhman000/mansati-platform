@@ -7,6 +7,12 @@ from app.framework.events import PUBLISHED_EVENT, FrameworkPublished
 from app.framework.extract import Extractor, GatewayExtractor, Proposal, gateway_ready
 from app.framework.jobs import JOB_TYPE as EXTRACTION_JOB
 from app.framework.jobs import ExtractPayload, configure
+from app.framework.library.search import (
+    LibraryRejected,
+    LibraryService,
+)
+from app.framework.library.search import Query as LibraryQuery
+from app.framework.library.search import SearchSettings as LibrarySettings
 from app.framework.model import FRAMEWORK_TYPES, KINDS, Draft, Node, leaf_weights
 from app.framework.packs import Pack, PackError
 from app.framework.record import FrameworkNotFound
@@ -33,6 +39,7 @@ from app.framework.registry import (
     design_draft,
     enforceable,
     entity_document,
+    fitting,
     grant_issues,
     resolve,
     skill_grants,
@@ -69,6 +76,7 @@ __all__ = [
     "enforceable",
     "entity_document",
     "effective_registry",
+    "fitting",
     "governing",
     "grant_issues",
     "resolve",
@@ -76,6 +84,10 @@ __all__ = [
     "ExtractPayload",
     "FrameworkPublished",
     "KINDS",
+    "LibraryQuery",
+    "LibraryRejected",
+    "LibraryService",
+    "LibrarySettings",
     "Draft",
     "Extractor",
     "FrameworkConflict",

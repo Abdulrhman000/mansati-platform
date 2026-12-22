@@ -144,7 +144,7 @@ def test_five_on_demand_manifests_with_registered_engines():
         m = catalog[skill_id]
         assert (m.kind, m.activation, m.requires_human_approval) == (
             "deterministic", "on_demand", True)  # fmt: skip
-        assert m.engine_ref in engines and m.allowed_tools == ()
+        assert m.engine_ref in engines and m.allowed_tools == ("library.search",)
 
 
 def test_steps_load_only_on_activation():

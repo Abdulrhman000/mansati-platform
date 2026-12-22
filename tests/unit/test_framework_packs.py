@@ -22,6 +22,7 @@ from tests.proposed_contracts import (  # noqa: F401
     sourced_weights,
     without_sourced_weights,
 )
+from tests.proposed_map import proposed
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPTH = FrameworkSettings.from_defaults().max_depth
@@ -47,6 +48,8 @@ def tree(tmp_path):
     (tmp_path / ci.REGISTRY_NAME).parent.mkdir(parents=True)
     for name in (stars, ci.REFERENCE_MAP, ci.REGISTRY_NAME):
         shutil.copyfile(ROOT / name, tmp_path / name)
+    chart = tmp_path / ci.REFERENCE_MAP
+    chart.write_text(proposed(chart.read_text(encoding="utf-8")), encoding="utf-8")
     return tmp_path
 
 
@@ -61,9 +64,10 @@ def codes(issues):
     return {i.code for i in issues}
 
 
-def test_committed_packs_pass_the_check(capsys):
-    assert ci.main(["--check"]) == 0
-    assert ci.main([]) == 0
+def test_committed_packs_pass_the_check(tree, capsys):  # noqa: F811
+    """بخريطة T-120 المقترحة؛ والفحص على المستودع نفسه في CI."""
+    assert ci.main(["--check"], root=tree) == 0
+    assert ci.main([], root=tree) == 0
     assert "adaep-model-2026-v2 2.0.0" in capsys.readouterr().out
     assert set(ALL) == {
         "adaep-model-2026-v2",
@@ -186,9 +190,9 @@ def test_iso_2026_clauses_are_numbers_titles_and_pages_only():
 
 
 @pytest.mark.parametrize("contracts", ["sourced_weights", "without_sourced_weights"])
-def test_packs_pass_before_and_after_the_proposed_contracts(request, contracts):
+def test_packs_pass_before_and_after_the_proposed_contracts(request, contracts, tree):
     request.getfixturevalue(contracts)
-    assert ci.main(["--check"]) == 0
+    assert ci.main(["--check"], root=tree) == 0
 
 
 def test_a_weight_without_source_and_page_fails(tree, capsys):
@@ -429,9 +433,9 @@ def test_contract_docs_are_deterministic_and_valid():
 # --- T-105-cont (Q-272): المعادلة والأبعاد بيانات، وعقد البيان ---
 
 
-def test_packs_pass_with_the_proposed_contracts(framework_packs_cont):  # noqa: F811
+def test_packs_pass_with_the_proposed_contracts(framework_packs_cont, tree):  # noqa: F811
     assert load_schema("framework-criterion")["x-version"] == "1.5.0"
-    assert ci.main(["--check"]) == 0
+    assert ci.main(["--check"], root=tree) == 0
 
 
 def test_manifest_contract_rejects_what_the_code_checks_miss(framework_packs_cont, tree):  # noqa: F811

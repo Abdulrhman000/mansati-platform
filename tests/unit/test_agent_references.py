@@ -161,7 +161,7 @@ def test_a_member_list_narrows_and_never_widens():
 
 @pytest.mark.parametrize("change", [
     lambda d: d["references"].append({"reference_id": "nope", "purposes": ["context"]}),
-    lambda d: d["references"].append({"reference_id": "ae-data-policies-2026",
+    lambda d: d["references"].append({"reference_id": "ae-data-sharing-policy-2026",
                                       "purposes": ["data_governance"]}),
     lambda d: d["references"][0].update(purposes=["award_assessment"]),
     lambda d: d["references"].append(d["references"][0]),

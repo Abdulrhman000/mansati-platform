@@ -39,7 +39,7 @@ from uuid import UUID, uuid4
 import psycopg
 
 from app.agents import record
-from app.agents.loader import LoaderSettings, Team, check_team
+from app.agents.loader import PLATFORM_TOOLS, LoaderSettings, Team, check_team
 from app.agents.manifest import LoadRejected, SkillCatalog
 from app.agents.record import AgentDefinition
 from app.audit.api import Actor, append
@@ -97,7 +97,7 @@ class AgentRegistry:
         settings: LoaderSettings,
         *,
         clock: Callable[[], datetime] = utcnow,
-        tools: frozenset[str] = frozenset(),
+        tools: frozenset[str] = PLATFORM_TOOLS,
     ) -> None:
         self.catalog, self._caps, self._settings = catalog, capabilities, settings
         self._clock, self._tools = clock, tools

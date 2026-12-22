@@ -105,6 +105,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/studio/agents/{agent_id}/references",
         "/studio/agents/{agent_id}/references/{reference_id}",
         "/framework-packs",
+        "/library/search",
         "/references",
         "/references/{reference_id}",
         "/references/{reference_id}/reviews",

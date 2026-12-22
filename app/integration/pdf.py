@@ -12,6 +12,8 @@ XMP بالمواصفة ISO 32000؛ أما ``/Creator`` في PDF فاسم الب�
 **ما لا يُفعل أبداً:** لا فك تشفير: PDF المشفر يُرفض بـ ``encrypted`` قبل أي محاولة، ولو بكلمة مرور
 فارغة (``_Reader`` يستبدل معالج التشفير في pypdf). ولا تنفيذ JavaScript، ولا جلب موارد خارجية،
 ولا استخراج ملفات مضمّنة، ولا فك محتوى الصفحات أو الصور: لا يُستدعى من pypdf إلا القراءة البنيوية.
+**الاستثناء الوحيد** ``page_texts`` (T-120، CR-005): نص صفحات أدلة مكتبة المراجع في أمر المشغّل، بعد
+التحقق من سلامة الحزمة المشفرة، وبالحدود نفسها. لا مسار من ملف رفعه مستخدم إليها.
 
 **الحدود:** الحجم يُفحص قبل المحلل (``file_import``). وأثناءه إعداد pypdf لهذا الاستدعاء وحده
 (``apply_configuration``، متغير سياق لا حالة عامة): سقف ما بعد فك الضغط لكل مرشح (Flate و LZW
@@ -24,6 +26,7 @@ XMP بالمواصفة ISO 32000؛ أما ``/Creator`` في PDF فاسم الب�
 from __future__ import annotations
 
 import io
+import logging
 import re
 from typing import Any
 
@@ -36,7 +39,10 @@ from app.integration.safety import quiet_parser_loggers
 
 quiet_parser_loggers()
 
-_VERSION = re.compile(rb"^%PDF-(\d\.\d)")
+_LEAD = rb"\A[ \t\r\n\f\v]{0,16}"
+"""فراغ ASCII قبل التوقيع، بحد ثابت: ملفات رسمية حقيقية تبدأ بسطر زائد. وأي بايت آخر قبله يُرفض."""
+_HEADER = re.compile(_LEAD + rb"%PDF-")
+_VERSION = re.compile(_LEAD + rb"%PDF-(\d\.\d)")
 _MAX_TEXT = 300
 _DECOMPRESSION_CAPS = (
     "maximum_declared_stream_length",
@@ -56,6 +62,10 @@ class _Encrypted(Exception):  # noqa: N818 - إشارة داخلية لا خطأ
 class _Reader(PdfReader):
     def _handle_encryption(self, password: str | bytes | None) -> None:
         raise _Encrypted
+
+
+def is_pdf(data: bytes) -> bool:
+    return _HEADER.match(data) is not None
 
 
 def _overwrites(limits: ImportLimits) -> dict[str, Any]:
@@ -106,6 +116,31 @@ def _read(data: bytes, limits: ImportLimits) -> dict[str, Any]:
             "created": None if info is None else _date(lambda: info.creation_date),
             "modified": None if info is None else _date(lambda: info.modification_date),
         }
+
+
+def page_texts(data: bytes, limits: ImportLimits) -> list[str]:
+    """نص كل صفحة بترتيبها في الملف؛ صفحة بلا طبقة نص ← نص فارغ. لا يُسجل خطأ من المكتبة هنا أصلاً:
+    رسالتها قد تحمل مقتطفاً من نص محفوظ الحقوق."""
+    if len(data) > limits.max_file_bytes:
+        raise FileRejected("too_large")
+    if _VERSION.match(data) is None:
+        raise FileRejected("unsupported_type")
+    logger = logging.getLogger("pypdf")
+    level = logger.level
+    logger.setLevel(logging.CRITICAL + 1)
+    try:
+        with apply_configuration(**_overwrites(limits)):
+            reader = _Reader(io.BytesIO(data), strict=False)
+            _pages(reader, limits)
+            return [page.extract_text() for page in reader.pages]
+    except FileRejected:
+        raise
+    except _Encrypted:
+        raise FileRejected("encrypted") from None
+    except Exception as exc:  # كما في ``metadata``: رفض ثابت بلا نص الخطأ
+        raise FileRejected("pdf_limits" if _limited(exc) else "malformed") from None
+    finally:
+        logger.setLevel(level)
 
 
 def _limited(exc: BaseException | None) -> bool:

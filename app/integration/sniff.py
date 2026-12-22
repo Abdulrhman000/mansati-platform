@@ -1,5 +1,6 @@
 """فحص نوع الملف من محتواه لا من امتداده (C19، T-016؛ DS-07.R011، 02 C4).
 
+توقيع PDF يُقبل بعد فراغ ASCII لا يتجاوز 16 بايتاً (T-120)، والبصمة على البايتات كما وصلت.
 الترتيب حتمي: التواقيع الثنائية أولاً (PDF و PNG و JPEG و WEBP و ZIP و OLE)، ثم النص (EML ثم CSV).
 حزمة ZIP تُصنف من أجزائها (``[Content_Types].xml`` والجزء الرئيسي)؛ وZIP عام أو ماكرو يُرفض.
 النوع المكتشف يُقابَل بامتداد الاسم الأصلي: امتداد لا يخص النوع ← ``extension_mismatch``. فالاسم لا
@@ -17,6 +18,7 @@ from dataclasses import dataclass
 from app.integration import outlook
 from app.integration.cfb import MAGIC as _OLE
 from app.integration.cfb import Cfb
+from app.integration.pdf import is_pdf
 from app.integration.port import FileRejected, ImportLimits
 from app.integration.safety import Archive
 
@@ -63,7 +65,7 @@ class Detected:
 def detect(data: bytes, limits: ImportLimits) -> Detected:
     if not data:
         raise FileRejected("empty")
-    if data.startswith(b"%PDF-"):
+    if is_pdf(data):
         return Detected(PDF)
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return Detected(PNG)

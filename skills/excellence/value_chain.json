@@ -1,6 +1,6 @@
 {
   "id": "excellence.value_chain",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "pack": "excellence",
   "kind": "deterministic",
   "lens": "platform",
@@ -9,7 +9,7 @@
   "engine_ref": "graph.value_chain",
   "inputs_schema": "urn:mansati:contracts:organization-unit:v1",
   "outputs_schema": "urn:mansati:contracts:decision-record:v1",
-  "allowed_tools": [],
+  "allowed_tools": ["library.search"],
   "data_scope": "lens_units_and_links",
   "max_tokens_per_run": null,
   "requires_human_approval": true,

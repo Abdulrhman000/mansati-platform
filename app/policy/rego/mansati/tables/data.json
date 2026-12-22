@@ -101,6 +101,8 @@
     "job.run.other": "write",
     "job.run.read": "read",
     "job.run.retention": "retention",
+    "library.agent_search": "task_start",
+    "library.search": "read",
     "license.manage": "license_renew",
     "model.generate": "task_start",
     "org.import": "write",
@@ -149,6 +151,7 @@
       "gap.link",
       "gap.read",
       "gap.run",
+      "library.search",
       "org.lesson.record",
       "org.read",
       "studio.design",
@@ -183,6 +186,7 @@
       "framework.read",
       "gap.read",
       "gap.run",
+      "library.search",
       "org.lesson.approve",
       "org.lexicon.approve",
       "org.read",
@@ -209,6 +213,7 @@
       "framework.read",
       "framework.reference_approve",
       "framework.reference_verify",
+      "library.search",
       "license.manage",
       "org.import",
       "org.lexicon.manage",
@@ -234,7 +239,7 @@
       "user.update"
     ]
   },
-  "revision": "1.24.0",
+  "revision": "1.25.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",
@@ -252,6 +257,7 @@
     "job.run.other",
     "job.run.read",
     "job.run.retention",
+    "library.agent_search",
     "model.generate"
   ],
   "system_safety_actions": [

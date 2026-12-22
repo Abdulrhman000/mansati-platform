@@ -1,6 +1,6 @@
 {
   "id": "excellence.gap_detection",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "pack": "excellence",
   "kind": "deterministic",
   "lens": "platform",
@@ -9,7 +9,7 @@
   "engine_ref": "gap.detect",
   "inputs_schema": "urn:mansati:contracts:coverage-result:v1",
   "outputs_schema": "urn:mansati:contracts:gap:v1",
-  "allowed_tools": [],
+  "allowed_tools": ["library.search"],
   "data_scope": "framework_gaps",
   "max_tokens_per_run": null,
   "requires_human_approval": false,
