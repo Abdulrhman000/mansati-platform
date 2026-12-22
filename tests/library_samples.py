@@ -42,7 +42,9 @@ ENGLISH = [
     "8.5.7 Honey records\nThe keeper writes the weight of honey per hive in the green notebook.",
     "9.1 Stone walls\nFallen stones are rebuilt dry, without mortar, starting from the largest.",
 ]
+UNREADABLE = "[غير مقروء]"
 LAB = "٨٫٥٫٦ رصيف القوارب\nيُربط القارب بحبلين عند الرصيف الشرقي، ويُفحص الحبل بعد كل عاصفة."
+BUOY = "العوامات\nتُطلى العوامة الحمراء كل ستة شهور قبل موسم الصيد."
 
 
 def cmap(codes: dict[str, int]) -> bytes:
@@ -112,9 +114,17 @@ def sealed(data: bytes, name: str, key: bytes = KEY) -> bytes:
     return nonce + AESGCM(key).encrypt(nonce, data, f"mansati-library/1|{name}".encode())
 
 
-def text_json(pages: list[str]) -> bytes:
-    rows = [{"page": n, "text": t} for n, t in enumerate(pages, start=1)]
-    return json.dumps({"pages": rows}, ensure_ascii=False).encode()
+REVIEWS = [{"reviewer": "rev-a", "date": "2026-12-20"}, {"reviewer": "rev-b", "date": "2026-12-21"}]
+
+
+def text_json(bodies: list[str], original: bytes = b"", **over) -> bytes:
+    """نص مجهّز سليم؛ ``over`` يغيّر حقلاً أو يحذفه بقيمة ``None``."""
+    rows = [{"page": n, "text": t} for n, t in enumerate(bodies, start=1)]
+    canonical = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode()
+    doc = {"pages": rows, "source": "ocr", "reviews": REVIEWS,
+           "text_sha256": hashlib.sha256(canonical).hexdigest(),
+           "file_sha256": hashlib.sha256(original).hexdigest(), **over}  # fmt: skip
+    return json.dumps({k: v for k, v in doc.items() if v is not None}, ensure_ascii=False).encode()
 
 
 def entry(data: bytes, release: str = "client_allowed", **fields) -> dict:
@@ -144,7 +154,7 @@ def standard_pack(root: Path, release: str = "client_allowed") -> Path:
         pdf(["2.1 Kites\nBlue kites on Monday."]),
     )
     scan = pdf(["", ""]) + b"\n% scan"
-    lab = text_json([LAB])
+    lab = text_json([LAB, BUOY], scan)
     return write_pack(root, [
         (ar, entry(ar, release, reference_id="ae-services-design", edition=DESIGN_EDITION,
                    language="ar")),

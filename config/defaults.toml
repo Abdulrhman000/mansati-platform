@@ -871,6 +871,18 @@ unit = "chars"
 status = "تقدير"
 source = "CR-005 البند 2: أطول نص صفحة يُفهرس؛ والأطول يعني ملفاً غير سليم فيُذكر ولا يُقص [تقدير]"
 
+[library.page.min_chars]
+value = 20
+unit = "chars"
+status = "تقدير"
+source = "CR-005 البند 2: صفحة حروفها وأرقامها أقل من هذا شبه فارغة: تُذكر برقمها ولا تُفهرس [تقدير]"
+
+[library.page.min_text_share]
+value = 0.5
+unit = "ratio"
+status = "تقدير"
+source = "CR-005 البند 2: أقل حصة صفحات ذات نص في PDF؛ دونها يُعد مصوّراً ويحتاج نصاً مراجَعاً [تقدير]"
+
 [library.search.max_query_chars]
 value = 300
 unit = "chars"

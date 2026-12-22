@@ -15,13 +15,14 @@ import hashlib
 import hmac
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -30,7 +31,9 @@ from pydantic import (
     model_validator,
 )
 
+from app.framework.library import text
 from app.framework.registry import Edition, ReferenceId
+from app.integration.api import FileRejected, ImportLimits, pdf_page_texts
 from app.shared.config import Setting, load_defaults
 from app.shared.crypto import KEY_BYTES, NONCE_BYTES, CryptoError, seal, unseal
 
@@ -41,6 +44,39 @@ MAX_PAGE = 9999
 Release = Literal["owner_test_only", "unreviewed", "client_allowed"]
 Language = Literal["ar", "en"]
 ObjectId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
+Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+MIN_REVIEWERS = 2
+TEXT_FAULTS = {
+    "text_unreviewed": "نص مجهّز بلا مصدره أو بلا مراجعَين مختلفَين",
+    "text_changed": "النص المجهّز لا يطابق البصمة التي اعتمدها المراجعون",
+    "file_changed": "الملف الأصلي ليس الملف الذي روجع النص عليه",
+    "text_unfinished": "نص لم يكتمل، فيه [غير مقروء]",
+}
+
+
+def fault_ar(code: str, pages: Sequence[int] = ()) -> str:
+    """السبب، وأرقام صفحاته إن كان له صفحات؛ بلا نص."""
+    return TEXT_FAULTS[code] + (f" في الصفحات: {ranges(pages)}" if pages else "")
+
+
+def ranges(pages: Sequence[int]) -> str:
+    """``1-3، 7`` بدل سرد كل صفحة."""
+    runs: list[list[int]] = []
+    for n in pages:
+        if runs and runs[-1][1] == n - 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return "، ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
+
+
+def _real_day(value: str) -> str:
+    date.fromisoformat(value)
+    return value
+
+
+Day = Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+                AfterValidator(_real_day)]  # fmt: skip
 Name = Annotated[str, StringConstraints(min_length=1, max_length=500)]
 _KEY = re.compile(r"\A[0-9a-fA-F]{64}\Z")
 
@@ -54,13 +90,17 @@ class PackLimits:
     max_files: int
     max_object_bytes: int
     max_page_chars: int
+    min_page_chars: int
+    min_text_share: float
 
     @classmethod
     def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> PackLimits:
         s = load_defaults() if settings is None else settings
         return cls(int(s["library.pack.max_files"].value),
                    int(s["library.pack.max_object_bytes"].value),
-                   int(s["library.page.max_chars"].value))  # fmt: skip
+                   int(s["library.page.max_chars"].value),
+                   int(s["library.page.min_chars"].value),
+                   float(s["library.page.min_text_share"].value))  # fmt: skip
 
 
 class _Closed(BaseModel):
@@ -70,7 +110,7 @@ class _Closed(BaseModel):
 class PackFile(_Closed):
     object: ObjectId
     names: Annotated[list[Name], Field(min_length=1, max_length=50)] = Field(repr=False)
-    sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    sha256: Sha256
     bytes: Annotated[int, Field(ge=1)]
     release: Release
     reference_id: ReferenceId | None = None
@@ -82,12 +122,11 @@ class PackFile(_Closed):
 
 class Manifest(_Closed):
     format: Literal["mansati-library/1"]
-    packed_on: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")]
+    packed_on: Day
     files: Annotated[list[PackFile], Field(min_length=1)]
 
     @model_validator(mode="after")
     def _distinct(self) -> Self:
-        date.fromisoformat(self.packed_on)
         if len({f.object for f in self.files}) != len(self.files):
             raise ValueError("ملف مكرر")
         return self
@@ -98,8 +137,45 @@ class TextPage(_Closed):
     text: str = Field(repr=False)
 
 
+def pages_sha256(pages: Sequence[tuple[int, str]]) -> str:
+    """بصمة النص الذي اعتمده المراجعون: SHA-256 لـ JSON بترميز UTF-8 بلا مسافات، قائمة
+    ``{"page":n,"text":"..."}`` بترتيب الصفحات، والنص كما هو في الملف بلا تطبيع."""
+    rows = [{"page": n, "text": body} for n, body in pages]
+    raw = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+class Review(_Closed):
+    """مراجع قابل النص بأصل الصفحة. المعرّف بصيغة واحدة، فلا يُعد الشخص اثنين باختلاف حرف."""
+
+    reviewer: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9._-]{0,59}$")]
+    date: Day
+
+
 class TextPages(_Closed):
+    """النص المعتمد لملف مصوّر. يُراجع مرة واحدة، ثم هو مرجع البحث لذلك الملف في كل تركيب.
+    حقول الاعتماد اختيارية هنا ليُذكر نقصها سبباً، ولا يُقبل نص بدونها (``fault``)."""
+
     pages: Annotated[list[TextPage], Field(min_length=1, max_length=MAX_PAGE)]
+    source: Literal["ocr", "transcribed"] | None = None
+    reviews: Annotated[list[Review], Field(max_length=20)] = []
+    text_sha256: Sha256 | None = None
+    file_sha256: Sha256 | None = None
+    """بصمة الملف الأصلي الذي روجع النص عليه."""
+
+    @property
+    def unfinished(self) -> tuple[int, ...]:
+        return tuple(p.page for p in self.pages if text.unfinished(p.text))
+
+    def fault(self, file_sha256: str) -> str | None:
+        """سبب رفض النص، أو ``None`` لنص اعتمده مراجعان مختلفان ولم يتغير هو ولا ملفه."""
+        if self.unfinished:
+            return "text_unfinished"
+        if self.source is None or len({r.reviewer for r in self.reviews}) < MIN_REVIEWERS:
+            return "text_unreviewed"
+        if self.text_sha256 != pages_sha256([(p.page, p.text) for p in self.pages]):
+            return "text_changed"
+        return None if self.file_sha256 == file_sha256 else "file_changed"
 
     @model_validator(mode="after")
     def _ascending(self) -> Self:
@@ -136,19 +212,19 @@ def _checked[M: BaseModel](model: type[M], data: bytes, what: str) -> M:
         raise PackInvalid(f"{what} ليس JSON صالحاً") from None
 
 
-_FIELDS = {n for m in (PackFile, Manifest, TextPage, TextPages, MappingFile, PackMapping)
+_FIELDS = {n for m in (PackFile, Manifest, TextPage, TextPages, Review, MappingFile, PackMapping)
            for n in m.model_fields}  # fmt: skip
 
 
 def read_key(path: Path) -> bytes:
     """مفتاح المكتبة من ملفه: 64 خانة ست عشرية. لا يُذكر المحتوى ولا المسار."""
     try:
-        text = path.read_text(encoding="ascii").strip()
+        line = path.read_text(encoding="ascii").strip()
     except (OSError, ValueError):
         raise PackInvalid("تعذرت قراءة ملف مفتاح المكتبة") from None
-    if _KEY.match(text) is None:
+    if _KEY.match(line) is None:
         raise PackInvalid("ملف مفتاح المكتبة ليس 64 خانة ست عشرية")
-    key = bytes.fromhex(text)
+    key = bytes.fromhex(line)
     assert len(key) == KEY_BYTES  # noqa: S101 - 64 خانة
     return key
 
@@ -179,13 +255,12 @@ class PackReader:
             raise PackInvalid(f"الملف رقم {number} لا يطابق حجمه أو بصمته في البيان")
         return data
 
-    def text_pages(self, number: int) -> list[tuple[int, str]]:
+    def text_pages(self, number: int) -> TextPages:
         ident = self.manifest.files[number - 1].text_object
         if ident is None:
             raise PackInvalid(f"الملف رقم {number} بلا نص مجهّز")
         what = f"نص الملف رقم {number}"
-        found = _checked(TextPages, self._object(ident, what), what)
-        return [(p.page, p.text) for p in found.pages]
+        return _checked(TextPages, self._object(ident, what), what)
 
     def _object(self, ident: str, what: str) -> bytes:
         data = self._open(self._root / "objects" / f"{ident}.bin", ident, what)
@@ -228,6 +303,30 @@ def _source(folder: Path, relative: str, number: int, limit: int) -> bytes:
     return data
 
 
+def _approved(raw: bytes, data: bytes, number: int) -> bool:
+    """اعتماد النص مرة واحدة: مراجعان وبصمتان وصفحات من الملف الأصلي. ``False``: الأصل صورة أو فوق
+    حد فتح PDF، فلم تُقارن أرقام الصفحات به."""
+    found = _checked(TextPages, raw, f"نص السطر رقم {number}")
+    fault = found.fault(hashlib.sha256(data).hexdigest())
+    if fault is not None:
+        raise PackInvalid(f"السطر رقم {number}: {fault_ar(fault, found.unfinished)}")
+    try:
+        count = len(pdf_page_texts(data, ImportLimits.from_defaults()))
+    except FileRejected:
+        return False
+    beyond = [p.page for p in found.pages if p.page > count]
+    if beyond:
+        raise PackInvalid(f"السطر رقم {number}: صفحات ليست في الملف الأصلي: {ranges(beyond)}")
+    return True
+
+
+@dataclass(frozen=True)
+class Packed:
+    manifest: Manifest
+    unchecked: tuple[int, ...]
+    """سطور في الخريطة لم تُقارن أرقام صفحات نصها بالملف الأصلي."""
+
+
 def _write(out: Path, key: bytes, data: bytes) -> str:
     ident = object_id(key, data)
     (out / "objects" / f"{ident}.bin").write_bytes(seal(key, data, _aad(ident)))
@@ -236,7 +335,7 @@ def _write(out: Path, key: bytes, data: bytes) -> str:
 
 def build(
     folder: Path, mapping: bytes, out: Path, key: bytes, limits: PackLimits, packed_on: date
-) -> Manifest:
+) -> Packed:
     """يبني حزمة في ``out`` (مجلد غير موجود أو فارغ). ملف مكرر المحتوى يُحزم مرة بأسمائه، وتكراره
     ببيانات مختلفة خطأ."""
     rows = _checked(PackMapping, mapping, "ملف الخريطة").files
@@ -246,6 +345,7 @@ def build(
         raise PackInvalid("مجلد الحزمة الناتجة موجود وغير فارغ")
     prepared: dict[str, dict[str, Any]] = {}
     texts: dict[str, bytes] = {}
+    unchecked: list[int] = []
     for number, row in enumerate(rows, start=1):  # كل الفحص قبل أول كتابة
         data = _source(folder, row.path, number, limits.max_object_bytes)
         entry: dict[str, Any] = {
@@ -256,7 +356,8 @@ def build(
         }  # fmt: skip
         if row.text is not None:
             raw = _source(folder, row.text, number, limits.max_object_bytes)
-            _checked(TextPages, raw, f"نص السطر رقم {number}")
+            if not _approved(raw, data, number):
+                unchecked.append(number)
             entry["text_object"] = object_id(key, raw)
             texts[entry["text_object"]] = raw
         same = prepared.setdefault(entry["object"], entry)
@@ -275,7 +376,13 @@ def build(
     body = json.dumps(doc, ensure_ascii=False).encode()
     manifest = _checked(Manifest, body, "بيان الحزمة")
     (out / "manifest.bin").write_bytes(seal(key, body, _aad(MANIFEST)))
-    return manifest
+    return Packed(manifest, tuple(unchecked))
+
+
+def text_fingerprint(data: bytes) -> str:
+    """بصمة ملف نص مجهّز، ليعتمدها مراجعوه ويكتبوها فيه."""
+    found = _checked(TextPages, data, "ملف النص")
+    return pages_sha256([(p.page, p.text) for p in found.pages])
 
 
 def unlisted(folder: Path, mapping: bytes) -> int:

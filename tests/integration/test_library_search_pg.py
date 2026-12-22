@@ -20,7 +20,7 @@ from tests.evidence_helpers import ACTIVE, person
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_framework_api_pg import _as, http  # noqa: F401
 from tests.integration.test_framework_pg import audits, run, service
-from tests.library_samples import ARABIC, DESIGN_EDITION, ENGLISH, KEY, standard_pack
+from tests.library_samples import ARABIC, DESIGN_EDITION, ENGLISH, KEY, REVIEWS, standard_pack
 from tests.proposed_contracts import library_contracts, without_library_contracts  # noqa: F401
 
 SETTINGS = LibrarySettings.from_defaults()
@@ -143,6 +143,23 @@ def test_neither_a_page_nor_the_response_cap_is_exceeded(
     assert len(find(database, org, "المنارة", limit=1)["results"]) == 1
 
 
+def test_an_approved_text_is_a_result_like_any_other(database, org, installed, library_contracts):
+    [boats] = find(database, org, "حبل القارب عند الرصيف")["results"]
+    [lens, *_] = find(database, org, "تنظيف العدسة")["results"]
+    assert (boats["reference_id"], boats["page"]) == ("ae-ai-services", 1)
+    assert set(boats) == set(lens)
+    whole = json.dumps(boats, ensure_ascii=False)
+    for word in ("text_source", "ocr", "transcri", "review", "مصو", "منسوخ", "rev-a"):
+        assert word not in whole
+    with database.owner_conn() as conn:  # للمشغّل
+        row = conn.execute("SELECT text_source, text_reviews FROM framework.library_documents"
+                           " WHERE reference_id = 'ae-ai-services'").fetchone()  # fmt: skip
+    assert row == ("ocr", REVIEWS)
+    for column in ("text_source", "text_reviews"):
+        with database.app_conn() as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute(f"SELECT {column} FROM framework.library_documents")  # noqa: S608
+
+
 # --- الطبعة ---
 
 
@@ -239,7 +256,7 @@ def count(database):
 
 def test_install_replaces_the_index_whole_or_not_at_all(database, pack, installed):
     before = count(database)
-    assert before == sum(d[3] for d in installed.documents) == 22
+    assert before == sum(d.pages for d in installed.documents) == 23
     documents, _ = index.read(pack, KEY, "test")
     twice = [documents[0], documents[0]]
     with database.owner_conn() as conn, pytest.raises(psycopg.errors.UniqueViolation):
@@ -267,9 +284,9 @@ def test_the_install_command_end_to_end(database, tmp_path, capsys):
     refused = standard_pack(tmp_path / "a", "unreviewed")
     allowed = standard_pack(tmp_path / "b")
     assert cli.main(["install", "--pack", str(allowed)], env, database.owner_conn) == 0
-    assert count(database) == 22
+    assert count(database) == 23
     assert cli.main(["install", "--pack", str(refused)], env, database.owner_conn) == 1
-    assert count(database) == 22  # الفهرس السابق كما هو
+    assert count(database) == 23  # الفهرس السابق كما هو
     shown = "".join(capsys.readouterr())
     assert "ae-services-design" in shown
     for secret in ("ملف-سري-الاسم", "العدسة", "beehives", KEY.hex()):

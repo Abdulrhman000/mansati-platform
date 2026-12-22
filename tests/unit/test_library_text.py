@@ -83,6 +83,12 @@ def test_a_passage_without_a_hit_starts_at_the_top():
     assert "moving" in text.passage("a " * 200 + "moving hives " + "b " * 200, ["move"], 40)
 
 
+def test_the_unreadable_mark_is_found_in_its_spellings():
+    for mark in ("[غير مقروء]", "[ غير  مقروءـ ]", "[غير مقروءة]", "［غير\u200f مقروء］"):
+        assert text.unfinished(f"طلاء العوامة كل {mark} شهراً"), mark
+    assert not text.unfinished("هذا النص غير مقروء بسهولة")
+
+
 # --- وسم المكتبة ---
 
 

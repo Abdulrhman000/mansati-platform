@@ -19,6 +19,8 @@ from tests.library_samples import (
     DESIGN_EDITION,
     KEY,
     LAB,
+    REVIEWS,
+    UNREADABLE,
     entry,
     ident,
     pdf,
@@ -30,6 +32,7 @@ from tests.library_samples import (
 
 LIMITS = PackLimits.from_defaults()
 SECRET = "ملف-سري-الاسم"  # noqa: S105 - اسم ملف
+caps = lambda *a: PackLimits(*a, 20, 0.5)  # noqa: E731
 GOVERNED = {"reference_id": "ae-services-design", "edition": DESIGN_EDITION}
 
 
@@ -113,8 +116,8 @@ def test_duplicates_counts_and_sizes_are_bounded(tmp_path):
     refused(PackReader, twice, KEY, LIMITS)
     other = pdf(ARABIC[1:2])
     two = write_pack(tmp_path / "b", [(data, entry(data)), (other, entry(other))])
-    refused(PackReader, two, KEY, PackLimits(1, 10**6, 100))
-    assert "خارج الحدود" in refused(PackReader, two, KEY, PackLimits(5, 50, 100))
+    refused(PackReader, two, KEY, caps(1, 10**6, 100))
+    assert "خارج الحدود" in refused(PackReader, two, KEY, caps(5, 50, 100))
     raw = tmp_path / "c"
     raw.mkdir()
     (raw / "manifest.bin").write_bytes(sealed(b"[" * 200_000, "manifest"))
@@ -142,10 +145,12 @@ def test_pages_are_read_with_their_numbers_and_the_empty_ones_are_counted(tmp_pa
     assert by["iso-9001-2026", "ISO 9001:2026"].language == "en"
     lab = by["ae-ai-services", "2023"]  # ملف مصوّر بنص مجهّز: لا يُستخرج من PDF
     assert lab.language == "ar" and lab.pages[0][1] == index.text.clean(LAB)
+    assert (lab.text_source, lab.reviews) == ("ocr", REVIEWS)
+    assert by["kpi-racer", "2025"].text_source == "extracted"
     assert "القارب" not in repr(lab)  # لا نص في تمثيل يصل إلى سجل
     data = pdf([ARABIC[0], "", ARABIC[1]])
     [document], partial = index.read(one(tmp_path / "q", data, **GOVERNED), KEY, "test")
-    assert [n for n, _ in document.pages] == [1, 3] and partial.documents[0][3:] == (2, 1)
+    assert [n for n, _ in document.pages] == [1, 3] and partial.documents[0].left_out == (2,)
 
 
 @pytest.mark.parametrize("fields,code", [
@@ -167,7 +172,9 @@ def test_what_the_registry_does_not_govern_is_reported_and_not_indexed(tmp_path,
 
 @pytest.mark.parametrize("data,code", [
     (b"PK\x03\x04 not a pdf", "unsupported_type"), (b"%PDF-1.7 broken", "malformed"),
-    (pdf(["", ""]), "no_text"), (pdf(ARABIC, order=lambda line: line), "text_reversed"),
+    (pdf(["", ""]), "needs_reviewed_text"),
+    (pdf([ARABIC[0], "7", "8"]), "needs_reviewed_text"),
+    (pdf(ARABIC, order=lambda line: line), "text_reversed"),
 ])  # fmt: skip
 def test_a_file_without_usable_text_is_reported(tmp_path, data, code):
     good = pdf(ARABIC[:1])
@@ -179,13 +186,13 @@ def test_a_file_without_usable_text_is_reported(tmp_path, data, code):
 
 
 def test_page_and_file_limits_come_from_settings(tmp_path):
-    good, long = pdf(ARABIC[:1]), text_json(["كلمة " * 100])
+    good, long = pdf(ARABIC[:1]), text_json(["كلمة " * 100], pdf([""]))
     racer = {"reference_id": "kpi-racer", "edition": "2025", "text_object": ident(long)}
     scan = pdf([""])
     root = write_pack(
         tmp_path / "p", [(good, entry(good, **GOVERNED)), (scan, entry(scan, **racer))], (long,)
     )
-    _, report = index.read(root, KEY, "test", limits=PackLimits(5, 10**6, 150))
+    _, report = index.read(root, KEY, "test", limits=caps(5, 10**6, 150))
     assert report.skipped == ((2, "page_too_long"),)
     limits = ImportLimits.from_defaults()
     small = {**limits.__dict__, "max_pdf_pages": 1}
@@ -200,7 +207,7 @@ def test_page_and_file_limits_come_from_settings(tmp_path):
     [{"page": 1, "text": "a"}, {"page": 1, "text": "b"}], [{"page": 1}], [{"page": 1, "text": 3}],
 ])  # fmt: skip
 def test_a_bad_prepared_text_refuses_the_pack(tmp_path, pages):
-    raw = json.dumps({"pages": pages}).encode()
+    raw = text_json([], pages=pages)
     root = one(tmp_path / "p", extra=(raw,), text_object=ident(raw), **GOVERNED)
     refused(index.read, root, KEY, "test")
 
@@ -224,7 +231,97 @@ def test_one_reference_edition_and_language_in_two_files_is_refused(tmp_path):
     assert "أكثر من ملف" in refused(index.read, root, KEY, "test")
 
 
-# --- البناء والأمران ---
+# --- نص الملف المصوّر: مراجعان مختلفان على النص نفسه ---
+
+A, B = REVIEWS
+SCAN = pdf([""])
+UNREVIEWED = [
+    {"source": None}, {"reviews": None}, {"reviews": []}, {"reviews": [A]}, {"reviews": [A, A]},
+    {"reviews": [A, {**A, "date": "2026-12-22"}]},
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("change,code", [
+    *((c, "text_unreviewed") for c in UNREVIEWED), ({"text_sha256": None}, "text_changed"),
+    ({"text_sha256": "0" * 64}, "text_changed"),
+    ({"pages": [{"page": 1, "text": LAB.replace("بحبلين", "بحبل")}]}, "text_changed"),
+    ({"pages": [{"page": 2, "text": LAB}]}, "text_changed"),
+    ({"file_sha256": None}, "file_changed"), ({"file_sha256": "0" * 64}, "file_changed"),
+])  # fmt: skip
+def test_text_without_two_reviews_of_exactly_this_text_is_not_indexed(
+    tmp_path, source, change, code
+):
+    good, scan, raw = pdf(ARABIC[:1]), SCAN, text_json([LAB], SCAN, **change)
+    lab = {"reference_id": "ae-ai-services", "edition": "2023", "text_object": ident(raw)}
+    root = write_pack(
+        tmp_path / "p", [(good, entry(good, **GOVERNED)), (scan, entry(scan, **lab))], (raw,)
+    )
+    documents, report = index.read(root, KEY, "test")
+    assert report.skipped == ((2, code),)
+    assert [d.reference_id for d in documents] == ["ae-services-design"]
+    alone = one(tmp_path / "q", scan, extra=(raw,), **lab)
+    message = refused(index.read, alone, KEY, "test")
+    assert index.SKIPPED_AR[code] in message and "القارب" not in message
+    folder, rows = source  # وأمر البناء يرفضه أيضاً
+    (folder / "scan.json").write_bytes(raw)
+    refused(pack.build, folder, mapping(rows), tmp_path / "o", KEY, LIMITS, date.today())
+
+
+@pytest.mark.parametrize("change", [
+    {"source": "guess"}, {"reviews": [A, {**B, "date": "2026-02-30"}]},
+    {"reviews": [A, {**A, "reviewer": "REV-A"}]}, {"reviews": [A, {**A, "reviewer": "rev-a "}]},
+    {"reviews": [A, {"reviewer": "rev-b"}]}, {"reviews": [A, {**B, "note": SECRET}]},
+    {"text_sha256": "x"},
+])  # fmt: skip
+def test_a_malformed_review_refuses_the_pack(tmp_path, change):
+    raw = text_json([LAB], **change)
+    refused(index.read, one(tmp_path / "p", extra=(raw,), text_object=ident(raw), **GOVERNED),
+            KEY, "test")  # fmt: skip
+
+
+def test_the_approved_text_is_the_reference_and_the_original_is_not_read_again(
+    tmp_path, monkeypatch
+):
+    raw = text_json([LAB, " ", LAB], SCAN)
+    root = one(tmp_path / "p", SCAN, (raw,), text_object=ident(raw), **GOVERNED)
+
+    def extracted(*_):
+        raise AssertionError("استخراج ثانٍ")
+
+    monkeypatch.setattr(index, "pdf_page_texts", extracted)
+    first, second = index.read(root, KEY, "test"), index.read(root, KEY, "test")
+    assert first == second and [n for n, _ in first[0][0].pages] == [1, 3]
+    assert first[1].documents[0].left_out == (2,)
+    assert PackReader(root, KEY, LIMITS).content(1) == SCAN  # الأصل باق في الحزمة
+
+
+def test_unfinished_text_is_refused_with_its_page_numbers_only(tmp_path, source):
+    folder, rows = source
+    raw = text_json([LAB, f"{LAB} {UNREADABLE}", LAB, UNREADABLE, "x [ غير  مقروءة ]"], SCAN)
+    root = one(tmp_path / "p", SCAN, (raw,), text_object=ident(raw), **GOVERNED)
+    (folder / "scan.json").write_bytes(raw)
+    for message in (refused(index.read, root, KEY, "test"),
+                    refused(pack.build, folder, mapping(rows), tmp_path / "o", KEY, LIMITS,
+                            date.today())):  # fmt: skip
+        assert "في الصفحات: 2، 4-5" in message and "القارب" not in message
+
+
+def test_pack_compares_text_pages_with_the_original(tmp_path, source):
+    folder, rows = source
+    (folder / "scan.json").write_bytes(text_json([LAB, LAB, LAB], SCAN))
+    message = refused(pack.build, folder, mapping(rows), tmp_path / "o", KEY, LIMITS, date.today())
+    assert "ليست في الملف الأصلي: 2-3" in message
+    image = b"\x89PNG synthetic"  # لا صفحات تُعد: يُذكر ولا يُسكت عنه
+    (folder / "scan.pdf").write_bytes(image)
+    (folder / "scan.json").write_bytes(text_json([LAB], image))
+    made = pack.build(folder, mapping(rows), tmp_path / "o", KEY, LIMITS, date.today())
+    assert made.unchecked == (3,)
+    blank = text_json([" "], SCAN)
+    root = one(tmp_path / "p", SCAN, (blank,), text_object=ident(blank), **GOVERNED)
+    assert "بلا صفحة مقروءة" in refused(index.read, root, KEY, "test")
+
+
+# --- البناء والأوامر ---
 
 
 @pytest.fixture
@@ -234,7 +331,7 @@ def source(tmp_path):
     (folder / f"{SECRET}.pdf").write_bytes(pdf(ARABIC[:3]))
     (folder / "sub" / "copy.pdf").write_bytes(pdf(ARABIC[:3]))
     (folder / "scan.pdf").write_bytes(pdf([""]))
-    (folder / "scan.json").write_bytes(text_json([LAB]))
+    (folder / "scan.json").write_bytes(text_json([LAB], pdf([""])))
     (folder / "forgotten.pdf").write_bytes(b"x")
     design = {"release": "client_allowed", "language": "ar", **GOVERNED}
     rows = [
@@ -253,7 +350,10 @@ def test_build_and_read_back(tmp_path, source):
     folder, rows = source
     out = tmp_path / "out"
     made = pack.build(folder, mapping(rows), out, KEY, LIMITS, date(2026, 12, 22))
-    assert len(made.files) == 2 and made.files[0].names == [f"{SECRET}.pdf", "copy.pdf"]
+    assert len(made.manifest.files) == 2 and made.manifest.files[0].names == [
+        f"{SECRET}.pdf",
+        "copy.pdf",
+    ]
     documents, report = index.read(out, KEY, "test")
     assert {d.reference_id for d in documents} == {"ae-services-design", "ae-ai-services"}
     assert report.skipped == () and pack.unlisted(folder, mapping(rows)) == 1
@@ -278,7 +378,7 @@ def test_a_bad_mapping_writes_nothing(tmp_path, source, change):
 
 def test_build_respects_the_limits(tmp_path, source):
     folder, rows = source
-    for limits in (PackLimits(1, 10**6, 100), PackLimits(9, 10, 100)):
+    for limits in (caps(1, 10**6, 100), caps(9, 10, 100)):
         refused(pack.build, folder, mapping(rows), tmp_path / "o", KEY, limits, date.today())
     refused(pack.build, folder, b"{", tmp_path / "o", KEY, LIMITS, date.today())
 
@@ -291,6 +391,13 @@ def test_the_commands_print_ids_and_counts_only(tmp_path, source, capsys):
     make = ["pack", "--folder", str(folder), "--mapping", str(plan), "--out", str(out)]
     assert cli.main(make, {}) == 1  # بلا مفتاح
     assert cli.main([*make, "--key-file", str(key)], {}) == 0
+    assert cli.main(["fingerprint", "--text", str(folder / "scan.json"),
+                     "--file", str(folder / "scan.pdf")], {}) == 0  # fmt: skip
+    marks = capsys.readouterr().out
+    approved = json.loads((folder / "scan.json").read_bytes())
+    assert approved["text_sha256"] in marks and approved["file_sha256"] in marks
+    assert cli.main(["fingerprint", "--text", str(tmp_path / "no"),
+                     "--file", str(plan)], {}) == 1  # fmt: skip
     install = ["install", "--pack", str(out)]
     env = {cli.KEY_ENV: str(key), "MANSATI_ENVIRONMENT": "production"}
     assert cli.main(install, env) == 1  # فيها ملف لفحص المالك
@@ -306,7 +413,7 @@ def test_the_commands_print_ids_and_counts_only(tmp_path, source, capsys):
     assert cli.main(install, env, broken) == cli.main(install, env, unreadable) == 1
     assert cli.main(["pack", "--folder", str(folder), "--mapping", str(tmp_path / "no"),
                      "--out", str(out)], env) == 1  # fmt: skip
-    shown = "".join(capsys.readouterr())
+    shown = marks + "".join(capsys.readouterr())
     assert "حُزم 2 ملفاً" in shown and "1 ملفاً لا تذكره الخريطة" in shown
     for secret in (SECRET, KEY.hex(), "forgotten", "المنارات", "القارب"):
         assert secret not in shown

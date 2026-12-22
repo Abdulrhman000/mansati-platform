@@ -2,7 +2,8 @@
 
 - مخالفة في الحزمة نفسها (صيغة أو بصمة أو تشفير)، أو ملف غير ``client_allowed`` في ``production``:
   ``PackInvalid``، والفهرس السابق كما هو.
-- ملف سليم لا يصلح للفهرسة (بلا مرجع في السجل، أو طبعة لا يعرفها، أو بلا نص): يُذكر برقمه وسببه ولا
+- ملف سليم لا يصلح للفهرسة (بلا مرجع في السجل، أو طبعة لا يعرفها، أو مصوّر بلا نص مراجَع، أو
+  نص مجهّز بلا مراجعَين مختلفَين أو تغيّر بعد اعتمادهما): يُذكر برقمه وسببه ولا
   يُفهرس، ولا يوقف غيره. وحزمة لا يُفهرس منها شيء مرفوضة، فلا تمحو فهرساً قائماً.
 - لا طبعة ولا مرجع يُخمَّن من اسم الملف أو نصه.
 """
@@ -10,12 +11,22 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from psycopg.types.json import Jsonb
+
 from app.framework.library import text
-from app.framework.library.pack import MAX_PAGE, PackFile, PackInvalid, PackLimits, PackReader
+from app.framework.library.pack import (
+    MAX_PAGE,
+    TEXT_FAULTS,
+    PackFile,
+    PackInvalid,
+    PackLimits,
+    PackReader,
+    fault_ar,
+)
 from app.framework.registry import Registry, default_registry
 from app.integration.api import FileRejected, ImportLimits, pdf_page_texts
 from app.shared.crypto import ENVIRONMENTS
@@ -24,13 +35,16 @@ from app.shared.tenancy import Connection
 PRODUCTION = "production"
 OPEN_ENVIRONMENTS = ENVIRONMENTS - {PRODUCTION}
 CLIENT = "client_allowed"
+EXTRACTED = "extracted"
 SKIPPED_AR = {
     "reference_missing": "بلا معرّف مرجع",
     "reference_unknown": "معرّف المرجع ليس في السجل",
     "reference_internal": "مرجع يخص مستأجره، فلا يدخل المكتبة المشتركة",
     "edition_missing": "بلا طبعة",
     "edition_unknown": "الطبعة ليست من طبعات المرجع في السجل",
-    "no_text": "لا نص يُستخرج منه؛ جهّز نصه المراجَع في الحزمة",
+    "needs_reviewed_text": "يحتاج نصاً مراجَعاً: لا نص كافياً يُستخرج منه، وغالباً ملف مصوّر",
+    **TEXT_FAULTS,
+    "text_empty": "نصه المجهّز بلا صفحة مقروءة",
     "text_reversed": "حروف نصه العربي معكوسة الترتيب عند الاستخراج؛ جهّز نصه المراجَع في الحزمة",
     "page_too_long": "صفحة أطول من الحد",
     "page_limits": "صفحات أكثر من الحد",
@@ -48,21 +62,41 @@ class Document:
     edition: str
     language: str
     release: str
+    text_source: str
+    """``extracted`` من طبقة نص الملف، أو مصدر النص المعتمد. للمشغّل، ولا يظهر في نتيجة بحث."""
+    reviews: Sequence[Mapping[str, str]]
     pages: Sequence[tuple[int, str]] = field(repr=False)
 
 
 @dataclass(frozen=True)
+class Indexed:
+    reference_id: str
+    edition: str
+    language: str
+    pages: int
+    left_out: tuple[int, ...]
+    """صفحات فارغة أو شبه فارغة، أو ليست في النص المجهّز: لا تُفهرس وتُذكر بأرقامها."""
+    text_source: str
+
+
+@dataclass(frozen=True)
 class Report:
-    documents: tuple[tuple[str, str, str, int, int], ...]
-    """(المرجع، الطبعة، اللغة، الصفحات المفهرسة، صفحات بلا نص)."""
+    documents: tuple[Indexed, ...]
     skipped: tuple[tuple[int, str], ...]
     """(رقم الملف في البيان، رمز السبب)."""
+    unfinished: Mapping[int, tuple[int, ...]] = field(default_factory=dict)
+    """صفحات ``[غير مقروء]`` برقم الملف في البيان."""
+
+    def reason_ar(self, number: int, code: str) -> str:
+        if number in self.unfinished:
+            return fault_ar(code, self.unfinished[number])
+        return SKIPPED_AR[code]
 
 
 class _Skip(Exception):  # noqa: N818 - سبب لا خطأ
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, pages: tuple[int, ...] = ()) -> None:
         super().__init__(code)
-        self.code = code
+        self.code, self.pages = code, pages
 
 
 def _governed(entry: PackFile, registry: Registry) -> tuple[str, str]:
@@ -80,28 +114,44 @@ def _governed(entry: PackFile, registry: Registry) -> tuple[str, str]:
     return row.reference_id, entry.edition
 
 
-def _pages(reader: PackReader, number: int, limits: PackLimits,
-           pdf: ImportLimits) -> tuple[list[tuple[int, str]], int]:  # fmt: skip
+@dataclass(frozen=True)
+class _Text:
+    pages: list[tuple[int, str]]
+    left_out: tuple[int, ...]
+    source: str
+    reviews: list[dict[str, str]]
+
+
+def _pages(reader: PackReader, number: int, limits: PackLimits, pdf: ImportLimits) -> _Text:
     data = reader.content(number)  # يُفحص الملف ولو كان نصه مجهزاً
-    raw: Iterable[tuple[int, str]]
-    if reader.manifest.files[number - 1].text_object is not None:
-        raw = reader.text_pages(number)
-    else:
+    entry = reader.manifest.files[number - 1]
+    source, reviews = EXTRACTED, []
+    if entry.text_object is None:
         try:
             raw = list(enumerate(pdf_page_texts(data, pdf), start=1))
         except FileRejected as exc:
             raise _Skip(exc.code) from None
+    else:  # النص المعتمد هو المرجع: لا استخراج من الملف ولا مراجعة ثانية، وبصمته وحدها تُفحص
+        approved = reader.text_pages(number)
+        fault = approved.fault(entry.sha256)
+        if fault is not None:
+            raise _Skip(fault, approved.unfinished)
+        raw, source = [(p.page, p.text) for p in approved.pages], str(approved.source)
+        reviews = [r.model_dump() for r in approved.reviews]
     cleaned = [(n, text.clean(body)) for n, body in raw]
-    kept = [(n, body) for n, body in cleaned if any(c.isalnum() for c in body)]
+    kept = [(n, body) for n, body in cleaned if text.useful_chars(body) >= limits.min_page_chars]
+    if source == EXTRACTED and len(kept) < max(1, len(raw) * limits.min_text_share):
+        raise _Skip("needs_reviewed_text")
     if not kept:
-        raise _Skip("no_text")
+        raise _Skip("text_empty")
     if text.reversed_arabic(" ".join(body for _, body in kept)):
         raise _Skip("text_reversed")
     if kept[-1][0] > MAX_PAGE:
         raise _Skip("page_limits")
     if any(len(body) > limits.max_page_chars for _, body in kept):
         raise _Skip("page_too_long")
-    return kept, len(cleaned) - len(kept)
+    left = set(range(1, raw[-1][0] + 1)) - {n for n, _ in kept}
+    return _Text(kept, tuple(sorted(left)), source, reviews)
 
 
 def read(
@@ -119,29 +169,35 @@ def read(
         if held:
             raise PackInvalid(f"في الحزمة ملفات غير مسموحة للعملاء ({held})، فلا تُركب في الإنتاج")
     documents: list[Document] = []
+    unfinished: dict[int, tuple[int, ...]] = {}
     skipped, done = [], []
     for number, entry in enumerate(reader.manifest.files, start=1):
         try:
             reference_id, edition = _governed(entry, rows)
-            pages, empty = _pages(reader, number, limits, pdf)
+            found = _pages(reader, number, limits, pdf)
         except _Skip as exc:
             if exc.code.startswith(("reference_", "edition_")):
                 reader.content(number)  # العبث يُكشف ولو في ملف لا يُفهرس
             skipped.append((number, exc.code))
+            if exc.pages:
+                unfinished[number] = exc.pages
             continue
-        lang = entry.language or text.language(" ".join(body for _, body in pages))
-        documents.append(Document(reference_id, edition, lang, entry.release, pages))
-        done.append((reference_id, edition, lang, len(pages), empty))
-    twice = [k for k, n in Counter(d[:3] for d in done).items() if n > 1]
+        lang = entry.language or text.language(" ".join(body for _, body in found.pages))
+        documents.append(Document(reference_id, edition, lang, entry.release,
+                                  found.source, found.reviews, found.pages))  # fmt: skip
+        done.append(Indexed(reference_id, edition, lang, len(found.pages), found.left_out,
+                            found.source))  # fmt: skip
+    keys = Counter((d.reference_id, d.edition, d.language) for d in done)
+    twice = [k for k, n in keys.items() if n > 1]
     if twice:
         raise PackInvalid("مرجع بطبعته ولغته في أكثر من ملف: "
                           + "؛ ".join(f"{r} ({e}، {lang})" for r, e, lang in twice))  # fmt: skip
+    report = Report(tuple(done), tuple(skipped), unfinished)
     if not documents:
-        reasons = Counter(code for _, code in skipped)
+        reasons = Counter(report.reason_ar(n, code) for n, code in skipped)
         raise PackInvalid("لا ملف في الحزمة يصلح للفهرسة، والفهرس السابق باق: "
-                          + "؛ ".join(f"{SKIPPED_AR[c]} ({n})" for c, n in reasons.items())
-                          )  # fmt: skip
-    return documents, Report(tuple(done), tuple(skipped))
+                          + "؛ ".join(f"{r} ({n})" for r, n in reasons.items()))  # fmt: skip
+    return documents, report
 
 
 def _rows(documents: Sequence[Document]) -> Iterator[tuple[object, ...]]:
@@ -159,8 +215,19 @@ def replace(conn: Connection, documents: Sequence[Document]) -> None:
         cur.execute("DELETE FROM framework.library_documents")
         cur.executemany(
             "INSERT INTO framework.library_documents (reference_id, edition, language, release,"
-            " page_count) VALUES (%s, %s, %s, %s, %s)",
-            [(d.reference_id, d.edition, d.language, d.release, len(d.pages)) for d in documents],
+            " text_source, text_reviews, page_count) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            [
+                (
+                    d.reference_id,
+                    d.edition,
+                    d.language,
+                    d.release,
+                    d.text_source,
+                    Jsonb(list(d.reviews)),
+                    len(d.pages),
+                )
+                for d in documents
+            ],
         )
         cur.executemany(
             "INSERT INTO framework.library_pages (reference_id, edition, language, page, body,"

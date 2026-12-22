@@ -109,6 +109,18 @@ class Vectors:
     body_en: str
 
 
+_UNREADABLE = re.compile(r"\[\s*غير\s+مقروء[ةه]?\s*\]")
+
+
+def unfinished(text: str) -> bool:
+    """في النص علامة ``[غير مقروء]``: ما نُسخ من الصورة لم يكتمل."""
+    return _UNREADABLE.search(clean(text)) is not None
+
+
+def useful_chars(text: str) -> int:
+    return sum(c.isalnum() for c in text)
+
+
 def _is_heading(line: str) -> bool:
     """سطر قصير في طرفه رقم بند ولا رقم غيره. سطر فهرس المحتويات فيه رقم الصفحة أيضاً فليس عنواناً.
     والطرف الأخير لأن استخراج PDF يضع رقم السطر العربي في آخره."""
