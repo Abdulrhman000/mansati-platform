@@ -15,8 +15,9 @@
   المستأجر بمسار الاستيراد نفسه (``_write`` والتدقيق ``framework.imported``)، كله أو لا شيء، ولا
   ينشر؛ والحزمة مقيدة بـ ``enabled_packs`` في رخصة المستأجر (C15) حين يُوصل مصدرها.
 - **النشر** (``framework.publish``): فعل بشري صريح برقم النسخة التي راجعها؛ يفحص البنية والأوزان
-  (= 100 لكل مستوى) والمسطرة والمراجعة، ثم يختم المحتوى بـ SHA-256 ويقفله (محفزات 0032)، ويُدقَّق
-  ``framework.published``، ويُنشر الحدث ``framework.published`` في الصندوق الصادر لـ C24 (Q-264).
+  (مجموعها 100 لكل مستوى، أو لا أوزان إن لم ينشرها المصدر) والمسطرة والمراجعة، ثم يختم المحتوى بـ
+  SHA-256 ويقفله (محفزات 0032)، ويُدقَّق ``framework.published``، ويُنشر الحدث
+  ``framework.published`` في الصندوق الصادر لـ C24 (Q-264).
   فاعل النظام لا يملك الإجراء، فلا نشر آلي.
 - **فصل الأيدي** (Q-260، migrations/0036): من أنشأ المسودة أو استوردها أو استخرجها أو حرّرها أو قبل
   بنداً منها (``versions.editors``) لا ينشرها؛ الرفض 409 ``separation_of_duties`` ويُدقَّق
@@ -51,19 +52,21 @@ from app.framework.jobs import JOB_TYPE, ExtractPayload
 from app.framework.model import (
     FRAMEWORK_CODE,
     FRAMEWORK_TYPES,
+    UNWEIGHTED_TYPE,
     Draft,
     Node,
     check,
     check_structure,
-    dec,
     diff,
     review_pending,
+    weight_text,
+    without_weights,
 )
 from app.framework.packs import PACKS_DIR, Pack, contract_rubric, drafts, load_all, validate_all
 from app.framework.record import FrameworkNotFound, Stored, Version
 from app.framework.refs import criterion_code, criterion_key
 from app.framework.rubric import Rubric
-from app.framework.xlsx import node_of, parse, read_row
+from app.framework.xlsx import WEIGHT_SOURCE, node_of, parse, read_row
 from app.integration.api import FileImport, FileRejected, read_tables, read_text
 from app.policy.api import Resource, Subject, require
 from app.shared.config import Setting, load_defaults
@@ -291,25 +294,32 @@ class FrameworkService:
     def new_version(
         self, conn: Connection, subject: Subject, framework_id: UUID, ip: str | None = None
     ) -> dict[str, Any]:
-        """مسودة جديدة نسخةً من آخر نسخة منشورة (التغيير بعد النشر نسخة جديدة)."""
+        """مسودة جديدة نسخةً من آخر نسخة منشورة (التغيير بعد النشر نسخة جديدة). معيار أيزو نُشر
+        سابقاً بأوزان تُحذف أوزانه من المسودة وحدها، ويذكر التدقيق عدد البنود."""
         require(subject, "framework.manage", self._resource(subject, framework_id))
         now = self._clock()
         with tenant_scope(conn, subject.tenant_id):
             conn.execute(record.LOCK, (str(subject.tenant_id),))
-            record.framework(conn, framework_id)
+            fw = record.framework(conn, framework_id)
             if record.draft_of(conn, framework_id) is not None:
                 raise FrameworkConflict("draft_exists", "للإطار مسودة قائمة؛ حرّرها أو انشرها")
             published = [v for v in record.versions(conn, framework_id) if v.status == "published"]
             base = published[-1]  # لا مسودة ولا منشورة مستحيل: الإنشاء يفتح مسودة
             nodes = [replace(s.node, llm_assisted=False, review_status="not_required")
                      for s in record.nodes(conn, base.id)]  # fmt: skip
+            details: dict[str, object] = {"from": base.version_no}
+            if fw.framework_type == UNWEIGHTED_TYPE:
+                weighted = sum(n.weight is not None for n in nodes)
+                nodes = list(without_weights(nodes))
+                if weighted:
+                    details["weights_removed"] = weighted
             ver = record.insert_version(
                 conn, subject.tenant_id, framework_id,
                 Draft(base.name_ar, tuple(nodes), base.name_en, base.rubric), "copy",
                 subject.user_id, now,
             )  # fmt: skip
             self._audit(conn, subject, ip, "framework.version_created", framework_id,
-                        {"version_no": ver.version_no, "from": base.version_no}, now)  # fmt: skip
+                        {"version_no": ver.version_no, **details}, now)  # fmt: skip
         return ver.summary()
 
     def add_node(
@@ -339,7 +349,10 @@ class FrameworkService:
         now = self._clock()
         with _guarded(conn, subject.tenant_id):
             current, ver, fw = self._locate(conn, subject, node_id)
-            merged = {**_body(current.node), **body, "code": current.node.code}
+            kept = _body(current.node)
+            if "weight" in body and str(body["weight"]) != str(kept["weight"]):
+                kept |= dict.fromkeys(WEIGHT_SOURCE)  # صفحة الوزن القديم ليست مصدر الجديد
+            merged = {**kept, **body, "code": current.node.code}
             node = replace(self._node(merged, current.node), llm_assisted=current.node.llm_assisted,
                            review_status=current.node.review_status)  # fmt: skip
             stored = record.nodes(conn, ver.id)
@@ -695,7 +708,8 @@ class FrameworkService:
         issues: list[Issue] = []
         texts = {k: None if body.get(k) is None else str(body[k])
                  for k in ("code", "title_ar", "title_en", "kind", "parent_code", "weight",
-                           "ordinal", "clause_ref", "intent_ar", "obligation")}  # fmt: skip
+                           "ordinal", "clause_ref", "intent_ar", "obligation",
+                           *WEIGHT_SOURCE)}  # fmt: skip
         periods = body.get("results_periods")
         texts["results_periods"] = ",".join(map(str, periods)) if periods else None
         row = read_row("nodes", texts, 0, issues, "الطلب")
@@ -715,7 +729,7 @@ class FrameworkService:
     ) -> list[Issue]:
         draft = _draft(ver, stored)
         issues = [] if draft.nodes else [Issue("البنود", 0, "empty", "النسخة بلا بنود")]
-        issues += check(fw.framework_type, draft, self.settings.max_depth)
+        issues += check(fw.framework_type, draft, self.settings.max_depth, publishing=True)
         return issues + review_pending(draft.nodes)
 
     def _summary(self, conn: Connection, fw: record.Framework) -> dict[str, Any]:
@@ -762,8 +776,12 @@ def _meta_issues(code: str, framework_type: str, name_ar: str, name_en: str | No
 
 
 def _body(node: Node) -> dict[str, Any]:
+    source = node.weight_source
     return {"code": node.code, "title_ar": node.title_ar, "title_en": node.title_en,
-            "kind": node.kind, "parent_code": node.parent_code, "weight": str(node.weight),
+            "kind": node.kind, "parent_code": node.parent_code, "weight": weight_text(node.weight),
+            "weight_reference": None if source is None else source.reference_id,
+            "weight_edition": None if source is None else source.edition,
+            "weight_page": None if source is None else source.page,
             "ordinal": node.ordinal, "clause_ref": node.clause_ref,
             "results_periods": list(node.results_periods), "intent_ar": node.intent_ar,
             "obligation": node.obligation}  # fmt: skip
@@ -809,7 +827,9 @@ def _docs(fw: record.Framework, ver: Version, stored: Sequence[Stored]) -> list[
             "id": str(s.id), "framework_version_id": str(ver.id), "code": n.code,
             "title_ar": n.title_ar, "kind": n.kind,
             "parent_id": None if n.parent_code is None else ids.get(n.parent_code),
-            "weight": dec(n.weight), "results_periods_required": list(n.results_periods),
+            "weight": weight_text(n.weight),
+            "weight_source": None if n.weight_source is None else n.weight_source.as_dict(),
+            "results_periods_required": list(n.results_periods),
             "evidence_requirements": evidence, "framework_type": fw.framework_type,
             "clause_ref": n.clause_ref,
             "star_scale": node_scale or (scale if fw.framework_type == "star_rating" else None),

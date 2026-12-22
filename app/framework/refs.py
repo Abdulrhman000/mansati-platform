@@ -17,6 +17,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from app.framework import record
+from app.framework.model import WeightSource
 from app.framework.record import FrameworkNotFound, Stored
 from app.shared.tenancy import Connection
 
@@ -25,7 +26,7 @@ from app.shared.tenancy import Connection
 class Requirement:
     id: UUID
     description_ar: str
-    weight: Decimal
+    weight: Decimal | None
     type: str
     requires_baseline: bool
 
@@ -44,11 +45,12 @@ class NodeRef:
     results_periods: tuple[str, ...]
     requirements: tuple[Requirement, ...]
     parent_code: str | None = None
-    weight: Decimal = Decimal(0)
-    """وزن البند بين إخوته وأصله: لمحرك التغطية الموزونة (T-107)."""
+    weight: Decimal | None = None
+    """وزن البند بين إخوته: لمحرك التغطية (T-107). ``None``: لا وزن منشوراً."""
     intent_ar: str | None = None
     obligation: str | None = None
     """نية المعيار وإلزامه لمحرك الفجوات (T-108، CR-004 البند 2)؛ ``None`` غير محدد."""
+    weight_source: WeightSource | None = None
 
 
 def criterion_key(framework_code: str, criterion_code: str) -> str:
@@ -78,7 +80,7 @@ def _ref(fw: record.Framework, ver: record.Version, by_code: Mapping[str, Stored
     key = criterion_key(fw.code, criterion_code(by_code, n.code))
     return NodeRef(stored.id, fw.id, fw.code, ver.id, ver.version_no, n.code, n.kind, n.title_ar,
                    key, n.results_periods, requirements, n.parent_code, n.weight, n.intent_ar,
-                   n.obligation)  # fmt: skip
+                   n.obligation, n.weight_source)  # fmt: skip
 
 
 def locate(conn: Connection, node_id: UUID) -> NodeRef:

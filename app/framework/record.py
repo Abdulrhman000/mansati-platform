@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
 
-from app.framework.model import Draft, EvidenceRequirement, Node
+from app.framework.model import Draft, EvidenceRequirement, Node, WeightSource
 from app.framework.rubric import Rubric
 from app.shared.tenancy import Connection
 
@@ -88,7 +88,7 @@ _VERSION = (
 _NODE = (
     "SELECT id, version_id, code, title_ar, kind, parent_code, weight, ordinal, title_en,"
     " clause_ref, results_periods, evidence, rubric, llm_assisted, review_status,"
-    " intent_ar, obligation FROM framework.nodes"
+    " intent_ar, obligation, weight_source FROM framework.nodes"
 )
 
 
@@ -100,13 +100,15 @@ def _version(row: Sequence[Any]) -> Version:
 
 def _node(row: Sequence[Any]) -> Stored:
     evidence = tuple(
-        EvidenceRequirement(e["description_ar"], Decimal(e["weight"]), e["type"],
+        EvidenceRequirement(e["description_ar"],
+                            None if e["weight"] is None else Decimal(e["weight"]), e["type"],
                             e["requires_baseline"])
         for e in row[11]
     )  # fmt: skip
-    node = Node(row[2], row[3], row[4], row[5], Decimal(row[6]), row[7], row[8], row[9],
+    node = Node(row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9],
                 tuple(row[10]), evidence, None if row[12] is None else Rubric.from_dict(row[12]),
-                row[13], row[14], row[15], row[16])  # fmt: skip
+                row[13], row[14], row[15], row[16],
+                None if row[17] is None else WeightSource(**row[17]))  # fmt: skip
     return Stored(row[0], row[1], node, tuple(UUID(e["id"]) for e in row[11]))
 
 
@@ -231,17 +233,18 @@ def _evidence(node: Node, ids: Sequence[UUID] = ()) -> Jsonb:
 
 
 def _values(node: Node) -> tuple[Any, ...]:
+    source = None if node.weight_source is None else Jsonb(node.weight_source.as_dict())
     return (node.kind, node.title_ar, node.title_en, node.parent_code, node.weight, node.ordinal,
             node.clause_ref, list(node.results_periods), node.intent_ar,
-            node.obligation)  # fmt: skip
+            node.obligation, source)  # fmt: skip
 
 
 _INSERT_NODE = (
     "INSERT INTO framework.nodes (tenant_id, id, version_id, code, kind, title_ar, title_en,"
-    " parent_code, weight, ordinal, clause_ref, results_periods, intent_ar, obligation, evidence,"
-    " rubric, llm_assisted, review_status, created_at, updated_at)"
+    " parent_code, weight, ordinal, clause_ref, results_periods, intent_ar, obligation,"
+    " weight_source, evidence, rubric, llm_assisted, review_status, created_at, updated_at)"
     " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
-    " %s)"
+    " %s, %s)"
 )
 
 
@@ -281,7 +284,7 @@ def update_node(conn: Connection, stored: Stored, new: Node, now: datetime) -> N
     conn.execute(
         "UPDATE framework.nodes SET kind = %s, title_ar = %s, title_en = %s, parent_code = %s,"
         " weight = %s, ordinal = %s, clause_ref = %s, results_periods = %s,"
-        " intent_ar = %s, obligation = %s, evidence = %s, rubric = %s,"
+        " intent_ar = %s, obligation = %s, weight_source = %s, evidence = %s, rubric = %s,"
         " updated_at = %s WHERE id = %s",
         (*_values(new), _evidence(new, stored.evidence_ids), _rubric(new.rubric), now, stored.id),
     )

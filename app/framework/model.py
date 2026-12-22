@@ -10,6 +10,11 @@
 - **النصوص** تُحفظ كما أدخلها المالك (CLAUDE.md §5) بعد قص الفراغ المحيط فقط.
 
 الأوزان ``Decimal`` لا ``float``: مجموع أوزان الإخوة = 100 بالضبط (02 C3، حتمي).
+
+**لا وزن مُخترع** (T-105-cont2): ``weight = None`` يعني أن المصدر لم ينشر وزناً، ولا يُعامل صفراً ولا
+وزناً متساوياً. الإخوة كلهم بأوزان أو كلهم بلا أوزان. ``weight_source`` موضع الوزن في مصدره: معرّف
+المرجع والإصدار والصفحة. بنود ``iso_standard`` تُطبَّق ولا تُوزن، فلا وزن فيها. و ``internal_award``
+لا يُنشر حتى يدخل المستأجر أوزانه كاملة (Q-290).
 """
 
 from __future__ import annotations
@@ -35,24 +40,40 @@ REVIEW_STATES = ("not_required", "pending", "accepted")
 CODE = re.compile(r"^[0-9A-Za-z.]{1,20}$")  # framework-criterion.code
 FRAMEWORK_CODE = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 WEIGHT = re.compile(r"^\d{1,3}(\.\d{1,4})?$")  # framework-criterion.weight
+REFERENCE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,59}$")  # docs/inputs/reference-map.md
 PERIOD = re.compile(r"^\d{4}(-Q[1-4]|-H[12])?$")  # framework-criterion.results_periods_required
 HUNDRED = Decimal(100)
 MAX_TITLE = 300
 MAX_DESCRIPTION = 1000
 MAX_CLAUSE = 40
+MAX_EDITION = 60
+UNWEIGHTED_TYPE = "iso_standard"
+TENANT_WEIGHTED_TYPE = "internal_award"
 MAX_INTENT = 2000
 OBLIGATIONS = ("mandatory", "advisory")
 
 
 @dataclass(frozen=True)
+class WeightSource:
+    """أين نُشر الوزن: معرّف المرجع كما في خريطة المراجع، وإصداره، ورقم الصفحة المطبوع."""
+
+    reference_id: str
+    edition: str
+    page: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"reference_id": self.reference_id, "edition": self.edition, "page": self.page}
+
+
+@dataclass(frozen=True)
 class EvidenceRequirement:
     description_ar: str
-    weight: Decimal
+    weight: Decimal | None
     type: str = "document"
     requires_baseline: bool = False
 
     def as_dict(self) -> dict[str, Any]:
-        return {"description_ar": self.description_ar, "weight": dec(self.weight),
+        return {"description_ar": self.description_ar, "weight": weight_text(self.weight),
                 "type": self.type, "requires_baseline": self.requires_baseline}  # fmt: skip
 
 
@@ -62,7 +83,8 @@ class Node:
     title_ar: str
     kind: str
     parent_code: str | None = None
-    weight: Decimal = Decimal(0)
+    weight: Decimal | None = None
+    """``None``: المصدر لم ينشر وزناً."""
     ordinal: int = 0
     title_en: str | None = None
     clause_ref: str | None = None
@@ -76,15 +98,19 @@ class Node:
     """نية المعيار (CR-004 البند 2، ``framework-criterion`` 1.4.0)؛ ``None`` لم تُدخل."""
     obligation: str | None = None
     """``mandatory`` أو ``advisory``؛ ``None`` غير محدد، ومحرك الفجوات يعامله إلزامياً."""
+    weight_source: WeightSource | None = None
 
     def content(self) -> dict[str, Any]:
         """المحتوى الذي يُقارن في الفروق ويدخل بصمة النسخة (بلا حالة المراجعة). النية والإلزام
-        يدخلان حين يُحدَّدان فقط، فبصمة نسخة نُشرت قبلهما لا تتغير."""
-        added = {"intent_ar": self.intent_ar, "obligation": self.obligation}
+        ومصدر الوزن تدخل حين تُحدَّد فقط، فبصمة نسخة نُشرت قبلها لا تتغير."""
+        source = None if self.weight_source is None else self.weight_source.as_dict()
+        added = {"intent_ar": self.intent_ar, "obligation": self.obligation,
+                 "weight_source": source}  # fmt: skip
         return {
             "code": self.code, "title_ar": self.title_ar, "title_en": self.title_en,
-            "kind": self.kind, "parent_code": self.parent_code, "weight": dec(self.weight),
-            "ordinal": self.ordinal, "clause_ref": self.clause_ref,
+            "kind": self.kind, "parent_code": self.parent_code,
+            "weight": weight_text(self.weight), "ordinal": self.ordinal,
+            "clause_ref": self.clause_ref,
             "results_periods": list(self.results_periods),
             "evidence": [e.as_dict() for e in self.evidence],
             "rubric": None if self.rubric is None else self.rubric.as_dict(),
@@ -121,18 +147,25 @@ def dec(value: Decimal) -> str:
     return format(value.normalize(), "f")
 
 
-def leaf_weights(nodes: Sequence[Node]) -> dict[str, Decimal]:
-    """الوزن الفعلي لكل عقدة بلا أبناء (% من الإطار): جداء أوزان مسارها، مثل 30% × 35% = 10.5."""
+def weight_text(value: Decimal | None) -> str | None:
+    """الوزن نصاً، أو ``None`` حين لا وزن منشوراً."""
+    return None if value is None else dec(value)
+
+
+def leaf_weights(nodes: Sequence[Node]) -> dict[str, Decimal | None]:
+    """الوزن الفعلي لكل عقدة بلا أبناء (% من الإطار): جداء أوزان مسارها، مثل 30% × 35% = 10.5.
+    ``None`` حين لا وزن منشوراً لعقدة في المسار."""
     by_code = {n.code: n for n in nodes}
     parents = {n.parent_code for n in nodes}
-    result = {}
+    result: dict[str, Decimal | None] = {}
     with localcontext(prec=100):  # بلا تقريب: أربع خانات لكل مستوى
         for node in ordered(nodes):
             if node.code in parents:
                 continue
             weight, up = node.weight, node.parent_code
             while up is not None:
-                weight, up = weight * by_code[up].weight / HUNDRED, by_code[up].parent_code
+                above, up = by_code[up].weight, by_code[up].parent_code
+                weight = None if weight is None or above is None else weight * above / HUNDRED
             result[node.code] = weight
     return result
 
@@ -152,16 +185,18 @@ KIND_AR = {"dimension": "محور", "criterion": "معيار", "subcriterion": "
 
 def check(
     framework_type: str, draft: Draft, max_depth: int, *, weights: bool = True,
+    publishing: bool = False,
     rubric_at: Callable[[str | None, str, int], tuple[str, int]] | None = None,
 ) -> list[Issue]:  # fmt: skip
     """فحص النسخة كاملة: البنية ثم الأوزان (إن طُلبت) ثم المسطرة. القائمة الفارغة = صالحة.
 
+    ``publishing``: ما يلزم للنشر فوق صحة المسودة (أوزان الجائزة الداخلية).
     ``rubric_at(node_code, part, index)`` يعيد (الورقة، السطر) لعنصر مسطرة، من الملف؛ وبلا ملف
     يُذكر الجزء وحده."""
     lines = draft.lines
     issues = check_structure(draft.nodes, max_depth, lines)
     if weights and not issues:
-        issues += check_weights(draft.nodes, lines)
+        issues += check_weights(draft.nodes, lines, framework_type, publishing)
     at = rubric_at or _no_line
     if draft.rubric is not None:
         issues += check_rubric(draft.rubric, framework_type, lambda p, i: at(None, p, i))
@@ -228,32 +263,61 @@ def check_structure(
     return issues
 
 
-def check_weights(nodes: Sequence[Node], lines: Mapping[str, int] | None = None) -> list[Issue]:
-    """مجموع أوزان الإخوة = 100 لكل مستوى، ومجموع أوزان متطلبات أدلة البند = 100 إن وُجدت."""
+def check_weights(
+    nodes: Sequence[Node], lines: Mapping[str, int] | None = None, framework_type: str = "award",
+    publishing: bool = False,
+) -> list[Issue]:  # fmt: skip
+    """الإخوة كلهم بأوزان مجموعها 100 أو كلهم بلا أوزان، وكذلك متطلبات أدلة البند. لا وزن في معيار
+    أيزو، ولا تُنشر جائزة داخلية ببند بلا وزن."""
     lines = lines or {}
+    if framework_type == UNWEIGHTED_TYPE:
+        return [_issue(lines, n, "iso_weight",
+                       f"البند {n.code} في معيار أيزو: البنود تُطبَّق ولا تُوزن؛ احذف الوزن")
+                for n in ordered(nodes)
+                if n.weight is not None or any(e.weight is not None
+                                               for e in n.evidence)]  # fmt: skip
     groups: dict[str | None, list[Node]] = {}
     for node in nodes:
         groups.setdefault(node.parent_code, []).append(node)
     issues: list[Issue] = []
     for parent, members in sorted(groups.items(), key=lambda kv: kv[0] or ""):
-        total = sum((n.weight for n in members), Decimal(0))
+        first = ordered(members)[0]
+        level = "المستوى الأعلى" if parent is None else f"أبناء البند {parent}"
+        missing = [n.code for n in ordered(members) if n.weight is None]
+        if len(missing) == len(members):
+            if publishing and framework_type == TENANT_WEIGHTED_TYPE:
+                issues.append(_issue(lines, first, "weights_required",
+                                     f"{level} بلا أوزان؛ تُدخل الجهة أوزان جائزتها الداخلية "
+                                     "ومجموعها 100 لكل مستوى قبل النشر"))  # fmt: skip
+            continue
+        if missing:
+            issues.append(_issue(lines, first, "weights_mixed",
+                                 f"{level}: بعض البنود بوزن وبعضها بلا وزن "
+                                 f"({'، '.join(missing[:10])})؛ إما أوزان لها كلها "
+                                 "من مصدرها أو بلا أوزان"))  # fmt: skip
+            continue
+        total = sum((n.weight for n in members if n.weight is not None), Decimal(0))
         if total != HUNDRED:
-            first = ordered(members)[0]
-            level = "المستوى الأعلى" if parent is None else f"أبناء البند {parent}"
             issues.append(_issue(lines, first, "weights_sum",
                                  f"مجموع أوزان {level} {dec(total)} لا 100"))  # fmt: skip
     for node in ordered(nodes):
-        total = sum((e.weight for e in node.evidence), Decimal(0))
-        if node.evidence and total != HUNDRED:
-            issues.append(
-                Issue(
-                    SHEET_EVIDENCE,
-                    0,
-                    "evidence_weights_sum",
-                    f"مجموع أوزان متطلبات أدلة البند {node.code} {dec(total)} لا 100",
-                )
-            )
+        given = [e.weight for e in node.evidence if e.weight is not None]
+        if given and len(given) < len(node.evidence):
+            issues.append(Issue(SHEET_EVIDENCE, 0, "evidence_weights_mixed",
+                                f"بعض متطلبات أدلة البند {node.code} بوزن وبعضها بلا وزن؛ إما "
+                                "أوزان لها كلها أو بلا أوزان"))  # fmt: skip
+        elif given and sum(given, Decimal(0)) != HUNDRED:
+            issues.append(Issue(SHEET_EVIDENCE, 0, "evidence_weights_sum",
+                                f"مجموع أوزان متطلبات أدلة البند {node.code} "
+                                f"{dec(sum(given, Decimal(0)))} لا 100"))  # fmt: skip
     return issues
+
+
+def without_weights(nodes: Iterable[Node]) -> tuple[Node, ...]:
+    """البنود بلا أي وزن: مسودة نسخة جديدة لمعيار أيزو نُشر سابقاً بأوزان."""
+    return tuple(replace(n, weight=None, weight_source=None,
+                         evidence=tuple(replace(e, weight=None) for e in n.evidence))
+                 for n in nodes)  # fmt: skip
 
 
 def review_pending(nodes: Iterable[Node]) -> list[Issue]:
@@ -276,11 +340,12 @@ def diff(old: Draft, new: Draft) -> dict[str, Any]:
     after = {n.code: n.content() for n in new.nodes}
     changed, weights = [], []
     for code in sorted(before.keys() & after.keys()):
-        fields = sorted(k for k in after[code] if before[code][k] != after[code][k])
+        a, b = before[code], after[code]  # حقل اختياري يغيب من المحتوى حين لا يُحدَّد
+        fields = sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
         if fields:
             changed.append({"code": code, "fields": fields,
-                            "from": {k: before[code][k] for k in fields},
-                            "to": {k: after[code][k] for k in fields}})  # fmt: skip
+                            "from": {k: a.get(k) for k in fields},
+                            "to": {k: b.get(k) for k in fields}})  # fmt: skip
         if "weight" in fields:
             weights.append({"code": code, "from": before[code]["weight"],
                             "to": after[code]["weight"]})  # fmt: skip
