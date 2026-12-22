@@ -4,9 +4,11 @@ import policy from "../../../app/policy/rego/mansati/tables/data.json?raw";
 import draftSchema from "../../../docs/architecture/03-data-contracts/draft-section.schema.json?raw";
 import critiqueSchema from "../../../docs/architecture/03-data-contracts/editorial-critique.schema.json?raw";
 import registry from "../../../app/framework/registry.py?raw";
+import exportTexts from "../../../app/reports/export/texts.py?raw";
+import exportContent from "../../../app/reports/export/content.py?raw";
 import register from "../../../config/register/register-matrix.json?raw";
 import type { SessionInfo } from "../api/identity";
-import { AUDIENCES, CRITIQUE_KINDS, DOCUMENT_TYPES, DRAFT_STATUS, PURPOSES, SITUATIONS } from "../labels";
+import { AUDIENCES, CRITIQUE_KINDS, DOCUMENT_TYPES, DRAFT_STATUS, FINDING_CATEGORIES, FINDING_FIELDS, PURPOSES, SITUATIONS } from "../labels";
 import { ACTION_ROLES, byUnitOnly, can, canForTenant, onCriterion, ownUnits } from "../permissions";
 import { SESSION } from "./helpers";
 
@@ -26,6 +28,15 @@ describe("مطابقة المصدر", () => {
     const block = registry.slice(registry.indexOf("PURPOSES: Mapping"));
     const rows = [...block.slice(0, block.indexOf("\n}")).matchAll(/"([a-z_]+)": "([^"]+)"/g)];
     expect(PURPOSES).toEqual(Object.fromEntries(rows.map((m) => [m[1], m[2]])));
+  });
+
+  it("فئات ملاحظات التدقيق وحقولها كما في ملف التقرير", () => {
+    const pairs = (source: string, name: string) => {
+      const block = source.slice(source.indexOf(`\n${name} = {`));
+      return Object.fromEntries([...block.slice(0, block.indexOf("}")).matchAll(/"(\w+)": "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+    };
+    expect(FINDING_CATEGORIES).toEqual(pairs(exportTexts, "CATEGORIES"));
+    expect(FINDING_FIELDS).toEqual(pairs(exportContent, "FINDING_TEXTS"));
   });
 
   it("حالات المسودة كما في عقدها", () => {

@@ -73,6 +73,9 @@ export const frameworks = {
     request<{ nodes: FrameworkNode[] }>("GET", `${at(id, no)}/criteria/${encodeURIComponent(code)}`),
   diff: (id: string, from: number, to: number) =>
     request<VersionDiff>("GET", `/frameworks/${id}/diff?from=${from}&to=${to}`),
+  /** بنود معيار أيزو المنشور في نطاق القارئ: الرقم والعنوان. */
+  clauses: async (id: string) =>
+    (await request<{ clauses: { code: string; title_ar: string }[] }>("GET", `/frameworks/${id}/clause-statuses`)).clauses,
   newVersion: (id: string) => request<VersionSummary>("POST", `/frameworks/${id}/versions`),
   importFile: (file: File) =>
     request<{ framework_id: string; version: VersionSummary; nodes: number; ignored_sheets: string[] }>("POST", "/frameworks/import", file),

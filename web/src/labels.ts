@@ -87,6 +87,16 @@ export const VERSION_ORIGIN: Labels = {
   pack: "حزمة مرجعية",
 };
 
+/** ملاحظات تقرير تدقيق أيزو كما في ``app/reports/export`` (Q-308). */
+export const FINDING_CATEGORIES: Labels = { A: "ملاحظة رئيسية", B: "ملاحظة فرعية", C: "توصية" };
+
+export const FINDING_FIELDS = {
+  statement_ar: "الملاحظة",
+  cause_ar: "السبب",
+  correction_ar: "التصحيح",
+  corrective_action_ar: "الإجراء التصحيحي",
+};
+
 export const KPI_UNITS: Labels = {
   percent: "نسبة مئوية",
   count: "عدد",

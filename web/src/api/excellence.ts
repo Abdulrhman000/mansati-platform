@@ -406,6 +406,17 @@ export const excellence = {
   /** أحدث المعتمد: صفحة واحدة، والخادم يرتب من الأحدث. */
   approvedEvidence: () =>
     request<EvidencePage>("GET", withQuery("/evidence", { status: "approved", limit: String(SOURCES) })),
+  /** المحتسب على إطار كله: ما يصح الإسناد إليه. */
+  countedEvidence: async (framework: string) => {
+    const items: EvidenceEntry[] = [];
+    for (let total = 1; items.length < total; ) {
+      const page = await excellence.evidenceList({ framework_id: framework, counted: "1", limit: String(SOURCES), offset: String(items.length) });
+      if (page.items.length === 0) break;
+      items.push(...page.items);
+      total = page.total;
+    }
+    return items;
+  },
   evidence: (id: string) => request<EvidenceDetail>("GET", `/evidence/${id}`),
   upload: (file: File, fields: Record<string, string>) =>
     uploadWithFields<UploadResult>("/evidence", file, fields),
