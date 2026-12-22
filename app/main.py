@@ -42,6 +42,7 @@ from app.drafting.ledger import DraftClaims
 from app.drafting.routes import router as drafting_router
 from app.drafting.service import DraftingService, invalidate
 from app.evidence.api import EvidenceService, EvidenceSettings, LedgerLookup
+from app.evidence.conflict_routes import router as conflict_router
 from app.evidence.routes import router as evidence_router
 from app.framework.api import (
     FrameworkService,
@@ -198,6 +199,7 @@ def create_app() -> FastAPI:
     app.include_router(audit_router)
     app.include_router(org_router)
     app.include_router(framework_router)
+    app.include_router(conflict_router)  # قبل ``/evidence/{id}``
     app.include_router(evidence_router)
     app.include_router(gap_router)
     app.include_router(drafting_router)

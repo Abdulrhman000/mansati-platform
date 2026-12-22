@@ -14,10 +14,11 @@
 كل وثيقة بصيغة ``evidence-item``، وحقولها الشخصية ``***`` ما لم يملك الفاعل
 ``evidence.personal.read`` في نطاقها؛ الكشف الفعلي يُدقَّق (``evidence.personal_read`` خلف العقد).
 الوحدة والبديل وما حل محله داخل الوثيقة (``evidence-item`` 1.4.0). وما ليس في العقد حولها لا فيها:
-مفتاح المعيار، و«يُعد»، و«موقوف» (``suspended``، Q-298)، والقفل، وأصل الربط
+مفتاح المعيار، و«يُعد»، و«موقوف» (``suspended``، Q-298)، و«محل تعارض» (``disputed``) و«حُسم
+لغيره» (``not_adopted``، T-116-cont)، والقفل، وأصل الربط
 (``linked_from_id``)، وأسباب المراجعة المفتوحة (``review``؛ ``needs_review=1``
-يصفي بها، و ``suspended=1`` بالموقوف، و ``counted=1`` بالمحتسب).
-- ``suspended``: أدلة إطار الموقوف احتسابها وسببها ومن يراجعها، في نطاق القارئ.
+يصفي بها، و ``suspended=1`` بالموقوف، و ``disputed=1`` بالمجمّد، و ``counted=1`` بالمحتسب).
+- ``suspended``: أدلة إطار الموقوف أو المجمّد احتسابها وسببها ومن يراجعها، في نطاق القارئ.
 """
 
 from __future__ import annotations
@@ -26,8 +27,10 @@ from collections.abc import Collection, Mapping
 from typing import Any
 from uuid import UUID
 
+from app.evidence import conflict_record as store
 from app.evidence import record
-from app.evidence.base import PERSONAL_READ, PERSONAL_READ_ACTION, Base, audit_wired
+from app.evidence.base import PERSONAL_READ, PERSONAL_READ_ACTION, audit_wired
+from app.evidence.conflicts import RESOLVE, Conflicts
 from app.evidence.index import EvidenceIndex, context_messages
 from app.evidence.model import EvidenceInvalid, EvidenceNotFound, mask_personal, uuid_of
 from app.evidence.record import Item
@@ -47,7 +50,7 @@ def _s(value: object) -> str | None:
     return None if value is None else str(value)
 
 
-class Reads(Base):
+class Reads(Conflicts):
     def list_items(
         self,
         conn: Connection,
@@ -147,18 +150,23 @@ class Reads(Base):
     def suspended(
         self, conn: Connection, subject: Subject, framework_id: UUID
     ) -> tuple[list[dict[str, Any]], dict[str, str]]:
-        """الأدلة المعتمدة الموقوف احتسابها لتغيّر نص بنودها (Q-298)، مما يقرؤه الفاعل
+        """الأدلة المعتمدة الموقوف احتسابها حتى يبت إنسان: تغيّر نص بنودها (``changed``، Q-298)، أو
+        أرقامها محل تعارض (``disputed``، T-116-cont؛ ``conflict_ids`` تعارضاتها)، مما يقرؤه الفاعل
         (``evidence.read``)، بلا عنوان ولا اسم؛ ثم ما خرج عن قراءته: معرّفه ← مفتاح معياره، ليعدّه
         المستدعي ولا يعرض معرّفه. ``reviewers``: الإجراء وأدواره ونطاقه، لا أشخاص؛ و
         ``can_review`` للفاعل نفسه بفصل المهام."""
         with tenant_scope(conn, subject.tenant_id):
             out: list[dict[str, Any]] = []
             hidden: dict[str, str] = {}
+            disputes = {d.evidence_id: d for d in record.disputes(conn, framework_id)}
+            open_ids = {c for d in disputes.values() for c in d.conflict_ids}
+            found = {c.id: c for c in store.conflicts(conn, open_ids)} if open_ids else {}
             for s in record.suspensions(conn, framework_id):
                 resource = self._resource(conn, subject, s.criterion_key, s.unit_id, s.evidence_id)
                 if not authorize(subject, "evidence.read", resource).allowed:
                     hidden[str(s.evidence_id)] = s.criterion_key
                     continue
+                dispute = disputes.pop(s.evidence_id, None)
                 uploaders = [u for u in (s.submitted_by, s.source_submitted_by) if u is not None]
                 out.append(
                     {
@@ -169,6 +177,7 @@ class Reads(Base):
                         "criterion_key": s.criterion_key,
                         "unit_id": _s(s.unit_id),
                         "reason": "changed",
+                        "conflict_ids": [str(c) for c in dispute.conflict_ids] if dispute else [],
                         "changed_fields": s.changed_fields,
                         "from_version_no": s.from_version_no,
                         "to_version_no": s.to_version_no,
@@ -183,6 +192,35 @@ class Reads(Base):
                                 subject, "evidence.approve", resource, {"submitted_by": u}
                             ).allowed
                             for u in uploaders
+                        ),
+                    }
+                )
+            for d in disputes.values():
+                resource = self._resource(conn, subject, d.criterion_key, d.unit_id, d.evidence_id)
+                if not authorize(subject, "evidence.read", resource).allowed:
+                    hidden[str(d.evidence_id)] = d.criterion_key
+                    continue
+                out.append(
+                    {
+                        "evidence_id": str(d.evidence_id),
+                        "kind": d.kind,
+                        "node_id": str(d.node_id),
+                        "node_code": d.node_code,
+                        "criterion_key": d.criterion_key,
+                        "unit_id": _s(d.unit_id),
+                        "reason": "disputed",
+                        "conflict_ids": [str(c) for c in d.conflict_ids],
+                        "changed_fields": [],
+                        "from_version_no": None,
+                        "to_version_no": None,
+                        "requirement_lost": False,
+                        "reviewers": {
+                            "action": RESOLVE,
+                            "roles": roles_with(RESOLVE),
+                            "not_uploader": True,
+                        },
+                        "can_review": all(
+                            self.may_decide(conn, subject, found[c]) for c in d.conflict_ids
                         ),
                     }
                 )
@@ -342,6 +380,8 @@ class Reads(Base):
             parts.append(record.counted_sql("items"))
         if query.get("suspended") in ("1", "true"):
             parts.append(record.suspended_sql("items"))
+        if query.get("disputed") in ("1", "true"):
+            parts.append(record.disputed_sql("items"))
         if query.get("needs_review") in ("1", "true"):
             parts.append("status <> 'rejected' AND superseded_by IS NULL")
             parts.append(record.NEEDS_REVIEW)
@@ -396,6 +436,8 @@ class Reads(Base):
             "criterion_key": it.criterion_key,
             "counted": it.counted,
             "suspended": it.suspended,
+            "disputed": it.disputed,
+            "not_adopted": it.not_adopted,
             "locked": record.item_locked(conn, subject.tenant_id, it),
             "linked_from_id": _s(it.linked_from_id),
             "review": record.reviews(conn, it),
