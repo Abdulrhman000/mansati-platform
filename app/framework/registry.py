@@ -381,21 +381,26 @@ def fitting(
     return found
 
 
-def readable(registry: Registry, governing: Collection[str], code: str | None) -> list[Grant]:
+def readable(
+    registry: Registry, governing: Collection[str], code: str | None, named: str | None = None
+) -> list[Grant]:
     """ما يبحث فيه إنسان، بإطار أو بلا إطار (T-120، قرار المالك): العام ودليل الإطار كاملان، ودليل
     إطار آخر للشرح وحده كما في ``fitting``. والمتخصص الذي لا إطار له يُقرأ لأغراضه، إلا تقييم
-    الجائزة: لا يظهر إلا مع إطار من ``read_with``. القوائم هنا للإنسان؛ الوكيل بخطته المختومة."""
+    الجائزة: لا يظهر إلا مع إطار من ``read_with``. و ``named`` دليل سمّاه السائل بلا إطار:
+    يُقرأ لأغراضه كلها ومنها تقييم الجائزة، إلا المقيد بـ ``read_with`` ودليل المستأجر.
+    القوائم هنا للإنسان؛ الوكيل بخطته المختومة."""
     every = [Grant(i, frozenset(r.purposes)) for i, r in registry.rows.items()]
     found = {
         g.reference_id: g for g in fitting(every, None if code is None else governing, registry)
     }
     for i, row in registry.rows.items():
-        if row.scope == "general" or row.frameworks or i in governing:
+        if row.scope == "general" or i in governing or row.jurisdiction == "tenant":
             continue
-        if row.jurisdiction == "tenant":
+        asked = code is None and i == named
+        if row.frameworks and not asked:
             continue
         own = set(row.purposes)
-        if code is None or code not in row.read_with:
+        if code not in row.read_with and (row.read_with or not asked):
             own.discard(AWARD)
         if own:
             found[i] = Grant(i, frozenset(own))

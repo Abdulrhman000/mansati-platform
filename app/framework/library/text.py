@@ -142,7 +142,7 @@ def useful_chars(text: str) -> int:
 
 def _is_heading(line: str) -> bool:
     """سطر قصير في طرفه رقم بند ولا رقم غيره. سطر فهرس المحتويات فيه رقم الصفحة أيضاً فليس عنواناً.
-    والطرف الأخير لأن استخراج PDF يضع رقم السطر العربي في آخره."""
+    والطرف الأخير لصفحة عادت كما استخرجها pypdf (``pdf_lines``): رقم سطرها العربي في آخره."""
     if len(line) > _HEADING_MAX:
         return False
     found = list(words(line))

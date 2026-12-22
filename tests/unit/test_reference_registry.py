@@ -330,8 +330,8 @@ def test_each_row_is_one_document_and_the_undated_say_so():
     assert reg.cite("ae-services-code", 5)["edition"] == UNDATED
 
 
-def readable(governing=frozenset(), code=None):
-    return {g.reference_id: g.purposes for g in reg.readable(R, governing, code)}
+def readable(governing=frozenset(), code=None, named=None):
+    return {g.reference_id: g.purposes for g in reg.readable(R, governing, code, named)}
 
 
 def test_a_person_reads_unlinked_guides_for_their_purposes_and_award_guides_with_their_framework():
@@ -349,6 +349,22 @@ def test_a_person_reads_unlinked_guides_for_their_purposes_and_award_guides_with
     assert "mbr-2026" not in other and "dgep-2025-ed2" not in other
     assert other["gem-2.1"] == {"influence_explanation"}
     assert other["zgb-award-2025"] == {"zero_bureaucracy"}
+
+
+def test_a_guide_named_without_a_framework_is_read_for_its_own_purposes():
+    """T-120-cont: لا إطار لـ GEM ودبي بعد، فمن سمّى الدليل قرأه، ولا يفتح ذلك غيره."""
+    alone = readable()
+    for i, row in R.rows.items():
+        named = readable(named=i)
+        if row.jurisdiction == "tenant" or row.read_with:
+            assert named == alone, i
+        else:
+            assert named == alone | {i: set(row.purposes)}, i
+    assert "award_assessment" in readable(named="gem-2.1")["gem-2.1"]
+    assert "award_assessment" in readable(named="dgep-2025-ed2")["dgep-2025-ed2"]
+    assert readable(named="ghost") == alone
+    other = {"adaep-model-2026-v2"}, "ADAEP-2026-V2"
+    assert readable(*other, named="gem-2.1") == readable(*other)  # مع إطار: كما كان
 
 
 def test_read_with_names_a_registered_framework():

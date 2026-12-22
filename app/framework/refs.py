@@ -53,6 +53,7 @@ class NodeRef:
     """نية المعيار وإلزامه لمحرك الفجوات (T-108، CR-004 البند 2)؛ ``None`` غير محدد."""
     weight_source: WeightSource | None = None
     framework_type: str = ""
+    title_en: str | None = None
 
     @property
     def published_weight(self) -> Decimal | None:
@@ -89,7 +90,8 @@ def _ref(fw: record.Framework, ver: record.Version, by_code: Mapping[str, Stored
     key = criterion_key(fw.code, criterion_code(by_code, n.code))
     return NodeRef(stored.id, fw.id, fw.code, ver.id, ver.version_no, n.code, n.kind, n.title_ar,
                    key, n.results_periods, requirements, n.parent_code, n.weight, n.intent_ar,
-                   n.obligation, n.weight_source, fw.framework_type)  # fmt: skip
+                   n.obligation, n.weight_source, fw.framework_type,
+                   n.title_en)  # fmt: skip
 
 
 def locate(conn: Connection, node_id: UUID) -> NodeRef:
