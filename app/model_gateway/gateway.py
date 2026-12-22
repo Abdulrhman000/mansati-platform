@@ -10,6 +10,8 @@
    ``LicenseDenied`` قبل أي شيء (القراءة والتصدير لا تمر بالبوابة أصلاً).
 2. **قواعد كل مدخل في ``fallback_chain`` (قبل أي اتصال):**
    - ``confidential`` و ``secret`` إلى ``local`` أو ``sovereign_private`` فقط (CLAUDE.md §3.7)؛
+   - طلب يحمل نصاً من مكتبة المراجع ``confidential`` على الأقل أياً كان تصنيفه المعلن، ومثله
+     ``probe`` (CR-005، ``effective_classification``)؛
    - ``sovereign_private`` لمحول اعتمده المستأجر صراحة في إعداداته (``sovereign_adapters``، Q-83)؛
    - الصياغة العربية (``register`` ممرَّر، أو ``arabic_drafting`` للنوع) إلى نموذج
      ``g2_certified`` فقط (P-09، DS-05.R007).
@@ -72,6 +74,7 @@ from app.model_gateway.interface import (
     LicenseStates,
     RoutingBlocked,
     SovereignApprovalSource,
+    effective_classification,
     validate_request,
 )
 from app.model_gateway.invocations import (
@@ -216,6 +219,7 @@ class ModelGateway:
         ctx: CallContext,
     ) -> _Call:
         validate_request(messages, max_tokens, classification)
+        classification = effective_classification(messages, classification)
         try:
             check_input(messages, self._guardrails)
         except GuardrailRefused as exc:
