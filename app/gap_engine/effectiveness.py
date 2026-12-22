@@ -103,6 +103,8 @@ class ReviewedKpi(Frozen):
     has_formula: bool
     has_source: bool
     has_owner: bool
+    has_frequency: bool | None = None
+    """``None``: العقد لا يحفظ الدورية، ولم يذكرها قرار تعارض."""
     values: Annotated[list[KpiValue], sorted_by("period")] = Field(default_factory=list)
     value_evidence_ids: EvidenceIds = Field(default_factory=list)
     baseline_evidence_ids: EvidenceIds = Field(default_factory=list)
@@ -156,6 +158,11 @@ class _Kpi:
 
     def recorded(self, present: bool, ids: Sequence[UUID] = ()) -> Verdict:
         return ("met", None, union([self.me, ids])) if present else ("missing", "not_recorded", [])
+
+    def frequency(self) -> Verdict:
+        if self.k.has_frequency is None:
+            return "not_assessable", "not_held", []
+        return self.recorded(self.k.has_frequency)
 
     def human(self, aspect: Aspect) -> Verdict:
         a = self.said.get(aspect)
@@ -228,14 +235,13 @@ class _Kpi:
 
     def general(self) -> list[Finding]:
         k = self.k
-        unknown: Verdict = ("not_assessable", "not_held", [])
         rows: list[tuple[Item, Verdict, list[Reference]]] = [
             ("relevance", self.relevance(), [RACER, FABRIC]),
             ("definition", self.recorded(k.has_formula), [RACER, FABRIC]),
             ("unit", self.recorded(True), [RACER]),  # إلزامية في ``kpi-series``
             ("source", self.recorded(k.has_source), [RACER]),
             ("owner", self.recorded(k.has_owner), [RACER]),
-            ("frequency", unknown, [RACER]),  # لا حقل له في ``kpi-series``
+            ("frequency", self.frequency(), [RACER]),
             ("baseline", self.recorded(k.has_baseline, k.baseline_evidence_ids), [RACER]),
             ("target", self.recorded(k.target is not None), [RACER, FABRIC_TARGET]),
             ("target_justification", self.justification(), [RACER]),
@@ -295,10 +301,11 @@ class KpiEffectiveness(Engine[ReviewInputs, ReviewOutput]):
 def review_inputs(
     index: EvidenceIndex, docs: Mapping[str, Mapping[str, Any]], nodes: Collection[NodeRef],
     said: Mapping[tuple[str, str], Sequence[Mapping[str, Any]]], trend_periods: int,
+    agreed: Mapping[str, Mapping[str, Any]] | None = None, frequency_held: bool = False,
 ) -> dict[str, Any] | None:  # fmt: skip
     """لقطة المؤشرات **المحتسبة** على بنود النسخة المنشورة؛ ``None`` حين لا مؤشر. الموقوف لتغيّر نص
     بنده أو لتعارض أرقامه خارجها. ``index`` كل أدلة المستأجر، و ``said``: (الدليل، البند) ←
-    أحكامه."""
+    أحكامه، و ``agreed``: دليل ← تعريف حسمه قرار تعارض، فيُقرأ مع منهجية السلسلة."""
     counted = set(index.frame.filter(index.frame["counted"])["id"])
     codes = {str(n.id): n.code for n in nodes}
     framework = next(iter(nodes)).framework_code
@@ -308,7 +315,11 @@ def review_inputs(
         code, d = codes.get(r["subcriterion_id"]), docs[r["id"]]
         if code is None:
             continue
-        method, base = d.get("methodology"), d.get("baseline")
+        ruled = (agreed or {}).get(r["id"], {})
+        method = {**{k: v for k, v in ruled.items() if v}, **{
+            k: v for k, v in (d.get("methodology") or {}).items() if v}}  # fmt: skip
+        frequency = has_text(method, "frequency") or (False if frequency_held else None)
+        base = d.get("baseline")
         assessments = []
         for a in said.get((r["id"], code), ()):
             live = sorted(set(a["evidence_item_ids"]) & counted)
@@ -321,7 +332,8 @@ def review_inputs(
             "direction": d["direction"], "target": d.get("target"),
             "has_baseline": base is not None, "has_formula": has_text(method, "formula_ar"),
             "has_source": has_text(method, "source_ar"),
-            "has_owner": has_text(method, "owner_unit_id"),
+            "has_owner": has_text(method, "owner_unit_id") or bool(ruled.get("has_owner")),
+            "has_frequency": frequency,
             "values": [{"period": v["period"], "value": v["value"]} for v in d["values"]],
             "value_evidence_ids": sorted(
                 {v["source_evidence_item_id"] for v in d["values"]} & counted),

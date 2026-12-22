@@ -8,8 +8,9 @@
   المستأجر نفسه **وفي نطاق قراءة الفاعل** (لا يُربط ما لا يُرى). المصدر غير المعتمد لا يدخل.
 
 - **المنهجية** (``kpi-series`` 1.1.0، Q-291 البند 2): المعادلة والمصدر إلزاميان فيها، والنطاق
-  والعينة والوحدة المالكة اختيارية، والوحدة من هيكل المستأجر نفسه. تُحفظ مع الإنشاء أو بعده
-  (``set_methodology``، ``evidence.submit``) في أي حالة حية للسلسلة ما لم تُقفل فترتها: غيابها فجوة
+  والعينة والوحدة المالكة ودورية القياس (``kpi-series`` 1.2.0) اختيارية، والوحدة من هيكل المستأجر
+  نفسه. تُحفظ مع الإنشاء أو بعده (``set_methodology``، ``evidence.submit``) في أي حالة حية للسلسلة
+  ما لم تُقفل فترتها: غيابها فجوة
   ``kpi_without_methodology``، والسلسلة المعتمدة قبل هذه الميزة لا سبيل آخر لتوثيقها. لا محو لها.
 
 التدقيق ``kpi.updated`` (في العقد) بالعملية (``created`` أو ``values_added`` أو ``imported`` أو
@@ -25,6 +26,7 @@ from uuid import UUID, uuid4
 from app.evidence import record
 from app.evidence.base import CREATED, KPI_UPDATED, guarded
 from app.evidence.model import (
+    FREQUENCIES,
     LOCKED,
     MAX_DESCRIPTION,
     MAX_TITLE,
@@ -59,6 +61,12 @@ def _choice(value: object, field: str, allowed: Sequence[str]) -> str:
 
 
 METHODOLOGY_FIELDS = ("formula_ar", "source_ar", "scope_ar", "sample_ar", "owner_unit_id")
+
+
+def _fields() -> tuple[str, ...]:
+    return (*METHODOLOGY_FIELDS, *(("frequency",) if record.holds_frequency() else ()))
+
+
 MAX_FORMULA, MAX_METHOD_TEXT = 1000, 300
 
 
@@ -67,17 +75,21 @@ def _methodology(raw: object, required: bool = False) -> Methodology | None:
         return None
     if not isinstance(raw, Mapping):
         raise EvidenceInvalid("invalid_methodology", "methodology كائن فيه المعادلة والمصدر")
-    unknown = sorted(set(raw) - set(METHODOLOGY_FIELDS))
+    unknown = sorted(set(raw) - set(_fields()))
     if unknown:
         raise EvidenceInvalid(
             "invalid_methodology", f"حقول غير معروفة في methodology: {', '.join(unknown)}"
         )
+    frequency = raw.get("frequency")
+    if frequency is not None:
+        _choice(frequency, "frequency", tuple(FREQUENCIES))
     return Methodology(
         text(raw.get("formula_ar"), "formula_ar", MAX_FORMULA) or "",
         text(raw.get("source_ar"), "source_ar", MAX_METHOD_TEXT) or "",
         text(raw.get("scope_ar"), "scope_ar", MAX_METHOD_TEXT, False),
         text(raw.get("sample_ar"), "sample_ar", MAX_METHOD_TEXT, False),
         uuid_of(raw.get("owner_unit_id"), "owner_unit_id"),
+        frequency,
     )
 
 
@@ -222,7 +234,7 @@ class Kpi(Lifecycle):
             record.set_methodology(conn, series_id, methodology)
             new = methodology.document()
             old = {} if before is None else before.document()
-            changed = [f for f in METHODOLOGY_FIELDS if old.get(f) != new[f]]
+            changed = [f for f in _fields() if old.get(f) != new[f]]
             if changed:
                 details = {"op": "methodology_set", "fields": changed}
                 self._audit(conn, subject, ip, KPI_UPDATED, series_id, details, now, "kpi_series")

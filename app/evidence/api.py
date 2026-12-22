@@ -5,12 +5,14 @@ from app.evidence.base import EvidenceSettings, audit_wired
 from app.evidence.carry import install_carry
 from app.evidence.conflict_record import OPENED as CONFLICT_OPENED
 from app.evidence.conflict_record import RESOLVED as CONFLICT_RESOLVED
+from app.evidence.conflict_record import agreed_definitions
 from app.evidence.index import EvidenceIndex, IndexSettings, IndexTooLarge, context_messages
 from app.evidence.kpi import Kpi
 from app.evidence.links import Links
 from app.evidence.lookup import LedgerLookup
 from app.evidence.model import EvidenceConflict, EvidenceInvalid, EvidenceNotFound, mask_personal
 from app.evidence.reads import Reads
+from app.evidence.record import holds_frequency
 
 
 class EvidenceService(Kpi, Links, Reads):
@@ -30,8 +32,10 @@ __all__ = [
     "IndexSettings",
     "IndexTooLarge",
     "LedgerLookup",
+    "agreed_definitions",
     "audit_wired",
     "context_messages",
+    "holds_frequency",
     "install_carry",
     "mask_personal",
 ]

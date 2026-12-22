@@ -28,7 +28,12 @@ from uuid import UUID, uuid4
 
 from app.audit.api import Actor, append, publish_event
 from app.engines.api import DecisionRecord, EngineHub, coverage_inputs, v1_hub
-from app.evidence.api import EvidenceIndex, EvidenceService
+from app.evidence.api import (
+    EvidenceIndex,
+    EvidenceService,
+    agreed_definitions,
+    holds_frequency,
+)
 from app.framework.api import FrameworkNotFound, NodeRef, published
 from app.gap_engine import assessments
 from app.gap_engine.candidates import suggest
@@ -160,8 +165,10 @@ class GapService:
                 with_suspended=None if counterfactual is None else counterfactual.output,
             )  # fmt: skip
             gaps = self.hub.run(conn, system, "gap.detect", inputs, triggered_by="user")
-            reviewed = review_inputs(whole, kpis, nodes, assessments.current(conn, framework_id),
-                                     self.settings.trend_periods)  # fmt: skip
+            reviewed = review_inputs(
+                whole, kpis, nodes, assessments.current(conn, framework_id),
+                self.settings.trend_periods, agreed_definitions(conn), holds_frequency(),
+            )  # fmt: skip
             review = None if reviewed is None else self.hub.run(
                 conn, system, REVIEW, reviewed, triggered_by="user")  # fmt: skip
             run_id, now, count = uuid4(), self._clock(), len(gaps.output["gaps"])
@@ -255,6 +262,7 @@ class GapService:
         المرفق ملف محتسب يقرؤه الفاعل."""
         note = (note_ar or "").strip() or None
         support = sorted(set(evidence_item_ids), key=str)
+        self.evidence.ensure_conflicts(conn, subject.tenant_id)
         with tenant_scope(conn, subject.tenant_id):
             nodes = {str(n.id): n for n in self._nodes(conn, framework_id)}
             rows = {

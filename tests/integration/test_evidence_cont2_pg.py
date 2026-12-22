@@ -219,7 +219,8 @@ def test_methodology_is_stored_on_creation_and_read_in_the_contract(database, wo
     created = series(database, world, methodology=full)
     got = doc(database, world, created)
     validate("kpi-series", got)
-    assert got["methodology"] == {**METHOD, "scope_ar": "كل مراكز الخدمة", "sample_ar": None,
+    method = {k: v for k, v in got["methodology"].items() if k != "frequency"}  # 1.2.0
+    assert method == {**METHOD, "scope_ar": "كل مراكز الخدمة", "sample_ar": None,
                                   "owner_unit_id": str(mine)}  # fmt: skip
     plain = doc(database, world, series(database, world))
     validate("kpi-series", plain)

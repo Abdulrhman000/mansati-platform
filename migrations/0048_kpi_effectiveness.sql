@@ -3,6 +3,8 @@
 --     وكلاهما مُدقَّق. الاقتراح نفسه لا يُحفظ هنا: يُحسب في لقطة كل تشغيل بسببه.
 --   - gap_engine.kpi_assessments: ما لا يُستنتج من السجل فيقرره إنسان: ملاءمة المؤشر للبند، ومبرر
 --     المستهدف، ونسبة النتيجة إلى الخطط، والمقارنة المعيارية. إلحاقي؛ الأخير لكل جانب هو الساري.
+--   - evidence.kpi_series.methodology_frequency: دورية القياس ضمن المنهجية (kpi-series 1.2.0، Q-307 البند 5)،
+--     اختيارية ولا تُحفظ بلا معادلة.
 --   - gap_engine.runs: سجل قرار kpi.effectiveness. NULL: لا مؤشر محتسباً، أو تشغيل قبل هذه الهجرة.
 
 CREATE TABLE gap_engine.practice_rejections (
@@ -49,6 +51,12 @@ ALTER TABLE gap_engine.runs
         REFERENCES engines.decision_records (tenant_id, id);
 COMMENT ON COLUMN gap_engine.runs.kpi_review_record_id IS
     'سجل kpi.effectiveness؛ NULL حين لا مؤشر محتسباً وقت التشغيل.';
+
+ALTER TABLE evidence.kpi_series
+    ADD COLUMN methodology_frequency text
+        CHECK (methodology_frequency IN ('monthly', 'quarterly', 'semiannual', 'annual')),
+    ADD CHECK (methodology_formula_ar IS NOT NULL OR methodology_frequency IS NULL);
+GRANT UPDATE (methodology_frequency) ON evidence.kpi_series TO mansati_app;
 
 DO $$
 DECLARE

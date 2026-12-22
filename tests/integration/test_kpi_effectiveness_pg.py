@@ -15,6 +15,7 @@ import psycopg
 import pytest
 
 from app.drafting.context import _gaps
+from app.evidence.api import EvidenceInvalid
 from app.framework.api import published
 from app.framework.model import WeightSource
 from app.gap_engine.api import GapConflict, GapNotFound, GapService, GapSettings, gap_hub
@@ -25,6 +26,7 @@ from tests import framework_samples as f
 from tests import org_samples as o
 from tests.evidence_helpers import ACTIVE, KEY, OTHER_KEY, T0, ledger, person, publish_framework
 from tests.integration.test_auth_pg import _org
+from tests.integration.test_conflicts_pg import clash, merge, only, resolve, unit
 from tests.integration.test_evidence_cont_pg import publish_next, relay, seed  # noqa: F401
 from tests.integration.test_evidence_pg import approved, run
 from tests.integration.test_gap_engine_pg import (
@@ -83,7 +85,7 @@ def findings(view, scope):
     return {x["item"]: x for x in review["findings"] if x["scope"] == scope}
 
 
-def units(database, w):
+def unit_ids(database, w):
     with database.app_scope(w["org"].id) as conn:
         return dict(conn.execute("SELECT code, id::text FROM organization.units").fetchall())
 
@@ -260,6 +262,53 @@ def test_a_kpi_whose_value_is_frozen_is_not_reviewed_nor_assessed(database, worl
     assert caught.value.code == "kpi_not_counted"
 
 
+def test_a_disputed_number_is_not_reviewed_until_a_human_decides(database, world):
+    """تعارض فعلي بين إدارتين (T-116-cont): الموقوف خارج المراجعة، ثم المعتمد وحده فيها بتعريفه."""
+    a, b = clash(database, world)
+    disputed = detect(database, world)
+    assert disputed["kpi_reviews"] == []
+    assert {i["reason"] for i in disputed["suspension"]["items"]} == {"disputed"}
+    with pytest.raises(GapConflict) as caught:
+        assess(database, world, {"evidence_id": str(a[1])}, "relevance")
+    assert caught.value.code == "kpi_not_counted"
+    resolve(database, world, only(database, world),
+            merge(only(database, world), a[0], unit=unit(database, world)))  # fmt: skip
+    view = detect(database, world)
+    [review] = view["kpi_reviews"]
+    assert review["evidence_item_id"] == str(a[1])
+    assert str(b[1]) not in str(view["kpi_reviews"])  # غير المعتمد (not_adopted) خارجها
+    general = findings(view, "general")
+    for item in ("definition", "source", "owner", "frequency"):  # من قرار التعارض
+        assert general[item]["status"] == "met", item
+
+
+def test_frequency_is_stored_only_with_its_contract(database, adaep):
+    who = person(adaep["org"], Role.EVIDENCE_CONTRIBUTOR)
+    series = kpi(database, adaep, UP, methodology=METHOD, target="90")
+    assert findings(detect(database, adaep), "general")["frequency"]["status"] == "missing"
+    save, sid = adaep["svc"].set_methodology, uuid.UUID(series["id"])
+    with pytest.raises(EvidenceInvalid) as bad:
+        run(database, save, who, sid, {"methodology": {**METHOD, "frequency": "daily"}})
+    assert bad.value.code == "invalid_frequency"
+    saved = run(database, save, who, sid, {"methodology": {**METHOD, "frequency": "annual"}})
+    assert saved["changed"] == ["frequency"]
+    doc = run(database, adaep["svc"].series, who, sid)["series"]
+    validate("kpi-series", doc)
+    assert doc["methodology"]["frequency"] == "annual"
+    assert findings(detect(database, adaep), "general")["frequency"]["status"] == "met"
+
+
+def test_frequency_before_the_contract_is_refused_and_not_judged(
+    database, adaep, without_kpi_effectiveness
+):
+    kpi(database, adaep, UP, methodology=METHOD, target="90")
+    view = detect(database, adaep)
+    assert findings(view, "general")["frequency"]["reason"] == "not_held"
+    with pytest.raises(EvidenceInvalid) as early:
+        kpi(database, adaep, UP, methodology={**METHOD, "frequency": "annual"})
+    assert early.value.code == "invalid_methodology"
+
+
 def test_before_the_contract_decisions_are_refused_and_reading_works(
     database, adaep, without_kpi_effectiveness
 ):
@@ -314,10 +363,10 @@ def test_the_order_uses_published_weights_only(database, world, monkeypatch):
 def test_a_department_reads_its_units_gaps_and_no_other(database, adaep):
     kpi(database, adaep, UP, methodology=METHOD, target="90")
     whole = detect(database, adaep)
-    unit = units(database, adaep)
+    home = unit_ids(database, adaep)
 
     def reads(code):
-        return latest(database, adaep, person(adaep["org"], Role.REVIEWER, f"unit:{unit[code]}"))
+        return latest(database, adaep, person(adaep["org"], Role.REVIEWER, f"unit:{home[code]}"))
 
     second = reads("S1.D2")  # M2 في S1.D2
     assert [g["subject"] for g in second["gaps"]] == ["mandate:M2"]
@@ -335,13 +384,13 @@ def test_a_department_reads_its_units_gaps_and_no_other(database, adaep):
 
 
 def test_a_kpi_of_the_unit_is_seen_by_it(database, adaep):
-    unit = units(database, adaep)
-    kpi(database, adaep, UP, methodology=METHOD, target="90", unit_id=unit["S1.D2"])
+    home = unit_ids(database, adaep)
+    kpi(database, adaep, UP, methodology=METHOD, target="90", unit_id=home["S1.D2"])
     whole = detect(database, adaep)
-    mine = latest(database, adaep, person(adaep["org"], Role.REVIEWER, f"unit:{unit['S1.D2']}"))
+    mine = latest(database, adaep, person(adaep["org"], Role.REVIEWER, f"unit:{home['S1.D2']}"))
     assert mine["kpi_reviews"] == whole["kpi_reviews"]
     assert practice(mine) == practice(whole)
-    other = latest(database, adaep, person(adaep["org"], Role.REVIEWER, f"unit:{unit['S1.D1']}"))
+    other = latest(database, adaep, person(adaep["org"], Role.REVIEWER, f"unit:{home['S1.D1']}"))
     assert other["kpi_reviews"] == []
 
 

@@ -51,6 +51,10 @@ class EvidenceConflict(Exception):  # noqa: N818 - رفض بقرار لا خطأ
         self.code, self.message = code, message
 
 
+FREQUENCIES = {
+    "monthly": "شهري", "quarterly": "ربعي", "semiannual": "نصف سنوي", "annual": "سنوي",
+}  # fmt: skip
+"""دورية القياس: في منهجية المؤشر وفي قرار التعارض، بالفترات التي تقبلها القيم."""
 LOCKED = EvidenceConflict(
     "period_locked", "أدلة هذه الفترة مقفلة؛ الاستبدال بطلب بديل مُدقَّق من مالك المعيار"
 )

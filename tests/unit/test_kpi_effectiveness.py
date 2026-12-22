@@ -39,6 +39,15 @@ def kpi(values=None, target="90", said=(), **changes):
     return {**body, **changes}
 
 
+def test_frequency_is_missing_only_where_the_contract_holds_it():
+    def seen(**kw):
+        return state(items(review(kpi(**kw)), "general")["frequency"])
+
+    assert seen() == ("not_assessable", "not_held")
+    assert seen(has_frequency=False) == ("missing", "not_recorded")
+    assert seen(has_frequency=True) == ("met", None)
+
+
 def says(aspect, confirmed=True, support=(), **extra):
     return {"aspect": aspect, "confirmed": confirmed, "evidence_item_ids": list(support), **extra}
 
@@ -240,5 +249,18 @@ def test_the_snapshot_keeps_counted_evidence_only():
     assert k["assessments"] == [{"aspect": "benchmark", "confirmed": True,
                                  "evidence_item_ids": [], "lapsed": True}]  # fmt: skip
     KpiEffectiveness.inputs_model.model_validate(got)
+    assert k["has_frequency"] is None
+    assert review_inputs(rows, {E: series()}, NODE, {}, 3, {}, True)["kpis"][0][
+        "has_frequency"] is False  # fmt: skip
+
+
+def test_a_definition_agreed_in_a_conflict_decision_is_not_called_missing():
+    """المنهجية قد تكون في قرار التعارض وحده (T-116-cont)، فلا يُقال إنها لم تُسجل."""
+    doc = {**series(), "methodology": None}
+    agreed = {E: {"formula_ar": "أ ÷ ب", "source_ar": "النظام", "frequency": "annual",
+                  "has_owner": True}}  # fmt: skip
+    rows = index({"id": E, "counted": True})
+    [k] = review_inputs(rows, {E: doc}, NODE, {}, 3, agreed)["kpis"]
+    assert k["has_formula"] and k["has_source"] and k["has_owner"] and k["has_frequency"]
     outside = index({"id": E, "counted": True, "subcriterion_id": "gone"})
     assert review_inputs(outside, {E: series()}, NODE, {}, 3) is None

@@ -359,6 +359,16 @@ def conflict(conn: Connection, conflict_id: UUID) -> Conflict:
     return found[0]
 
 
+def agreed_definitions(conn: Connection) -> dict[str, dict[str, Any]]:
+    """دليل السلسلة المعتمدة ← تعريف قياسها الذي حسمه إنسان في آخر قرار دمج، ومعه ``has_owner``."""
+    rows = conn.execute(
+        "SELECT DISTINCT ON (adopted_evidence_id) adopted_evidence_id::text, definition"
+        " FROM evidence.conflict_decisions WHERE outcome = 'merge'"
+        " ORDER BY adopted_evidence_id, decided_at DESC, conflict_id"
+    ).fetchall()  # fmt: skip
+    return {r[0]: {**r[1], "has_owner": True} for r in rows}  # المالك إلزامي في قرار الدمج
+
+
 def insert_decision(
     conn: Connection, tenant_id: UUID, conflict_id: UUID, d: Decision,
     renames: Sequence[tuple[UUID, str, str]],
