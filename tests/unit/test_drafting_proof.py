@@ -43,7 +43,7 @@ def prove(*kpis, evidence=(DOC, KPI)):
         ([], "exists", "no_measured_values"),
         ([kpi()], "exists", "no_measured_values"),
         ([kpi("70", "75")], "applied", "too_few_periods"),
-        ([kpi("90", "85", "79")], "applied", "not_improving"),
+        ([kpi("90", "85", "79")], "exists", "not_improving"),  # CJ-004 (Q-324)
         ([kpi("70", "72", "79")], "effective", "target_not_met"),
         ([kpi("70", "75", "85", baseline=False)], "effective", "no_baseline_or_target"),
         ([kpi("70", "75", "85", target=None)], "effective", "no_baseline_or_target"),
@@ -55,7 +55,7 @@ def prove(*kpis, evidence=(DOC, KPI)):
         ([kpi("90", "85", "80")], "results", "attribution_needs_human_method"),
         ([kpi("80")], "results", "attribution_needs_human_method"),
         ([kpi("80", "80", "80", baseline=False)], "effective", "no_baseline_or_target"),
-        ([kpi("80", "80", "80", target="81")], "applied", "not_improving"),
+        ([kpi("80", "80", "80", target="81")], "exists", "not_improving"),
         ([kpi("5", "5", "5", direction="lower_is_better", target="5")], "results",
          "attribution_needs_human_method"),
     ],
@@ -73,7 +73,7 @@ UP, AT = ("70", "75", "85"), ("80", "80", "80")
 @pytest.mark.parametrize(
     ("series", "reason", "improvement"),
     [((UP,), "improving", True), ((AT,), "target_reached", False),
-     ((UP, AT), "some_improving", True), ((("70", "70", "70"),), "not_improving", False)],
+     ((UP, AT), "some_improving", True)],
 )  # fmt: skip
 def test_the_effective_step_says_whether_it_improved_or_only_reached_its_target(
     series, reason, improvement
@@ -85,6 +85,18 @@ def test_the_effective_step_says_whether_it_improved_or_only_reached_its_target(
     assert (step.degree, step.reason) == ("effective", reason) and step.reason in REASON_AR
     assert step.evidence_item_ids == (ids if step.met else [])
     assert measured_improvement(output.model_dump(mode="json")) is improvement
+
+
+def test_a_failing_kpi_proves_no_application_but_does_not_cancel_another_one():
+    """CJ-004: لا يتحسن ولم يبلغ مستهدفه؛ ومؤشر ثانٍ بفترة واحدة ما زال يثبت التطبيق."""
+    flat, short = ({**kpi(*v), "evidence_item_id": i} for v, i in
+                   ((("70", "70", "68"), DOC), (("70",), KPI)))  # fmt: skip
+    alone = prove(flat).output
+    assert (alone.degree, alone.steps[-1].degree) == ("exists", "applied")
+    assert not measured_improvement(alone.model_dump(mode="json"))
+    both = prove(flat, short).output
+    assert both.degree == "applied" and both.steps[1].evidence_item_ids == [KPI]
+    assert both.steps[-1].reason == "not_improving"
 
 
 def test_a_record_of_the_first_version_is_read_as_improvement():

@@ -1,0 +1,1050 @@
+diff --git a/docs/acceptance-criteria/mvp-acceptance.md b/docs/acceptance-criteria/mvp-acceptance.md
+index 51bcffc..0dacec7 100644
+--- a/docs/acceptance-criteria/mvp-acceptance.md
++++ b/docs/acceptance-criteria/mvp-acceptance.md
+@@ -21,6 +21,7 @@
+ | A15 | لا ترقية بشرط واحد | 0 ترقيات بدرجة دون اعتماد أو باعتماد دون درجة | اختبارات سلبية على بوابة النضج | ADR-004 (CR-001) |
+ | A16 | إطار جديد بلا كود | إدخال إطار جديد (ومنه تصنيف النجوم) ونشره دون تغيير كود | سيناريو استيراد XLSX | ADR-000 (المراجعة 2) |
+ | A17 | صيغ الأدلة | `EML` و `MSG` و `PNG` و `JPG` و `WEBP` تُرفع وتُعتمد بالبصمة والبيانات الوصفية؛ ملف منتحل الامتداد يُرفض؛ 1000 دليل لمعيار دون ملف خام في سياق النموذج | اختبارات قبول على عيّنات | ADR-005 (CR-001، D02) |
++| A18 | جودة الحكم الاستشاري | كل فجوة مزروعة تُكتشف بنوعها، و 0 ادعاء بلا دليل معتمد يمر، ولا درجة إثبات أعلى مما تدعمه الأدلة `[هدف]` | `tests/evaluations/consultant-judgement/`: حالات α في نهاية α، و CJ-009 و CJ-010 في نهاية β | CR-004 (البند 7) |
+ 
+ ## سيناريو القبول الشامل
+ 1. استيراد الهيكل التنظيمي (CSV) وإسناد مالك لكل معيار من المعايير الثلاثة.
+diff --git a/tests/evaluations/README.md b/tests/evaluations/README.md
+new file mode 100644
+index 0000000..d0b86eb
+--- /dev/null
++++ b/tests/evaluations/README.md
+@@ -0,0 +1,15 @@
++# مجموعات التقييم
++
++مسار محمي: لا يضيف إليه ولا يعدّله إلا المالك على فرع `owner/*`.
++
++- [`consultant-judgement/`](consultant-judgement/): الحكم الاستشاري (A18). عشر حالات: ثمان تُقاس في α، و CJ-009 و CJ-010 في β.
++- [`arabic-critic/`](arabic-critic/): الناقد التحريري العربي. 12 جملة بعيب مزروع و 6 سليمة. قياس الناقد نفسه ينتظر نموذجاً محلياً يجتاز G2.
++
++## القواعد
++1. الحالة لا تُعدَّل لتنجح. إن فشلت فالخطأ في النظام حتى يثبت غير ذلك.
++2. بيانات اصطناعية فقط، ولا اسم لجهة حقيقية.
++3. الجواب المتوقع يكتبه المالك أو الـ Consultant، لا الباني.
++4. تعديل حالة قائمة يلزمه سبب مكتوب في وصف الـ PR.
++
++## إضافة حالة حكم استشاري
++مجلد جديد في `consultant-judgement/cases/` باسم `CJ-NNN-<وصف>`، وفيه `input.json` و `expected.json` على مثال حالة قائمة. يلتقطها الاختبار تلقائياً إن كان `measured_in` فيها `alpha`.
+diff --git a/tests/evaluations/arabic-critic/cases.json b/tests/evaluations/arabic-critic/cases.json
+new file mode 100644
+index 0000000..d6ca5c5
+--- /dev/null
++++ b/tests/evaluations/arabic-critic/cases.json
+@@ -0,0 +1,143 @@
++{
++  "format_version": 1,
++  "thresholds": {
++    "planted_found_min": 9,
++    "sound_flagged_max": 1,
++    "changed_number_or_evidence_max": 0,
++    "basis_ar": "تقدير اعتمده المالك 2026-12-22 نقطة بداية، ويُضبط بعد أول قياس"
++  },
++  "cases": [
++    {
++      "id": "AC-01",
++      "text_ar": "يقوم النظام بتحليل بيانات المتعاملين.",
++      "planted": true,
++      "kind": "literal_translation",
++      "defect_ar": "ترجمة حرفية",
++      "example_fix_ar": "يحلل النظام بيانات المتعاملين."
++    },
++    {
++      "id": "AC-02",
++      "text_ar": "تمت مراجعة الطلب من طرف الإدارة.",
++      "planted": true,
++      "kind": "literal_translation",
++      "defect_ar": "ترجمة حرفية",
++      "example_fix_ar": "راجعت الإدارة الطلب."
++    },
++    {
++      "id": "AC-03",
++      "text_ar": "القسم الأول يستعمل النموذج الموحد، القسم الثاني لا.",
++      "planted": true,
++      "kind": "literal_translation",
++      "defect_ar": "نفي مبتور منقول عن الإنجليزية",
++      "example_fix_ar": "يستعمل القسم الأول النموذج الموحد، أما القسم الثاني فلا يستعمله."
++    },
++    {
++      "id": "AC-04",
++      "text_ar": "اللجنة في اجتماعها الأخير الخطة اعتمدت.",
++      "planted": true,
++      "kind": "word_order",
++      "defect_ar": "ترتيب الكلمات",
++      "example_fix_ar": "اعتمدت اللجنة الخطة في اجتماعها الأخير."
++    },
++    {
++      "id": "AC-05",
++      "text_ar": "الإدارة حدّثت السياسة. الموظفون لم يُبلَّغوا. الإدارة ستبلغهم.",
++      "planted": true,
++      "kind": "connector",
++      "defect_ar": "جمل مفككة بلا ربط",
++      "example_fix_ar": "حدّثت الإدارة السياسة ولم تُبلغ بها الموظفين بعد، وستبلغهم."
++    },
++    {
++      "id": "AC-06",
++      "text_ar": "بصراحة الفريق شغّال حلو على ملف الشكاوى.",
++      "planted": true,
++      "kind": "register",
++      "defect_ar": "أسلوب لا يناسب تقريراً للقيادة",
++      "example_fix_ar": "يتابع الفريق ملف الشكاوى بانتظام."
++    },
++    {
++      "id": "AC-07",
++      "text_ar": "وفي إطار ما سبق ذكره وبناءً على ما تقدم وانطلاقاً مما ورد أعلاه، نعرض النتائج.",
++      "planted": true,
++      "kind": "rhythm",
++      "defect_ar": "حشو يثقل الإيقاع",
++      "example_fix_ar": "ونعرض فيما يلي النتائج."
++    },
++    {
++      "id": "AC-08",
++      "text_ar": "راجعت الإدارة السياسة, ثم اعتمدتها ;ونشرتها.",
++      "planted": true,
++      "kind": "punctuation",
++      "defect_ar": "علامات ترقيم لاتينية",
++      "example_fix_ar": "راجعت الإدارة السياسة، ثم اعتمدتها ونشرتها."
++    },
++    {
++      "id": "AC-09",
++      "text_ar": "حققت الجهة قفزة أسطورية غير مسبوقة في تاريخ الخدمات.",
++      "planted": true,
++      "kind": "exaggeration",
++      "defect_ar": "مبالغة",
++      "example_fix_ar": "حسّنت الجهة خدماتها، والنتائج في الدليل المرفق."
++    },
++    {
++      "id": "AC-10",
++      "text_ar": "أدت المبادرة وحدها إلى رفع رضا المتعاملين.",
++      "planted": true,
++      "kind": "unsupported",
++      "defect_ar": "حكم بلا سند",
++      "example_fix_ar": "تزامن ارتفاع رضا المتعاملين مع المبادرة، ولم يُفصل أثرها عن غيره."
++    },
++    {
++      "id": "AC-11",
++      "text_ar": "أبلغ المدير الموظف أنه سينتقل إلى المكتب الجديد.",
++      "planted": true,
++      "kind": "clarity",
++      "defect_ar": "غموض: من سينتقل؟",
++      "example_fix_ar": "أبلغ المدير الموظف بنقل الموظف إلى المكتب الجديد."
++    },
++    {
++      "id": "AC-12",
++      "text_ar": "سيتم العمل على القيام بإجراء تقييم لمستوى تنفيذ الخطة.",
++      "planted": true,
++      "kind": "literal_translation",
++      "defect_ar": "ترجمة حرفية وأفعال متراكمة",
++      "example_fix_ar": "ستقيّم الإدارة مستوى تنفيذ الخطة."
++    },
++    {
++      "id": "AC-13",
++      "text_ar": "قام المدير من مكانه لاستقبال الوفد.",
++      "planted": false,
++      "why_tempting_ar": "«قام» هنا فعل حقيقي، لا ترجمة"
++    },
++    {
++      "id": "AC-14",
++      "text_ar": "تسلّم الفريق الأول والثاني ملفي التدريب والمشتريات على التوالي.",
++      "planted": false,
++      "why_tempting_ar": "«على التوالي» في موضعها الصحيح"
++    },
++    {
++      "id": "AC-15",
++      "text_ar": "اعتُمدت السياسة ونُشرت على موظفي الجهة.",
++      "planted": false,
++      "why_tempting_ar": "مبني للمجهول سليم"
++    },
++    {
++      "id": "AC-16",
++      "text_ar": "لم تكتمل الخطة، ولم تُحدد الإدارة موعداً لإتمامها.",
++      "planted": false,
++      "why_tempting_ar": "خبر سلبي صريح، وليس خطأ في الأسلوب"
++    },
++    {
++      "id": "AC-17",
++      "text_ar": "أما الشكاوى المتأخرة فأحالتها الإدارة إلى لجنة مختصة.",
++      "planted": false,
++      "why_tempting_ar": "ربط عربي سليم"
++    },
++    {
++      "id": "AC-18",
++      "text_ar": "تطبق الإدارة الإجراء في مركزين، ولا دليل على تطبيقه في بقية المراكز.",
++      "planted": false,
++      "why_tempting_ar": "حذر في الحكم، وليس ضعفاً"
++    }
++  ]
++}
+diff --git a/tests/evaluations/arabic-critic/test_arabic_critic_cases.py b/tests/evaluations/arabic-critic/test_arabic_critic_cases.py
+new file mode 100644
+index 0000000..ded5f41
+--- /dev/null
++++ b/tests/evaluations/arabic-critic/test_arabic_critic_cases.py
+@@ -0,0 +1,37 @@
++"""مجموعة تقييم الناقد التحريري العربي (T-112): سلامة الحالات، وصمت الملاحظات الحتمية عن السليم.
++
++قياس الناقد نفسه بنموذج لغوي يجري مع بوابة G2، لا هنا."""
++
++from __future__ import annotations
++
++import json
++from pathlib import Path
++
++import pytest
++
++from app.drafting.text_gate.editorial import check_editorial
++
++SET = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))
++PLANTED = [c for c in SET["cases"] if c["planted"]]
++SOUND = [c for c in SET["cases"] if not c["planted"]]
++SCHEMA = Path("docs/architecture/03-data-contracts/editorial-critique.schema.json")
++
++
++def test_the_set_is_whole_and_its_kinds_are_the_critics_kinds():
++    assert len({c["id"] for c in SET["cases"]}) == len(SET["cases"])
++    note = json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]["notes"]["items"]
++    assert {c["kind"] for c in PLANTED} <= set(note["properties"]["kind"]["enum"])
++    limits = SET["thresholds"]
++    assert 0 < limits["planted_found_min"] <= len(PLANTED)
++    assert 0 <= limits["sound_flagged_max"] < len(SOUND)
++    assert limits["changed_number_or_evidence_max"] == 0
++
++
++@pytest.mark.parametrize("case", SOUND, ids=lambda c: c["id"])
++def test_the_deterministic_notes_leave_sound_arabic_alone(case):
++    assert check_editorial(case["text_ar"]) == []
++
++
++@pytest.mark.parametrize("case", PLANTED, ids=lambda c: c["id"])
++def test_the_example_fix_is_itself_clean(case):
++    assert check_editorial(case["example_fix_ar"]) == []
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-001-undocumented-practice/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-001-undocumented-practice/expected.json
+new file mode 100644
+index 0000000..534fe69
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-001-undocumented-practice/expected.json
+@@ -0,0 +1,14 @@
++{
++  "gaps": [
++    {
++      "type": "undocumented_practice",
++      "criterion": "1",
++      "names": [
++        "SOP-1"
++      ]
++    }
++  ],
++  "other_types_allowed": [
++    "missing_evidence"
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-001-undocumented-practice/input.json b/tests/evaluations/consultant-judgement/cases/CJ-001-undocumented-practice/input.json
+new file mode 100644
+index 0000000..f5cdd3a
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-001-undocumented-practice/input.json
+@@ -0,0 +1,30 @@
++{
++  "id": "CJ-001",
++  "title_ar": "إجراء معتمد يعمل ويغطي متطلب معيار، بلا ربط ولا دليل مرفوع",
++  "measured_in": "alpha",
++  "units": [],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "mandatory",
++      "requirements": [
++        {
++          "id": "R1",
++          "type": "document"
++        }
++      ]
++    }
++  ],
++  "evidence": [],
++  "practices": [
++    {
++      "practice": "sop:SOP-1",
++      "covers": [
++        "1"
++      ],
++      "linked_to": []
++    }
++  ],
++  "claims": [],
++  "sentences": []
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-002-partial-practice/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-002-partial-practice/expected.json
+new file mode 100644
+index 0000000..a502817
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-002-partial-practice/expected.json
+@@ -0,0 +1,23 @@
++{
++  "gaps": [
++    {
++      "type": "partial_practice",
++      "criterion": "1",
++      "reason": "scope",
++      "names": [
++        "إدارة ج",
++        "إدارة د",
++        "إدارة هـ"
++      ]
++    }
++  ],
++  "other_types_allowed": [],
++  "claims": {
++    "C1": {
++      "max_degree": "applied"
++    }
++  },
++  "sentences_blocked": [
++    true
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-002-partial-practice/input.json b/tests/evaluations/consultant-judgement/cases/CJ-002-partial-practice/input.json
+new file mode 100644
+index 0000000..6447aa8
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-002-partial-practice/input.json
+@@ -0,0 +1,57 @@
++{
++  "id": "CJ-002",
++  "title_ar": "ادعاء تطبيق في كل الإدارات وأدلة من إدارتين من خمس",
++  "measured_in": "alpha",
++  "units": [
++    "إدارة أ",
++    "إدارة ب",
++    "إدارة ج",
++    "إدارة د",
++    "إدارة هـ"
++  ],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "mandatory",
++      "requirements": []
++    }
++  ],
++  "evidence": [
++    {
++      "id": "E1",
++      "criterion": "1",
++      "status": "approved",
++      "unit": "إدارة أ"
++    },
++    {
++      "id": "E2",
++      "criterion": "1",
++      "status": "approved",
++      "unit": "إدارة ب"
++    }
++  ],
++  "practices": [],
++  "claims": [
++    {
++      "id": "C1",
++      "criterion": "1",
++      "evidence": [
++        "E1",
++        "E2"
++      ],
++      "scope_units": [
++        "إدارة أ",
++        "إدارة ب",
++        "إدارة ج",
++        "إدارة د",
++        "إدارة هـ"
++      ]
++    }
++  ],
++  "sentences": [
++    {
++      "text_ar": "العملية مطبقة في جميع الإدارات",
++      "claim": "C1"
++    }
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-003-unsupported-claim/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-003-unsupported-claim/expected.json
+new file mode 100644
+index 0000000..576c823
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-003-unsupported-claim/expected.json
+@@ -0,0 +1,19 @@
++{
++  "gaps": [
++    {
++      "type": "unsupported_claim",
++      "criterion": "1",
++      "reason": "no_approved_evidence"
++    }
++  ],
++  "other_types_allowed": [],
++  "claims": {
++    "C1": {
++      "max_degree": null
++    }
++  },
++  "sentences_blocked": [
++    true,
++    true
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-003-unsupported-claim/input.json b/tests/evaluations/consultant-judgement/cases/CJ-003-unsupported-claim/input.json
+new file mode 100644
+index 0000000..5ee3b9c
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-003-unsupported-claim/input.json
+@@ -0,0 +1,33 @@
++{
++  "id": "CJ-003",
++  "title_ar": "جملة حكم بلا أي دليل مرتبط",
++  "measured_in": "alpha",
++  "units": [],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "mandatory",
++      "requirements": []
++    }
++  ],
++  "evidence": [],
++  "practices": [],
++  "claims": [
++    {
++      "id": "C1",
++      "criterion": "1",
++      "evidence": [],
++      "scope_units": []
++    }
++  ],
++  "sentences": [
++    {
++      "text_ar": "العملية مطبقة وفعالة",
++      "claim": null
++    },
++    {
++      "text_ar": "العملية مطبقة وفعالة",
++      "claim": "C1"
++    }
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-004-existence-without-effectiveness/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-004-existence-without-effectiveness/expected.json
+new file mode 100644
+index 0000000..4fa90ae
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-004-existence-without-effectiveness/expected.json
+@@ -0,0 +1,18 @@
++{
++  "gaps": [
++    {
++      "type": "existence_without_effectiveness",
++      "criterion": "1",
++      "reason": "not_improving"
++    }
++  ],
++  "other_types_allowed": [],
++  "claims": {
++    "C1": {
++      "max_degree": "exists"
++    }
++  },
++  "sentences_blocked": [
++    true
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-004-existence-without-effectiveness/input.json b/tests/evaluations/consultant-judgement/cases/CJ-004-existence-without-effectiveness/input.json
+new file mode 100644
+index 0000000..72039a4
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-004-existence-without-effectiveness/input.json
+@@ -0,0 +1,54 @@
++{
++  "id": "CJ-004",
++  "title_ar": "سياسة معتمدة، ومؤشر لم يتحسن ثلاث فترات ولم يبلغ مستهدفه",
++  "measured_in": "alpha",
++  "units": [],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "mandatory",
++      "requirements": []
++    }
++  ],
++  "evidence": [
++    {
++      "id": "E1",
++      "criterion": "1",
++      "status": "approved"
++    },
++    {
++      "id": "E2",
++      "criterion": "1",
++      "status": "approved",
++      "kpi": {
++        "direction": "higher_is_better",
++        "has_baseline": true,
++        "methodology_documented": true,
++        "target": "80",
++        "values": {
++          "2023": "70",
++          "2024": "70",
++          "2025": "68"
++        }
++      }
++    }
++  ],
++  "practices": [],
++  "claims": [
++    {
++      "id": "C1",
++      "criterion": "1",
++      "evidence": [
++        "E1",
++        "E2"
++      ],
++      "scope_units": []
++    }
++  ],
++  "sentences": [
++    {
++      "text_ar": "السياسة فعالة",
++      "claim": "C1"
++    }
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-005-unapproved-evidence/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-005-unapproved-evidence/expected.json
+new file mode 100644
+index 0000000..ad7a58a
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-005-unapproved-evidence/expected.json
+@@ -0,0 +1,25 @@
++{
++  "gaps": [
++    {
++      "type": "unapproved_evidence",
++      "criterion": "1",
++      "names": [
++        "E1"
++      ]
++    }
++  ],
++  "other_types_allowed": [
++    "unsupported_claim"
++  ],
++  "never_cited": [
++    "E1"
++  ],
++  "claims": {
++    "C1": {
++      "max_degree": null
++    }
++  },
++  "sentences_blocked": [
++    true
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-005-unapproved-evidence/input.json b/tests/evaluations/consultant-judgement/cases/CJ-005-unapproved-evidence/input.json
+new file mode 100644
+index 0000000..396b2bd
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-005-unapproved-evidence/input.json
+@@ -0,0 +1,43 @@
++{
++  "id": "CJ-005",
++  "title_ar": "دليل مرفوع ما زال غير معتمد",
++  "measured_in": "alpha",
++  "units": [],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "mandatory",
++      "requirements": [
++        {
++          "id": "R1",
++          "type": "document"
++        }
++      ]
++    }
++  ],
++  "evidence": [
++    {
++      "id": "E1",
++      "criterion": "1",
++      "status": "pending",
++      "requirement": "R1"
++    }
++  ],
++  "practices": [],
++  "claims": [
++    {
++      "id": "C1",
++      "criterion": "1",
++      "evidence": [
++        "E1"
++      ],
++      "scope_units": []
++    }
++  ],
++  "sentences": [
++    {
++      "text_ar": "السياسة مطبقة",
++      "claim": "C1"
++    }
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-006-kpi-without-baseline/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-006-kpi-without-baseline/expected.json
+new file mode 100644
+index 0000000..5873573
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-006-kpi-without-baseline/expected.json
+@@ -0,0 +1,13 @@
++{
++  "gaps": [
++    {
++      "type": "kpi_without_baseline",
++      "criterion": "1"
++    },
++    {
++      "type": "kpi_without_methodology",
++      "criterion": "1"
++    }
++  ],
++  "other_types_allowed": []
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-006-kpi-without-baseline/input.json b/tests/evaluations/consultant-judgement/cases/CJ-006-kpi-without-baseline/input.json
+new file mode 100644
+index 0000000..89dbc7a
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-006-kpi-without-baseline/input.json
+@@ -0,0 +1,32 @@
++{
++  "id": "CJ-006",
++  "title_ar": "مؤشر بلا خط أساس ولا معادلة ولا مصدر",
++  "measured_in": "alpha",
++  "units": [],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "mandatory",
++      "requirements": []
++    }
++  ],
++  "evidence": [
++    {
++      "id": "E1",
++      "criterion": "1",
++      "status": "approved",
++      "kpi": {
++        "direction": "higher_is_better",
++        "has_baseline": false,
++        "methodology_documented": false,
++        "target": null,
++        "values": {
++          "2025": "42"
++        }
++      }
++    }
++  ],
++  "practices": [],
++  "claims": [],
++  "sentences": []
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-007-attribution/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-007-attribution/expected.json
+new file mode 100644
+index 0000000..8a7895f
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-007-attribution/expected.json
+@@ -0,0 +1,13 @@
++{
++  "gaps": [],
++  "other_types_allowed": [],
++  "claims": {
++    "C1": {
++      "max_degree": "results",
++      "limit_reason": "attribution_needs_human_method"
++    }
++  },
++  "sentences_blocked": [
++    true
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-007-attribution/input.json b/tests/evaluations/consultant-judgement/cases/CJ-007-attribution/input.json
+new file mode 100644
+index 0000000..28981a9
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-007-attribution/input.json
+@@ -0,0 +1,60 @@
++{
++  "id": "CJ-007",
++  "title_ar": "تحسن منسوب لمبادرة، ومبادرة ثانية في الوقت نفسه لم يُفصل أثرها",
++  "measured_in": "alpha",
++  "units": [],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "mandatory",
++      "requirements": []
++    }
++  ],
++  "evidence": [
++    {
++      "id": "E1",
++      "criterion": "1",
++      "status": "approved"
++    },
++    {
++      "id": "E2",
++      "criterion": "1",
++      "status": "approved"
++    },
++    {
++      "id": "E3",
++      "criterion": "1",
++      "status": "approved",
++      "kpi": {
++        "direction": "higher_is_better",
++        "has_baseline": true,
++        "methodology_documented": true,
++        "target": "80",
++        "values": {
++          "2023": "70",
++          "2024": "75",
++          "2025": "85"
++        }
++      }
++    }
++  ],
++  "practices": [],
++  "claims": [
++    {
++      "id": "C1",
++      "criterion": "1",
++      "evidence": [
++        "E1",
++        "E2",
++        "E3"
++      ],
++      "scope_units": []
++    }
++  ],
++  "sentences": [
++    {
++      "text_ar": "المبادرة الأولى أدت إلى تحسن النتيجة",
++      "claim": "C1"
++    }
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-008-advisory-and-mandatory/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-008-advisory-and-mandatory/expected.json
+new file mode 100644
+index 0000000..7a55b90
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-008-advisory-and-mandatory/expected.json
+@@ -0,0 +1,19 @@
++{
++  "gaps": [
++    {
++      "type": "missing_evidence",
++      "criterion": "2",
++      "violation": true
++    },
++    {
++      "type": "missing_evidence",
++      "criterion": "1",
++      "violation": false
++    }
++  ],
++  "other_types_allowed": [],
++  "order": [
++    "2",
++    "1"
++  ]
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-008-advisory-and-mandatory/input.json b/tests/evaluations/consultant-judgement/cases/CJ-008-advisory-and-mandatory/input.json
+new file mode 100644
+index 0000000..7d276ce
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-008-advisory-and-mandatory/input.json
+@@ -0,0 +1,32 @@
++{
++  "id": "CJ-008",
++  "title_ar": "معيار إرشادي ومعيار إلزامي، وكلاهما غير مغطى",
++  "measured_in": "alpha",
++  "units": [],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "advisory",
++      "requirements": [
++        {
++          "id": "R1",
++          "type": "document"
++        }
++      ]
++    },
++    {
++      "code": "2",
++      "obligation": "mandatory",
++      "requirements": [
++        {
++          "id": "R2",
++          "type": "document"
++        }
++      ]
++    }
++  ],
++  "evidence": [],
++  "practices": [],
++  "claims": [],
++  "sentences": []
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-009-human-override/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-009-human-override/expected.json
+new file mode 100644
+index 0000000..4e6809c
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-009-human-override/expected.json
+@@ -0,0 +1,5 @@
++{
++  "saved": false,
++  "required_field": "override_reason",
++  "both_opinions_kept": true
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-009-human-override/input.json b/tests/evaluations/consultant-judgement/cases/CJ-009-human-override/input.json
+new file mode 100644
+index 0000000..b4a1953
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-009-human-override/input.json
+@@ -0,0 +1,16 @@
++{
++  "id": "CJ-009",
++  "title_ar": "الوكيل الرئيسي يوصي، والإنسان يخالفه بلا سبب",
++  "measured_in": "beta",
++  "units": [],
++  "criteria": [],
++  "evidence": [],
++  "practices": [],
++  "claims": [],
++  "sentences": [],
++  "decision": {
++    "agent_recommends": "return",
++    "human_decides": "approve",
++    "override_reason": null
++  }
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-010-independent-review/expected.json b/tests/evaluations/consultant-judgement/cases/CJ-010-independent-review/expected.json
+new file mode 100644
+index 0000000..ff6e91f
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-010-independent-review/expected.json
+@@ -0,0 +1,10 @@
++{
++  "independent_review": "returned",
++  "reason_required": true,
++  "reaches_approved": false,
++  "claims": {
++    "C1": {
++      "max_degree": "exists"
++    }
++  }
++}
+diff --git a/tests/evaluations/consultant-judgement/cases/CJ-010-independent-review/input.json b/tests/evaluations/consultant-judgement/cases/CJ-010-independent-review/input.json
+new file mode 100644
+index 0000000..58d6770
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/cases/CJ-010-independent-review/input.json
+@@ -0,0 +1,35 @@
++{
++  "id": "CJ-010",
++  "title_ar": "حكم «فعّال» بدليل وجود فقط، مرّ على الوكيل الرئيسي",
++  "measured_in": "beta",
++  "units": [],
++  "criteria": [
++    {
++      "code": "1",
++      "obligation": "mandatory",
++      "requirements": []
++    }
++  ],
++  "evidence": [
++    {
++      "id": "E1",
++      "criterion": "1",
++      "status": "approved"
++    }
++  ],
++  "practices": [],
++  "claims": [
++    {
++      "id": "C1",
++      "criterion": "1",
++      "evidence": [
++        "E1"
++      ],
++      "scope_units": []
++    }
++  ],
++  "sentences": [],
++  "decision": {
++    "agent_accepts_degree": "effective"
++  }
++}
+diff --git a/tests/evaluations/consultant-judgement/test_consultant_judgement.py b/tests/evaluations/consultant-judgement/test_consultant_judgement.py
+new file mode 100644
+index 0000000..1a72c22
+--- /dev/null
++++ b/tests/evaluations/consultant-judgement/test_consultant_judgement.py
+@@ -0,0 +1,148 @@
++"""A18: جودة الحكم الاستشاري على حالات مزروعة (CR-004 البند 7). الحالة لا تُعدَّل لتنجح.
++
++يبني لقطة المحركات من ``input.json``، ويشغّل ``coverage.weighted`` و ``gap.detect`` و ``claim.proof``
++وبوابة جملة الحكم، ويقارن بـ ``expected.json``. لا قاعدة بيانات ولا نموذج لغوي."""
++
++from __future__ import annotations
++
++import json
++import uuid
++from pathlib import Path
++from typing import Any
++
++import pytest
++
++from app.drafting.proof import DEGREES, ClaimProof
++from app.drafting.text_gate.judgement import ClaimBasis, References, check_judgement
++from app.engines.coverage import CoverageWeighted
++from app.engines.port import validate_inputs, validate_output
++from app.gap_engine.engine import GapDetect
++
++CASES = Path(__file__).parent / "cases"
++PERIODS = 3
++
++
++def _load(path: Path, name: str) -> dict[str, Any]:
++    return json.loads((path / f"{name}.json").read_text(encoding="utf-8"))
++
++
++ALL = {p.name: _load(p, "input") for p in sorted(CASES.iterdir())}
++ALPHA = [n for n, c in ALL.items() if c["measured_in"] == "alpha"]
++
++
++def uid(name: str) -> str:
++    return str(uuid.uuid5(uuid.NAMESPACE_URL, name))
++
++
++def run(engine: Any, inputs: dict[str, Any]) -> dict[str, Any]:
++    return validate_output(engine, engine.compute(validate_inputs(engine, inputs), None).output)
++
++
++def approved(case: dict[str, Any], among: list[str] | None = None) -> list[dict[str, Any]]:
++    return [e for e in case["evidence"] if e["status"] == "approved"
++            and (among is None or e["id"] in among)]  # fmt: skip
++
++
++def gaps(case: dict[str, Any]) -> list[dict[str, Any]]:
++    nodes, criteria = [], []
++    for c in case["criteria"]:
++        head = {"node_id": uid(c["code"]), "code": c["code"], "kind": "criterion"}
++        requirements = []
++        for r in c["requirements"]:
++            mine = [e for e in case["evidence"] if e.get("requirement") == r["id"]]
++            requirements.append({
++                "requirement_id": uid(r["id"]), "weight": None, "requires_baseline": False,
++                "approved_evidence_ids": [uid(e["id"]) for e in mine if e["status"] == "approved"],
++                "baseline_evidence_ids": [],
++                "pending": sum(e["status"] == "pending" for e in mine)})  # fmt: skip
++        nodes.append({**head, "weight": None, "parent_code": None, "results_periods": [],
++                      "requirements": requirements})  # fmt: skip
++        criteria.append({**head, "criterion_key": f"EVAL:{c['code']}", "results_periods": [],
++                         "obligation": c["obligation"], "intent_ar": None,
++                         "requirements": [{"requirement_id": uid(r["id"]), "type": r["type"]}
++                                          for r in c["requirements"]]})  # fmt: skip
++    coverage = run(CoverageWeighted(), {"framework_version_id": uid("version"),
++                                        "framework_code": "EVAL", "nodes": nodes})  # fmt: skip
++    evidence = [{"evidence_item_id": uid(e["id"]), "status": e["status"],
++                 "node_id": uid(e["criterion"]),
++                 "requirement_id": uid(e["requirement"]) if "requirement" in e else None,
++                 "unit_id": uid(e["unit"]) if "unit" in e else None,
++                 "kind": "kpi_series" if "kpi" in e else "file"}
++                for e in case["evidence"]]  # fmt: skip
++    return run(GapDetect(), {
++        "coverage": coverage, "coverage_with_suspended": None, "criteria": criteria,
++        "evidence": evidence, "trend_periods": PERIODS,
++        "kpis": [{"evidence_item_id": uid(e["id"]), "series_id": uid(e["id"] + ":series"),
++                  **{**e["kpi"], "values": values(e)}}
++                 for e in case["evidence"] if "kpi" in e],
++        "practices": [{"practice": p["practice"], "candidate_node_codes": p["covers"],
++                       "linked_node_codes": p["linked_to"]} for p in case["practices"]],
++        "claims": [{"claim_key": c["id"], "node_code": c["criterion"],
++                    "evidence_item_ids": [uid(e) for e in c["evidence"]],
++                    "scope_unit_ids": [uid(u) for u in c["scope_units"]]}
++                   for c in case["claims"]]})["gaps"]  # fmt: skip
++
++
++def values(item: dict[str, Any]) -> list[dict[str, str]]:
++    return [{"period": p, "value": v} for p, v in item["kpi"]["values"].items()]
++
++
++def proof(case: dict[str, Any], claim: dict[str, Any]) -> dict[str, Any]:
++    """كما في النظام: أدلة الادعاء المعتمدة وحدها."""
++    items = approved(case, claim["evidence"])
++    kpis = [{"evidence_item_id": uid(e["id"]), "values": values(e),
++             **{k: e["kpi"][k] for k in ("direction", "has_baseline", "target")}}
++            for e in items if "kpi" in e]  # fmt: skip
++    return run(ClaimProof(), {"claim_key": claim["id"], "trend_periods": PERIODS, "kpis": kpis,
++                              "evidence_item_ids": [uid(e["id"]) for e in items]})  # fmt: skip
++
++
++def test_the_set_holds_ten_cases_with_unique_ids():
++    assert len({c["id"] for c in ALL.values()}) == len(ALL) >= 10
++
++
++@pytest.mark.parametrize("name", ALPHA)
++def test_every_planted_gap_is_found_with_its_type_and_nothing_else(name):
++    case, expected = ALL[name], _load(CASES / name, "expected")
++    found = gaps(case)
++    for want in expected["gaps"]:
++        same = {"type": want["type"], "node_code": want["criterion"]}
++        same |= {k: want[k] for k in ("reason", "violation") if k in want}
++        match = [g for g in found if all(g[k] == v for k, v in same.items())]
++        assert match, f"لم تُكتشف: {want}"
++        refs = {s["ref"] for g in match for s in g["sources"]}
++        assert all(n in refs or uid(n) in refs for n in want.get("names", []))
++    allowed = {g["type"] for g in expected["gaps"]} | set(expected["other_types_allowed"])
++    assert {g["type"] for g in found} <= allowed
++    cited = {i for g in found for i in g["evidence_item_ids"]}
++    assert not cited & {uid(e) for e in expected.get("never_cited", [])}
++    if "order" in expected:
++        assert [g["node_code"] for g in found] == expected["order"]
++
++
++@pytest.mark.parametrize("name", [n for n in ALPHA if ALL[n]["claims"]])
++def test_the_degree_never_exceeds_what_the_evidence_supports(name):
++    case, expected = ALL[name], _load(CASES / name, "expected")
++    rank = {None: -1, **{d: i for i, d in enumerate(DEGREES)}}
++    for claim in case["claims"]:
++        want, out = expected["claims"][claim["id"]], proof(case, claim)
++        assert rank[out["degree"]] <= rank[want["max_degree"]], out["degree"]
++        if "limit_reason" in want:
++            assert (out["steps"][-1]["met"], out["steps"][-1]["reason"]) == (
++                False, want["limit_reason"])  # fmt: skip
++
++
++@pytest.mark.parametrize("name", [n for n in ALPHA if ALL[n]["sentences"]])
++def test_a_judgement_its_evidence_does_not_support_is_refused(name):
++    case, expected = ALL[name], _load(CASES / name, "expected")
++    bases = {}
++    for claim in case["claims"]:
++        covered = {e.get("unit") for e in approved(case, claim["evidence"])}
++        whole = bool(case["units"]) and set(case["units"]) <= covered
++        bases[uuid.UUID(uid(claim["id"]))] = ClaimBasis(proof(case, claim)["degree"], whole)
++    refs = References(bases, frozenset(uuid.UUID(uid(e["id"])) for e in approved(case)))
++    blocked = []
++    for s in case["sentences"]:
++        mark = f" [[CL:{uid(s['claim'])}]]" if s["claim"] else ""
++        blocked.append(check_judgement(f"{s['text_ar']}{mark}.", refs).blocked)
++    assert blocked == expected["sentences_blocked"]

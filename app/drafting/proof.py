@@ -6,7 +6,7 @@
 | الدرجة | القاعدة |
 |---|---|
 | ``exists`` | دليل معتمد واحد على الأقل |
-| ``applied`` | مؤشر معتمد له قيمة مقيسة على الأقل؛ الوثيقة وحدها لا تثبت التطبيق [افتراض] |
+| ``applied`` | مؤشر معتمد له قيمة مقيسة على الأقل، ما لم يثبت أنه لا يتحسن ولم يبلغ مستهدفه (CJ-004، Q-324)؛ الوثيقة وحدها لا تثبت التطبيق |
 | ``effective`` | المؤشر نفسه تحسن في آخر ``trend_periods`` فترات، أو بلغت آخر قيمة له مستهدفه ولو لم يتحسن (قاعدة ``gap.detect``، Q-297 البند 3) |
 | ``results`` | المؤشر نفسه له خط أساس ومستهدف، وآخر قيمة بلغت المستهدف |
 | ``attributed_impact`` | لا تُمنح آلياً: نسبة الأثر إلى الجهة تحتاج منهجية يقرها إنسان [افتراض] |
@@ -87,7 +87,7 @@ class ProofOutput(Frozen):
 
 
 def measured_improvement(output: Mapping[str, Any]) -> bool:
-    """هل أثبت مخرج ``claim.proof`` تحسناً مقيساً، لا بلوغ المستهدف وحده؟ يقرأ 1.0.0 و 1.1.0."""
+    """هل أثبت مخرج ``claim.proof`` تحسناً مقيساً، لا بلوغ المستهدف وحده؟ يقرأ 1.0.0 وما بعدها."""
     return any(s["degree"] == "effective" and s["met"] and s["reason"] in IMPROVEMENT
                for s in output["steps"])  # fmt: skip
 
@@ -104,11 +104,12 @@ def _ladder(inputs: ProofInputs) -> list[ProofStep]:
     if not step("exists", ids, "approved_evidence", "no_approved_evidence"):
         return steps
     measured = [k for k in inputs.kpis if k.values]
-    if not step("applied", [k.evidence_item_id for k in measured],
-                "measured_values", "no_measured_values"):  # fmt: skip
-        return steps
     trend = [(k, improved(k.direction, k.values, inputs.trend_periods)) for k in measured]
     good = [(k, up) for k, up in trend if up or reached(k.direction, k.target, k.values)]
+    held = [k.evidence_item_id for k, up in trend if up is not False or (k, up) in good]
+    if not step("applied", held, "measured_values",
+                "not_improving" if measured else "no_measured_values"):  # fmt: skip
+        return steps
     ups = [bool(up) for _, up in good]
     yes: Reason = ("improving" if all(ups) else "some_improving" if any(ups) else
                    "target_reached")  # fmt: skip
@@ -124,7 +125,7 @@ def _ladder(inputs: ProofInputs) -> list[ProofStep]:
 
 class ClaimProof(Engine[ProofInputs, ProofOutput]):
     engine_id = "claim.proof"
-    version = "1.1.0"
+    version = "1.2.0"  # 1.2.0: مؤشر لا يتحسن ولم يبلغ مستهدفه لا يثبت التطبيق (CJ-004)
     determinism = "exact"
     inputs_model = ProofInputs
     outputs_model = ProofOutput
