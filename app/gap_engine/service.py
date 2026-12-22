@@ -4,7 +4,8 @@
   بسجلي قرار في معاملة واحدة. السياق يصرّح للمستخدم ثم يشغّل المحركين بفاعل النظام (Q-80). وثائق
   المؤشرات تُقرأ من سجل الأدلة بصلاحية المستخدم نفسه (``evidence.read``).
 - ``latest`` (``gap.read``): آخر تشغيل. كل قارئ يرى فجوات معاييره؛ وفجوات الإطار كله (ممارسة غير
-  مربوطة) والتغطية الكلية لمنحة المستأجر وحدها. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل.
+  مربوطة) والتغطية الكلية لمنحة المستأجر وحدها. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل، و
+  ``suspension`` تفسير الهبوط بسبب دليل ينتظر المراجعة (``app.gap_engine.suspension``، Q-298).
 - ``link`` و ``unlink`` (``gap.link`` على معيار البند): ربط إنسان لإجراء أو اختصاص ببند.
 
 كل وثيقة تُخرَج يُتحقق منها بعقدها. قبل ضم العقدين المقترحين: 409 ``contract_pending``.
@@ -27,6 +28,7 @@ from app.framework.api import FrameworkNotFound, NodeRef, published
 from app.gap_engine.documents import coverage_document, gap_documents, wired
 from app.gap_engine.engine import GapDetect
 from app.gap_engine.sources import gap_inputs, live_kpis, own_evidence
+from app.gap_engine.suspension import explain
 from app.organization.api import current_graph
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
@@ -35,7 +37,8 @@ from app.shared.tenancy import Connection, tenant_scope
 
 RESOURCE = "gap"
 _LATEST = (
-    "SELECT id, version_id, coverage_record_id, gap_record_id, computed_at FROM gap_engine.runs"
+    "SELECT id, version_id, coverage_record_id, coverage_with_suspended_record_id, gap_record_id,"
+    " computed_at FROM gap_engine.runs"
     " WHERE framework_id = %(framework)s"
     " AND (%(run)s::uuid IS NULL OR id = %(run)s) ORDER BY computed_at DESC, id DESC LIMIT 1"
 )
@@ -110,6 +113,11 @@ class GapService:
             index = own_evidence(whole, nodes[0].framework_code)
             coverage = self.hub.run(conn, system, "coverage.weighted",
                                     coverage_inputs(index, nodes), triggered_by="user")  # fmt: skip
+            suspended = index.suspended()
+            counterfactual = self.hub.run(
+                conn, system, "coverage.weighted", coverage_inputs(index.with_suspended(), nodes),
+                triggered_by="user",
+            ) if suspended else None  # fmt: skip
             live = live_kpis(index)
             series = self.evidence.series_batch(conn, subject, [UUID(s) for s in live.values()])
             kpis = {i: series[s]["series"] for i, s in live.items()}
@@ -120,19 +128,21 @@ class GapService:
                 graph=current_graph(conn, subject.tenant_id),
                 links=self._links(conn, framework_id), claims=claims,
                 trend_periods=self.settings.trend_periods, review=self._review(conn, subject),
+                with_suspended=None if counterfactual is None else counterfactual.output,
             )  # fmt: skip
             gaps = self.hub.run(conn, system, "gap.detect", inputs, triggered_by="user")
             run_id, now, count = uuid4(), self._clock(), len(gaps.output["gaps"])
             conn.execute(
                 "INSERT INTO gap_engine.runs (tenant_id, id, framework_id, version_id,"
-                " coverage_record_id, gap_record_id, gaps, computed_by, computed_at)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " coverage_record_id, coverage_with_suspended_record_id, gap_record_id, gaps,"
+                " computed_by, computed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (subject.tenant_id, run_id, framework_id, nodes[0].version_id, coverage.id,
-                 gaps.id, count, subject.user_id, now),
+                 None if counterfactual is None else counterfactual.id, gaps.id, count,
+                 subject.user_id, now),
             )  # fmt: skip
             details = {"framework_id": str(framework_id), "gaps": count,
                        "by_type": gaps.output["by_type"], "coverage_record_id": str(coverage.id),
-                       "gap_record_id": str(gaps.id)}  # fmt: skip
+                       "gap_record_id": str(gaps.id), "suspended": len(suspended)}  # fmt: skip
             self._audit(conn, subject, ip, "gap.detected", str(run_id), details, now)
             return self._view(conn, subject, framework_id, nodes, run_id)
 
@@ -197,10 +207,12 @@ class GapService:
         row = conn.execute(_LATEST, {"framework": framework_id, "run": run_id}).fetchone()
         if row is None:
             raise GapNotFound("لم يُشغَّل محرك الفجوات على هذا الإطار بعد")
-        run_id, version_id, coverage_id, gap_id, computed_at = row
+        run_id, version_id, coverage_id, counterfactual_id, gap_id, computed_at = row
         system = Subject.for_system(subject.tenant_id, subject.license_state)
         coverage = self.hub.get(conn, system, coverage_id)
         record = self.hub.get(conn, system, gap_id)
+        counterfactual = None if counterfactual_id is None else self.hub.get(
+            conn, system, counterfactual_id)  # fmt: skip
         result = coverage_document(run_id, coverage, record, mine)
         gaps = gap_documents(record, mine)
         validate("coverage-result", result)
@@ -210,10 +222,15 @@ class GapService:
         links = [{"practice": p, "node_code": c}
                  for p, c in self._links(conn, framework_id)
                  if mine is None or c in seen]  # fmt: skip
+        suspension = explain(
+            coverage, counterfactual, record, *self.evidence.suspended(conn, subject, framework_id),
+            mine,
+        )  # fmt: skip
         return {"run_id": str(run_id), "framework_id": str(framework_id),
                 "computed_at": computed_at.isoformat(),
                 "stale": version_id != nodes[0].version_id, "partial": mine is not None,
-                "coverage": result, "gaps": gaps, "practice_links": links}  # fmt: skip
+                "coverage": result, "gaps": gaps, "practice_links": links,
+                "suspension": suspension}  # fmt: skip
 
     def _linkable(
         self, conn: Connection, subject: Subject, framework_id: UUID, node_code: str

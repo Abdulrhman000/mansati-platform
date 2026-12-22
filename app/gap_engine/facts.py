@@ -25,7 +25,8 @@ from app.engines.api import Amount, CoverageOutput, EvidenceIds, Frozen, Key, so
 Code = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z.]{1,20}$")]
 KpiPeriod = Annotated[str, StringConstraints(pattern=r"^\d{4}(-Q[1-4]|-H[12]|-(0[1-9]|1[0-2]))?$")]
 Obligation = Literal["mandatory", "advisory"]
-EvidenceStatus = Literal["approved", "pending", "rejected", "superseded"]
+EvidenceStatus = Literal["approved", "suspended", "pending", "rejected", "superseded"]
+"""``suspended``: معتمد تغيّر نص بنده فلا يُحتسب حتى يُراجع (Q-298)؛ ليس مرفوضاً ولا معلّقاً."""
 
 
 class RequirementRef(Frozen):
@@ -59,8 +60,9 @@ class EvidenceFacts(Frozen):
     sub_evidence: bool = False
     """مرفق مستخرج: يُستشهد به في ادعاء، ولا يستوفي متطلباً ولا يُعد ممارسة (كما في التغطية)."""
     review: list[ReviewFlag] = Field(default_factory=list, max_length=3)
-    """أعلام المراجعة المفتوحة بعد نشر نسخة إطار (T-106-cont، Q-289): ``changed`` يبقى محسوباً،
-    و ``removed`` و ``moved`` على بند ليس في النسخة المنشورة."""
+    """أعلام المراجعة المفتوحة بعد نشر نسخة إطار (T-106-cont): ``changed`` يوقف الاحتساب حين
+    يتغير غير الوزن، فحالته ``suspended`` (Q-298)، و ``removed`` و ``moved`` على بند
+    ليس في النسخة المنشورة."""
 
 
 class KpiValue(Frozen):
@@ -100,6 +102,8 @@ class ClaimFacts(Frozen):
 
 class GapInputs(Frozen):
     coverage: CoverageOutput
+    coverage_with_suspended: CoverageOutput | None = None
+    """التغطية لو احتُسب الموقوف؛ ``None`` حين لا موقوف."""
     criteria: Annotated[list[CriterionFacts], Field(min_length=1), sorted_by("code")]
     evidence: Annotated[list[EvidenceFacts], sorted_by("evidence_item_id")] = Field(
         default_factory=list
@@ -113,8 +117,13 @@ class GapInputs(Frozen):
     @model_validator(mode="after")
     def _consistent(self) -> GapInputs:
         codes = {c.code: c.node_id for c in self.criteria}
-        if codes != {n.code: n.node_id for n in self.coverage.nodes}:
-            raise ValueError("بنود التغطية غير بنود الإطار في اللقطة")
+        for coverage in (self.coverage, self.coverage_with_suspended):
+            if coverage and codes != {n.code: n.node_id for n in coverage.nodes}:
+                raise ValueError("بنود التغطية غير بنود الإطار في اللقطة")
+        if (self.coverage_with_suspended is None) == any(
+            e.status == "suspended" for e in self.evidence
+        ):
+            raise ValueError("التغطية مع الموقوف تلزم حين يوجد دليل موقوف وحده")
         kinds = {e.evidence_item_id: e.kind for e in self.evidence}
         if any(kinds.get(k.evidence_item_id) != "kpi_series" for k in self.kpis):
             raise ValueError("مؤشر بلا دليل سلسلته في اللقطة")

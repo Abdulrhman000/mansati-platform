@@ -171,7 +171,7 @@ def test_a_run_of_the_first_engine_version_stays_readable(database, world, propo
     with database.app_scope(world["org"].id) as conn, pytest.raises(EngineVersionMismatch):
         now.replay(conn, system, uuid.UUID(view["gaps"][0]["decision_record_id"]))
     again = detect(database, world)
-    assert again["coverage"]["engine_version"] == "1.1.0"
+    assert again["coverage"]["engine_version"] == "1.2.0"
     assert [g["id"] for g in again["gaps"]] == [g["id"] for g in view["gaps"]]
 
 
@@ -455,7 +455,7 @@ def test_review_flags_reach_the_engine_without_a_personal_read(
 def test_evidence_flagged_by_the_next_version_is_named_in_its_gap(
     database, world, tmp_path, relay, proposed_gap
 ):
-    """``removed`` و ``moved``: ممارسة على بند ليس في النسخة بسببها؛ ``changed`` يبقى سنداً."""
+    """``removed`` و ``moved``: ممارسة على بند ليس في النسخة بسببها؛ ``changed`` موقوف."""
     items = seed(database, world)
     publish_next(database, world, tmp_path)
     relay()
@@ -467,6 +467,7 @@ def test_evidence_flagged_by_the_next_version_is_named_in_its_gap(
     cited = {i for g in view["gaps"] for i in g["evidence_item_ids"]}
     criteria = {c["code"]: c for c in view["coverage"]["criteria"]}
     changed = str(items["1.1.2"])
-    assert changed in str(criteria["1.1"]) and changed not in cited - {changed}
+    assert changed not in str(criteria["1.1"]) and changed not in cited  # موقوف (Q-298)
+    assert changed in {i["evidence_id"] for i in view["suspension"]["items"]}
     for gap in view["gaps"]:
         validate("gap", gap)
