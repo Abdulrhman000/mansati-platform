@@ -26,12 +26,15 @@ class SettingsOut(BaseModel):
     market: str | None
     """``ae`` أو ``sa`` (قيد migrations/0035)؛ ``null`` لمستأجر قائم قبل ضبط السوق، وبوابة النص لا
     تعمل له حتى يُضبط."""
+    digits: str
+    """``western`` أو ``arabic_indic``: صورة الأرقام في ملفات التصدير (قيد migrations/0051)."""
 
     @classmethod
     def of(cls, s: tenant_settings.TenantSettings) -> SettingsOut:
         return cls(
-            timezone=s.timezone, sovereign_adapters=list(s.sovereign_adapters), market=s.market
-        )
+            timezone=s.timezone, sovereign_adapters=list(s.sovereign_adapters), market=s.market,
+            digits=s.digits,
+        )  # fmt: skip
 
 
 class SettingsPatch(BaseModel):
@@ -39,6 +42,7 @@ class SettingsPatch(BaseModel):
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
     sovereign_adapters: list[str] | None = Field(default=None, max_length=50)
     market: str | None = Field(default=None, max_length=8)
+    digits: str | None = Field(default=None, max_length=20)
 
 
 def _errors(exc: Exception) -> HTTPException:

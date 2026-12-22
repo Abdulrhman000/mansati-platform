@@ -12,6 +12,8 @@
 - ``market``: سوق المستأجر ``ae`` أو ``sa`` (Q-242)؛ يُضبط عند التأهيل (``create_tenant``) وتقرؤه
   بوابة النص (``TenantMarkets``) فلا يمرره أحد يدوياً. لا يُمحى بعد ضبطه، و ``None`` لمستأجر قائم
   قبل الهجرة 0035 لم يضبطه مديره بعد (والبوابة ترفض العمل له).
+- ``digits``: صورة الأرقام في ملفات التصدير (C8، T-113؛ CLAUDE.md §5): ``western`` افتراضاً أو
+  ``arabic_indic``.
 - كل تعديل غيّر شيئاً ← ``tenant.settings_updated`` (``audit-event`` 1.9.0) بأسماء الحقول المتغيرة؛
   تعديل لا يغيّر شيئاً ← لا كتابة ولا حدث. وتغيير السوق يحمل في الحدث نفسه القيمتين قبله وبعده
   (``market: {"from", "to"}``) لأنه يغيّر ما تحجبه البوابة.
@@ -34,7 +36,8 @@ from app.policy.api import Resource, Subject, require
 from app.shared.db import DbSettings
 from app.shared.tenancy import Connection, tenant_scope
 
-FIELDS = ("timezone", "sovereign_adapters", "market")
+FIELDS = ("timezone", "sovereign_adapters", "market", "digits")
+DIGITS = ("western", "arabic_indic")  # قيد migrations/0051
 MARKETS = ("ae", "sa")  # قيد migrations/0035، ومثله ``Market`` في ``app.drafting.api``
 MAX_SOVEREIGN_ADAPTERS = 20  # قيد migrations/0021
 MarketHook = Callable[[Connection, UUID, Actor, str | None, str | None], None]
@@ -62,6 +65,16 @@ class TenantSettings:
     timezone: str | None
     sovereign_adapters: tuple[str, ...]
     market: str | None = None
+    digits: str = "western"
+
+
+@dataclass(frozen=True)
+class TenantProfile:
+    """ما تحتاجه ملفات التصدير من المستأجر: اسمه (DS-12.R006) وصورة أرقامه ومنطقته."""
+
+    name: str
+    digits: str
+    timezone: str | None
 
 
 def _resource(subject: Subject) -> Resource:
@@ -71,12 +84,22 @@ def _resource(subject: Subject) -> Resource:
 def read(conn: Connection, tenant_id: UUID) -> TenantSettings:
     """بلا ``authorize`` لمستهلكي النظام (البوابة)؛ في ``tenant_scope``."""
     row = conn.execute(
-        "SELECT timezone, sovereign_adapters, market FROM identity.tenants WHERE id = %s",
+        "SELECT timezone, sovereign_adapters, market, digits FROM identity.tenants WHERE id = %s",
         (tenant_id,),
     ).fetchone()
     if row is None:
         return TenantSettings(None, ())
-    return TenantSettings(row[0], tuple(row[1]), row[2])
+    return TenantSettings(row[0], tuple(row[1]), row[2], row[3])
+
+
+def profile(conn: Connection, tenant_id: UUID) -> TenantProfile:
+    """بلا ``authorize`` لمستهلكي النظام (التصدير)؛ في ``tenant_scope``."""
+    row = conn.execute(
+        "SELECT name, digits, timezone FROM identity.tenants WHERE id = %s", (tenant_id,)
+    ).fetchone()
+    if row is None:
+        raise LookupError("المستأجر غير موجود")
+    return TenantProfile(*row)
 
 
 def get_settings(conn: Connection, subject: Subject) -> TenantSettings:
@@ -101,6 +124,8 @@ def _normalize(changes: Mapping[str, Any]) -> dict[str, Any]:
         values["sovereign_adapters"] = tuple(sorted(set(names)))
     if "market" in values:
         check_market(values["market"])
+    if "digits" in values and values["digits"] not in DIGITS:
+        raise SettingsInvalid(f"صورة الأرقام واحدة من: {'، '.join(DIGITS)}")
     return values
 
 
@@ -135,6 +160,7 @@ def update_settings(
         values.get("timezone", current.timezone),
         values.get("sovereign_adapters", current.sovereign_adapters),
         values.get("market", current.market),
+        values.get("digits", current.digits),
     )
     changed = [f for f in FIELDS if getattr(new, f) != getattr(current, f)]
     if not changed:
@@ -142,9 +168,9 @@ def update_settings(
     if "timezone" in changed and new.timezone is not None:
         _known_to_database(conn, new.timezone)
     conn.execute(
-        "UPDATE identity.tenants SET timezone = %s, sovereign_adapters = %s, market = %s"
-        " WHERE id = %s",
-        (new.timezone, list(new.sovereign_adapters), new.market, subject.tenant_id),
+        "UPDATE identity.tenants SET timezone = %s, sovereign_adapters = %s, market = %s,"
+        " digits = %s WHERE id = %s",
+        (new.timezone, list(new.sovereign_adapters), new.market, new.digits, subject.tenant_id),
     )
     details: dict[str, Any] = {"fields": changed}
     if "market" in changed:
