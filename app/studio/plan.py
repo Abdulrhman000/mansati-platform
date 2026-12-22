@@ -9,6 +9,9 @@
   يُحذف بصمت.
 
 كل عضو يحمل ``invocation_reason``: رمزاً ونصاً عربياً بلا رقم ومعرّفات الفجوات التي استدعته.
+**المراجع** (T-119؛ Q-302): كل عضو يحمل قائمة مراجعه وأغراضها، جزءاً من الخطة المختومة. عضو فرقة على
+إطار له المراجع العامة ودليل ذلك الإطار وحده، والمتخصص الاستشاري له مراجع مهارته.
+
 كل عضو يبدأ ``L0``؛ لا حقل هنا يرفع نضجه.
 """
 
@@ -21,7 +24,8 @@ from typing import Any
 
 from app.agents.api import autonomy_display
 from app.engines.api import natural_key
-from app.studio.blueprints import Blueprint, TeamTemplate
+from app.framework.api import Grant, default_registry, skill_grants
+from app.studio.blueprints import Blueprint, Specialist, TeamTemplate
 
 START_LEVEL = "L0"
 SEVERITY = {"high": 0, "medium": 1, "low": 2}
@@ -29,6 +33,7 @@ REASONS = {
     "macro_synthesis": "يجمع صورة المؤسسة كلها ويوزع الفجوات على المتخصصين",
     "open_gaps_in_unit": "في معايير هذه الوحدة فجوات مفتوحة من آخر تشغيل لمحرك الفجوات",
     "open_gaps_in_criterion": "في هذا المعيار فجوات مفتوحة ولا وحدة مربوطة بممارساته",
+    "advisory_specialist": "طلب مصمم الفرقة متخصصاً بهذه المهارة الاستشارية",
     "goal_request": "طلب الهدف المكتوب متخصصاً في هذا المجال",
 }
 
@@ -52,9 +57,30 @@ class GapSnapshot:
     """``sop:X`` أو ``mandate:X`` ← وحدته **النشطة**."""
 
 
+def offered(blueprint: Blueprint, governing: Collection[str] = ()) -> list[Grant]:
+    """مراجع المجال التي تناسب الإطار: العامة، والمتخصصة التي تحكم هذا الإطار (``governing``)."""
+    rows = default_registry().rows
+    return [r.grant() for r in blueprint.domain.references
+            if rows[r.reference_id].scope == "general" or r.reference_id in governing]  # fmt: skip
+
+
+def reference_docs(grants: Collection[Grant]) -> list[dict[str, Any]]:
+    return [{"reference_id": g.reference_id, "purposes": sorted(g.purposes)}
+            for g in sorted(grants, key=lambda g: g.reference_id)]  # fmt: skip
+
+
+def specialist_member(team: TeamTemplate, specialist: Specialist) -> dict[str, Any]:
+    """متخصص بمهارة استشارية واحدة بعدسة المؤسسة: المهارات الخمس لا تجتمع في فريق وكيل واحد (R1 و
+    R3)."""
+    member = _member(specialist.key, "macro", specialist.name_ar, specialist.goal_ar, team,
+                     "advisory_specialist", references=skill_grants(specialist.skill))  # fmt: skip
+    return member | {"skills": [specialist.skill]}
+
+
 def _member(
     key: str, lens: str, name: str, goal: str, team: TeamTemplate, reason: str, *,
     unit: UnitRef | None = None, criteria: Collection[str] = (), gap_ids: Collection[str] = (),
+    references: Collection[Grant] = (),
 ) -> dict[str, Any]:  # fmt: skip
     return {
         "key": key, "lens": lens, "name_ar": name[:200], "goal_ar": goal[:2000],
@@ -64,7 +90,7 @@ def _member(
         "criterion_codes": sorted(criteria, key=natural_key),
         "invocation_reason": {"code": reason, "text_ar": REASONS[reason],
                               "gap_ids": sorted(gap_ids)},
-        "autonomy": autonomy_display(START_LEVEL),
+        "autonomy": autonomy_display(START_LEVEL), "references": reference_docs(references),
     }  # fmt: skip
 
 
@@ -72,7 +98,8 @@ def goal_team(blueprint: Blueprint, goal: str) -> list[dict[str, Any]]:
     if blueprint.domain.team is None:
         return []
     name = f"متخصص {blueprint.domain.name_ar}"
-    return [_member("specialist", "micro", name, goal, blueprint.domain.team, "goal_request")]
+    return [_member("specialist", "micro", name, goal, blueprint.domain.team, "goal_request",
+                    references=offered(blueprint))]  # fmt: skip
 
 
 def owners(snapshot: GapSnapshot) -> dict[str, UnitRef]:
@@ -87,13 +114,16 @@ def owners(snapshot: GapSnapshot) -> dict[str, UnitRef]:
 
 
 def advisor_team(
-    blueprint: Blueprint, snapshot: GapSnapshot, max_members: int
+    blueprint: Blueprint,
+    snapshot: GapSnapshot,
+    max_members: int,
+    governing: Collection[str] = (),
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """``(members, deferred)``."""
     team = blueprint.domain.team
     if team is None:  # pragma: no cover - قالب الاستشاري هو التميز وله فرقة
         return [], []
-    owner = owners(snapshot)
+    owner, allowed = owners(snapshot), offered(blueprint, governing)
     groups: dict[tuple[str, str], list[Mapping[str, Any]]] = defaultdict(list)
     for gap in snapshot.gaps:
         if gap["criterion_key"] is None:  # فجوة على الإطار كله: للاستشاري
@@ -117,6 +147,7 @@ def advisor_team(
             team,
             "macro_synthesis",
             gap_ids=[g["id"] for g in snapshot.gaps if g["criterion_key"] is None],
+            references=allowed,
         )
     ]
     deferred = []
@@ -133,7 +164,8 @@ def advisor_team(
         members.append(_member(
             f"{kind}_{len(members)}", "micro", name,
             "متابعة أدلة المعايير المسندة إليه ورصد فجواتها وصياغة مسوداتها للمراجعة", team,
-            f"open_gaps_in_{kind}", unit=unit, criteria=criteria, gap_ids=ids))  # fmt: skip
+            f"open_gaps_in_{kind}", unit=unit, criteria=criteria, gap_ids=ids,
+            references=allowed))  # fmt: skip
     return members, deferred
 
 

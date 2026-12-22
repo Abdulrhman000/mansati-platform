@@ -1,0 +1,63 @@
+{
+  "format_version": 1,
+  "skills": {
+    "excellence.value_chain": [
+      {
+        "reference_id": "ae-services-code",
+        "purposes": [
+          "service_improvement"
+        ]
+      },
+      {
+        "reference_id": "ae-services-design",
+        "purposes": [
+          "service_improvement"
+        ]
+      }
+    ],
+    "excellence.benchmarking": [
+      {
+        "reference_id": "kpi-fabric",
+        "purposes": [
+          "benchmarking"
+        ]
+      },
+      {
+        "reference_id": "kpi-racer",
+        "purposes": [
+          "benchmarking"
+        ]
+      }
+    ],
+    "excellence.proactive_scenarios": [
+      {
+        "reference_id": "ae-services-strategy",
+        "purposes": [
+          "context"
+        ]
+      }
+    ],
+    "excellence.core_issue_sensing": [
+      {
+        "reference_id": "kpi-fabric",
+        "purposes": [
+          "kpi_quality"
+        ]
+      },
+      {
+        "reference_id": "kpi-racer",
+        "purposes": [
+          "kpi_quality"
+        ]
+      }
+    ],
+    "excellence.institutional_innovation": [
+      {
+        "reference_id": "ae-ai-services",
+        "purposes": [
+          "innovation"
+        ]
+      }
+    ]
+  }
+}

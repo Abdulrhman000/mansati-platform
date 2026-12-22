@@ -36,6 +36,7 @@ from pydantic import (
 )
 
 REGISTRY_FILE = Path(__file__).resolve().parents[2] / "config" / "references" / "registry.json"
+SKILLS_FILE = REGISTRY_FILE.with_name("skills.json")
 REVIEW_MONTHS = 6
 """دورة المراجعة البشرية (قرار المالك 2026-12-22)."""
 
@@ -324,6 +325,37 @@ def grant_issues(grants: Sequence[Grant], registry: Registry | None = None) -> l
     return issues
 
 
+def read_skills(path: Path, registry: Registry) -> dict[str, tuple[Grant, ...]]:
+    """مراجع كل مهارة استشارية من ``config/references/skills.json``؛ وملف مخالف لا يُحمَّل."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        found = {str(skill): tuple(Grant(g["reference_id"], frozenset(g["purposes"])) for g in rows)
+                 for skill, rows in doc["skills"].items()}  # fmt: skip
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise RegistryInvalid(f"تعذرت قراءة مراجع المهارات {path.name}") from exc
+    issues = [f"{s}: {i}" for s, grants in found.items() for i in grant_issues(grants, registry)]
+    if issues:
+        raise RegistryInvalid("مراجع المهارات مخالفة: " + "؛ ".join(issues))
+    return found
+
+
+@lru_cache(maxsize=1)
+def _default_skills() -> dict[str, tuple[Grant, ...]]:
+    return read_skills(SKILLS_FILE, default_registry())
+
+
+def skill_grants(skill_id: str) -> tuple[Grant, ...]:
+    """مراجع المهارة؛ مهارة بلا سطر لا مرجع لها."""
+    return _default_skills().get(skill_id, ())
+
+
+def common(a: Iterable[Grant], b: Iterable[Grant]) -> tuple[Grant, ...]:
+    """المشترك بين قائمتين بأغراضه: القائمة الثانية تقصر الأولى ولا تزيدها."""
+    other = {g.reference_id: g.purposes for g in b}
+    pairs = ((g.reference_id, g.purposes & other.get(g.reference_id, frozenset())) for g in a)
+    return tuple(Grant(i, p) for i, p in pairs if p)
+
+
 def resolve(
     grants: Collection[Grant] | None, reference_id: str, purpose: str, *,
     page: int | str | None = None, edition: str | None = None, registry: Registry | None = None,
@@ -382,6 +414,15 @@ class Applicability:
     violation: bool
     """هل يصح أن ينتج عن المرجع مخالفة لهذه الجهة؟"""
     message_ar: str
+
+
+def enforceable(framework_code: str, entity: str | None, registry: Registry) -> bool:
+    """هل يصح أن تصير فجوة في هذا الإطار مخالفة؟ إطار دليله اتحادي لا يُلزم إلا جهة اتحادية، وجهة
+    اختصاصها غير مسجل لا مخالفة عليها منه (Q-302). غيره على إلزامه المسجل."""
+    row = registry.owner(framework_code)
+    if row is None or row.jurisdiction != "uae_federal":
+        return True
+    return applicability(row, entity).violation
 
 
 def applicability(row: Reference, entity: str | None) -> Applicability:

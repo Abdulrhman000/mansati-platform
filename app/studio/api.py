@@ -5,7 +5,7 @@ from app.studio.blueprints import BlueprintInvalid
 from app.studio.jobs import JOB_TYPE, configure, enqueue
 from app.studio.proposal import GatewayProposer, gateway_ready, text_gate
 from app.studio.record import BuildNotFound
-from app.studio.service import ProposalPending, StudioService
+from app.studio.service import ProposalPending, StudioService, grants_of
 
 __all__ = [
     "JOB_TYPE",
@@ -19,5 +19,6 @@ __all__ = [
     "configure",
     "enqueue",
     "gateway_ready",
+    "grants_of",
     "text_gate",
 ]

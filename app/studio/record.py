@@ -75,6 +75,18 @@ def load(conn: Connection, build_id: UUID, *, for_update: bool = False) -> Build
     return _build(row)
 
 
+def member_of(conn: Connection, agent_id: UUID) -> dict[str, Any] | None:
+    """عضو الخطة المنشورة الذي صار هذا الوكيل؛ ``None`` لوكيل لم ينشره المصنع."""
+    row = conn.execute(
+        "SELECT b.body, e.key FROM studio.builds b, jsonb_each_text(b.agent_ids) e"
+        " WHERE b.status = 'deployed' AND e.value = %s",
+        (str(agent_id),),
+    ).fetchone()
+    if row is None:
+        return None
+    return next((m for m in row[0]["members"] if m["key"] == row[1]), None)
+
+
 def recent(conn: Connection, limit: int) -> list[Build]:
     rows = conn.execute(_SELECT + " ORDER BY updated_at DESC, id LIMIT %s", (limit,)).fetchall()
     return [_build(r) for r in rows]

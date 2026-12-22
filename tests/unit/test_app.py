@@ -97,6 +97,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/advisor/skills",
         "/advisor/skills/{skill_id}/run",
         "/frameworks/{framework_id}/import/document",
+        "/studio/agents/{agent_id}/references",
+        "/studio/agents/{agent_id}/references/{reference_id}",
         "/framework-packs",
         "/references",
         "/references/{reference_id}",
