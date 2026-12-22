@@ -179,6 +179,9 @@ class Decision:
 # T-119: ``framework.reference_verify`` (تسجيل نتيجة مراجعة مرجع على موقع ناشره) و
 # ``framework.reference_approve`` (اعتماد طبعة جديدة، بيد غير من سجلها كما في النشر) لمدير النظام
 # وحده، وليسا لفاعل النظام [افتراض، سؤال في وصف PR]. القراءة ``framework.read``.
+# T-113: ``export.create`` (ملف DOCX أو XLSX) لمن يقرأ المسودات: مالك المعيار والمراجع بنطاق
+# المعيار، ومعه صلاحية قراءة كل ما في الملف. فئته EXPORT فيبقى متاحاً بعد انتهاء الرخصة
+# (ADR-001). ليس لمدير النظام ولا لفاعل النظام [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -232,7 +235,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
         | {"studio.read", "studio.design", "studio.supervise", "framework.clause_assess"}
-        | {"advisor.proposal.read", "advisor.proposal.decide", "advisor.run"}
+        | {"advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
@@ -260,6 +263,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "advisor.proposal.read",
             "advisor.proposal.decide",
             "advisor.run",
+            "export.create",
         }
     ),
 }
@@ -320,6 +324,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "framework.read": _R, "framework.manage": _W, "framework.publish": _W,
     "framework.extract": Operation.TASK_START, "framework.clause_assess": _W,
     "framework.reference_verify": _W, "framework.reference_approve": _W,
+    "export.create": Operation.EXPORT,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,

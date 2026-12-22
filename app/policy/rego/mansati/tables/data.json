@@ -85,6 +85,7 @@
     "evidence.replace": "write",
     "evidence.submit": "write",
     "evidence.unlock": "write",
+    "export.create": "export",
     "framework.clause_assess": "write",
     "framework.extract": "task_start",
     "framework.manage": "write",
@@ -142,6 +143,7 @@
       "evidence.read",
       "evidence.replace",
       "evidence.unlock",
+      "export.create",
       "framework.clause_assess",
       "framework.read",
       "gap.link",
@@ -177,6 +179,7 @@
       "evidence.personal.read",
       "evidence.read",
       "evidence.reject",
+      "export.create",
       "framework.read",
       "gap.read",
       "gap.run",
@@ -231,7 +234,7 @@
       "user.update"
     ]
   },
-  "revision": "1.22.0",
+  "revision": "1.24.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",

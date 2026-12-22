@@ -57,7 +57,7 @@ EXPECTED = {
         "evidence.unlock",
         "gap.read", "gap.run", "gap.link", "org.lesson.record", "framework.clause_assess",
         "studio.read", "studio.design", "studio.supervise",
-        "advisor.proposal.read", "advisor.proposal.decide", "advisor.run",
+        "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",
@@ -68,7 +68,7 @@ EXPECTED = {
         "framework.read",
         "evidence.personal.read", "gap.read", "gap.run", "studio.read", "studio.supervise",
         "org.lexicon.approve", "org.lesson.approve",
-        "advisor.proposal.read", "advisor.proposal.decide", "advisor.run",
+        "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
     },
 }  # fmt: skip
 
