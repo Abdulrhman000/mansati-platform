@@ -181,10 +181,10 @@ td {
   gap: 1.5rem;
   margin-block-end: 1rem;
 }
-.tabs a {
+main a {
   color: var(--accent);
 }
-.tabs a[aria-current="page"] {
+main .tabs a[aria-current="page"] {
   font-weight: bold;
   color: var(--fg);
 }
