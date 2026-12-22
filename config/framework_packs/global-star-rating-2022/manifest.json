@@ -1,0 +1,60 @@
+{
+ "format_version": 1,
+ "pack_id": "global-star-rating-2022",
+ "pack_version": "1.0.0",
+ "kind": "reference",
+ "framework_type": "star_rating",
+ "title_ar": "نظام النجوم العالمي لتصنيف الخدمات 2022: المحاور الثمانية ومحاورها الفرعية",
+ "title_en": "Global Star Rating System for Services 2022: axes and sub-axes",
+ "languages": [
+  "ar"
+ ],
+ "market": "ae",
+ "license_pack": "excellence",
+ "ontology_version": "1.0.0",
+ "relations": [
+  "contains"
+ ],
+ "sources": [
+  {
+   "path": "docs/inputs/g1/services/global-star-rating-2022-ed2-ar.pdf",
+   "sha256": "80d912258a38bba3dc1d84b706ca75c7edaab13a24f4de06bb363136e78f38c8",
+   "language": "ar"
+  }
+ ],
+ "frameworks": [
+  {
+   "file": "framework.json",
+   "code": "GSR-2022"
+  }
+ ],
+ "references": [
+  {
+   "reference_id": "gsr-2022-ed2",
+   "edition": "Second edition, 2022"
+  }
+ ],
+ "rule_sources": [
+  {
+   "framework": "GSR-2022",
+   "rule": "stars",
+   "status": "published",
+   "reference_id": "gsr-2022-ed2",
+   "edition": "Second edition, 2022",
+   "page": 9
+  }
+ ],
+ "weights": {
+  "status": "unspecified_by_source",
+  "owner_confirmation_required": true,
+  "note_ar": "معادلة الدليل في الصفحة 8 تستعمل أوزان المحاور والأسئلة ولا تنشر قيمها، فالبنود بلا أوزان. تقدير الإعداد بعدد الأسئلة المنطبقة في ملف مستقل (questions.json) ولا يُكتب وزناً.",
+  "note_en": "Not published: the formula on p.8 uses weights the guide never states, so no node carries one. The preparation estimate lives in questions.json and is never written as a weight."
+ },
+ "star_scale_note_en": "Score ranges from p.9: 0-30 unrated, 31-50 two, 51-70 three, 71-80 four, 81-90 five, 91-96 six stars. There is no one-star level. Seven stars (above 96) needs three further conditions the score alone does not show, so it is not encoded and 91 and above reads as six.",
+ "verbatim_exceptions": [
+  {
+   "text": "رؤى المتعاملين",
+   "reason": "عنوان المحور الفرعي 2.2 كما ورد في الدليل، ص 21 و 23"
+  }
+ ]
+}

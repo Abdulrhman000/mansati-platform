@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.framework import preparation
 from app.framework.issues import Issue
 from app.framework.model import KINDS, Draft, ordered, weight_text
 from app.framework.registry import Registry, cite
@@ -70,7 +71,20 @@ class Pack:
     manifest: Mapping[str, Any]
     frameworks: tuple[PackFramework, ...]
     sha256: str
-    """بصمة البيان وملفات الأطر معاً (بالاسم مرتبة): هوية محتوى الحزمة في التدقيق."""
+    """بصمة البيان وملفات الأطر وملف الأسئلة معاً: هوية محتوى الحزمة في التدقيق."""
+    questions: Mapping[str, Any] | None = None
+    """أسئلة الدليل وقنواتها لتقدير الإعداد (``preparation``)، لحزمة نظام النجوم."""
+
+    def preparation(self) -> preparation.Preparation | None:
+        if self.questions is None:
+            return None
+        reference, framework = self.manifest["references"][0], self.frameworks[0]
+        return preparation.Preparation(
+            framework.code, self.manifest["framework_type"], self.questions,
+            reference["reference_id"], reference["edition"],
+            {"pack_id": self.pack_id, "pack_version": self.manifest["pack_version"],
+             "pack_sha256": self.sha256},
+        )  # fmt: skip
 
     def summary(self) -> dict[str, Any]:
         m = self.manifest
@@ -147,7 +161,13 @@ def load(folder: Path, max_depth: int) -> Pack:
         raw = _json(path)
         parsed = parse(tables(raw), max_depth)
         frameworks.append(PackFramework(str(entry.get("code")), path.name, entry, parsed, raw))
-    return Pack(folder.name, manifest, tuple(frameworks), digest.hexdigest())
+    try:
+        questions = preparation.read(folder)
+    except ValueError as exc:
+        raise PackError(f"تعذرت قراءة {folder.name}/{preparation.QUESTIONS_FILE}") from exc
+    if questions is not None:
+        digest.update((folder / preparation.QUESTIONS_FILE).read_bytes())
+    return Pack(folder.name, manifest, tuple(frameworks), digest.hexdigest(), questions)
 
 
 def load_all(max_depth: int, root: Path = PACKS_DIR) -> dict[str, Pack]:
@@ -181,6 +201,12 @@ def check(pack: Pack, ontology: Ontology, registry: Registry | None = None) -> l
     used: set[str] = set()
     for fw in pack.frameworks:
         issues += _framework(pack, fw, ontology, used)
+    if pack.questions is not None:
+        issues += preparation.source_issues(
+            f"{pack.pack_id}/{preparation.QUESTIONS_FILE}", pack.questions,
+            (s.get("sha256") for s in m["sources"]),
+            [(n.code, n.parent_code, n.title_ar) for _, _, d in drafts(pack) for n in d.nodes],
+        )  # fmt: skip
     for relation in sorted(used - set(m["relations"])):
         issues.append(Issue(where, 0, "relation_undeclared",
                             f"العلاقة {relation} مستعملة ولم يذكرها البيان"))  # fmt: skip

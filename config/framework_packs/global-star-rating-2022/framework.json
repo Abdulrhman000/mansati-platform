@@ -1,0 +1,60 @@
+{
+ "format_version": 1,
+ "sheets": {
+  "framework": [
+   {"code": "GSR-2022", "name_ar": "نظام النجوم العالمي لتصنيف الخدمات 2022", "name_en": "Global Star Rating System for Services 2022", "framework_type": "star_rating"}
+  ],
+  "nodes": [
+   {"code": "1", "title_ar": "الربط الاستراتيجي", "kind": "dimension", "parent_code": null, "ordinal": "1"},
+   {"code": "1.1", "title_ar": "مشاركة القيادة", "kind": "criterion", "parent_code": "1", "ordinal": "2"},
+   {"code": "1.2", "title_ar": "الربط بالأهداف المنشودة", "kind": "criterion", "parent_code": "1", "ordinal": "3"},
+   {"code": "2", "title_ar": "التركيز على المتعاملين", "kind": "dimension", "parent_code": null, "ordinal": "4"},
+   {"code": "2.1", "title_ar": "ميثاق المتعاملين", "kind": "criterion", "parent_code": "2", "ordinal": "5"},
+   {"code": "2.2", "title_ar": "رؤى المتعاملين", "kind": "criterion", "parent_code": "2", "ordinal": "6"},
+   {"code": "2.3", "title_ar": "تصنيف المتعاملين", "kind": "criterion", "parent_code": "2", "ordinal": "7"},
+   {"code": "2.4", "title_ar": "ثقافة متمحورة حول المتعاملين", "kind": "criterion", "parent_code": "2", "ordinal": "8"},
+   {"code": "3", "title_ar": "الخدمات", "kind": "dimension", "parent_code": null, "ordinal": "9"},
+   {"code": "3.1", "title_ar": "تعريف الخدمة", "kind": "criterion", "parent_code": "3", "ordinal": "10"},
+   {"code": "3.2", "title_ar": "جمع الخدمات في باقات", "kind": "criterion", "parent_code": "3", "ordinal": "11"},
+   {"code": "3.3", "title_ar": "معايير ومقاييس الخدمة", "kind": "criterion", "parent_code": "3", "ordinal": "12"},
+   {"code": "3.4", "title_ar": "التسويق والاتصال", "kind": "criterion", "parent_code": "3", "ordinal": "13"},
+   {"code": "4", "title_ar": "قنوات تقديم الخدمة", "kind": "dimension", "parent_code": null, "ordinal": "14"},
+   {"code": "4.1", "title_ar": "القدرة الاستيعابية لقناة تقديم الخدمة والطلب عليها", "kind": "criterion", "parent_code": "4", "ordinal": "15"},
+   {"code": "4.2", "title_ar": "تقييم قنوات تقديم الخدمة", "kind": "criterion", "parent_code": "4", "ordinal": "16"},
+   {"code": "4.3", "title_ar": "توفّر الخدمات", "kind": "criterion", "parent_code": "4", "ordinal": "17"},
+   {"code": "4.4", "title_ar": "استراتيجية تعدّد القنوات", "kind": "criterion", "parent_code": "4", "ordinal": "18"},
+   {"code": "5", "title_ar": "تجربة المتعامل", "kind": "dimension", "parent_code": null, "ordinal": "19"},
+   {"code": "5.1", "title_ar": "قياس وتناسق التجربة", "kind": "criterion", "parent_code": "5", "ordinal": "20"},
+   {"code": "5.2", "title_ar": "تقييم رحلة المتعامل", "kind": "criterion", "parent_code": "5", "ordinal": "21"},
+   {"code": "5.3", "title_ar": "سعادة المتعامل والقيمة", "kind": "criterion", "parent_code": "5", "ordinal": "22"},
+   {"code": "5.4", "title_ar": "حلّ استباقي للمشاكل", "kind": "criterion", "parent_code": "5", "ordinal": "23"},
+   {"code": "6", "title_ar": "كفاءة الخدمة والإبداع", "kind": "dimension", "parent_code": null, "ordinal": "24"},
+   {"code": "6.1", "title_ar": "التميز في الأداء التشغيلي", "kind": "criterion", "parent_code": "6", "ordinal": "25"},
+   {"code": "6.2", "title_ar": "مستويات الخدمة والحوكمة", "kind": "criterion", "parent_code": "6", "ordinal": "26"},
+   {"code": "6.3", "title_ar": "إدارة الأداء", "kind": "criterion", "parent_code": "6", "ordinal": "27"},
+   {"code": "6.4", "title_ar": "الابتكار في الخدمات", "kind": "criterion", "parent_code": "6", "ordinal": "28"},
+   {"code": "6.5", "title_ar": "التصميم المشترك", "kind": "criterion", "parent_code": "6", "ordinal": "29"},
+   {"code": "6.6", "title_ar": "المشاركة الإلكترونية", "kind": "criterion", "parent_code": "6", "ordinal": "30"},
+   {"code": "7", "title_ar": "تمكين الموارد البشرية", "kind": "dimension", "parent_code": null, "ordinal": "31"},
+   {"code": "7.1", "title_ar": "ثقافة الخدمة والأدوار", "kind": "criterion", "parent_code": "7", "ordinal": "32"},
+   {"code": "7.2", "title_ar": "تعيين الموظفين والتدريب", "kind": "criterion", "parent_code": "7", "ordinal": "33"},
+   {"code": "7.3", "title_ar": "إدارة المسار الوظيفي", "kind": "criterion", "parent_code": "7", "ordinal": "34"},
+   {"code": "7.4", "title_ar": "التقدير والتكريم", "kind": "criterion", "parent_code": "7", "ordinal": "35"},
+   {"code": "7.5", "title_ar": "سعادة الموظفين", "kind": "criterion", "parent_code": "7", "ordinal": "36"},
+   {"code": "8", "title_ar": "التكنولوجيا المتكاملة", "kind": "dimension", "parent_code": null, "ordinal": "37"},
+   {"code": "8.1", "title_ar": "إدارة العلاقة مع المتعاملين", "kind": "criterion", "parent_code": "8", "ordinal": "38"},
+   {"code": "8.2", "title_ar": "أتمتة الخدمات وتكاملها", "kind": "criterion", "parent_code": "8", "ordinal": "39"},
+   {"code": "8.3", "title_ar": "إدارة المحتوى", "kind": "criterion", "parent_code": "8", "ordinal": "40"},
+   {"code": "8.4", "title_ar": "إدارة البيانات وتحليلها", "kind": "criterion", "parent_code": "8", "ordinal": "41"},
+   {"code": "8.5", "title_ar": "البيانات المفتوحة", "kind": "criterion", "parent_code": "8", "ordinal": "42"},
+   {"code": "8.6", "title_ar": "الخصوصية والأمن الإلكتروني", "kind": "criterion", "parent_code": "8", "ordinal": "43"}
+  ],
+  "stars": [
+   {"node_code": null, "stars": "2", "min_score": "31", "label_ar": "نجمتان"},
+   {"node_code": null, "stars": "3", "min_score": "51", "label_ar": "ثلاث نجوم"},
+   {"node_code": null, "stars": "4", "min_score": "71", "label_ar": "أربع نجوم"},
+   {"node_code": null, "stars": "5", "min_score": "81", "label_ar": "خمس نجوم"},
+   {"node_code": null, "stars": "6", "min_score": "91", "label_ar": "ست نجوم"}
+  ]
+ }
+}
