@@ -49,6 +49,7 @@ __all__ = [
     "Market",
     "MarketNotSet",
     "ProvenanceReport",
+    "NOT_USABLE",
     "TenantMarkets",
     "check_text",
     "run_gates",
@@ -80,6 +81,15 @@ _PC_MESSAGES = {
     "PC-005": "الدليل معتمد بلا قيم مهيكلة: طابِق الرقم بالدليل يدوياً",
     "PC-006": "قيمة الرقم لا تطابق قيم الدليل",
 }
+
+NOT_USABLE = {
+    "suspended": "الدليل المُسنَد إليه موقوف حتى يُراجع: تغيّر نص بنده في الإطار",
+    "superseded": "حل بديل محل الدليل المُسنَد إليه",
+    "disputed": "الرقم محل تعارض بين مصدرين معتمدين، ولا يُستخدم قبل أن يحسمه مراجع يغطي نطاقهما"
+    " ولم يقدّم أياً منهما",
+    "not_adopted": "حُسم التعارض لصالح مصدر آخر، فهذا الرقم لا يُستخدم",
+}
+"""PC-004 بسبب الدليل المعتمد الذي لا يُسند إليه: كل حالة برسالتها."""
 
 
 class TenantMarkets(Protocol):
@@ -134,7 +144,8 @@ def _gate_item(finding: Finding) -> dict[str, Any]:
 
 
 def _number_message(finding: NumberFinding) -> str:
-    return _cut(f"{_PC_MESSAGES[finding.code]}: «{finding.text}»")
+    message = NOT_USABLE.get(finding.status or "", _PC_MESSAGES[finding.code])
+    return _cut(f"{message}: «{finding.text}»")
 
 
 @dataclass(frozen=True)

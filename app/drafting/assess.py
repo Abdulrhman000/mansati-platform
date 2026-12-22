@@ -16,7 +16,15 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from app.drafting.api import EvidenceLookup, GateOutcome, TenantMarkets, run_gates, tenant_market
+from app.drafting.api import (
+    NOT_USABLE,
+    EvidenceFacts,
+    EvidenceLookup,
+    GateOutcome,
+    TenantMarkets,
+    run_gates,
+    tenant_market,
+)
 from app.drafting.output import MARKS
 from app.drafting.record import ClaimRow
 from app.drafting.text_gate.judgement import (
@@ -25,7 +33,7 @@ from app.drafting.text_gate.judgement import (
     References,
     check_judgement,
 )
-from app.drafting.text_gate.numbers import MARKER
+from app.drafting.text_gate.numbers import MARKER, find_numbers
 from app.drafting.text_gate.ruleset import Market
 
 TG_UNREADABLE, TG_REFUSED = "TG-040", "TG-041"
@@ -68,10 +76,14 @@ def finding(code: str, message: str, start: int | None = None, end: int | None =
             "alternative_ar": None, "needs_review": severity == "warn"}  # fmt: skip
 
 
+def _texts(content: Content, claims: Sequence[ClaimRow]) -> list[str]:
+    texts = [content.text_ar, content.summary_ar, *(str(s["text_ar"]) for s in content.steps)]
+    return texts + [v for c in claims for v in c.text.values()]
+
+
 def cited_evidence(content: Content, claims: Sequence[ClaimRow]) -> frozenset[UUID]:
     """كل دليل تستند إليه المسودة: وسومها، ومراجع خطواتها، وأدلة ادعاءاتها."""
-    texts = [content.text_ar, content.summary_ar, *(str(s["text_ar"]) for s in content.steps)]
-    texts += [v for c in claims for v in c.text.values()]
+    texts = _texts(content, claims)
     raw = [m.group(2) for t in texts for m in MARKER.finditer(t) if m.group(1) == "EV"]
     raw += [r["id"] for s in content.steps for r in s["refs"] if r["kind"] == "evidence_item"]
     found = {e for c in claims for e in c.evidence_item_ids}
@@ -83,12 +95,64 @@ def cited_evidence(content: Content, claims: Sequence[ClaimRow]) -> frozenset[UU
     return frozenset(found)
 
 
-def digest(lookup: EvidenceLookup, tenant_id: UUID, ids: Collection[UUID]) -> str:
-    """بصمة حالات الأدلة وقيمها؛ يتغير أي منها فتُعلَّم المسودة ``evidence_changed``."""
+def refused_numbers(facts: EvidenceFacts, numbers: Collection[str]) -> dict[str, str]:
+    """أرقام المسودة التي صار مصدرها محل تعارض أو خسر قراره، ولو بقي ملفها معتمداً."""
+    return {v: why for v, why in facts.refused.items() if v in numbers}
+
+
+def _decided(facts: EvidenceFacts | None, numbers: Collection[str]) -> list[Any]:
+    """ما غيّره تعارض أو قراره في دليل بقيت حالته وقيمه؛ فارغ لغيره، فلا تتغير بصمة سابقة."""
+    refused = {} if facts is None else refused_numbers(facts, numbers)
+    if facts is None or not (refused or facts.name):
+        return []
+    return [sorted(refused.items()), facts.name]
+
+
+def numbers_in(content: Content, claims: Sequence[ClaimRow]) -> frozenset[str]:
+    return frozenset(t.value for text in _texts(content, claims) for t in find_numbers(text))
+
+
+CHANGED = {
+    **NOT_USABLE,
+    "missing": "الدليل المُسنَد إليه لم يعد موجوداً",
+    "renamed": "أُعيدت تسمية المؤشر المُسنَد إليه بقرار تعارض؛ اسمه الآن «{name}»",
+    "changed": "تغيرت قيم الدليل المُسنَد إليه أو حُسم تعارض فيها",
+}
+
+
+def changes(
+    lookup: EvidenceLookup, tenant_id: UUID, content: Content, claims: Sequence[ClaimRow]
+) -> list[dict[str, str]]:
+    """لماذا عُلِّمت المسودة ``evidence_changed``: كل دليل لا يُسند إليه الآن وسببه بالعربية، وإلا
+    المؤشر المعاد تسميته."""
+    ids, numbers = cited_evidence(content, claims), numbers_in(content, claims)
+    facts = lookup.facts(tenant_id, ids) if ids else {}
+    found: list[tuple[UUID, str, str]] = []
+    renamed: list[tuple[UUID, str, str]] = []
+    for i in sorted(ids):
+        f = facts.get(i)
+        if f is None:
+            found.append((i, "missing", CHANGED["missing"]))
+        elif f.status != "approved":
+            found.append((i, f.status, CHANGED.get(f.status, CHANGED["changed"])))
+        else:
+            found += [(i, why, CHANGED[why])
+                      for why in sorted(set(refused_numbers(f, numbers).values()))]  # fmt: skip
+            if f.name is not None:
+                renamed.append((i, "renamed", CHANGED["renamed"].format(name=f.name)))
+    return [{"evidence_item_id": str(i), "reason": reason, "message_ar": message}
+            for i, reason, message in found or renamed]  # fmt: skip
+
+
+def digest(
+    lookup: EvidenceLookup, tenant_id: UUID, ids: Collection[UUID], numbers: Collection[str] = ()
+) -> str:
+    """بصمة حالات الأدلة التي تستند إليها المسودة وقيمها؛ يتغير أي منها، أو يصير رقم في المسودة محل
+    تعارض، أو يُعاد تسمية مؤشرها، فتُعلَّم ``evidence_changed``."""
     facts = lookup.facts(tenant_id, ids) if ids else {}
     state = [
         [str(i), facts[i].status if i in facts else "missing",
-         sorted((facts[i].values or ()) if i in facts else ())]
+         sorted((facts[i].values or ()) if i in facts else ()), *_decided(facts.get(i), numbers)]
         for i in sorted(ids)
     ]  # fmt: skip
     return hashlib.sha256(json.dumps(state, separators=(",", ":")).encode()).hexdigest()
@@ -171,7 +235,7 @@ def assess(
     ]  # fmt: skip
     return Assessment(
         status, market, f"{gates.ruleset_version}+judgement-v{judged.terms_version}",
-        digest(lookup, tenant_id, cited),
+        digest(lookup, tenant_id, cited, numbers_in(content, claims)),
         {"text_ar": content.text_ar, "summary_ar": content.summary_ar,
          "reasoning_steps": [dict(s) for s in content.steps], "sentences": sentences,
          "citations": gates.citations(), "gate_findings": run.findings,

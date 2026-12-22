@@ -268,6 +268,14 @@ class KnowledgeService:
             raise KnowledgeConflict(
                 "source_suspended", "تغيّر نص بند دليل الدرس في الإطار، ولا يُحتسب حتى يُراجع"
             )
+        if approved and entry["disputed"]:
+            raise KnowledgeConflict(
+                "source_disputed", "رقم دليل الدرس محل تعارض بين مصدرين، ولا يُستخدم حتى يحسمه مراجع"
+            )
+        if approved and entry["not_adopted"]:
+            raise KnowledgeConflict(
+                "source_not_adopted", "حُسم التعارض في رقم دليل الدرس لصالح مصدر آخر"
+            )
         if approved and not entry["counted"]:
             raise KnowledgeConflict("source_not_approved", "دليل الدرس لم يُعتمد بعد")
 
@@ -316,6 +324,10 @@ class KnowledgeService:
                         store.close(conn, tenant_id, current, "superseded", by, now)
                 status = "approved" if decision == "approve" else "rejected"
                 store.decide(conn, tenant_id, v.id, status, by, now, reason, source)
+            if kind == "lexicon" and decision == "approve" and self.ledger is not None:
+                self.ledger.refresh_conflicts(
+                    conn, tenant_id
+                )  # مرادف جديد قد يجمع اسمين (T-116-cont)
             details = {**_ids(v), "decision": decision}
             if source is not None:
                 details["approval_source"] = source

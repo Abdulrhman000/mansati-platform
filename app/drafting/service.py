@@ -9,9 +9,9 @@
 - ``get`` المستويان الأول والثاني من الشرح مع إسناد كل جملة، و ``trace`` المسار الكامل.
 
 الأعلام تُحسب عند القراءة: ``evidence_changed`` من بصمة الأدلة، و ``framework_changed`` من آخر نسخة
-منشورة. الإبطال عند تغيير السوق يُكتب في معاملته (``invalidate``)، والقراءة تقارن السوق أيضاً، فلا
-تفلت مسودة كُتبت أثناء التغيير.
-"""
+منشورة، و ``flag_reasons`` سبب كل دليل تغيّر (رقمه محل تعارض، أو حُسم لغيره…). الإبطال عند تغيير
+السوق يُكتب في معاملته (``invalidate``)، والقراءة تقارن السوق أيضاً، فلا تفلت مسودة كُتبت أثناء
+التغيير."""
 
 from __future__ import annotations
 
@@ -23,14 +23,22 @@ from uuid import UUID, uuid4
 from app.audit.api import Actor, append, enqueue_job
 from app.drafting import record
 from app.drafting.api import MarketNotSet, tenant_market
-from app.drafting.assess import Assessment, Content, assess, cited_evidence, digest
+from app.drafting.assess import (
+    Assessment,
+    Content,
+    assess,
+    changes,
+    cited_evidence,
+    digest,
+    numbers_in,
+)
 from app.drafting.base import DraftConflict, DraftInvalid, audit_wired, user
 from app.drafting.context import snapshot
 from app.drafting.generate import DONE_ACTION, Generation
 from app.drafting.jobs import JOB_TYPE, DraftPayload
 from app.drafting.ledger import claim_document
 from app.drafting.output import MAX_SUMMARY, MAX_TEXT
-from app.drafting.record import DraftRow
+from app.drafting.record import ClaimRow, DraftRow
 from app.framework.api import FrameworkNotFound, NodeRef, locate, published
 from app.model_gateway.api import PENDING_MESSAGE
 from app.organization.api import current_graph
@@ -55,6 +63,7 @@ class DraftingService(Generation):
         self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
     ) -> dict[str, Any]:
         tenant, now = subject.tenant_id, self._clock()
+        self.ports.evidence.ensure_conflicts(conn, tenant)
         with tenant_scope(conn, tenant):
             node = self._node(conn, subject, body["subcriterion_id"])
             require(subject, "draft.request", self._resource(subject, node.criterion_key))
@@ -65,13 +74,18 @@ class DraftingService(Generation):
             except MarketNotSet as exc:
                 raise DraftConflict("market_not_set", str(exc)) from exc
             context = snapshot(conn, subject, self.ports, node, self.settings.max_evidence, ip)
+            frozen = self.ports.evidence.held_numbers(conn, subject, node.id)
             if not context["evidence"]:
+                if "disputed" in frozen:
+                    raise DraftConflict("evidence_disputed", frozen["disputed"])
                 held, _ = self.ports.evidence.suspended(conn, subject, node.framework_id)
-                if any(i["node_id"] == str(node.id) for i in held):
+                if any(i["node_id"] == str(node.id) and i["reason"] == "changed" for i in held):
                     raise DraftConflict(
                         "evidence_suspended", "تغيّر نص البند في نسخة الإطار الجديدة، وأدلته"
                         " المعتمدة تنتظر المراجعة؛ يؤكدها المراجع ثم تُطلب المسودة"
                     )  # fmt: skip
+                if "not_adopted" in frozen:
+                    raise DraftConflict("evidence_not_adopted", frozen["not_adopted"])
                 raise DraftConflict(
                     "no_approved_evidence", "لا دليل معتمداً لهذا البند في نطاقك، فلا نص يستند إليه"
                 )
@@ -91,7 +105,9 @@ class DraftingService(Generation):
                          "situation": choice.situation,
                          "register_matrix_version": choice.matrix_version})  # fmt: skip
             enqueue_job(conn, tenant, JOB_TYPE, DraftPayload(draft_id=draft_id), now=now)
-            return self._view(conn, subject, record.get(conn, draft_id))
+            view = self._view(conn, subject, record.get(conn, draft_id))
+        excluded = [{"reason": k, "message_ar": v} for k, v in sorted(frozen.items())]
+        return {**view, "excluded_evidence": excluded}
 
     def get(self, conn: Connection, subject: Subject, draft_id: UUID) -> dict[str, Any]:
         with tenant_scope(conn, subject.tenant_id):
@@ -121,6 +137,7 @@ class DraftingService(Generation):
         ip: str | None = None,
     ) -> dict[str, Any]:  # fmt: skip
         tenant = subject.tenant_id
+        self.ports.evidence.ensure_conflicts(conn, tenant)
         with tenant_scope(conn, tenant):
             row = record.get(conn, draft_id, lock=True)
             require(subject, "draft.request", self._resource(subject, row.criterion_key, draft_id))
@@ -130,7 +147,7 @@ class DraftingService(Generation):
             if row.status not in EDITABLE or not old.get("text_ar"):
                 raise DraftConflict("not_editable", "لا نص يُحرر في حالة المسودة الحالية")
             if self._flags(conn, tenant, row):
-                raise DraftConflict("stale", _STALE)
+                raise self._stale(conn, tenant, row)
             text = str(body["text_ar"]).strip()
             summary = str(body.get("summary_ar") or old["summary_ar"]).strip()
             if not text or len(text) > MAX_TEXT:
@@ -161,6 +178,7 @@ class DraftingService(Generation):
         ip: str | None = None,
     ) -> dict[str, Any]:  # fmt: skip
         tenant, decision = subject.tenant_id, body["decision"]
+        self.ports.evidence.ensure_conflicts(conn, tenant)
         with tenant_scope(conn, tenant):
             row = record.get(conn, draft_id, lock=True)
             self._decider(subject, row)
@@ -255,7 +273,7 @@ class DraftingService(Generation):
                 "invalidated", "أبطل تغيير سوق المستأجر هذه المسودة؛ أعد فحصها بتحريرها"
             )
         if self._flags(conn, tenant, row):
-            raise DraftConflict("stale", _STALE)
+            raise self._stale(conn, tenant, row)
         again = Content(content["text_ar"], content["summary_ar"],
                         tuple(content["reasoning_steps"]))  # fmt: skip
         if self._assess(conn, subject, row, again).status != "awaiting_review":
@@ -264,14 +282,32 @@ class DraftingService(Generation):
     def _invalidated(self, tenant: UUID, row: DraftRow) -> bool:
         return row.invalidated_at is not None or self.ports.markets.market(tenant) != row.market
 
+    @staticmethod
+    def _written(conn: Connection, tenant: UUID, row: DraftRow) -> tuple[Content, list[ClaimRow]]:
+        stored = record.content(conn, tenant, row.id)
+        steps = tuple(stored["reasoning_steps"])
+        content = Content(stored["text_ar"], stored["summary_ar"], steps)
+        return content, record.claims(conn, tenant, row.id)
+
+    def _reasons(
+        self, conn: Connection, tenant: UUID, row: DraftRow, flags: list[str]
+    ) -> list[dict[str, str]]:
+        if "evidence_changed" not in flags:
+            return []
+        return changes(self.ports.lookup, tenant, *self._written(conn, tenant, row))
+
+    def _stale(self, conn: Connection, tenant: UUID, row: DraftRow) -> DraftConflict:
+        """رفض المسودة المعلّمة، ومعه سبب كل دليل تغيّر."""
+        found = self._reasons(conn, tenant, row, self._flags(conn, tenant, row))
+        why = "؛ ".join(dict.fromkeys(r["message_ar"] for r in found))
+        return DraftConflict("stale", f"{_STALE}. السبب: {why}" if why else _STALE)
+
     def _flags(self, conn: Connection, tenant: UUID, row: DraftRow) -> list[str]:
         flags = []
         if row.evidence_digest is not None:
-            stored = record.content(conn, tenant, row.id)
-            content = Content(stored["text_ar"], stored["summary_ar"],
-                              tuple(stored["reasoning_steps"]))  # fmt: skip
-            cited = cited_evidence(content, record.claims(conn, tenant, row.id))
-            if digest(self.ports.lookup, tenant, cited) != row.evidence_digest:
+            content, claims = self._written(conn, tenant, row)
+            cited, numbers = cited_evidence(content, claims), numbers_in(content, claims)
+            if digest(self.ports.lookup, tenant, cited, numbers) != row.evidence_digest:
                 flags.append("evidence_changed")
         if published(conn, row.framework_id)[0].version_id != row.framework_version_id:
             flags.append("framework_changed")
@@ -282,6 +318,7 @@ class DraftingService(Generation):
         content = record.content(conn, tenant, row.id)
         notes = content.pop("notes_ar", None)
         claims = [claim_document(tenant, row, c) for c in record.claims(conn, tenant, row.id)]
+        flags = self._flags(conn, tenant, row)
         doc = {
             "id": str(row.id), "tenant_id": str(tenant), "subcriterion_id": str(row.node_id),
             "status": row.status, "kind": "llm_assisted", "market": row.market,
@@ -293,7 +330,7 @@ class DraftingService(Generation):
             "model_invocation_id": None if row.model_invocation_id is None
             else str(row.model_invocation_id),
             "requested_by": str(row.requested_by), "created_at": _iso(row.created_at),
-            "flags": self._flags(conn, tenant, row),
+            "flags": flags,
             "invalidated": {"reason": "market_changed",
                             "at": _iso(row.invalidated_at) or _iso(self._clock())}
             if self._invalidated(tenant, row) else None,
@@ -309,7 +346,8 @@ class DraftingService(Generation):
             validate("claim", claim)
         pending = None if row.pending_until is None else {
             "message": PENDING_MESSAGE, "retry_at": _iso(row.pending_until)}  # fmt: skip
-        return {"draft": doc, "claims": claims, "pending": pending}
+        return {"draft": doc, "claims": claims, "pending": pending,
+                "flag_reasons": self._reasons(conn, tenant, row, flags)}  # fmt: skip
 
 
 def invalidate(

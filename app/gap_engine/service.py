@@ -112,6 +112,7 @@ class GapService:
     ) -> dict[str, Any]:  # fmt: skip
         require(subject, "gap.run", self._resource(subject))
         self._contracts()
+        self.evidence.ensure_conflicts(conn, subject.tenant_id)
         system = Subject.for_system(subject.tenant_id, subject.license_state)
         with tenant_scope(conn, subject.tenant_id):
             nodes = self._nodes(conn, framework_id)

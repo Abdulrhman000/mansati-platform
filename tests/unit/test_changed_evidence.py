@@ -11,7 +11,17 @@ import pytest
 from app.engines.api import InvalidEngineInput
 from app.evidence.carry import match_requirement
 from app.gap_engine.engine import GapDetect
-from app.gap_engine.suspension import LOST, LOWERED, RERUN, UNCHANGED, explain
+from app.gap_engine.suspension import (
+    ACTION,
+    CAUSE,
+    DECIDE,
+    LOST,
+    LOWERED,
+    RERUN,
+    UNCHANGED,
+    UNKNOWN,
+    explain,
+)
 from app.policy.api import roles_with
 from tests.engine_helpers import a2, compute
 from tests.gap_samples import EV, REQ, UNIT, World
@@ -138,8 +148,11 @@ def told(keys=None, items=(), hidden=None, then=("e1",), low="0.0000"):
     return explain(after, before if then else None, gaps_, items, hidden or {}, keys)
 
 
-def item(i="e1", key="F:1.1", lost=False):
-    return {"evidence_id": i, "criterion_key": key, "requirement_lost": lost}
+CHANGED = CAUSE["changed"]
+
+
+def item(i="e1", key="F:1.1", lost=False, reason="changed"):
+    return {"evidence_id": i, "criterion_key": key, "requirement_lost": lost, "reason": reason}
 
 
 def test_the_drop_is_told_with_both_numbers_and_what_to_do():
@@ -147,8 +160,14 @@ def test_the_drop_is_told_with_both_numbers_and_what_to_do():
     assert (out["coverage"]["counted"], out["coverage"]["with_suspended"]) == ("0.2500", "0.7500")
     assert [(n["code"], n["counted"], n["with_suspended"]) for n in out["nodes"]] == [
         ("1.1", "0.0000", "1.0000")]  # fmt: skip
-    assert out["message_ar"].startswith(LOWERED) and not out["outdated"] and out["hidden"] == 0
-    assert told(items=[item()], low="1.0000")["message_ar"].startswith(UNCHANGED)
+    assert (
+        out["message_ar"].startswith(LOWERED.format(cause=CHANGED))
+        and not out["outdated"]
+        and out["hidden"] == 0
+    )
+    assert told(items=[item()], low="1.0000")["message_ar"].startswith(
+        UNCHANGED.format(cause=CHANGED)
+    )
     assert LOST in told(items=[item(lost=True)])["message_ar"]
 
 
@@ -168,3 +187,13 @@ def test_a_review_after_the_run_asks_for_a_new_one():
 
 def test_the_reviewing_roles_come_from_the_policy_table():
     assert roles_with("evidence.approve") == ["reviewer"] and roles_with("engine.run") == []
+
+
+def test_a_dispute_is_told_apart_from_a_changed_text():
+    disputed = item(reason="disputed")
+    alone = told(items=[disputed])["message_ar"]
+    assert alone == LOWERED.format(cause=CAUSE["disputed"]) + DECIDE
+    both = told(items=[item("e1"), item("e2", reason="disputed")], then=("e1", "e2"))["message_ar"]
+    assert CHANGED in both and CAUSE["disputed"] in both and ACTION in both and DECIDE in both
+    unseen = told(hidden={"e1": "F:1.1"})["message_ar"]  # خارج نطاق القارئ: لا يُدّعى سبب بعينه
+    assert unseen.startswith(LOWERED.format(cause=UNKNOWN)) and CHANGED not in unseen
