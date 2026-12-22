@@ -8,10 +8,10 @@ import { excellence } from "../api/excellence";
 import type { EvidenceDetail, EvidenceEntry, KpiSeries, ReviewFlag } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
 import { Loadable, useAction, useLoad } from "../components/async";
-import { EvidenceLink, TextArea, useFrameworks } from "../components/pickers";
+import { EvidenceLink, TextArea } from "../components/pickers";
 import { Latin, Link, Status } from "../components/ui";
 import { EVIDENCE_KIND, EVIDENCE_STATUS, KPI_UNITS, NODE_FIELDS, REVIEW_REASONS, countingState, labelOf } from "../labels";
-import { can, canForTenant } from "../permissions";
+import { can } from "../permissions";
 import { EvidenceForm } from "./EvidenceForm";
 import { KpiMethodology, KpiValues } from "./Kpi";
 
@@ -35,39 +35,29 @@ function fieldText(value: unknown): ReactNode {
 }
 
 /** النص قبل التغيير وبعده، ليحكم المراجع على البند الجديد لا على ذاكرته. */
-function Changes({ info, entry, flag }: { info: SessionInfo; entry: EvidenceEntry; flag: ReviewFlag }) {
-  const frameworks = useFrameworks(info);
-  const code = entry.criterion_key.split(":")[0];
-  // نصوص النسخ وفروقها بنطاق الجهة؛ من نطاقه معيار يقرأ أسماء الأطر وحدها.
-  const framework = canForTenant(info, "framework.read") ? frameworks.list.find((f) => f.code === code)?.id : undefined;
+function Changes({ entry, flag }: { entry: EvidenceEntry; flag: ReviewFlag }) {
   const { from_version_no: from, to_version_no: to } = flag;
   const node = entry.evidence.subcriterion_id;
   const compared = useLoad(
-    useCallback(async () => {
-      if (!framework || from === undefined || to === undefined) return null;
-      const [version, diff] = await Promise.all([
-        excellence.version(framework, to),
-        excellence.diff(framework, from, to),
-      ]);
-      const place = version.nodes.find((n) => n.id === node);
-      return { code: place?.code, change: diff.changed.find((c) => c.code === place?.code) };
-    }, [framework, from, to, node]),
-    framework !== undefined,
+    useCallback(
+      async () => (from === undefined || to === undefined ? null : excellence.nodeChanges(node, from, to)),
+      [from, to, node],
+    ),
   );
   const fields = flag.changed_fields ?? [];
   if (!compared.data?.change)
     return (
       <p>
         الحقول التي تغيّرت: {fields.map((f) => labelOf(NODE_FIELDS, f)).join("، ") || "غير مسجلة"}.{" "}
-        {compared.loading || frameworks.loading ? "جارٍ تحميل النصين…" : "تعذر عرض النصين هنا؛ راجع البند في نسخة الإطار الجديدة قبل التأكيد."}
+        {compared.loading ? "جارٍ تحميل النصين…" : "تعذر عرض النصين هنا؛ راجع البند في نسخة الإطار الجديدة قبل التأكيد."}
       </p>
     );
-  const { change } = compared.data;
+  const { code, change } = compared.data;
   return (
     <div className="scroll">
       <table>
         <caption>
-          ما تغيّر في البند <Latin>{change.code}</Latin> بين النسختين <Latin>{from}</Latin> و <Latin>{to}</Latin>
+          ما تغيّر في البند <Latin>{code}</Latin> بين النسختين <Latin>{from}</Latin> و <Latin>{to}</Latin>
         </caption>
         <thead>
           <tr>
@@ -103,7 +93,7 @@ function Review({ info, entry, onChanged }: { info: SessionInfo; entry: Evidence
       {entry.review.map((flag, n) => (
         <div key={n}>
           <p>{labelOf(REVIEW_REASONS, flag.reason)}.</p>
-          {flag.reason === "changed" ? <Changes info={info} entry={entry} flag={flag} /> : null}
+          {flag.reason === "changed" ? <Changes entry={entry} flag={flag} /> : null}
         </div>
       ))}
       {entry.suspended ? <p>الدليل ما زال معتمداً، لكنه لا يُحتسب حتى تُؤكد صلاحيته للنص الجديد.</p> : null}

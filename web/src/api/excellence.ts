@@ -57,19 +57,10 @@ export interface Framework {
   versions: FrameworkVersion[];
 }
 
-export interface FrameworkNode {
-  id: string;
+/** ما تغيّر في بند واحد بين نسختين منشورتين؛ ``change`` فارغ حين لم يتغير. */
+export interface NodeChanges {
   code: string;
-  title_ar: string;
-}
-
-export interface FrameworkDiff {
-  changed: {
-    code: string;
-    fields: string[];
-    from: Record<string, unknown>;
-    to: Record<string, unknown>;
-  }[];
+  change: { fields: string[]; from: Record<string, unknown>; to: Record<string, unknown> } | null;
 }
 
 export interface OrgUnit {
@@ -371,10 +362,8 @@ export const excellence = {
   references: () => request<{ references: Reference[] }>("GET", "/references"),
 
   frameworks: () => request<Framework[]>("GET", "/frameworks"),
-  version: (id: string, no: number) =>
-    request<{ nodes: FrameworkNode[] }>("GET", `${framework(id)}/versions/${no}`),
-  diff: (id: string, from: number, to: number) =>
-    request<FrameworkDiff>("GET", `${framework(id)}/diff?from=${from}&to=${to}`),
+  nodeChanges: (id: string, from: number, to: number) =>
+    request<NodeChanges>("GET", `/criteria/${id}/changes?from=${from}&to=${to}`),
   units: () => request<{ units: OrgUnit[] }>("GET", "/org/graph"),
   readiness: (id: string) =>
     request<{ nodes: ReadinessNode[] }>("GET", withQuery("/evidence/readiness", { framework_id: id })),
