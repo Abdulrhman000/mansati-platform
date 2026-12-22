@@ -150,11 +150,11 @@ class LensView:
     @cached_property
     def _series(self) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         """(صف دليله، وثيقة ``kpi-series``) لكل مؤشر معتمد حالي في العدسة."""
-        return [
-            (row, self._ports.evidence.get(self._conn, self._subject, UUID(row["evidence_id"]),
-                                           self._ip)["kpi_series"])
-            for row in self.table("evidence").rows if row["kind"] == "kpi_series"
-        ]  # fmt: skip
+        ids = {r["id"]: r["kpi_series_id"] for r in self._index}
+        rows = [r for r in self.table("evidence").rows if r["kind"] == "kpi_series"]
+        docs = self._ports.evidence.series_batch(
+            self._conn, self._subject, [UUID(ids[r["evidence_id"]]) for r in rows])  # fmt: skip
+        return [(r, docs[ids[r["evidence_id"]]]["series"]) for r in rows]
 
     def _kpis(self) -> list[dict[str, Any]]:
         return [

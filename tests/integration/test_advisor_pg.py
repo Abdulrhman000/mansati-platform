@@ -180,17 +180,17 @@ def test_a_worsened_gap_supersedes_its_open_alert_once(database, adv, proposed_a
     view = detect(database, adv.world)
     target = of(view, "undocumented_practice")[0]["id"]
 
-    def worse(g):
+    def milder(g):  # كأن للبند أرقاماً معتمدة (Q-297)، ثم سقطت فاشتدت
         return {**g, "severity": "medium"} if g["id"] == target else g
 
-    scanned(database, adv, view)
-    assert scanned(database, adv, view, edit=worse) == {"gap_worsened": 1}
-    assert scanned(database, adv, view, edit=worse) == {}
+    scanned(database, adv, view, edit=milder)
+    assert scanned(database, adv, view) == {"gap_worsened": 1}
+    assert scanned(database, adv, view) == {}
     old, new = sorted((p for p in box(database, adv) if p["subject_id"] == target),
                       key=lambda p: p["kind"])  # fmt: skip
     assert (old["status"], new["status"]) == ("superseded", "open")
     assert old["superseded_by"] == new["id"] and new["supersedes"] == old["id"]
-    assert (new["previous_severity"], new["severity"]) == ("low", "medium")
+    assert (new["previous_severity"], new["severity"]) == ("medium", "high")
 
 
 def test_a_rejected_alert_stays_quiet_until_its_gap_goes_and_returns(
@@ -226,6 +226,7 @@ def test_a_kpi_at_target_but_falling_is_a_warning_not_a_gap(database, adv, propo
     detect(database, adv.world)
     deliver(database, adv)
     [p] = box(database, adv, kind="early_warning")
+    assert not [g for g in box(database, adv) if g["code"] == "existence_without_effectiveness"]
     validate("proposal", p)
     assert p["severity"] is None and p["engine_id"] == "kpi.early_warning"
     assert (p["lens"], p["unit_id"]) == ("micro", adv.units["S1.D1"])

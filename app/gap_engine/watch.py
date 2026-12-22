@@ -21,7 +21,7 @@ from pydantic import Field
 from app.engines.api import Amount, Engine, EngineResult, Frozen, sorted_by
 from app.evidence.api import EvidenceIndex
 from app.framework.api import NodeRef
-from app.gap_engine.engine import improved, period_key
+from app.gap_engine.engine import improved, period_key, reached
 from app.gap_engine.facts import KpiValue
 
 ENGINE = "kpi.early_warning"
@@ -89,9 +89,7 @@ class KpiEarlyWarning(Engine[WatchInputs, WatchOutput]):
                 skipped.append(k.evidence_item_id)
                 continue
             span = window(k.values, inputs.trend_periods)
-            last = span[-1].value
-            met = last >= k.target if k.direction == "higher_is_better" else last <= k.target
-            if worse and met:
+            if worse and reached(k.direction, k.target, k.values):
                 found.append(EarlyWarning(
                     id=uuid5(NAMESPACE, str(k.series_id)), evidence_item_id=k.evidence_item_id,
                     series_id=k.series_id, criterion_key=k.criterion_key, node_code=k.node_code,

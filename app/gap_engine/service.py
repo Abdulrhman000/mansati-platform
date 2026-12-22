@@ -116,8 +116,9 @@ class GapService:
             index = own_evidence(whole, nodes[0].framework_code)
             coverage = self.hub.run(conn, system, "coverage.weighted",
                                     coverage_inputs(index, nodes), triggered_by="user")  # fmt: skip
-            kpis = {i: self.evidence.get(conn, subject, UUID(i), ip)["kpi_series"]
-                    for i in live_kpis(index)}  # fmt: skip
+            live = live_kpis(index)
+            series = self.evidence.series_batch(conn, subject, [UUID(s) for s in live.values()])
+            kpis = {i: series[s]["series"] for i, s in live.items()}
             claims = () if self._claims is None else self._claims.claims(
                 conn, framework_id, [n.code for n in nodes])  # fmt: skip
             inputs = gap_inputs(

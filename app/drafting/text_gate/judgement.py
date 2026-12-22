@@ -13,6 +13,7 @@
 - ``TG-035`` جملة مُسنَدة إلى دليل أو سجل بلا ادعاء ولا عبارة حكم، أو عنوان: يؤكد المراجع أنها
   واقعة لا حكم.
 - ``TG-036`` ادعاء بلا درجة إثبات (لا دليل معتمد له).
+- ``TG-037`` عبارة تحسن، والادعاء بلغ درجتها ببلوغ المستهدف لا بتحسن مقيس (Q-297 البند 3).
 
 حتمية: قائمة العبارات بيانات، والدرجة من محرك ``claim.proof``. لا إعادة كتابة.
 """
@@ -41,8 +42,11 @@ DEGREE_AR = {
 }  # fmt: skip
 TERMS_PATH = CONFIG_DIR / "judgement-terms.yaml"
 FORMAT_VERSION = 1
+_IMPROVEMENT = "measured_improvement"
+_FIELDS = {"degree", "entity_wide", "patterns"}
 TG_NO_CLAIM, TG_BAD_CLAIM, TG_OVER_DEGREE = "TG-030", "TG-031", "TG-032"
 TG_ENTITY_WIDE, TG_BAD_REFERENCE, TG_FACT, TG_UNPROVEN = "TG-033", "TG-034", "TG-035", "TG-036"
+TG_NOT_IMPROVED = "TG-037"
 _END = re.compile(r"[!?؟؛\n]|(?<![0-9٠-٩۰-۹])\.|\.(?![0-9٠-٩۰-۹])")
 _LIST_MARKER = re.compile(r"\s*[0-9٠-٩۰-۹]{1,2}\.")
 _TRAILING = re.compile(r"(?:[^\S\n]*\[\[[^\]\n]*\]\])+")
@@ -55,6 +59,8 @@ class Term:
     degree: str
     entity_wide: bool
     pattern: Pattern
+    measured_improvement: bool = False
+    """عبارة تحسن: لا يكفيها بلوغ المستهدف."""
 
 
 @dataclass(frozen=True)
@@ -78,6 +84,8 @@ class ClaimBasis:
     degree: str | None
     entity_covered: bool = False
     """هل تغطي أدلته المعتمدة كل إدارات الجهة؟ مجهول = لا."""
+    improved: bool = False
+    """هل أثبت ``claim.proof`` تحسناً مقيساً لأحد مؤشراته؟ مجهول = لا."""
 
 
 @dataclass(frozen=True)
@@ -127,15 +135,18 @@ def parse_terms(document: Any) -> Terms:
         raise RulesetError("ملف عبارات الحكم بلا إصدار أو بلا عبارات")
     items: list[Term] = []
     for entry in entries:
-        if not isinstance(entry, dict) or set(entry) != {"degree", "entity_wide", "patterns"}:
-            raise RulesetError("مدخل عبارات الحكم بحقول degree و entity_wide و patterns وحدها")
-        patterns = entry["patterns"]
+        if not isinstance(entry, dict) or set(entry) - {_IMPROVEMENT} != _FIELDS:
+            raise RulesetError("مدخل عبارات الحكم بحقول degree و entity_wide و patterns، ومعها"
+                               f" {_IMPROVEMENT} اختيارياً")  # fmt: skip
+        patterns, improvement = entry["patterns"], entry.get(_IMPROVEMENT, False)
+        if not isinstance(improvement, bool):
+            raise RulesetError(f"{_IMPROVEMENT} قيمة true أو false")
         if entry["degree"] not in DEGREES or not isinstance(entry["entity_wide"], bool):
             raise RulesetError("درجة إثبات غير معروفة في عبارات الحكم")
         if not isinstance(patterns, list) or not all(isinstance(p, str) for p in patterns):
             raise RulesetError("patterns قائمة نصوص")
-        items += [Term(entry["degree"], entry["entity_wide"], compile_pattern(p, loose=True))
-                  for p in patterns]  # fmt: skip
+        items += [Term(entry["degree"], entry["entity_wide"], compile_pattern(p, loose=True),
+                       improvement) for p in patterns]  # fmt: skip
     return Terms(version, tuple(items))
 
 
@@ -253,6 +264,12 @@ def _wording(
             add(TG_OVER_DEGREE,
                 f"العبارة {shown} تتطلب درجة «{DEGREE_AR[term.degree]}»، والأدلة المعتمدة تثبت"
                 f" «{DEGREE_AR[DEGREES[min(ranks)]]}» فقط", (start, end), severity)  # fmt: skip
+        elif (term.measured_improvement and not all(b.improved for b in bases)
+              and not {(TG_OVER_DEGREE, start), (TG_NOT_IMPROVED, start)} & seen):  # fmt: skip
+            seen.add((TG_NOT_IMPROVED, start))
+            add(TG_NOT_IMPROVED,
+                f"العبارة {shown} تتطلب تحسناً مقيساً، والأدلة المعتمدة لا تثبته؛ بلوغ المستهدف وحده"
+                " ليس تحسناً", (start, end), severity)  # fmt: skip
         uncovered = term.entity_wide and not all(b.entity_covered for b in bases)
         if uncovered and (TG_ENTITY_WIDE, start) not in seen:
             seen.add((TG_ENTITY_WIDE, start))

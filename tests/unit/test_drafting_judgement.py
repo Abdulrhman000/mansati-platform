@@ -93,6 +93,30 @@ def test_claim_marker_digits_are_not_numbers():
     assert find_numbers(f"نص {cl(EXISTS)}") == []
 
 
+REACHED, IMPROVED = uuid.UUID(int=0xC5), uuid.UUID(int=0xC6)
+TREND = References({REACHED: ClaimBasis("results"), APPLIED: ClaimBasis("applied"),
+                    IMPROVED: ClaimBasis("effective", improved=True)})  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        *((f"{word} النتيجة {cl(REACHED)}.", [("TG-037", "block")])
+          for word in ("تحسنت", "تحسّن", "وتحسنت", "يتحسن", "تتحسن", "شهدت تحسنًا", "التحسن في")),
+        (f"تحسنها ظاهر {cl(REACHED)}.", [("TG-037", "warn")]),  # مطابقة جزئية
+        (f"تحسنت النتيجة {cl(IMPROVED)}.", []),
+        (f"تحسنت النتيجة {cl(IMPROVED)}{cl(REACHED)}.", [("TG-037", "block")]),  # الأضعف يحكم
+        (f"تحسنت النتيجة {cl(APPLIED)}.", [("TG-032", "block")]),  # الدرجة أولاً، بلا تكرار
+        (f"بلغت المستهدف {cl(REACHED)}.", []),
+        (f"السياسة فعالة {cl(REACHED)}.", []),
+    ],
+)  # fmt: skip
+def test_improvement_wording_needs_measured_improvement(text, expected):
+    """Q-297: بلوغ المستهدف فاعلية، ولا يُكتب عنه «تحسن»."""
+    found = check_judgement(text, TREND).findings
+    assert [(f.code, f.severity) for f in found] == expected
+
+
 @pytest.mark.parametrize(
     "document",
     [
@@ -104,6 +128,9 @@ def test_claim_marker_digits_are_not_numbers():
          "terms": [{"degree": "sure", "entity_wide": False, "patterns": ["س"]}]},
         {"format_version": 1, "version": 1,
          "terms": [{"degree": "exists", "entity_wide": False, "patterns": "س"}]},
+        {"format_version": 1, "version": 1,
+         "terms": [{"degree": "effective", "entity_wide": False, "patterns": ["س"],
+                    "measured_improvement": "yes"}]},
     ],
 )  # fmt: skip
 def test_a_malformed_terms_file_is_refused(document):

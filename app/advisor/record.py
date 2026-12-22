@@ -151,8 +151,8 @@ def active(conn: Connection, subject_id: UUID) -> Proposal | None:
 def latest(conn: Connection, subject_id: UUID) -> Proposal | None:
     row = conn.execute(
         f"{_SELECT} WHERE subject_id = %s AND superseded_by IS NULL"
-        " ORDER BY created_at DESC, id DESC LIMIT 1",
-        (subject_id,),
+        " ORDER BY created_at DESC, status = ANY(%s) DESC, id DESC LIMIT 1",
+        (subject_id, list(ACTIVE)),
     ).fetchone()
     return None if row is None else _proposal(row)
 
@@ -187,7 +187,9 @@ def decide(conn: Connection, tenant_id: UUID, d: Decision) -> None:
 def decisions(conn: Connection, ids: Sequence[UUID]) -> dict[UUID, list[Decision]]:
     rows = conn.execute(
         "SELECT proposal_id, decision, reason, decided_by, decided_at, id"
-        " FROM advisor.proposal_decisions WHERE proposal_id = ANY(%s) ORDER BY decided_at, id",
+        " FROM advisor.proposal_decisions WHERE proposal_id = ANY(%s)"
+        # القبول والرفض ختام: عند تساوي الوقت يأتيان بعد التأجيل
+        " ORDER BY decided_at, decision <> 'deferred', id",
         (list(ids),),
     ).fetchall()
     out: dict[UUID, list[Decision]] = {i: [] for i in ids}

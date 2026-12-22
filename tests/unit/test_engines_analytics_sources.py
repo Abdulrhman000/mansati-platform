@@ -136,7 +136,7 @@ VERSION, FRAMEWORK = ids(2, seed=36)
 def index_row(i, node, requirement, status="approved", current=True, baseline=False,
               day=date(2024, 3, 1), parent=None):  # noqa: ANN001, ANN202 # fmt: skip
     return (EV[i], "FW:1", node, requirement, None, "file", "application/pdf", 10, status,
-            current, day, parent, baseline)  # fmt: skip
+            current, day, parent, baseline, None)  # fmt: skip
 
 
 def make_index() -> EvidenceIndex:

@@ -22,10 +22,13 @@ from app.advisor import radar
 from app.audit.events import EventBus, EventRegistry, EventSettings, dispatch_in
 from app.audit.jobs import JobWorker, PermanentJobError, Registry
 from app.engines import jobs as engine_jobs
+from app.engines.api import v1_hub
+from app.engines.hub import EngineVersionMismatch
 from app.evidence.api import EvidenceIndex
 from app.framework.api import PUBLISHED_EVENT, FrameworkPublished, published
 from app.gap_engine.api import (
     RUN_COMPLETED_EVENT,
+    GapDetect,
     GapNotFound,
     GapRunCompleted,
     GapService,
@@ -87,7 +90,7 @@ def audits(database, org, action):
                             " WHERE action = %s ORDER BY seq", (action,)).fetchall()  # fmt: skip
 
 
-def kpi(database, world, values, code="3.1", baseline=True, methodology=None):
+def kpi(database, world, values, code="3.1", baseline=True, methodology=None, target=None):
     org, svc = world["org"], world["svc"]
     who = person(org, Role.EVIDENCE_CONTRIBUTOR)
     source = str(approved(database, world, code=code))
@@ -97,6 +100,8 @@ def kpi(database, world, values, code="3.1", baseline=True, methodology=None):
         body["baseline"] = {"period": "2022", "value": "70", "source_evidence_item_id": source}
     if methodology is not None:
         body["methodology"] = methodology
+    if target is not None:
+        body["target"] = target
     series = run(database, svc.create_series, who, body)
     run(database, svc.add_values, who, uuid.UUID(series["id"]),
         {"values": [{"period": p, "value": v, "source_evidence_item_id": source}
@@ -143,6 +148,40 @@ def test_gaps_come_from_the_real_sources_as_contract_documents(database, world, 
     actor, resource, details = audits(database, world["org"], "gap.detected")[0]
     assert (actor, resource) == ("user", view["run_id"])
     assert details["gaps"] == len(view["gaps"])
+
+
+def test_a_kpi_flat_at_its_target_yields_no_gap(database, world, proposed_gap):
+    """القبول (Q-297 البند 3)، بالمستهدف كما يحفظه سجل الأدلة؛ والقراءة دفعة بلا قراءة شخصية."""
+    flat = {"2023": "90", "2024": "90", "2025": "90"}
+    kpi(database, world, flat, target="90")
+    view = detect(database, world, ip="10.0.0.9")
+    assert of(view, "existence_without_effectiveness") == []
+    assert {g["severity"] for g in of(view, "undocumented_practice")} == {"high"}
+    assert audits(database, world["org"], "evidence.personal_read") == []
+    kpi(database, world, flat, target="91", code="1.2.1")
+    [gap] = of(detect(database, world), "existence_without_effectiveness")
+    assert gap["node_code"] == "1.2.1"
+
+
+def test_a_run_of_the_first_engine_version_stays_readable(database, world, proposed_gap):
+    """سجل ``gap.detect`` 1.0.0 يُقرأ كما حُسب ولا يُعاد بإصدار غيره."""
+
+    class First(GapDetect):
+        version = "1.0.0"
+
+    old = v1_hub(clock=lambda: T0)
+    old.register(First())
+    now, world["gaps"].hub = world["gaps"].hub, old
+    before = detect(database, world)
+    world["gaps"].hub = now
+    view = run(database, world["gaps"].latest, owner(world), world["framework_id"])
+    assert view == before and view["coverage"]["engine_version"] == "1.0.0"
+    system = Subject.for_system(world["org"].id, ACTIVE)
+    with database.app_scope(world["org"].id) as conn, pytest.raises(EngineVersionMismatch):
+        now.replay(conn, system, uuid.UUID(view["gaps"][0]["decision_record_id"]))
+    again = detect(database, world)
+    assert again["coverage"]["engine_version"] == "1.1.0"
+    assert [g["id"] for g in again["gaps"]] == [g["id"] for g in view["gaps"]]
 
 
 def test_the_published_hash_is_of_all_criteria_whatever_the_reader_sees(

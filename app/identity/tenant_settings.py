@@ -4,9 +4,9 @@
 - القراءة ``settings.read`` والتعديل ``settings.manage`` (``system_admin``) عبر ``authorize()``،
   ومعهما حالة الرخصة (Q-59). كل دالة داخل ``tenant_scope`` يفتحه المستدعي (RLS على
   ``identity.tenants``): لا يرى مستأجر إعدادات غيره ولا يعدّلها.
-- ``timezone``: اسم IANA من قاعدة tzdata (القائمة نفسها التي يقبلها ``cron.load_zone``) أو
-  ``None`` = UTC؛ منطقة الجداول الجديدة
-  الافتراضية (``schedules._zone_name``). الجداول القائمة تحتفظ بمنطقتها.
+- ``timezone``: اسم IANA من قاعدة tzdata (القائمة نفسها التي يقبلها ``cron.load_zone``) وتعرفه قاعدة
+  البيانات أيضاً (Q-293 البند 1: ``evidence.lock_day`` يحسب بها يوم القفل)، أو ``None`` = UTC؛ منطقة
+  الجداول الجديدة الافتراضية (``schedules._zone_name``). الجداول القائمة تحتفظ بمنطقتها.
 - ``sovereign_adapters``: أسماء محولات ``sovereign_private`` التي اعتمدها المستأجر صراحة (CLAUDE.md
   §3.7)؛ البوابة تقرؤها (``SovereignApprovals``) بدل ``approved_tenants`` في ملف التوجيه.
 - ``market``: سوق المستأجر ``ae`` أو ``sa`` (Q-242)؛ يُضبط عند التأهيل (``create_tenant``) وتقرؤه
@@ -26,6 +26,8 @@ from functools import cache
 from typing import Any
 from uuid import UUID
 from zoneinfo import available_timezones
+
+from psycopg.errors import InvalidParameterValue
 
 from app.audit.api import Actor, append
 from app.policy.api import Resource, Subject, require
@@ -102,6 +104,19 @@ def _normalize(changes: Mapping[str, Any]) -> dict[str, Any]:
     return values
 
 
+def _known_to_database(conn: Connection, zone: str) -> None:
+    """يجرب PostgreSQL المنطقة كما يستعملها ``evidence.lock_day``: نسخة tzdata فيه قد تختلف عن نسخة
+    التطبيق، فيُرفض عند الحفظ ما كان سيُحسب بـ UTC بصمت."""
+    try:
+        with conn.transaction():  # نقطة حفظ: الخطأ لا يُفسد معاملة المستدعي
+            conn.execute("SELECT now() AT TIME ZONE %s::text", (zone,))
+    except InvalidParameterValue as exc:
+        raise SettingsInvalid(
+            f"المنطقة الزمنية {zone!r} لا تعرفها قاعدة البيانات؛ اختر اسماً مكافئاً تعرفه"
+            " (مثل Asia/Dubai أو Asia/Riyadh)"
+        ) from exc
+
+
 def check_market(market: object) -> str:
     """السوق ``ae`` أو ``sa``، ولا قيمة فارغة: لا يُفترض سوق ولا يُمحى (Q-242)."""
     if market not in MARKETS:
@@ -124,6 +139,8 @@ def update_settings(
     changed = [f for f in FIELDS if getattr(new, f) != getattr(current, f)]
     if not changed:
         return current, []
+    if "timezone" in changed and new.timezone is not None:
+        _known_to_database(conn, new.timezone)
     conn.execute(
         "UPDATE identity.tenants SET timezone = %s, sovereign_adapters = %s, market = %s"
         " WHERE id = %s",
