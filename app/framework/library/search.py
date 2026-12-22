@@ -2,8 +2,8 @@
 
 - **الصلاحية قبل البحث:** كل مرجع يمر بـ ``registry.resolve`` لغرض الطالب، وما رُفض لا يدخل
   الاستعلام أصلاً. مرجع بلا منحة، ومرجع غير موجود، ومرجع غير مركّب: الاستجابة نفسها «لم أجد».
-- **طالب بشري** (``library.search``): المراجع العامة، ومع ``framework_id`` دليل ذلك الإطار، ومن دليل
-  غيره شرح التأثير وحده، كما في خطة الفرقة (``registry.fitting``). ودليل نطاق آخر يظهر ممارسة
+- **طالب بشري** (``library.search``): المراجع العامة، والمتخصصة بلا إطار لأغراضها، ومع
+  ``framework_id`` دليل ذلك الإطار (``registry.readable``). ودليل نطاق آخر يظهر ممارسة
   للاستئناس بنص ``applicability``.
 - **وكيل** (``library.agent_search`` لفاعل النظام): منح خطته المختومة يمررها منفذ المصنع.
 - **الطبعة:** السارية عند المستأجر. والأقدم لا تُبحث إلا بمرجعها واسمها، وتوسم ``old`` بتحذيرها.
@@ -26,7 +26,7 @@ from uuid import UUID
 from app.audit.api import Actor, append
 from app.framework.library import text
 from app.framework.library.index import OPEN_ENVIRONMENTS
-from app.framework.refs import governing
+from app.framework.refs import framework_code, governing
 from app.framework.registry import (
     PURPOSES,
     Grant,
@@ -34,7 +34,7 @@ from app.framework.registry import (
     ReferenceRefused,
     Registry,
     applicability,
-    fitting,
+    readable,
     resolve,
 )
 from app.framework.reviews import effective
@@ -128,9 +128,11 @@ class LibraryService:
         self._check(query)
         with tenant_scope(conn, subject.tenant_id):
             registry = effective(conn)
-            guides = None if framework_id is None else governing(conn, framework_id)
-            every = [Grant(i, frozenset(r.purposes)) for i, r in registry.rows.items()]
-            grants = fitting(every, guides, registry)
+            guides, code = frozenset[str](), None
+            if framework_id is not None:
+                guides = governing(conn, framework_id)
+                code = framework_code(conn, framework_id)
+            grants = readable(registry, guides, code)
             actor = Actor(type="user", id=str(subject.user_id), ip=ip)
             place = {"framework_id": None if framework_id is None else str(framework_id)}
             return self._answer(conn, subject.tenant_id, registry, grants, query, actor, place)

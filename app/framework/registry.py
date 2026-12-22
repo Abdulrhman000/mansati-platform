@@ -66,6 +66,7 @@ JURISDICTION_AR: Mapping[str, str] = {"uae_federal": "الجهات الاتحا�
                                       "abu_dhabi": "جهات أبوظبي", "dubai": "جهات دبي"}  # fmt: skip
 Strength = Literal["law_or_policy", "standard", "award_guide", "guidance", "research"]
 EXPLAIN = "influence_explanation"
+AWARD = "award_assessment"
 EXPLAIN_NOTE_AR = ("للفهم وحده: وزن هذا الدليل يشرح أهمية المعيار فيه، ولا يُنسب إلى إطار آخر ولا "
                    "يُقترح له")  # fmt: skip
 NON_BINDING = frozenset({"guidance", "research"})
@@ -115,6 +116,8 @@ class Reference(BaseModel):
     frameworks: tuple[str, ...]
     """رموز الأطر التي يحكمها المرجع؛ فارغة لقالب يحكم نوعاً (``framework_types``)."""
     framework_types: tuple[str, ...]
+    read_with: tuple[str, ...] = ()
+    """أطر يُقرأ معها لتقييم الجائزة ولا يحكمها: لا وزن ولا قاعدة منه لها (T-120)."""
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -151,7 +154,7 @@ class Reference(BaseModel):
         """ما يراه المستخدم: وصف ورابط، بلا محتوى الدليل."""
         next_on = self.next_review_on
         return {
-            **self.model_dump(mode="json"),
+            **self.model_dump(mode="json", exclude={"read_with"}),  # قاعدة وصول داخلية
             "next_review_on": None if next_on is None else next_on.isoformat(),
             "review_due": self.review_due(today),
             "warnings": [] if self.edition is None else warnings(self, self.edition),
@@ -238,6 +241,9 @@ def parse(doc: Any) -> Registry:
         if claimed & set(row.frameworks):
             raise RegistryInvalid(f"إطار {row.reference_id} يحكمه مرجع آخر أيضاً")
         claimed |= set(row.frameworks)
+    for row in found:
+        if not set(row.read_with) <= claimed:
+            raise RegistryInvalid(f"read_with في {row.reference_id} يذكر إطاراً بلا دليل في السجل")
     return Registry(str(doc["registry_version"]), rows)
 
 
@@ -373,6 +379,27 @@ def fitting(
         elif governing is not None and EXPLAIN in grant.purposes:
             found.append(Grant(grant.reference_id, frozenset({EXPLAIN})))
     return found
+
+
+def readable(registry: Registry, governing: Collection[str], code: str | None) -> list[Grant]:
+    """ما يبحث فيه إنسان، بإطار أو بلا إطار (T-120، قرار المالك): العام ودليل الإطار كاملان، ودليل
+    إطار آخر للشرح وحده كما في ``fitting``. والمتخصص الذي لا إطار له يُقرأ لأغراضه، إلا تقييم
+    الجائزة: لا يظهر إلا مع إطار من ``read_with``. القوائم هنا للإنسان؛ الوكيل بخطته المختومة."""
+    every = [Grant(i, frozenset(r.purposes)) for i, r in registry.rows.items()]
+    found = {
+        g.reference_id: g for g in fitting(every, None if code is None else governing, registry)
+    }
+    for i, row in registry.rows.items():
+        if row.scope == "general" or row.frameworks or i in governing:
+            continue
+        if row.jurisdiction == "tenant":
+            continue
+        own = set(row.purposes)
+        if code is None or code not in row.read_with:
+            own.discard(AWARD)
+        if own:
+            found[i] = Grant(i, frozenset(own))
+    return list(found.values())
 
 
 def resolve(

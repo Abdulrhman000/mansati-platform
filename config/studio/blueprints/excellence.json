@@ -1,6 +1,6 @@
 {
  "id": "excellence",
- "version": "1.1.0",
+ "version": "1.2.0",
  "name_ar": "التميز المؤسسي",
  "keywords_ar": [
   "تميز",
@@ -254,6 +254,12 @@
   },
   {
    "reference_id": "ae-services-design",
+   "purposes": [
+    "service_improvement"
+   ]
+  },
+  {
+   "reference_id": "ae-experience-design-2020",
    "purposes": [
     "service_improvement"
    ]
