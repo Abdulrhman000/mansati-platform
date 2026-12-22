@@ -4,15 +4,18 @@
   بسجلي قرار في معاملة واحدة. السياق يصرّح للمستخدم ثم يشغّل المحركين بفاعل النظام (Q-80). وثائق
   المؤشرات تُقرأ من سجل الأدلة بصلاحية المستخدم نفسه (``evidence.read``). ومعه الإنذار المبكر
   (``kpi.early_warning``) وحدث ``gap.run_completed`` لرادار الفجوات في C23 (T-115).
-- ``latest`` (``gap.read``): آخر تشغيل. كل قارئ يرى فجوات معاييره؛ وفجوات الإطار كله (ممارسة غير
-  مربوطة) والتغطية الكلية لمنحة المستأجر وحدها.
+- ``latest`` (``gap.read``): آخر تشغيل. كل قارئ يرى فجوات معاييره، ومنحة الإدارة فجوات وحدتها
+  (``app.gap_engine.scope``)؛ وفجوات الإطار كله (ممارسة غير مربوطة) والتغطية الكلية لمنحة المستأجر.
   ``coverage_summary`` عدد المغطى وغير المغطى. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل، و
   ``suspension`` تفسير الهبوط بسبب دليل ينتظر المراجعة (``app.gap_engine.suspension``، Q-298).
-- ``link`` و ``unlink`` (``gap.link`` على معيار البند): ربط إنسان لإجراء أو اختصاص ببند.
+- ``link`` و ``unlink`` (``gap.link`` على معيار البند): ربط إنسان لإجراء أو اختصاص ببند، ومنه تأكيد
+  بند مقترح؛ و ``reject`` يرفض الاقتراح فلا يعود (T-108-cont2).
+- ``assess`` (``gap.link`` على معيار دليل المؤشر): حكم إنسان على جانب من فاعلية مؤشر لا يُستنتج من
+  السجل. يدخل مراجعة المؤشر (``kpi.effectiveness``) في التشغيل التالي، ولا يغيّر فجوة.
 
 كل وثيقة تُخرَج يُتحقق منها بعقدها. قبل ضم العقدين المقترحين: 409 ``contract_pending``.
 التدقيق خلف العقد (``audit_wired``): ``gap.detected`` و ``gap.practice_linked`` و
-``gap.practice_unlinked``.
+``gap.practice_unlinked`` و ``gap.practice_rejected`` و ``gap.kpi_assessed``.
 """
 
 from __future__ import annotations
@@ -27,15 +30,28 @@ from app.audit.api import Actor, append, publish_event
 from app.engines.api import DecisionRecord, EngineHub, coverage_inputs, v1_hub
 from app.evidence.api import EvidenceIndex, EvidenceService
 from app.framework.api import FrameworkNotFound, NodeRef, published
-from app.gap_engine.documents import coverage_document, coverage_summary, gap_documents, wired
+from app.gap_engine import assessments
+from app.gap_engine.candidates import suggest
+from app.gap_engine.documents import (
+    coverage_document,
+    coverage_summary,
+    gap_documents,
+    kpi_documents,
+    suggestion_documents,
+    wired,
+)
+from app.gap_engine.effectiveness import ENGINE as REVIEW
+from app.gap_engine.effectiveness import NEEDS_EVIDENCE, KpiEffectiveness, review_inputs
 from app.gap_engine.engine import GapDetect
 from app.gap_engine.events import RUN_COMPLETED_EVENT, GapRunCompleted
+from app.gap_engine.review_texts import ORDER, OUTSIDE_UNIT
+from app.gap_engine.scope import Reader
 from app.gap_engine.sources import gap_inputs, live_kpis, own_evidence
 from app.gap_engine.suspension import explain
 from app.gap_engine.watch import ENGINE as WATCH
 from app.gap_engine.watch import KpiEarlyWarning, watched
-from app.organization.api import current_graph
-from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
+from app.organization.api import Graph, current_graph, unit_ids, unit_path
+from app.policy.api import Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
 from app.shared.contracts import load_schema, validate
 from app.shared.tenancy import Connection, tenant_scope
@@ -43,7 +59,7 @@ from app.shared.tenancy import Connection, tenant_scope
 RESOURCE = "gap"
 _LATEST = (
     "SELECT id, version_id, coverage_record_id, coverage_with_suspended_record_id, gap_record_id,"
-    " computed_at FROM gap_engine.runs"
+    " kpi_review_record_id, computed_at FROM gap_engine.runs"
     " WHERE framework_id = %(framework)s"
     " AND (%(run)s::uuid IS NULL OR id = %(run)s) ORDER BY computed_at DESC, id DESC LIMIT 1"
 )
@@ -72,11 +88,13 @@ class ClaimSource(Protocol):
 @dataclass(frozen=True)
 class GapSettings:
     trend_periods: int
+    max_candidates: int
 
     @classmethod
     def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> GapSettings:
         s = load_defaults() if settings is None else settings
-        return cls(int(s["gap_engine.effectiveness.periods"].value))
+        return cls(int(s["gap_engine.effectiveness.periods"].value),
+                   int(s["gap_engine.candidates.max_nodes"].value))  # fmt: skip
 
 
 def audit_wired(action: str) -> bool:
@@ -85,11 +103,12 @@ def audit_wired(action: str) -> bool:
 
 
 def gap_hub(clock: Callable[[], datetime] | None = None) -> EngineHub:
-    """محركات V1.0 ومعها ``gap.detect`` و ``kpi.early_warning`` (في سياقهما، فلا يستورد
-    مركز المحركات سياقاً فوقه)."""
+    """محركات V1.0 ومعها ``gap.detect`` و ``kpi.early_warning`` و ``kpi.effectiveness`` (في سياقها،
+    فلا يستورد مركز المحركات سياقاً فوقه)."""
     hub = v1_hub(clock=clock)
     hub.register(GapDetect())
     hub.register(KpiEarlyWarning())
+    hub.register(KpiEffectiveness())
     return hub
 
 
@@ -130,26 +149,36 @@ class GapService:
             kpis = {i: series[s]["series"] for i, s in live.items()}
             claims = () if self._claims is None else self._claims.claims(
                 conn, framework_id, [n.code for n in nodes])  # fmt: skip
+            graph, links = current_graph(conn, subject.tenant_id), self._links(conn, framework_id)
+            suggested = suggest(graph, nodes, links, assessments.rejections(conn, framework_id),
+                                self.settings.max_candidates)  # fmt: skip
             inputs = gap_inputs(
-                nodes, coverage.output, index, kpis=kpis,
-                graph=current_graph(conn, subject.tenant_id),
-                links=self._links(conn, framework_id), claims=claims,
+                nodes, coverage.output, index, kpis=kpis, graph=graph, links=links,
+                suggested=suggested, units=unit_ids(conn), claims=claims,
                 trend_periods=self.settings.trend_periods, review=self._review(conn, subject),
                 with_suspended=None if counterfactual is None else counterfactual.output,
             )  # fmt: skip
             gaps = self.hub.run(conn, system, "gap.detect", inputs, triggered_by="user")
+            reviewed = review_inputs(whole, kpis, nodes, assessments.current(conn, framework_id),
+                                     self.settings.trend_periods)  # fmt: skip
+            review = None if reviewed is None else self.hub.run(
+                conn, system, REVIEW, reviewed, triggered_by="user")  # fmt: skip
             run_id, now, count = uuid4(), self._clock(), len(gaps.output["gaps"])
             conn.execute(
                 "INSERT INTO gap_engine.runs (tenant_id, id, framework_id, version_id,"
                 " coverage_record_id, coverage_with_suspended_record_id, gap_record_id, gaps,"
-                " computed_by, computed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " kpi_review_record_id, computed_by, computed_at)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (subject.tenant_id, run_id, framework_id, nodes[0].version_id, coverage.id,
                  None if counterfactual is None else counterfactual.id, gaps.id, count,
-                 subject.user_id, now),
+                 None if review is None else review.id, subject.user_id, now),
             )  # fmt: skip
             details = {"framework_id": str(framework_id), "gaps": count,
                        "by_type": gaps.output["by_type"], "coverage_record_id": str(coverage.id),
-                       "gap_record_id": str(gaps.id), "suspended": len(suspended)}  # fmt: skip
+                       "gap_record_id": str(gaps.id), "suspended": len(suspended),
+                       "suggested": len(suggested),
+                       "kpi_review_record_id":
+                       None if review is None else str(review.id)}  # fmt: skip
             self._audit(conn, subject, ip, "gap.detected", str(run_id), details, now)
             self._announce(conn, subject, framework_id, nodes, run_id, gaps,
                            self._watch(conn, system, index, kpis, nodes), now)  # fmt: skip
@@ -165,11 +194,9 @@ class GapService:
     ) -> dict[str, Any]:  # fmt: skip
         with tenant_scope(conn, subject.tenant_id):
             self._linkable(conn, subject, framework_id, node_code)
-            graph = current_graph(conn, subject.tenant_id)
-            known = {f"sop:{c}" for c in graph.sops} | {f"mandate:{c}" for c in graph.mandates}
-            if practice not in known:
-                raise GapNotFound("لا إجراء ولا اختصاص بهذا الرمز في الهيكل")
+            self._known(current_graph(conn, subject.tenant_id), practice)
             now = self._clock()
+            assessments.withdraw(conn, framework_id, practice, node_code)
             added = conn.execute(
                 "INSERT INTO gap_engine.practice_links (tenant_id, framework_id, practice,"
                 " node_code, linked_by, linked_at) VALUES (%s, %s, %s, %s, %s, %s)"
@@ -198,7 +225,91 @@ class GapService:
                         {"framework_id": str(framework_id), "node_code": node_code},
                         self._clock())  # fmt: skip
 
+    def reject(
+        self, conn: Connection, subject: Subject, framework_id: UUID, practice: str,
+        node_code: str, ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """يرفض إنسان بنداً مقترحاً لممارسة، فلا يُقترح ثانية. المربوط يُفك ربطه أولاً."""
+        with tenant_scope(conn, subject.tenant_id):
+            self._linkable(conn, subject, framework_id, node_code)
+            self._auditable("gap.practice_rejected")
+            self._known(current_graph(conn, subject.tenant_id), practice)
+            if (practice, node_code) in self._links(conn, framework_id):
+                raise GapConflict("practice_linked", "الممارسة مربوطة بهذا البند؛ فك الربط أولاً")
+            now = self._clock()
+            added = assessments.reject(conn, subject.tenant_id, framework_id, practice, node_code,
+                                       subject.user_id, now)  # fmt: skip
+            if added:
+                self._audit(conn, subject, ip, "gap.practice_rejected", practice,
+                            {"framework_id": str(framework_id), "node_code": node_code},
+                            now)  # fmt: skip
+        return {"practice": practice, "node_code": node_code, "created": added}
+
+    def assess(
+        self, conn: Connection, subject: Subject, framework_id: UUID, evidence_id: UUID, *,
+        aspect: str, outcome: str, note_ar: str | None = None,
+        evidence_item_ids: Collection[UUID] = (), ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """حكم إنسان على مؤشر محتسب في بنده. ``benchmark`` مؤكد: المقارنة لصالح المؤشر. الدليل
+        المرفق ملف محتسب يقرؤه الفاعل."""
+        note = (note_ar or "").strip() or None
+        support = sorted(set(evidence_item_ids), key=str)
+        with tenant_scope(conn, subject.tenant_id):
+            nodes = {str(n.id): n for n in self._nodes(conn, framework_id)}
+            rows = {
+                r["id"]: r
+                for r in EvidenceIndex.load(conn, self.evidence.settings.index).frame.to_dicts()
+            }
+            row = rows.get(str(evidence_id))
+            node = None if row is None else nodes.get(row["subcriterion_id"])
+            if row is None or node is None or row["kind"] != "kpi_series":
+                require(subject, "gap.link", self._resource(subject))
+                raise GapNotFound("لا مؤشر بهذا الدليل على بنود النسخة المنشورة")
+            require(subject, "gap.link", self._resource(subject, node.criterion_key))
+            self._auditable("gap.kpi_assessed")
+            if not row["counted"]:
+                raise GapConflict("kpi_not_counted", "المؤشر غير محتسب الآن، فلا يُحكم على فاعليته")
+            if note is None and (outcome == "rejected" or aspect == "target_justification"):
+                raise GapConflict("note_required", "اكتب المبرر أو سبب عدم التأكيد")
+            needs = aspect == "benchmark" or (outcome == "confirmed" and aspect in NEEDS_EVIDENCE)
+            if needs and not support:
+                raise GapConflict("support_required", "أرفق الدليل الذي يثبت هذا الحكم")
+            if not all(self._usable(conn, subject, rows.get(str(i))) for i in support):
+                raise GapConflict("support_not_usable",
+                                  "الدليل المرفق ملف معتمد محتسب في نطاق قراءتك")  # fmt: skip
+            now = self._clock()
+            seq = assessments.assess(conn, subject.tenant_id, framework_id, evidence_id, node.code,
+                                     aspect, outcome, note, support, subject.user_id,
+                                     now)  # fmt: skip
+            details = {"framework_id": str(framework_id), "node_code": node.code, "aspect": aspect,
+                       "outcome": outcome, "support": [str(i) for i in support]}  # fmt: skip
+            self._audit(conn, subject, ip, "gap.kpi_assessed", str(evidence_id), details, now)
+        return {"evidence_item_id": str(evidence_id), "node_code": node.code, "aspect": aspect,
+                "outcome": outcome, "assessment": seq}  # fmt: skip
+
     # --- داخلي ---
+
+    @staticmethod
+    def _auditable(action: str) -> None:
+        """قرار الإنسان هنا لا يُحفظ قبل أن يقبله عقد التدقيق (``audit-event`` 1.31.0)."""
+        if not audit_wired(action):
+            raise GapConflict("contract_pending", "هذا القرار بانتظار اعتماد عقد التدقيق")
+
+    @staticmethod
+    def _known(graph: Graph, practice: str) -> None:
+        if practice not in {f"sop:{c}" for c in graph.sops} | {
+            f"mandate:{c}" for c in graph.mandates
+        }:
+            raise GapNotFound("لا إجراء ولا اختصاص بهذا الرمز في الهيكل")
+
+    @staticmethod
+    def _usable(conn: Connection, subject: Subject, row: Mapping[str, Any] | None) -> bool:
+        if row is None or not row["counted"] or row["kind"] == "kpi_series":
+            return False
+        path = None if row["unit_id"] is None else unit_path(conn, UUID(row["unit_id"]))
+        resource = Resource("evidence", subject.tenant_id, criterion_id=row["criterion_key"],
+                            unit_path=path)  # fmt: skip
+        return authorize(subject, "evidence.read", resource).allowed
 
     def _watch(
         self, conn: Connection, system: Subject, index: EvidenceIndex,
@@ -232,32 +343,38 @@ class GapService:
         run_id: UUID | None = None,
     ) -> dict[str, Any]:  # fmt: skip
         """``run_id`` أو آخر تشغيل، كما يراه الفاعل: الصلاحية قبل أي وجود أو عقد."""
-        tenant = authorize(subject, "gap.read", self._resource(subject))
-        keys = sorted({n.criterion_key for n in nodes})
-        mine = None if tenant.allowed else {
-            k for k in keys if authorize(subject, "gap.read", self._resource(subject, k)).allowed
-        }  # fmt: skip
-        if mine is not None and not mine:
-            raise PermissionDenied(tenant)
+        reader = Reader(conn, subject, sorted({n.criterion_key for n in nodes}))
+        mine = reader.keys
         self._contracts()
         row = conn.execute(_LATEST, {"framework": framework_id, "run": run_id}).fetchone()
         if row is None:
             raise GapNotFound("لم يُشغَّل محرك الفجوات على هذا الإطار بعد")
-        run_id, version_id, coverage_id, counterfactual_id, gap_id, computed_at = row
+        run_id, version_id, coverage_id, counterfactual_id, gap_id, review_id, computed_at = row
         system = Subject.for_system(subject.tenant_id, subject.license_state)
         coverage = self.hub.get(conn, system, coverage_id)
         record = self.hub.get(conn, system, gap_id)
         counterfactual = None if counterfactual_id is None else self.hub.get(
             conn, system, counterfactual_id)  # fmt: skip
         result = coverage_document(run_id, coverage, record, mine)
-        gaps = gap_documents(record, mine)
+        shown = reader.gaps(record)
+        gaps = gap_documents(record, shown)
         validate("coverage-result", result)
         for gap in gaps:
             validate("gap", gap)
         seen = {n.code for n in nodes if mine is None or n.criterion_key in mine}
-        links = [{"practice": p, "node_code": c}
-                 for p, c in self._links(conn, framework_id)
-                 if mine is None or c in seen]  # fmt: skip
+        practices, linked = reader.practices(record), self._links(conn, framework_id)
+        links = [{"practice": p, "node_code": c} for p, c in linked
+                 if mine is None or c in seen or p in practices]  # fmt: skip
+        decided = {*linked, *assessments.rejections(conn, framework_id)}
+        suggestions = [s for s in suggestion_documents(shown)
+                       if (s["practice"], s["node_code"]) not in decided]  # fmt: skip
+        reviews = [] if review_id is None else reader.reviews(
+            record, self.hub.get(conn, system, review_id).output["reviews"],
+            assessments.current(conn, framework_id))  # fmt: skip
+        summary = coverage_summary(record, mine)
+        if mine is not None and not mine:
+            summary["message_ar"] = OUTSIDE_UNIT
+        basis = record.output.get("order_basis", "code")  # سجل قبل gap.detect 1.4.0
         suspension = explain(
             coverage, counterfactual, record, *self.evidence.suspended(conn, subject, framework_id),
             mine,
@@ -265,8 +382,10 @@ class GapService:
         return {"run_id": str(run_id), "framework_id": str(framework_id),
                 "computed_at": computed_at.isoformat(),
                 "stale": version_id != nodes[0].version_id, "partial": mine is not None,
-                "coverage": result, "coverage_summary": coverage_summary(record, mine),
-                "gaps": gaps, "practice_links": links,
+                "coverage": result, "coverage_summary": summary,
+                "gaps": gaps, "gap_order": {"basis": basis, "message_ar": ORDER[basis]},
+                "practice_links": links, "practice_suggestions": suggestions,
+                "kpi_reviews": kpi_documents(reviews),
                 "suspension": suspension}  # fmt: skip
 
     def _linkable(
