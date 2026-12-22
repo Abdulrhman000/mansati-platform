@@ -4,14 +4,16 @@
 مُحَل) من بنده إلى بند الرمز نفسه في آخر نسخة منشورة، ويكتب له صفاً في ``evidence.carries``:
 
 - ``carried``: البند كما هو. ``changed``: تغيّر حقل من محتواه (أسماء الحقول في الصف) فيُنقل الدليل
-  بحالته ويوسم للمراجعة. ترتيب العرض (``ordinal``) ليس محتوى:
+  بحالته ويوسم للمراجعة. وتغيّر غير الوزن يوقف احتسابه حتى يؤكده إنسان (Q-298،
+  ``record.counted_sql``)، ويذكر حدث النقل عدد الموقوف بمعياره. ترتيب العرض (``ordinal``) ليس محتوى:
   يتغير لكل ما بعد سطر حُذف. المقارنة بين نسخة الدليل نفسه والنسخة الجديدة، لا بين آخر نسختين.
 - ``removed``: لا بند بهذا الرمز. ``moved``: البند صار تحت معيار آخر، ونقله يغير من يراه ومن يبت
   فيه، فلا يجري آلياً. في الحالتين يبقى الدليل على بنده القديم موسوماً، فلا يدخل تغطية النسخة
   الجديدة.
 
-**المتطلب** ينتقل إلى نظيره بالوصف والنوع؛ وما أُعيدت صياغته أو حُذف فالدليل بلا متطلب، وبنده متغير
-فهو موسوم، ويُعاد ربطه بـ ``evidence.link``.
+**المتطلب** ينتقل إلى نظيره بالوصف والنوع. وما أُعيدت صياغته ينتقل إلى المتطلب الجديد إن بقي واحد من
+نوعه بلا نظير في كل من النسختين: البند متغير فالدليل موقوف، ولا يُحتسب للصياغة الجديدة قبل أن يؤكده
+إنسان (Q-298). وما حُذف أو التبس نظيره فالدليل بلا متطلب، ويُعاد ربطه بـ ``evidence.link``.
 
 لا قرار اعتماد هنا: الحالة وقرار صاحبها لا يتغيران. النقل لا يغير محتوى الدليل ولا فترته، فالقفل لا
 يمنعه. الأثر idempotent: الحدث القديم بعد نشر أحدث لا ينقل شيئاً، وما نُقل صار على آخر نسخة.
@@ -79,6 +81,7 @@ def on_published(ctx: Any, event: Any) -> None:
             rows.append(row)
     record.carry(conn, tenant, rows, event.id, ctx.now)
     counts = Counter(r.outcome for r in rows)
+    suspended = record.suspended_by(conn, event.id)
     append(
         conn,
         tenant_id=tenant,
@@ -91,6 +94,8 @@ def on_published(ctx: Any, event: Any) -> None:
             "version_no": version_no,
             "event_id": str(event.id),
             **{o: counts[o] for o in OUTCOMES},
+            "suspended": sum(suspended.values()),
+            "suspended_by_criterion": suspended,
         },
         now=ctx.now,
     )
@@ -123,14 +128,32 @@ def _plan(
 
 
 def match_requirement(source: NodeRef, target: NodeRef, current: UUID | None) -> UUID | None:
-    """نظير المتطلب في البند الجديد: الوصف والنوع نفسهما، والمكرر بترتيبه بين أمثاله."""
+    """نظير المتطلب في البند الجديد: الوصف والنوع نفسهما، والمكرر بترتيبه بين أمثاله؛ وإلا الوحيد
+    من نوعه الذي بقي بلا نظير، إن كان هو أيضاً وحيداً في نسخته."""
     mine = next((r for r in source.requirements if r.id == current), None)
     if mine is None:
         return None
     same = [r.id for r in source.requirements if _same(r, mine)]
     found = [r.id for r in target.requirements if _same(r, mine)]
     rank = same.index(mine.id)
-    return found[rank] if rank < len(found) else None
+    if rank < len(found):
+        return found[rank]
+    old, new = _unmatched(source, target, mine.type), _unmatched(target, source, mine.type)
+    return new[0] if len(old) == len(new) == 1 else None
+
+
+def _unmatched(node: NodeRef, other: NodeRef, kind: str) -> list[UUID]:
+    """متطلبات ``node`` من النوع ``kind`` التي لا نظير لها بالوصف في ``other``."""
+    left = Counter(r.description_ar for r in other.requirements if r.type == kind)
+    out = []
+    for r in node.requirements:
+        if r.type != kind:
+            continue
+        if left[r.description_ar]:
+            left[r.description_ar] -= 1
+        else:
+            out.append(r.id)
+    return out
 
 
 def _same(a: Requirement, b: Requirement) -> bool:

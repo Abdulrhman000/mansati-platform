@@ -56,15 +56,17 @@ EXPECTED = {
         "evidence.unlock",
         "gap.read", "gap.run", "gap.link", "org.lesson.record",
         "studio.read", "studio.design", "studio.supervise",
+        "advisor.proposal.read", "advisor.proposal.decide", "advisor.run",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",
-                                "org.lesson.record"},
+                                "org.lesson.record", "advisor.proposal.read"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "draft.read", "draft.review", "audit.read", "org.read", "framework.read",
         "evidence.personal.read", "gap.read", "gap.run", "studio.read", "studio.supervise",
         "org.lexicon.approve", "org.lesson.approve",
+        "advisor.proposal.read", "advisor.proposal.decide", "advisor.run",
     },
 }  # fmt: skip
 

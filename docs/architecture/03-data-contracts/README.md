@@ -38,6 +38,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [claim.schema.json](claim.schema.json) | ادعاء بأجزائه السبعة ودرجة إثباته وسجل قرارها | Drafting & Quality |
 | [agent-charter.schema.json](agent-charter.schema.json) | ميثاق الوكيل من المصنع: الشخصية والخطوات والقيود والأبعاد بفئاتها والأسئلة | Agent Studio |
 | [agent-team-plan.schema.json](agent-team-plan.schema.json) | خطة الفرقة: الأعضاء وسبب الاستدعاء والتشغيل الجاف والختم والقرارات | Agent Studio |
+| [proposal.schema.json](proposal.schema.json) | مقترح الاستشاري بسجل قراره وأدلته وقراراته البشرية | Advisor (C23) |
 | [audit-event.schema.json](audit-event.schema.json) | حدث تدقيق | Audit & Governance |
 | [domain-event.schema.json](domain-event.schema.json) | غلاف حدث نطاق (Outbox) | Audit & Governance (C18) |
 | [license-claims.schema.json](license-claims.schema.json) | حمولة الرخصة الموقعة | Commercial (C11) |
@@ -102,6 +103,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `agent-charter` | 1.0.0 | عقد جديد: ميثاق الوكيل من المصنع (C22، T-114) | جديد |
 | `agent-team-plan` | 1.0.0 | عقد جديد: خطة الفرقة و `invocation_reason` وتقرير التشغيل الجاف والختم والقرارات (C22، T-114) | جديد |
 | `audit-event` | 1.25.0 | 12 إجراء `studio.*` (T-114) | MINOR: توسيع enum |
+| `proposal` | 1.0.0 | عقد جديد: إنذار الرادار ونتيجة المهارة بسجل قرارهما وأدلتهما وقراراتهما البشرية (C23، T-115) | جديد |
+| `audit-event` | 1.26.0 | 3 إجراءات `advisor.*` (T-115) | MINOR: توسيع enum |
+| `gap` | 1.1.0 | اختياري: `suspended_evidence_ids` (أدلة موقوفة للمراجعة سبّبت الفجوة، Q-298، T-106-cont3) | MINOR: حقل اختياري |
 | `model-invocation` | 1.3.0 | `task_type` يضيف `agent_charter` (T-114) | MINOR: توسيع enum |
 | `model-invocation` | 1.2.0 | `task_type` يضيف `framework_extraction` (استخراج بنية إطار من وثيقة عبر طابور المهام، T-104-cont، Q-263) | MINOR: توسيع enum |
 | `draft-section` | 1.2.0 | اختياريان: `market` (`ae`/`sa`، سوق المستأجر الذي فُحص به النص، Q-242) و `ruleset_version` (T-109-cont2) | MINOR: حقول اختيارية |
@@ -124,6 +128,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 |---|---|---|---|
 | `org.graph_changed` | 1 | C2 (T-102، T-101-cont)، عند أي تغيير فعلي في الهيكل أو الاختصاصات أو الإجراءات أو RACI، باستيراد أو بواجهة كتابة | معرّفات العقد المتغيرة وأعدادها (ومنها `counts.<الكيان>.removed` اختيارياً)، و `raci_marked`، و `file_id` (فارغ لواجهات الكتابة) |
 | `framework.published` | 1 | C3 (T-104-cont)، في معاملة النشر نفسها عند نشر نسخة إطار بإنسان غير محرريها؛ مستهلكاه C24 (إشارة فروق الأطر، T-209) و C4 (نقل الأدلة بالرمز، T-106-cont) | `framework_id` و `framework_code` و `framework_type` و `version_id` و `version_no` و `previous_version_no` (أو null لأول نشر) و `content_sha256` و `nodes` (العدد)؛ بلا عناوين ولا نصوص ولا أسماء أشخاص |
+| `gap.run_completed` | 1 | C5 (T-115)، في معاملة `gap.run` نفسها؛ مستهلكه C23 (رادار الفجوات) | `framework_id` و `version_id` و `run_id` و `gap_record_id` و `watch_record_id` (أو null) و `gaps` و `warnings` |
 
 ## عقود الإصدارات اللاحقة
 العقود أعلاه تحمل حقولاً اختيارية للإصدارات اللاحقة. مثال ذلك: `mandates` في الوحدة التنظيمية، و `framework_type` في البند، و `perimeter` في المهارة. إضافة هذه الحقول تغيير MINOR لا يكسر V1.0. الكيانات الجديدة في V1.1 فما بعد (RACI، الموصل، حدث القناة، سجل العائد، جلسة المتعامل) تُكتب مخططاتها في أول PR من إصدارها، وتشير إلى المنفذ الذي تدخل منه حسب [سجل المساءلة](../00-scope-accountability-ledger.md) §3.

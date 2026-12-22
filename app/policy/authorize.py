@@ -166,6 +166,11 @@ class Decision:
 # ``studio.supervise`` (اعتماد المشرف) لكل دور، والخدمة تقصره على مشرف العضو نفسه وبنطاق وحدته.
 # النشر بلا إجراء جديد: ``agent.register`` و ``agent.manage`` في السجل. لا شيء منها لفاعل النظام
 # [افتراض، سؤال في وصف PR].
+# الاستشاري (C23، T-115؛ DS-03.R018): ``advisor.proposal.read`` لمن يقرأ الفجوات وبنطاقه، و
+# ``advisor.run`` (تشغيل مهارة استشارية بعدستها) و ``advisor.proposal.decide`` (قبول المقترح أو رفضه
+# أو تأجيله) لمالك المعيار والمراجع. ``advisor.proposal.raise`` لفاعل النظام وحده: الرادار يرفع
+# مقترحاً ولا يبت فيه، ولا يقرأ دليلاً (Q-291 البند 8). مدير النظام لا يملك شيئاً منها (Q-296
+# البند 12) [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -217,10 +222,11 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
         | {"studio.read", "studio.design", "studio.supervise"}
+        | {"advisor.proposal.read", "advisor.proposal.decide", "advisor.run"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
-        | {"gap.read", "studio.supervise", "org.lesson.record"}
+        | {"gap.read", "studio.supervise", "org.lesson.record", "advisor.proposal.read"}
     ),
     Role.REVIEWER: frozenset(
         {
@@ -240,6 +246,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.read",
             "studio.read",
             "studio.supervise",
+            "advisor.proposal.read",
+            "advisor.proposal.decide",
+            "advisor.run",
         }
     ),
 }
@@ -248,7 +257,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
 # واستيراد الملفات وقراءتها (C19، T-016) كذلك: السياق المالك يصرّح للمستخدم ثم يستورد بفاعل النظام.
 SYSTEM_ACTIONS = frozenset(
     {"model.generate", "job.run.read", "job.run.export", "job.run.retention", "job.run.other",
-     "engine.run", "decision_record.read", "connector.import", "imported_file.read"}
+     "engine.run", "decision_record.read", "connector.import", "imported_file.read",
+     "advisor.proposal.raise"}
 )  # fmt: skip
 # إجراءات أمان يملكها فاعل النظام **أيضاً** إلى جانب أدوار المستخدمين (Q-210): الإيقاف الآلي لوكلاء
 # مشرف معطّل يجري بهوية النظام، فلا يتراجع تعطيل يملكه المدير لأنه لا يملك ``agent.suspend``.
@@ -280,6 +290,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "evidence.personal.read": _R,
     "gap.read": _R, "gap.run": Operation.TASK_START, "gap.link": _W,
     "studio.read": _R, "studio.design": _W, "studio.approve": _W, "studio.supervise": _W,
+    "advisor.proposal.read": _R, "advisor.proposal.decide": _W,
+    "advisor.proposal.raise": _W, "advisor.run": Operation.TASK_START,
     "draft.approve": _W, "draft.review": _W, "draft.request": Operation.TASK_START,
     "model.generate": Operation.TASK_START,
     "engine.run": Operation.TASK_START, "decision_record.read": _R,
@@ -444,6 +456,11 @@ def _decision(result: Mapping[str, Any], action: str) -> tuple[Decision, bool, s
     if isinstance(code, str) and code in DENIAL_REASONS:
         return Decision(False, DENIAL_REASONS[code]), False, code
     raise PolicyFailure("policy_error")
+
+
+def roles_with(action: str) -> list[str]:
+    """الأدوار التي تملك ``action`` (بنطاق منحتها): توجيه للقارئ إلى من يفعل، لا قرار صلاحية."""
+    return sorted(role.value for role, actions in PERMISSIONS.items() if action in actions)
 
 
 def denial_detail(decision: Decision) -> str | dict[str, str]:

@@ -361,3 +361,28 @@ test_studio_supervise_follows_the_unit if {
 	decide(in_unit(req("studio.supervise", [reader_dept], "active", null), [dept])).allowed == true
 	decide(req("studio.supervise", [reader_dept], "active", null)).code == "no_grant"
 }
+
+# الاستشاري (C23، T-115؛ الحزمة 1.17.0): الرادار يرفع بفاعل النظام وحده ولا يبت، والبت والتشغيل لمالك
+# المعيار والمراجع بنطاقهما، ولا شيء لمدير النظام.
+contributor := {"role": "evidence_contributor", "scope": {"kind": "tenant", "id": ""}}
+
+test_advisor_actions_by_role_and_scope if {
+	decide(req("advisor.proposal.read", [contributor], "active", null)).allowed == true
+	decide(req("advisor.proposal.decide", [contributor], "active", null)).code == "no_grant"
+	decide(req("advisor.proposal.decide", [owner], "active", null)).granted == "criterion_owner:tenant"
+	decide(req("advisor.proposal.decide", [owner_c12], "active", null)).code == "no_grant"
+	decide(req("advisor.run", [owner], "active", null)).allowed == true
+	decide(req("advisor.run", [owner], "expired", null)).allowed == false
+	decide(req("advisor.proposal.read", [owner], "expired", null)).allowed == true
+	every action in ["advisor.proposal.read", "advisor.proposal.decide", "advisor.run"] {
+		decide(req(action, [admin], "active", null)).code == "no_grant"
+	}
+}
+
+test_the_system_actor_raises_proposals_and_never_decides_them if {
+	decide(sys_req("advisor.proposal.raise", "active")).allowed == true
+	decide(req("advisor.proposal.raise", [owner, admin], "active", null)).allowed == false
+	every action in ["advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "evidence.read"] {
+		decide(sys_req(action, "active")).allowed == false
+	}
+}

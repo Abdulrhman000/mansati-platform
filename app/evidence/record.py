@@ -20,11 +20,39 @@ from app.shared.tenancy import Connection
 
 TITLE_COLUMN = "evidence.items.title"
 DESCRIPTION_COLUMN = "evidence.items.description"
-_SELECT = (
-    "SELECT id, kind, framework_id, subcriterion_id, criterion_key, requirement_id, unit_id,"
+
+
+def _suspending(alias: str) -> str:
+    """صفوف النقل المفتوحة التي توقف احتساب الدليل ``alias``: تغيّر نص بنده أو متطلباته
+    (``evidence.carry_suspends``، 0044)."""
+    return (
+        f"FROM evidence.carries c WHERE c.evidence_id = {alias}.id AND c.outcome <> 'carried'"
+        " AND c.resolved_at IS NULL AND evidence.carry_suspends(c.tenant_id, c.outcome,"
+        " c.changed_fields, c.from_node_id, c.to_node_id)"
+    )
+
+
+def current_sql(alias: str) -> str:
+    """معتمد ولم يحل محله بديل: يُستبدل ويُراجع."""
+    return f"({alias}.status = 'approved' AND {alias}.superseded_by IS NULL)"
+
+
+def suspended_sql(alias: str) -> str:
+    """``current`` موقوف احتسابه حتى يُراجع (Q-298). ``evidence.items`` باسم ``alias``."""
+    return f"({current_sql(alias)} AND EXISTS (SELECT 1 {_suspending(alias)}))"
+
+
+def counted_sql(alias: str) -> str:
+    """التعريف الواحد لما يُحتسب: في التغطية والفجوات والإسناد والصياغة."""
+    return f"({current_sql(alias)} AND NOT EXISTS (SELECT 1 {_suspending(alias)}))"
+
+
+_SELECT = (  # شرط ثابت بلا قيم من المستخدم
+    "SELECT id, kind, framework_id, subcriterion_id, criterion_key, requirement_id, unit_id,"  # noqa: S608
     " file_id, sha256, media_type, size_bytes, parent_evidence_id, kpi_series_id, evidence_date,"
     " status, submitted_by, submitted_at, decided_by, decided_at, rejection_reason_ar, replaces_id,"
-    " superseded_by, created_at, title_enc, description_enc, linked_from_id FROM evidence.items"
+    " superseded_by, created_at, title_enc, description_enc, linked_from_id,"
+    f" {suspended_sql('items')} FROM evidence.items"
 )
 
 
@@ -56,11 +84,18 @@ class Item:
     title_enc: bytes
     description_enc: bytes | None
     linked_from_id: UUID | None = None
+    suspended: bool = False
+    """معتمد حالي تغيّر نص بنده أو متطلباته ولم يراجعه إنسان بعد (Q-298)؛ حالته لا تتغير."""
 
     @property
     def current(self) -> bool:
-        """يدخل الحساب والصياغة: معتمد ولم يحل محله بديل."""
+        """معتمد ولم يحل محله بديل: يُستبدل ويُراجع ويُربط."""
         return self.status == "approved" and self.superseded_by is None
+
+    @property
+    def counted(self) -> bool:
+        """يدخل الحساب والصياغة: حالي وغير موقوف (كـ ``counted_sql``)."""
+        return self.current and not self.suspended
 
 
 @dataclass(frozen=True)
@@ -383,6 +418,55 @@ def review_flags(conn: Connection) -> list[tuple[UUID, str, UUID | None, list[st
     """(الدليل، مفتاح معياره، وحدته، أسباب مراجعته المفتوحة بترتيب ``reviews``) لكل دليل حي
     موسوم، باستعلام واحد بلا عنوان ولا وصف."""
     return [(r[0], r[1], r[2], list(r[3])) for r in conn.execute(_REVIEW_FLAGS).fetchall()]
+
+
+@dataclass(frozen=True)
+class Suspension:
+    evidence_id: UUID
+    kind: str
+    criterion_key: str
+    unit_id: UUID | None
+    submitted_by: UUID
+    source_submitted_by: UUID | None
+    node_id: UUID
+    node_code: str
+    changed_fields: list[str]
+    from_version_no: int
+    to_version_no: int
+    """نسخة البند الذي عليه الدليل الآن، لا نسخة أول تغيير وحدها."""
+    requirement_lost: bool
+    """أُعيدت صياغة متطلبه بلا نظير واحد معروف: التأكيد وحده لا يعيده إلى متطلب."""
+
+
+_SUSPENSIONS = (  # شرط ثابت، والقيم معاملات
+    "SELECT i.id, i.kind, i.criterion_key, i.unit_id, i.submitted_by, o.submitted_by, n.id, n.code,"  # noqa: S608
+    f" ARRAY(SELECT DISTINCT f.name FROM (SELECT unnest(c.changed_fields) AS name"
+    f" {_suspending('i')}) f ORDER BY 1),"
+    f" (SELECT min(c.from_version_no) {_suspending('i')}), v.version_no,"
+    f" i.requirement_id IS NULL AND EXISTS (SELECT 1 {_suspending('i')}"
+    " AND c.from_requirement_id IS NOT NULL)"
+    " FROM evidence.items i JOIN framework.nodes n ON n.id = i.subcriterion_id"
+    " JOIN framework.versions v ON v.id = n.version_id"
+    " LEFT JOIN evidence.items o ON o.id = i.linked_from_id"
+    f" WHERE i.framework_id = %s AND {suspended_sql('i')} ORDER BY i.created_at, i.id"
+)
+
+
+def suspensions(conn: Connection, framework_id: UUID) -> list[Suspension]:
+    """أدلة الإطار الموقوف احتسابها، بلا عنوان ولا وصف."""
+    return [Suspension(*r) for r in conn.execute(_SUSPENSIONS, (framework_id,)).fetchall()]
+
+
+def suspended_by(conn: Connection, event_id: UUID) -> dict[str, int]:
+    """مفتاح المعيار ← عدد أدلته المعتمدة التي أوقفها نقل هذا الحدث."""
+    rows = conn.execute(
+        "SELECT i.criterion_key, count(*) FROM evidence.carries c"  # noqa: S608 - شرط ثابت
+        " JOIN evidence.items i ON i.id = c.evidence_id WHERE c.event_id = %s"
+        f" AND {current_sql('i')} AND evidence.carry_suspends(c.tenant_id, c.outcome,"
+        " c.changed_fields, c.from_node_id, c.to_node_id) GROUP BY 1 ORDER BY 1",
+        (event_id,),
+    ).fetchall()
+    return {r[0]: int(r[1]) for r in rows}
 
 
 def resolve_reviews(

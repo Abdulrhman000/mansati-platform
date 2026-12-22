@@ -56,19 +56,26 @@ class World:
         return self
 
     def inputs(self, periods: int = 3) -> dict[str, Any]:
+        """``coverage_with_suspended`` حين يوجد دليل موقوف: الحقائق نفسها والموقوف محتسب."""
+        held = any(e["status"] == "suspended" for e in self.evidence)
+        out = self._inputs(periods, ("approved",))
+        whole = self._inputs(periods, ("approved", "suspended"))["coverage"] if held else None
+        return {**out, "coverage_with_suspended": whole}
+
+    def _inputs(self, periods: int, counted: tuple[str, ...]) -> dict[str, Any]:
         based = {k["evidence_item_id"] for k in self.kpis if k["has_baseline"]}
         facts, criteria = [], []
         for n in self.nodes:
             reqs = []
             for rid, _, flag in n["reqs"]:
                 mine = [e for e in self.evidence if e["requirement_id"] == rid]
-                ok = [e["evidence_item_id"] for e in mine if e["status"] == "approved"]
+                ok = [e["evidence_item_id"] for e in mine if e["status"] in counted]
                 reqs.append({"requirement_id": rid, "weight": "50",
                              "requires_baseline": flag == "baseline", "approved_evidence_ids": ok,
                              "baseline_evidence_ids": [i for i in ok if i in based],
                              "pending": sum(e["status"] == "pending" for e in mine)})  # fmt: skip
             dated = [e for e in self.evidence
-                     if e["node_id"] == n["id"] and e["status"] == "approved"]  # fmt: skip
+                     if e["node_id"] == n["id"] and e["status"] in counted]  # fmt: skip
             parent = n["code"].rpartition(".")[0]
             facts.append({"node_id": n["id"], "code": n["code"], "kind": "criterion",
                           "weight": "50", "requirements": reqs,

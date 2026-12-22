@@ -12,6 +12,7 @@ from app import subscribers
 from app.audit.events import EventRegistry
 from app.framework.api import PUBLISHED_EVENT, FrameworkPublished
 from app.gap_engine import sources
+from app.gap_engine.api import RUN_COMPLETED_EVENT, GapRunCompleted
 
 
 def graph(**inactive):
@@ -60,18 +61,20 @@ def test_the_target_reaches_the_facts_and_may_be_absent():
 def test_evidence_status_comes_from_the_index_columns():
     rows = [("a", "approved", True, None, "file"), ("b", "approved", False, None, "file"),
             ("c", "rejected", False, None, "file"), ("d", "submitted", False, "a", "email"),
-            ("e", "draft", False, None, "kpi_series")]  # fmt: skip
+            ("e", "draft", False, None, "kpi_series"),
+            ("f", "approved", True, None, "file")]  # fmt: skip
     frame = pl.DataFrame(
-        [{"id": i, "status": s, "current": c, "parent_evidence_id": p, "kind": k,
+        [{"id": i, "status": s, "current": c, "counted": c and i != "f",
+          "parent_evidence_id": p, "kind": k,
           "subcriterion_id": "n", "requirement_id": None, "unit_id": None,
           "kpi_series_id": f"s-{i}" if k == "kpi_series" else None}
          for i, s, c, p, k in rows]
     )  # fmt: skip
     facts = sources.evidence_facts(NS(frame=frame))
     assert [f["status"] for f in facts] == ["approved", "superseded", "rejected", "pending",
-                                            "pending"]  # fmt: skip
-    assert [f["sub_evidence"] for f in facts] == [False, False, False, True, False]
-    assert [f["kind"] for f in facts] == ["file"] * 4 + ["kpi_series"]
+                                            "pending", "suspended"]  # fmt: skip
+    assert [f["sub_evidence"] for f in facts] == [False, False, False, True, False, False]
+    assert [f["kind"] for f in facts] == ["file"] * 4 + ["kpi_series", "file"]
     assert sources.live_kpis(NS(frame=frame)) == {"e": "s-e"}
     flagged = sources.evidence_facts(NS(frame=frame), {"a": ["source_replaced", "moved"]})
     assert [f["review"] for f in flagged][:2] == [["moved"], []]
@@ -80,7 +83,9 @@ def test_evidence_status_comes_from_the_index_columns():
 def test_one_subscriber_list_serves_the_worker_and_the_operator_tool():
     events = EventRegistry()
     events.define(PUBLISHED_EVENT, FrameworkPublished)
+    events.define(RUN_COMPLETED_EVENT, GapRunCompleted)
     subscribers.install(events)
-    assert [s.name for s in events.subscribers()] == ["gap_engine.framework_baseline"]
+    assert [s.name for s in events.subscribers()] == ["advisor.gap_radar",
+                                                      "gap_engine.framework_baseline"]  # fmt: skip
     with pytest.raises(ValueError, match="مسجل مسبقاً"):
         subscribers.install(events)

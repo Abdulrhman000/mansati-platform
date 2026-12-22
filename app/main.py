@@ -9,6 +9,7 @@ T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``�
 ``/framework-packs`` بـ ``enabled_packs`` من خدمة القدرات؛ T-106: ``/evidence`` و ``/kpi-series``
 (مثل ``/org``)، ومنفذ ``EvidenceLookup`` للمدقق الرقمي في ``app.state.evidence_lookup`` (Q-233).
 T-103: ``/org/lexicon`` و ``/org/lessons`` و ``/org/personas``.
+T-115: ``/advisor`` (الصندوق والعدستان والمهارات؛ الرادار نفسه مشترك في العامل).
 T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ الصياغة نفسها مهمة في العامل).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
@@ -28,6 +29,9 @@ from uuid import UUID
 from fastapi import FastAPI
 from fastapi.telemetry import TelemetryConfig
 
+from app.advisor.api import AdvisorService, AdvisorSettings
+from app.advisor.api import Ports as AdvisorPorts
+from app.advisor.routes import router as advisor_router
 from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
 from app.agents.routes import router as agents_router
 from app.audit.routes import router as audit_router
@@ -108,6 +112,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.agents, StudioSettings.from_defaults(), org=app.state.org,
             gaps=getattr(app.state, "gaps", None), queue=enqueue_proposal,
         )  # fmt: skip
+    if getattr(app.state, "advisor", None) is None and getattr(app.state, "gaps", None):
+        if app.state.org is not None:
+            ports = AdvisorPorts(app.state.evidence, app.state.gaps, app.state.org,
+                                 app.state.agents, app.state.capabilities)  # fmt: skip
+            app.state.advisor = AdvisorService(ports, AdvisorSettings.from_defaults())
     if getattr(app.state, "evidence_lookup", None) is None:  # منفذ المدقق الرقمي (Q-233)
         app.state.evidence_lookup = LedgerLookup(lambda: _db(app).connect())
     on_market_change("drafting", invalidate)  # تغيير السوق يبطل المسودات في معاملته (Q-285)
@@ -193,6 +202,7 @@ def create_app() -> FastAPI:
     app.include_router(gap_router)
     app.include_router(drafting_router)
     app.include_router(studio_router)
+    app.include_router(advisor_router)
     app.include_router(reconciliation_router)
     app.include_router(knowledge_router)
     return app

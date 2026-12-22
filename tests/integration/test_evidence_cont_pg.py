@@ -153,7 +153,9 @@ def test_evidence_stays_with_the_next_framework_version(
     ]  # fmt: skip
     reworded = after["1.3.1"]
     assert reworded["evidence"]["subcriterion_id"] == str(nodes["1.3.1"].id)
-    assert reworded["evidence"]["requirement_id"] is None
+    # أُعيدت صياغة متطلبه الوحيد: ينتقل إليه، ولا يُحتسب حتى يؤكده إنسان (Q-298)
+    assert reworded["evidence"]["requirement_id"] == str(nodes["1.3.1"].requirements[0].id)
+    assert reworded["suspended"] and not reworded["counted"]
     assert reworded["review"][0]["changed_fields"] == ["evidence"]
     for code, reason in (("1.2.1", "removed"), ("1.4.1", "moved")):
         assert after[code]["review"][0]["reason"] == reason
@@ -177,6 +179,8 @@ def test_evidence_stays_with_the_next_framework_version(
     counts = {k: details[k] for k in carry.OUTCOMES}
     assert outcome == "success"
     assert counts == {"carried": 2, "changed": 2, "removed": 1, "moved": 1}
+    assert details["suspended"] == 2
+    assert details["suspended_by_criterion"] == {KEY: 1, "ADGPEM-SYN:1.3": 1}
 
 
 def test_redelivery_and_later_versions_neither_repeat_nor_skip(
