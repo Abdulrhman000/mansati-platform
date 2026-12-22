@@ -17,11 +17,16 @@ from app.framework.rubric import Attribute, Dimension, Rubric, check_rubric
 from app.framework.service import FrameworkSettings, valid_packs
 from app.shared.contracts import ContractError, load_schema, validate
 from scripts.ci import framework_packs as ci
-from tests.proposed_contracts import framework_packs_cont  # noqa: F401
+from tests.proposed_contracts import (  # noqa: F401
+    framework_packs_cont,
+    sourced_weights,
+    without_sourced_weights,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPTH = FrameworkSettings.from_defaults().max_depth
 ALL = packs.load_all(DEPTH)
+INITIATIVES = "adaep-collaborative-initiatives-2026"
 
 
 def draft(pack_id, index=0):
@@ -37,6 +42,10 @@ def tree(tmp_path):
     """نسخة من الحزم ومصادرها في جذر مؤقت، للعبث بها دون لمس المستودع."""
     shutil.copytree(ROOT / ci.PACKS, tmp_path / ci.PACKS)
     shutil.copytree(ROOT / "docs/inputs/g1/adaep", tmp_path / "docs/inputs/g1/adaep")
+    stars = "docs/inputs/g1/services/global-star-rating-2022-ed2-ar.pdf"
+    (tmp_path / stars).parent.mkdir(parents=True)
+    for name in (stars, ci.REFERENCE_MAP):
+        shutil.copyfile(ROOT / name, tmp_path / name)
     return tmp_path
 
 
@@ -54,11 +63,12 @@ def codes(issues):
 def test_committed_packs_pass_the_check(capsys):
     assert ci.main(["--check"]) == 0
     assert ci.main([]) == 0
-    assert "adaep-model-2026-v2 1.1.0" in capsys.readouterr().out
+    assert "adaep-model-2026-v2 2.0.0" in capsys.readouterr().out
     assert set(ALL) == {
         "adaep-model-2026-v2",
         "adaep-collaborative-initiatives-2026",
         "iso-9001",
+        "iso-9001-2026",
         "internal-award-template",
         "star-rating-template",
         "domain-ontology",
@@ -66,12 +76,28 @@ def test_committed_packs_pass_the_check(capsys):
     assert set(valid_packs(DEPTH)) == set(ALL)
 
 
-def test_every_level_sums_to_100():
+def test_only_the_pack_with_published_weights_has_any_and_each_has_a_page():
     for pack in ALL.values():
+        published = pack.pack_id == INITIATIVES
         for _, _, d in packs.drafts(pack):
+            assert all((n.weight is not None) == published for n in d.nodes), pack.pack_id
+            assert all(n.weight is None or n.weight_source.page > 0 for n in d.nodes)
             for parent in {None, *(n.code for n in d.nodes)}:
                 found = weights(d, parent)
-                assert not found or sum(found) == Decimal(100), (pack.pack_id, parent)
+                assert not published or not found or sum(found) == Decimal(100), parent
+
+
+def test_initiative_weight_pages_follow_the_scorecards():
+    pages = {
+        "ADGCI-2026-SI": {"A": 12, "B": 12, "C": 13},
+        "ADGCI-2026-DAI": {"A": 14, "B": 14, "C": 15, "D": 16},
+        "ADGCI-2026-CF": {"A": 17, "B": 17, "C": 18, "D": 19},
+    }
+    for code, _, d in packs.drafts(ALL[INITIATIVES]):
+        for n in d.nodes:
+            source = n.weight_source
+            assert (source.reference_id, source.edition) == ("adaep-collab-2026", "2026-09-21")
+            assert source.page == pages[code][n.code[0]], (code, n.code)
 
 
 def test_adaep_structure_11_1_1_and_caps():
@@ -135,10 +161,102 @@ def test_iso_has_titles_only_and_templates_are_placeholders():
     assert [n.code for n in d.nodes if n.kind == "criterion"] == [str(i) for i in range(4, 11)]
     assert all(n.clause_ref == n.code for n in d.nodes)
     assert {n.code for n in d.nodes if n.kind == "requirement"} >= {"7.1.5.1", "7.1.5.2"}
-    stars = draft("star-rating-template").rubric.stars
-    assert [s.stars for s in stars] == [1, 2, 3, 4, 5]
+    old, new = ALL["iso-9001"].manifest, ALL["iso-9001-2026"].manifest
+    assert old["edition_status"]["status"] == "transitional"
+    assert old["edition_status"]["superseded_by"] == "iso-9001-2026"
+    assert new["edition_status"] == {"status": "current"}
+    assert new["arabic_titles"]["status"] == "[تحقق]"
+    # نطاقات الدليل ص9: لا نجمة واحدة، والسبع نجوم بشروط إضافية لا تُقرأ من الدرجة
+    assert [(s.stars, s.min_score) for s in draft("star-rating-template").rubric.stars] == [
+        (2, 31), (3, 51), (4, 71), (5, 81), (6, 91)]  # fmt: skip
+    assert draft("internal-award-template").rubric is None
     for pack_id in ("internal-award-template", "star-rating-template"):
         assert ALL[pack_id].manifest["weights"]["status"] == "template_placeholder"
+
+
+def test_iso_2026_clauses_are_numbers_titles_and_pages_only():
+    d, m = draft("iso-9001-2026"), ALL["iso-9001-2026"].manifest
+    assert [n.code for n in d.nodes if n.kind == "criterion"] == [str(i) for i in range(4, 11)]
+    assert {n.code for n in d.nodes} == set(m["clause_pages"]) and len(d.nodes) == 75
+    assert all(n.clause_ref == n.code and not n.evidence and not n.intent_ar for n in d.nodes)
+    codes_ = {n.code: n for n in d.nodes}
+    assert codes_["6.1.3"].title_en == "Actions to address opportunities"
+    assert m["clause_pages"]["10.2"] == 23 and codes_["10.2"].parent_code == "10"
+
+
+@pytest.mark.parametrize("contracts", ["sourced_weights", "without_sourced_weights"])
+def test_packs_pass_before_and_after_the_proposed_contracts(request, contracts):
+    request.getfixturevalue(contracts)
+    assert ci.main(["--check"]) == 0
+
+
+def test_a_weight_without_source_and_page_fails(tree, capsys):
+    def unsourced(doc):
+        for key in ("weight_reference", "weight_edition", "weight_page"):
+            doc["sheets"]["nodes"][0].pop(key)
+
+    def no_page(doc):
+        doc["sheets"]["nodes"][0].pop("weight_page")
+
+    edit(tree, INITIATIVES, "strategic-impact.json", unsourced)
+    edit(tree, INITIATIVES, "digital-ai.json", no_page)
+    _, issues = ci.run(tree)
+    assert {"weight_source_missing", "weight_source_incomplete"} <= codes(issues)
+    assert ci.main(["--check"], root=tree) == 1
+    assert "بلا مرجع وصفحة" in capsys.readouterr().out
+
+
+def test_an_iso_weight_fails_even_with_a_source(tree):
+    def weigh(doc):
+        for n in doc["sheets"]["nodes"]:
+            if n["parent_code"] is None:
+                n.update(weight="100" if n["code"] == "4" else "0", weight_page="5")
+                n.update(weight_reference="iso-9001-2026", weight_edition="ISO 9001:2026")
+
+    edit(tree, "iso-9001-2026", "framework.json", weigh)
+    _, issues = ci.run(tree)
+    assert {"iso_weight", "weights_status"} <= codes(issues)
+
+
+def test_weights_in_an_unpublished_pack_and_unknown_references_fail(tree):
+    def one(doc):
+        doc["sheets"]["nodes"] = [{**doc["sheets"]["nodes"][0], "weight": "100", "weight_page": 1,
+                                   "weight_reference": "x-1", "weight_edition": "1"}]  # fmt: skip
+
+    def evidence(doc):
+        doc["sheets"]["evidence"] = [
+            {"node_code": "A", "description_ar": "وثيقة", "weight": "100"}]  # fmt: skip
+
+    edit(tree, "domain-ontology", "framework.json", one)
+    edit(tree, "domain-ontology", "manifest.json",
+         lambda doc: doc["weights"].update(rule="equal_siblings"))  # fmt: skip
+    edit(tree, INITIATIVES, "strategic-impact.json", evidence)
+    extra = {"reference_id": "nope", "edition": "1"}
+    edit(tree, "star-rating-template", "manifest.json",
+         lambda doc: doc["references"].append(extra))  # fmt: skip
+    _, issues = ci.run(tree)
+    assert {"weights_status", "weight_reference_unknown", "weights_rule", "weight_source_missing",
+            "reference_unknown"} <= codes(issues)  # fmt: skip
+
+
+def test_every_scoring_rule_needs_a_page_or_an_open_statement(tree):
+    def change(doc):
+        caps = doc["rule_sources"][0]
+        doc["rule_sources"] = [{**caps, "page": 0}, {**caps, "rule": "stars"}, caps]
+
+    edit(tree, "adaep-model-2026-v2", "manifest.json", change)
+    _, issues = ci.run(tree)
+    assert codes(issues) == {"rule_source_invalid", "rule_source_missing", "rule_source_unused",
+                             "rule_source_repeated"}  # fmt: skip
+
+    def openly(doc):
+        doc["rule_sources"] = [
+            {"framework": "ADAEP-2026-V2", "rule": r, "status": "not_published"}
+            for r in ("caps", "bands")
+        ]
+
+    edit(tree, "adaep-model-2026-v2", "manifest.json", openly)
+    assert ci.run(tree)[1] == []
 
 
 def test_ontology_rejects_unknown_kind(tree):
@@ -302,13 +420,11 @@ def test_contract_docs_are_deterministic_and_valid():
     d = draft("star-rating-template")
     first = packs.contract_docs("TPL-STAR-RATING", "star_rating", d)
     assert first == packs.contract_docs("TPL-STAR-RATING", "star_rating", d)
-    assert first[0]["star_scale"]["max_stars"] == 5
+    assert first[0]["star_scale"]["max_stars"] == 6
     assert packs.relations(draft("adaep-model-2026-v2")) == {"contains", "caps"}
 
 
 # --- T-105-cont (Q-272): المعادلة والأبعاد بيانات، وعقد البيان ---
-
-INITIATIVES = "adaep-collaborative-initiatives-2026"
 
 
 def test_packs_pass_with_the_proposed_contracts(framework_packs_cont):  # noqa: F811
@@ -331,6 +447,7 @@ def test_a_printed_formula_needs_formula_data(tree):
     edit(tree, INITIATIVES, "digital-ai.json", lambda doc: doc["sheets"].pop("formula"))
     _, issues = ci.run(tree)
     assert [(i.sheet, i.code) for i in issues] == [
+        (f"{INITIATIVES}/manifest.json", "rule_source_unused"),
         (f"{INITIATIVES}/digital-ai.json", "formula_missing")]  # fmt: skip
 
 

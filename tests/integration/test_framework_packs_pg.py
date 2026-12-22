@@ -23,7 +23,8 @@ from tests.integration.test_framework_api_pg import ROLES, SCOPES, _as, http, su
 from tests.integration.test_framework_pg import SETTINGS, T0, audits, run, service
 
 PACKS = ("adaep-model-2026-v2", "adaep-collaborative-initiatives-2026", "iso-9001",
-         "internal-award-template", "star-rating-template", "domain-ontology")  # fmt: skip
+         "iso-9001-2026", "internal-award-template", "star-rating-template",
+         "domain-ontology")  # fmt: skip
 
 
 @pytest.fixture
@@ -36,7 +37,7 @@ def with_entitlement(svc: FrameworkService, enabled: frozenset[str]) -> Framewor
                             entitlement=lambda conn, tenant: enabled)  # fmt: skip
 
 
-@pytest.mark.parametrize("pack_id", PACKS)
+@pytest.mark.parametrize("pack_id", [p for p in PACKS if p != "internal-award-template"])
 def test_every_pack_loads_as_draft_and_publishes_by_human(database, tmp_path, orgs, pack_id):
     """قبول C3: حزمة ← مسودة في المستأجر بلا كود ← نشر بشري صريح لكل إطار فيها."""
     a, _ = orgs
@@ -55,6 +56,47 @@ def test_every_pack_loads_as_draft_and_publishes_by_human(database, tmp_path, or
     rows = audits(database, a, "framework.imported")
     assert [r[1]["pack_id"] for r in rows] == [pack_id] * len(made["frameworks"])
     assert all(len(r[1]["pack_sha256"]) == 64 and r[0] == "success" for r in rows)
+
+
+def test_the_internal_award_publishes_only_with_the_tenants_weights(database, tmp_path, orgs):
+    """Q-290: القالب بلا أوزان؛ لا يُنشر حتى يُدخل المستأجر أوزاناً مجموعها 100 تحت كل أصل."""
+    a, _ = orgs
+    svc = service(tmp_path)
+    made = run(database, svc.instantiate_pack, a.admin(), "internal-award-template")
+    fid = UUID(made["frameworks"][0]["framework_id"])
+
+    def doc():
+        return run(database, svc.version, a.admin(), fid, 1)
+
+    def refused():
+        with pytest.raises(FrameworkInvalid) as caught:
+            run(database, svc.publish, f.publisher(a), fid, 1)
+        return {e["code"] for e in caught.value.errors}
+
+    nodes = doc()["nodes"]
+    assert all(n["weight"] is None for n in nodes)
+    assert {i["code"] for i in doc()["publish_issues"]} == {"weights_required"}
+    assert refused() == {"weights_required"}
+    groups = {}
+    for n in nodes:
+        groups.setdefault(n["parent_code"], []).append(n)
+    first, *others = groups.values()
+
+    def weigh(group, total):
+        for i, n in enumerate(group):
+            value = total - (len(group) - 1) if i == 0 else 1
+            run(database, svc.update_node, a.admin(), UUID(n["id"]), {"weight": value})
+
+    weigh(first, 100)
+    assert "weights_required" in refused()  # المستوى التالي ما زال بلا أوزان
+    for group in others:
+        weigh(group, 90)
+    assert refused() == {"weights_sum"}
+    for group in others:
+        weigh(group, 100)
+    published = run(database, svc.publish, f.publisher(a), fid, 1)
+    assert published["status"] == "published"
+    assert all(n["weight_source"] is None for n in doc()["nodes"])  # وزن المستأجر لا مرجع له
 
 
 def test_adaep_draft_keeps_structure_and_rubric(database, tmp_path, orgs):
