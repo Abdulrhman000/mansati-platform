@@ -24,6 +24,7 @@ export const ERRORS = {
   conflict: "البريد مستخدم من قبل في هذه الجهة.",
   invalid: "البيانات المدخلة غير صالحة. راجعها وحاول مجدداً.",
   tooMany: "محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.",
+  tooLarge: "الملف أكبر من الحد المسموح.",
   server: "حدث خطأ في الخادم. حاول لاحقاً.",
   unknown: "حدث خطأ غير متوقع.",
   linkInvalid: "الرابط غير صالح أو انتهت مدته أو استُخدم من قبل. اطلب رابطاً جديداً من مدير النظام.",
@@ -47,16 +48,20 @@ export function errorMessage(error: unknown, unauthorized: string = ERRORS.auth)
       return ERRORS.network;
     case 401:
       return unauthorized;
-    case 403:
-      return ERRORS.forbidden;
+    case 403: // «غير مصرح» وحدها لا تفيد؛ الرخصة والباقة برمز ورسالة
+      return (error.code && arabicDetail(error)) || ERRORS.forbidden;
     case 404:
-      return ERRORS.notFound;
+      return arabicDetail(error) ?? ERRORS.notFound;
     case 409:
       return arabicDetail(error) ?? ERRORS.conflict;
+    case 413:
+      return ERRORS.tooLarge;
     case 422:
       return arabicDetail(error) ?? ERRORS.invalid;
     case 429:
       return ERRORS.tooMany;
+    case 503:
+      return arabicDetail(error) ?? ERRORS.server;
     default:
       return error.status >= 500 ? ERRORS.server : ERRORS.unknown;
   }

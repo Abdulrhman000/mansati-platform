@@ -1,0 +1,158 @@
+/** أسماء العرض العربية لقيم العقود. قيمة لا اسم لها تظهر كما هي ولا تُخفى. */
+import type { EvidenceEntry } from "./api/excellence";
+
+type Labels = Readonly<Record<string, string>>;
+
+export const labelOf = (labels: Labels, value: string): string => labels[value] ?? value;
+
+/** أغراض سجل المراجع (``app/framework/registry.py``: ``PURPOSES``). */
+export const PURPOSES: Labels = {
+  award_assessment: "تقييم الجائزة",
+  benchmarking: "المقارنة المعيارية",
+  channel_rating: "تصنيف قنوات الخدمة",
+  context: "السياق",
+  data_governance: "حوكمة البيانات",
+  influence_explanation: "شرح التأثير",
+  innovation: "الابتكار",
+  internal_award_design: "تصميم جائزة داخلية",
+  kpi_quality: "جودة المؤشر",
+  quality_management: "إدارة الجودة",
+  service_improvement: "تطوير الخدمات",
+  zero_bureaucracy: "تصفير البيروقراطية",
+};
+
+export const EVIDENCE_STATUS: Labels = {
+  draft: "مسودة",
+  submitted: "ينتظر البت",
+  approved: "معتمد",
+  rejected: "مرفوض",
+};
+
+export const EVIDENCE_KIND: Labels = { file: "ملف", kpi_series: "مؤشر" };
+
+/** لماذا ينتظر الدليل المراجعة (``review[].reason``). */
+export const REVIEW_REASONS: Labels = {
+  changed: "تغيّر نص البند أو متطلباته في نسخة الإطار الجديدة",
+  removed: "حُذف البند من نسخة الإطار الجديدة",
+  moved: "انتقل البند إلى معيار آخر في نسخة الإطار الجديدة",
+  source_replaced: "حل بديل محل الدليل الأصل الذي رُبط منه",
+};
+
+export const NODE_FIELDS: Labels = {
+  title_ar: "العنوان",
+  title_en: "العنوان بالإنجليزية",
+  intent_ar: "نية المعيار",
+  evidence: "متطلبات الأدلة",
+  results_periods: "فترات النتائج",
+  obligation: "الإلزام",
+  weight: "الوزن",
+  weight_source: "مصدر الوزن",
+  weight_reference: "مرجع الوزن",
+  weight_edition: "طبعة مرجع الوزن",
+  weight_page: "صفحة الوزن",
+  clause_ref: "رقم البند في المصدر",
+  rubric: "مسطرة التقييم",
+  kind: "نوع البند",
+  parent_code: "البند الأعلى",
+};
+
+export const KPI_UNITS: Labels = {
+  percent: "نسبة مئوية",
+  count: "عدد",
+  days: "يوم",
+  hours: "ساعة",
+  currency: "عملة",
+  score: "درجة",
+  ratio: "نسبة",
+};
+
+export const FREQUENCIES: Labels = {
+  monthly: "شهري",
+  quarterly: "ربعي",
+  semiannual: "نصف سنوي",
+  annual: "سنوي",
+};
+
+export const SEVERITY: Labels = { high: "عالية", medium: "متوسطة", low: "منخفضة" };
+
+export const GAP_TYPES: Labels = {
+  missing_evidence: "دليل مطلوب لم يُقدَّم",
+  unapproved_evidence: "دليل مقدَّم لم يُعتمد بعد",
+  incomplete_results_period: "فترة نتائج ناقصة",
+  kpi_without_baseline: "مؤشر بلا خط أساس",
+  kpi_without_methodology: "مؤشر بلا منهجية قياس موثقة",
+  undocumented_practice: "ممارسة غير موثقة",
+  partial_practice: "ممارسة مثبتة جزئياً",
+  unsupported_claim: "ادعاء بلا سند معتمد",
+  existence_without_effectiveness: "ممارسة قائمة لم تثبت فاعليتها",
+  maturity_below_target: "نضج دون المستهدف",
+  capability_missing: "قدرة ناقصة",
+  risk_above_threshold: "خطر فوق الحد",
+};
+
+/** سبب النوع حين تكشفه أكثر من قاعدة (``gap.reason``). */
+export const GAP_REASONS: Labels = {
+  requirements: "البند استوفى بعض متطلبات أدلته لا كلها.",
+  scope: "الأدلة المعتمدة لا تغطي كل الوحدات التي يشملها الادعاء.",
+  no_approved_evidence: "لا دليل معتمداً يسند هذا الادعاء.",
+  rejected_evidence: "كل ما قُدِّم لهذا المتطلب رُفض.",
+  not_improving: "لا مؤشر معتمداً تحسن في الفترات الأخيرة ولا بلغ مستهدفه.",
+  no_results: "الإطار يطلب نتائج، ولا مؤشر معتمداً بقيم.",
+  moved: "انتقل بند الدليل إلى معيار آخر في النسخة المنشورة.",
+  removed: "حُذف بند الدليل من النسخة المنشورة.",
+};
+
+/** سبب كل نوع لا يحمل ``reason``. */
+export const GAP_TYPE_REASONS: Labels = {
+  missing_evidence: "لا دليل على هذا المتطلب في سجل الأدلة.",
+  unapproved_evidence: "الدليل موجود وينتظر الاعتماد، فلا يُحتسب.",
+  incomplete_results_period: "لا قيمة معتمدة لفترة يطلبها الإطار.",
+  kpi_without_baseline: "لا نقطة بداية تُقاس بها النتيجة.",
+  kpi_without_methodology: "لم تُوثق طريقة الحساب ومصدر البيانات.",
+  undocumented_practice: "إجراء أو اختصاص قائم لم يربطه إنسان ببند.",
+};
+
+export const DRAFT_STATUS: Labels = {
+  requested: "طُلبت وتنتظر دورها",
+  generating: "قيد الصياغة",
+  gate_failed: "أوقفتها بوابة النص",
+  provenance_failed: "فيها رقم بلا دليل معتمد",
+  awaiting_review: "تنتظر مراجعة إنسان",
+  changes_requested: "أُعيدت لطلب تعديل",
+  approved: "اعتمدها إنسان",
+};
+
+export const DRAFT_FLAGS: Labels = {
+  evidence_changed: "تغيّر دليل استندت إليه المسودة، فلا تُعتمد. اطلب مسودة جديدة.",
+  framework_changed: "نُشرت نسخة أحدث من الإطار بعد كتابة المسودة، فلا تُعتمد. اطلب مسودة جديدة.",
+};
+
+/** سلم الإثبات (CR-004): أعلى درجة تسندها الأدلة المعتمدة، يحسبها النظام لا النموذج. */
+export const PROOF_DEGREES: Labels = {
+  exists: "موجود",
+  applied: "مطبق",
+  effective: "فعّال",
+  results: "له نتائج",
+  attributed_impact: "أثر منسوب إلى الجهة",
+};
+
+/** أنواع المستندات وما ينقص كلاً منها، من ``config/register/register-matrix.json``. */
+export const DOCUMENT_TYPES: Readonly<
+  Record<string, { label: string; audience: string | null; situation: string | null }>
+> = {
+  award_submission: { label: "ملف الترشح", audience: "top_leadership", situation: "achievement" },
+  leadership_report: { label: "تقرير القيادة الشهري", audience: "top_leadership", situation: null },
+  early_warning_report: { label: "تقرير الإنذار المبكر", audience: null, situation: "early_warning" },
+};
+export const AUDIENCES: Labels = { top_leadership: "الإدارة العليا", department_head: "مدير إدارة" };
+export const SITUATIONS: Labels = { achievement: "إنجاز", early_warning: "إنذار مبكر" };
+
+/** هل يُحتسب الدليل في التغطية والصياغة، ولماذا لا. */
+export function countingState(e: EvidenceEntry): string {
+  if (e.counted) return "محتسب";
+  if (e.disputed) return "موقوف: رقمه محل تعارض ينتظر قرار إنسان";
+  if (e.suspended) return "موقوف: تغيّر نص بنده وينتظر المراجعة";
+  if (e.not_adopted) return "غير محتسب: حُسم التعارض لمصدر آخر";
+  if (e.evidence.superseded_by) return "غير محتسب: حل بديل محله";
+  return "غير محتسب";
+}

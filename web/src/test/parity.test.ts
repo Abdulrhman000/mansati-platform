@@ -1,0 +1,60 @@
+/** ما نُسخ من الخادم إلى الواجهة يطابق مصدره في المستودع، فلا يتباعدان بصمت. */
+import { describe, expect, it } from "vitest";
+import policy from "../../../app/policy/rego/mansati/tables/data.json?raw";
+import registry from "../../../app/framework/registry.py?raw";
+import register from "../../../config/register/register-matrix.json?raw";
+import type { SessionInfo } from "../api/identity";
+import { AUDIENCES, DOCUMENT_TYPES, PURPOSES, SITUATIONS } from "../labels";
+import { ACTION_ROLES, can, canForTenant, ownUnits } from "../permissions";
+import { SESSION } from "./helpers";
+
+type Named = Record<string, { label_ar: string; audience?: string | null; situation?: string | null }>;
+const labels = (rows: Named) => Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.label_ar]));
+
+describe("مطابقة المصدر", () => {
+  it("أدوار كل إجراء كما في حزمة السياسة", () => {
+    const { permissions } = JSON.parse(policy) as { permissions: Record<string, string[]> };
+    for (const [action, roles] of Object.entries(ACTION_ROLES)) {
+      const holders = Object.keys(permissions).filter((role) => permissions[role]?.includes(action));
+      expect([action, [...roles].sort()]).toEqual([action, holders.sort()]);
+    }
+  });
+
+  it("أغراض سجل المراجع وأسماؤها", () => {
+    const block = registry.slice(registry.indexOf("PURPOSES: Mapping"));
+    const rows = [...block.slice(0, block.indexOf("\n}")).matchAll(/"([a-z_]+)": "([^"]+)"/g)];
+    expect(PURPOSES).toEqual(Object.fromEntries(rows.map((m) => [m[1], m[2]])));
+  });
+
+  it("أنواع المستندات وقراؤها ومواقفها", () => {
+    const matrix = JSON.parse(register) as { document_types: Named; audiences: Named; situations: Named };
+    expect(AUDIENCES).toEqual(labels(matrix.audiences));
+    expect(SITUATIONS).toEqual(labels(matrix.situations));
+    expect(DOCUMENT_TYPES).toEqual(
+      Object.fromEntries(
+        Object.entries(matrix.document_types).map(([k, v]) => [
+          k,
+          { label: v.label_ar, audience: v.audience, situation: v.situation },
+        ]),
+      ),
+    );
+  });
+});
+
+describe("ما يُعرض بحسب النطاق", () => {
+  const as = (scope_kind: string, scope_id: string): SessionInfo => ({
+    ...SESSION,
+    roles: [{ role: "criterion_owner", scope_kind, scope_id }],
+  });
+
+  it("المعيار لمعياره وحده، والجهة للكل، والإدارة يحسمها الخادم", () => {
+    expect(can(as("criterion", "F:1"), "gap.link", "F:1")).toBe(true);
+    expect(can(as("criterion", "F:1"), "gap.link", "F:2")).toBe(false);
+    expect(can(as("criterion", "F:1"), "gap.link")).toBe(true);
+    expect(can(as("department", "u1"), "gap.link", "F:2")).toBe(true);
+    expect(canForTenant(as("criterion", "F:1"), "gap.run")).toBe(false);
+    expect(canForTenant(as("tenant", ""), "gap.run")).toBe(true);
+    expect(can(as("tenant", ""), "evidence.approve")).toBe(false);
+    expect(ownUnits(as("department", "u1"))).toEqual(["u1"]);
+  });
+});
