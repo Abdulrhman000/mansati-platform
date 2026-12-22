@@ -59,11 +59,13 @@ from app.framework.model import (
     check,
     check_structure,
     diff,
+    ordered,
     review_pending,
     weight_text,
     without_weights,
 )
 from app.framework.packs import PACKS_DIR, Pack, contract_rubric, drafts, load_all, validate_all
+from app.framework.preparation import CHANGED_AR, CHANNEL_TYPES, LABEL_AR, Preparation
 from app.framework.record import FrameworkNotFound, Stored, Version
 from app.framework.refs import criterion_code, criterion_key
 from app.framework.registry import Registry, applicability, cite, entity_document
@@ -251,7 +253,45 @@ class FrameworkService:
                 "review_pending": sum(n.node.review_status == "pending"
                                                      for n in stored),
                 "publish_issues": [i.as_dict() for i in issues],
+                "preparation_estimate": self._channels(fw, stored),
                 "publishing": self._publishing(subject, fw.id, ver)}  # fmt: skip
+
+    def preparation_estimate(
+        self, conn: Connection, subject: Subject, framework_id: UUID, version_no: int,
+        channel_type: str,
+    ) -> dict[str, Any]:  # fmt: skip
+        """حصص نوع قناة في إطار نظام النجوم وأساسها من الدليل، لمن يقرأ النسخة كاملة (Q-311)."""
+        require(subject, "framework.read", self._resource(subject, framework_id))
+        if channel_type not in CHANNEL_TYPES:
+            issue = Issue("القناة", 0, "channel_type", "نوع القناة ليس من أنواع الدليل السبعة")
+            raise FrameworkInvalid([issue], self.settings.max_reported_errors)
+        with tenant_scope(conn, subject.tenant_id):
+            fw = record.framework(conn, framework_id)
+            ver = record.version(conn, framework_id, version_no)
+            stored = record.nodes(conn, ver.id)
+            registry = self.registry(conn)
+        found = self._preparation(fw.code, fw.framework_type)
+        if found is None:
+            raise FrameworkConflict("estimate_not_applicable",
+                                    "تقدير الإعداد لإطار نظام النجوم العالمي وحده")  # fmt: skip
+        if not found.fits((s.node.code, s.node.parent_code) for s in stored):
+            raise FrameworkConflict("estimate_structure_changed", CHANGED_AR)
+        return {"framework_id": str(fw.id), "version_no": ver.version_no,
+                **found.estimate(channel_type),
+                "reference": cite(found.reference_id, edition=found.edition,
+                                  registry=registry)}  # fmt: skip
+
+    def _channels(
+        self, fw: record.Framework, stored: Sequence[Stored]
+    ) -> dict[str, Any] | None:  # fmt: skip
+        """أنواع القنوات التي يُطلب لها التقدير، أو سبب غيابه؛ ``None`` لغير نظام النجوم."""
+        found = self._preparation(fw.code, fw.framework_type)
+        if found is None:
+            return None
+        fits = found.fits((s.node.code, s.node.parent_code) for s in stored)
+        types = [{"id": k, "title_ar": v} for k, v in CHANNEL_TYPES.items()]
+        return {"label_ar": LABEL_AR, "channel_types": types if fits else [],
+                "unavailable_ar": None if fits else CHANGED_AR}  # fmt: skip
 
     def _publishing(self, subject: Subject, framework_id: UUID, ver: Version) -> dict[str, Any]:
         """هل للقارئ أن ينشر هذه النسخة، ولماذا لا؟ يصف القاعدة ولا يحل محل ``publish``. ``editor``:
@@ -788,7 +828,7 @@ class FrameworkService:
         llm: bool = False, current: Version | None = None,
     ) -> Version:  # fmt: skip
         tenant = subject.tenant_id
-        issues = weight_issues(code, framework_type, draft, self.registry(conn))
+        issues = self._weights(code, framework_type, draft, self.registry(conn))
         if issues and not llm:  # مقترح النموذج يُكتب للمراجعة، ويمنعه فحص النشر
             raise FrameworkInvalid(issues, self.settings.max_reported_errors)
         if fw is None:
@@ -854,10 +894,29 @@ class FrameworkService:
 
     def _unmixed(self, conn: Connection, fw: record.Framework, nodes: Sequence[Node]) -> None:
         """وزن من دليل إطار آخر يُرفض عند إدخاله، لا عند النشر وحده (T-119)."""
-        issues = weight_issues(fw.code, fw.framework_type, Draft("-", tuple(nodes)),
+        issues = self._weights(fw.code, fw.framework_type, Draft("-", tuple(nodes)),
                                self.registry(conn))  # fmt: skip
         if issues:
             raise FrameworkInvalid(issues, self.settings.max_reported_errors)
+
+    def _preparation(self, code: str, framework_type: str) -> Preparation | None:
+        found = (p.preparation() for p in self.reference_packs.values())
+        return next((p for p in found if p is not None and p.owns(code, framework_type)), None)
+
+    def _weights(
+        self, code: str, framework_type: str, draft: Draft, registry: Registry
+    ) -> list[Issue]:
+        """``weight_issues``، ومعها: إطار له تقدير إعداد لا يقبل وزناً، فلا يُنسخ التقدير وزناً
+        بيد أحد (Q-311)."""
+        issues = weight_issues(code, framework_type, draft, registry)
+        if not issues and self._preparation(code, framework_type) is not None:
+            issues = [Issue("البنود", 0, "weight_unpublished",
+                            f"وزن البند {n.code}: دليل نظام النجوم لا ينشر أوزاناً، وتقدير الإعداد "
+                            "لا يُكتب وزناً")
+                      for n in ordered(draft.nodes)
+                      if any(w is not None
+                             for w in (n.weight, *(e.weight for e in n.evidence)))]  # fmt: skip
+        return issues
 
     def _publish_issues(
         self, fw: record.Framework, ver: Version, stored: Sequence[Stored], registry: Registry
@@ -865,7 +924,7 @@ class FrameworkService:
         draft = _draft(ver, stored)
         issues = [] if draft.nodes else [Issue("البنود", 0, "empty", "النسخة بلا بنود")]
         issues += check(fw.framework_type, draft, self.settings.max_depth, publishing=True)
-        issues += weight_issues(fw.code, fw.framework_type, draft, registry)
+        issues += self._weights(fw.code, fw.framework_type, draft, registry)
         return issues + review_pending(draft.nodes)
 
     def _summary(self, conn: Connection, fw: record.Framework) -> dict[str, Any]:

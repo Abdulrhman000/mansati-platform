@@ -4,6 +4,8 @@
   ``GET /frameworks/{id}/versions/{n}/criteria/{code}`` (منحة المعيار تكفي) و
   ``GET /frameworks/{id}/diff?from=&to=`` (``framework.read``). ومن منحته معيار أو إدارة يقرأ من
   ``GET /frameworks`` أسماء الأطر المنشورة وحدها (``framework.published.read``).
+- ``GET /frameworks/{id}/versions/{n}/preparation-estimate?channel_type=`` (``framework.read`` على
+  الجهة): حصص محاور نظام النجوم لنوع قناة، «تقدير للإعداد، ليس وزناً رسمياً» (Q-311).
 - ``GET /criteria/{id}/changes?from=&to=`` (``framework.read``، ومنحة المعيار تكفي): نص بند واحد قبل
   التغيير وبعده بين نسختين منشورتين.
 - ``POST /frameworks`` و ``POST /frameworks/{id}/versions`` و ``POST /frameworks/{id}/criteria`` و
@@ -201,6 +203,16 @@ def get_version(
 ) -> dict[str, Any]:
     found: dict[str, Any] = _call(_service(request).version, conn, subject, framework_id,
                                   version_no)  # fmt: skip
+    return found
+
+
+@router.get("/frameworks/{framework_id}/versions/{version_no}/preparation-estimate")
+def get_preparation_estimate(
+    request: Request, subject: SubjectDep, conn: ConnDep, framework_id: UUID, version_no: int,
+    channel_type: Annotated[str, Query(max_length=60)],
+) -> dict[str, Any]:  # fmt: skip
+    found: dict[str, Any] = _call(_service(request).preparation_estimate, conn, subject,
+                                  framework_id, version_no, channel_type)  # fmt: skip
     return found
 
 
