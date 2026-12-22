@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "registry_version": "1.0.0",
+  "registry_version": "1.1.0",
   "references": [
     {
       "reference_id": "kpi-racer",
@@ -642,6 +642,65 @@
       ],
       "used_for_ar": "بيانات الخدمات والسجلات للجهات الاتحادية",
       "not_for_ar": "إلزام جهة غير اتحادية",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "zgb-digital-labs-2024",
+      "title_ar": "المختبرات الرقمية: تصفير البيروقراطية الرقمية",
+      "edition": "2024-06",
+      "publisher_ar": "اللجنة العليا للتحول الرقمي الحكومي",
+      "source_url": null,
+      "source_kind": null,
+      "last_verified_on": null,
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [],
+      "scope": "specialised",
+      "domains": [
+        "services",
+        "excellence"
+      ],
+      "jurisdiction": "uae_federal",
+      "strength": "guidance",
+      "publishability": "copyright",
+      "purposes": [
+        "service_improvement",
+        "zero_bureaucracy"
+      ],
+      "used_for_ar": "مبادئ تجنب البيروقراطية الرقمية",
+      "not_for_ar": "متطلب أو درجة أو مخالفة",
+      "provides": [],
+      "frameworks": [],
+      "framework_types": []
+    },
+    {
+      "reference_id": "cggi-2026",
+      "title_ar": "مؤشر تشاندلر للحكومة الرشيدة 2026",
+      "edition": "2026",
+      "publisher_ar": "مجموعة تشاندلر للحوكمة",
+      "source_url": "https://chandlergovernmentindex.com/",
+      "source_kind": "official_page",
+      "last_verified_on": "2026-12-22",
+      "status": "current",
+      "superseded_by": null,
+      "superseded_editions": [
+        "2023"
+      ],
+      "scope": "specialised",
+      "domains": [
+        "excellence"
+      ],
+      "jurisdiction": "global",
+      "strength": "research",
+      "publishability": "copyright",
+      "purposes": [
+        "benchmarking",
+        "context"
+      ],
+      "used_for_ar": "مقارنة أداء الحكومات على مستوى الدول",
+      "not_for_ar": "تقييم جهة، أو وزن في أي جائزة",
       "provides": [],
       "frameworks": [],
       "framework_types": []
