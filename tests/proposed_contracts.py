@@ -729,3 +729,40 @@ def without_reference_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-113: audit-event 1.34.0 (``export.generated``) ---
+EXPORT_PROPOSAL = ROOT / ".pr" / "phase-a-export-contracts.md"
+
+
+def _export_change(folder: Path, *, add: bool) -> None:
+    text = EXPORT_PROPOSAL.read_text(encoding="utf-8")
+    names = json.loads(text.split("```json audit-actions\n", 1)[1].split("\n```", 1)[0])
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum[:] = [v for v in enum if v not in names] + (names if add else [])
+
+    _edit(folder, "audit-event", audit)
+
+
+@pytest.fixture
+def export_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-113؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _export_change(folder, add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_export_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _export_change(folder, add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

@@ -10,6 +10,7 @@ T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``�
 (مثل ``/org``)، ومنفذ ``EvidenceLookup`` للمدقق الرقمي في ``app.state.evidence_lookup`` (Q-233).
 T-103: ``/org/lexicon`` و ``/org/lessons`` و ``/org/personas``.
 T-115: ``/advisor`` (الصندوق والعدستان والمهارات؛ الرادار نفسه مشترك في العامل).
+T-113: ``/frameworks/{id}/exports`` (ملفات DOCX و XLSX).
 T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ الصياغة نفسها مهمة في العامل).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
@@ -66,6 +67,9 @@ from app.organization.routes import router as org_router
 from app.policy import decision_log
 from app.policy.api import CapabilityService
 from app.policy.capability.routes import router as capabilities_router
+from app.reports.export.routes import router as export_router
+from app.reports.export.service import ExportService
+from app.reports.export.service import Ports as ExportPorts
 from app.shared.db import DbSettings
 from app.studio.api import StudioService, StudioSettings
 from app.studio.api import enqueue as enqueue_proposal
@@ -123,6 +127,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     on_market_change("drafting", invalidate)  # تغيير السوق يبطل المسودات في معاملته (Q-285)
     if getattr(app.state, "drafting", None) is None and getattr(app.state, "evidence", None):
         app.state.drafting = _drafting(app)
+    if getattr(app.state, "exports", None) is None and getattr(app.state, "drafting", None):
+        if getattr(app.state, "evidence", None) and getattr(app.state, "gaps", None):
+            app.state.exports = ExportService(ExportPorts(
+                app.state.drafting, app.state.evidence, app.state.gaps, app.state.evidence_lookup,
+                _Markets(app)))  # fmt: skip
     writer = _decision_writer(app)
     try:
         yield
@@ -203,6 +212,7 @@ def create_app() -> FastAPI:
     app.include_router(evidence_router)
     app.include_router(gap_router)
     app.include_router(drafting_router)
+    app.include_router(export_router)
     app.include_router(studio_router)
     app.include_router(advisor_router)
     app.include_router(reconciliation_router)
