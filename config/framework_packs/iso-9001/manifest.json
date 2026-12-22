@@ -1,10 +1,10 @@
 {
  "format_version": 1,
  "pack_id": "iso-9001",
- "pack_version": "1.0.0",
+ "pack_version": "2.0.0",
  "kind": "reference",
  "framework_type": "iso_standard",
- "title_ar": "أيزو 9001: نظم إدارة الجودة، البنود 4 إلى 10",
+ "title_ar": "أيزو 9001:2015 نظم إدارة الجودة، البنود 4 إلى 10 (إصدار انتقالي)",
  "title_en": "ISO 9001:2015 Quality management systems — Requirements, clauses 4 to 10",
  "languages": [
   "ar",
@@ -18,6 +18,17 @@
  ],
  "sources": [],
  "edition": "ISO 9001:2015 (titles unchanged by Amd 1:2024)",
+ "references": [
+  {
+   "reference_id": "iso-9001-2015",
+   "edition": "ISO 9001:2015"
+  }
+ ],
+ "edition_status": {
+  "status": "transitional",
+  "superseded_by": "iso-9001-2026",
+  "note_ar": "ألغته طبعة 2026 (أيزو 9001:2026) وحلت محله. يبقى للجهات التي شهادتها على طبعة 2015 خلال المرحلة الانتقالية."
+ },
  "copyright": "Clause numbers and short clause titles only; no normative requirement text (02 C3: iso_standard stores the clause number, not its protected text).",
  "frameworks": [
   {
@@ -27,10 +38,9 @@
  ],
  "weights": {
   "status": "unspecified_by_source",
-  "rule": "equal_siblings",
   "owner_confirmation_required": true,
-  "note_ar": "الأوزان غير مذكورة في الوثيقة الرسمية؛ أوزان متساوية بين الإخوة هي الحد الأدنى الذي يتطلبه المحرك (مجموع 100 لكل مستوى)، ولا تُعتمد قبل تأكيد المالك.",
-  "note_en": "Weights unspecified by source — owner confirmation required. Equal sibling weights are only the minimum the engine needs (siblings sum to 100)."
+  "note_ar": "بنود المعيار تُطبَّق ولا تُوزن، ولا درجة لها. حالة تطبيق كل بند يحكم بها إنسان.",
+  "note_en": "Clauses are applied, not weighted or scored. Each clause carries an application status set by a human."
  },
  "arabic_titles": {
   "status": "[تحقق]",

@@ -16,7 +16,6 @@
     "title_en": "Drivers",
     "kind": "dimension",
     "parent_code": null,
-    "weight": "33.3334",
     "ordinal": "1",
     "clause_ref": null
    },
@@ -26,7 +25,6 @@
     "title_en": "Vision Realisation",
     "kind": "dimension",
     "parent_code": "1",
-    "weight": "50",
     "ordinal": "2",
     "clause_ref": null
    },
@@ -36,7 +34,6 @@
     "title_en": "Human-Centric Strategy",
     "kind": "criterion",
     "parent_code": "VR",
-    "weight": "20",
     "ordinal": "3",
     "clause_ref": null
    },
@@ -46,7 +43,6 @@
     "title_en": "Future Readiness & Strategic Alignment",
     "kind": "criterion",
     "parent_code": "VR",
-    "weight": "20",
     "ordinal": "4",
     "clause_ref": null
    },
@@ -56,7 +52,6 @@
     "title_en": "Human Capability and HR",
     "kind": "criterion",
     "parent_code": "VR",
-    "weight": "20",
     "ordinal": "5",
     "clause_ref": null
    },
@@ -66,7 +61,6 @@
     "title_en": "Digital Capability & Technology",
     "kind": "criterion",
     "parent_code": "VR",
-    "weight": "20",
     "ordinal": "6",
     "clause_ref": null
    },
@@ -76,7 +70,6 @@
     "title_en": "Service Delivery",
     "kind": "criterion",
     "parent_code": "VR",
-    "weight": "20",
     "ordinal": "7",
     "clause_ref": null
    },
@@ -86,7 +79,6 @@
     "title_en": "Operational Excellence",
     "kind": "dimension",
     "parent_code": "1",
-    "weight": "50",
     "ordinal": "8",
     "clause_ref": null
    },
@@ -96,7 +88,6 @@
     "title_en": "Governance",
     "kind": "criterion",
     "parent_code": "OE",
-    "weight": "16.6667",
     "ordinal": "9",
     "clause_ref": null
    },
@@ -106,7 +97,6 @@
     "title_en": "Collaboration",
     "kind": "criterion",
     "parent_code": "OE",
-    "weight": "16.6667",
     "ordinal": "10",
     "clause_ref": null
    },
@@ -116,7 +106,6 @@
     "title_en": "Organisational Learning",
     "kind": "criterion",
     "parent_code": "OE",
-    "weight": "16.6667",
     "ordinal": "11",
     "clause_ref": null
    },
@@ -126,7 +115,6 @@
     "title_en": "Communications",
     "kind": "criterion",
     "parent_code": "OE",
-    "weight": "16.6667",
     "ordinal": "12",
     "clause_ref": null
    },
@@ -136,7 +124,6 @@
     "title_en": "Risk Management",
     "kind": "criterion",
     "parent_code": "OE",
-    "weight": "16.6666",
     "ordinal": "13",
     "clause_ref": null
    },
@@ -146,7 +133,6 @@
     "title_en": "Financial & Asset Management",
     "kind": "criterion",
     "parent_code": "OE",
-    "weight": "16.6666",
     "ordinal": "14",
     "clause_ref": null
    },
@@ -156,7 +142,6 @@
     "title_en": "Accelerators",
     "kind": "dimension",
     "parent_code": null,
-    "weight": "33.3333",
     "ordinal": "15",
     "clause_ref": null
    },
@@ -166,7 +151,6 @@
     "title_en": "Adaptability & Innovation",
     "kind": "accelerator",
     "parent_code": "2",
-    "weight": "100",
     "ordinal": "16",
     "clause_ref": null
    },
@@ -176,7 +160,6 @@
     "title_en": "Outcomes",
     "kind": "dimension",
     "parent_code": null,
-    "weight": "33.3333",
     "ordinal": "17",
     "clause_ref": null
    },
@@ -186,7 +169,6 @@
     "title_en": "Sustainable Performance",
     "kind": "outcome",
     "parent_code": "3",
-    "weight": "100",
     "ordinal": "18",
     "clause_ref": null
    }

@@ -1,7 +1,7 @@
 {
  "format_version": 1,
  "pack_id": "internal-award-template",
- "pack_version": "1.0.0",
+ "pack_version": "2.0.0",
  "kind": "template",
  "framework_type": "internal_award",
  "title_ar": "قالب جائزة داخلية (للنسخ والتعديل)",
@@ -26,8 +26,8 @@
  "weights": {
   "status": "template_placeholder",
   "owner_confirmation_required": true,
-  "note_ar": "قالب للنسخ والتعديل: الأسماء والأوزان والعتبات أمثلة يضبطها المستأجر قبل النشر.",
-  "note_en": "Template placeholders: tenants set names, weights and thresholds before publishing."
+  "note_ar": "القالب بلا أوزان ولا مستويات درجات: تُدخل الجهة أوزان جائزتها من دليلها، ومجموعها 100 لكل مستوى، ولا تُنشر النسخة قبل ذلك.",
+  "note_en": "Ships no weights and no score levels. The tenant enters its own from its own guide (100 within each parent); publishing is refused until then (Q-290)."
  },
  "verbatim_exceptions": []
 }

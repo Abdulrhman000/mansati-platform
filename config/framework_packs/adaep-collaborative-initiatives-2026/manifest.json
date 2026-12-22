@@ -1,7 +1,7 @@
 {
  "format_version": 1,
  "pack_id": "adaep-collaborative-initiatives-2026",
- "pack_version": "1.1.0",
+ "pack_version": "1.2.0",
  "kind": "reference",
  "framework_type": "award",
  "title_ar": "دليل جوائز التميز للمبادرات المشتركة في حكومة أبوظبي 2026",
@@ -140,10 +140,66 @@
    ]
   }
  ],
+ "references": [
+  {
+   "reference_id": "adaep-collab-2026",
+   "edition": "2026-09-21"
+  }
+ ],
+ "rule_sources": [
+  {
+   "framework": "ADGCI-2026-SI",
+   "rule": "levels",
+   "status": "published",
+   "reference_id": "adaep-collab-2026",
+   "edition": "2026-09-21",
+   "page": 12
+  },
+  {
+   "framework": "ADGCI-2026-SI",
+   "rule": "formula",
+   "status": "published",
+   "reference_id": "adaep-collab-2026",
+   "edition": "2026-09-21",
+   "page": 13
+  },
+  {
+   "framework": "ADGCI-2026-DAI",
+   "rule": "levels",
+   "status": "published",
+   "reference_id": "adaep-collab-2026",
+   "edition": "2026-09-21",
+   "page": 14
+  },
+  {
+   "framework": "ADGCI-2026-DAI",
+   "rule": "formula",
+   "status": "published",
+   "reference_id": "adaep-collab-2026",
+   "edition": "2026-09-21",
+   "page": 16
+  },
+  {
+   "framework": "ADGCI-2026-CF",
+   "rule": "levels",
+   "status": "published",
+   "reference_id": "adaep-collab-2026",
+   "edition": "2026-09-21",
+   "page": 17
+  },
+  {
+   "framework": "ADGCI-2026-CF",
+   "rule": "formula",
+   "status": "published",
+   "reference_id": "adaep-collab-2026",
+   "edition": "2026-09-21",
+   "page": 19
+  }
+ ],
  "weights": {
   "status": "stated_by_source",
   "owner_confirmation_required": true,
-  "note_en": "Criterion and sub-criterion weights are printed on each scorecard. The English guide gives Successful implementation 25% for Digital & AI and for Community and Family (criteria sum 100); the Arabic guide prints 30% for all three categories, which sums to 105 for those two. The English values are encoded; the discrepancy is raised as a question.",
+  "note_en": "Criterion and sub-criterion weights are printed on each scorecard. The English guide gives Successful implementation 25% for Digital & AI and for Community and Family (criteria sum 100); the Arabic guide prints 30% for all three categories, which sums to 105 for those two. The English values are encoded; the discrepancy is raised as a question. Each weight carries its page (same page number in both PDFs).",
   "discrepancies": [
    {
     "framework": "ADGCI-2026-DAI",

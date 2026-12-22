@@ -1,7 +1,7 @@
 {
  "format_version": 1,
  "pack_id": "domain-ontology",
- "pack_version": "1.0.0",
+ "pack_version": "1.1.0",
  "kind": "ontology",
  "framework_type": "methodology",
  "title_ar": "أنطولوجيا المجال المغلقة",
@@ -25,10 +25,9 @@
  ],
  "weights": {
   "status": "unspecified_by_source",
-  "rule": "equal_siblings",
   "owner_confirmation_required": true,
-  "note_ar": "الأوزان غير مذكورة في الوثيقة الرسمية؛ أوزان متساوية بين الإخوة هي الحد الأدنى الذي يتطلبه المحرك (مجموع 100 لكل مستوى)، ولا تُعتمد قبل تأكيد المالك.",
-  "note_en": "Weights unspecified by source — owner confirmation required. Equal sibling weights are only the minimum the engine needs (siblings sum to 100)."
+  "note_ar": "قائمة منهجيات للتصنيف، بلا أوزان ولا درجات.",
+  "note_en": "A classification list of methodologies; no weights and no scores."
  },
  "ontology": {
   "version": "1.0.0",
