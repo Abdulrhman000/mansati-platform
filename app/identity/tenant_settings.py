@@ -1,5 +1,5 @@
-"""إعدادات المستأجر (Q-75، Q-83، Q-242؛ T-014-cont، T-109-cont2): المنطقة الزمنية، واعتماد المحولات
-السيادية، والسوق.
+"""إعدادات المستأجر (Q-75، Q-83، Q-242، Q-310؛ T-014-cont، T-109-cont2، T-119-cont): المنطقة
+الزمنية، واعتماد المحولات السيادية، والسوق، واختصاص الجهة.
 
 - القراءة ``settings.read`` والتعديل ``settings.manage`` (``system_admin``) عبر ``authorize()``،
   ومعهما حالة الرخصة (Q-59). كل دالة داخل ``tenant_scope`` يفتحه المستدعي (RLS على
@@ -12,9 +12,12 @@
 - ``market``: سوق المستأجر ``ae`` أو ``sa`` (Q-242)؛ يُضبط عند التأهيل (``create_tenant``) وتقرؤه
   بوابة النص (``TenantMarkets``) فلا يمرره أحد يدوياً. لا يُمحى بعد ضبطه، و ``None`` لمستأجر قائم
   قبل الهجرة 0035 لم يضبطه مديره بعد (والبوابة ترفض العمل له).
+- ``entity_jurisdiction``: اختصاص الجهة المكاني ``uae_federal`` أو ``abu_dhabi`` أو ``dubai``، أو
+  ``None`` = غير محدد ويجوز الرجوع إليه (Q-310). يحكم أي دليل يصح أن تنتج عنه مخالفة. من لا يملك
+  ``settings.read`` يقرؤه مع الإطار وسجل المراجع والفجوات (``entity_jurisdiction()``).
 - كل تعديل غيّر شيئاً ← ``tenant.settings_updated`` (``audit-event`` 1.9.0) بأسماء الحقول المتغيرة؛
-  تعديل لا يغيّر شيئاً ← لا كتابة ولا حدث. وتغيير السوق يحمل في الحدث نفسه القيمتين قبله وبعده
-  (``market: {"from", "to"}``) لأنه يغيّر ما تحجبه البوابة.
+  تعديل لا يغيّر شيئاً ← لا كتابة ولا حدث. وتغيير السوق أو الاختصاص يحمل في الحدث نفسه القيمتين قبله
+  وبعده (``market: {"from", "to"}``) لأنه يغيّر ما تحجبه البوابة أو ما يُعد مخالفة.
 """
 
 from __future__ import annotations
@@ -34,8 +37,9 @@ from app.policy.api import Resource, Subject, require
 from app.shared.db import DbSettings
 from app.shared.tenancy import Connection, tenant_scope
 
-FIELDS = ("timezone", "sovereign_adapters", "market")
+FIELDS = ("timezone", "sovereign_adapters", "market", "entity_jurisdiction")
 MARKETS = ("ae", "sa")  # قيد migrations/0035، ومثله ``Market`` في ``app.drafting.api``
+JURISDICTIONS = ("uae_federal", "abu_dhabi", "dubai")  # قيد migrations/0050، ومثله سجل المراجع
 MAX_SOVEREIGN_ADAPTERS = 20  # قيد migrations/0021
 MarketHook = Callable[[Connection, UUID, Actor, str | None, str | None], None]
 _market_hooks: dict[str, MarketHook] = {}
@@ -62,6 +66,7 @@ class TenantSettings:
     timezone: str | None
     sovereign_adapters: tuple[str, ...]
     market: str | None = None
+    entity_jurisdiction: str | None = None
 
 
 def _resource(subject: Subject) -> Resource:
@@ -71,12 +76,18 @@ def _resource(subject: Subject) -> Resource:
 def read(conn: Connection, tenant_id: UUID) -> TenantSettings:
     """بلا ``authorize`` لمستهلكي النظام (البوابة)؛ في ``tenant_scope``."""
     row = conn.execute(
-        "SELECT timezone, sovereign_adapters, market FROM identity.tenants WHERE id = %s",
+        "SELECT timezone, sovereign_adapters, market, entity_jurisdiction FROM identity.tenants"
+        " WHERE id = %s",
         (tenant_id,),
     ).fetchone()
     if row is None:
         return TenantSettings(None, ())
-    return TenantSettings(row[0], tuple(row[1]), row[2])
+    return TenantSettings(row[0], tuple(row[1]), row[2], row[3])
+
+
+def entity_jurisdiction(conn: Connection, tenant_id: UUID) -> str | None:
+    """اختصاص الجهة لمستهلكي النظام (الإطار والفجوات)، في ``tenant_scope``؛ ``None``: غير محدد."""
+    return read(conn, tenant_id).entity_jurisdiction
 
 
 def get_settings(conn: Connection, subject: Subject) -> TenantSettings:
@@ -101,6 +112,12 @@ def _normalize(changes: Mapping[str, Any]) -> dict[str, Any]:
         values["sovereign_adapters"] = tuple(sorted(set(names)))
     if "market" in values:
         check_market(values["market"])
+    entity = values.get("entity_jurisdiction")
+    if entity is not None and entity not in JURISDICTIONS:
+        raise SettingsInvalid(
+            "اختصاص الجهة uae_federal (اتحادية) أو abu_dhabi (أبوظبي) أو dubai (دبي)، أو فارغ"
+            f" (غير محدد)، لا {entity!r}"
+        )
     return values
 
 
@@ -135,6 +152,7 @@ def update_settings(
         values.get("timezone", current.timezone),
         values.get("sovereign_adapters", current.sovereign_adapters),
         values.get("market", current.market),
+        values.get("entity_jurisdiction", current.entity_jurisdiction),
     )
     changed = [f for f in FIELDS if getattr(new, f) != getattr(current, f)]
     if not changed:
@@ -142,13 +160,20 @@ def update_settings(
     if "timezone" in changed and new.timezone is not None:
         _known_to_database(conn, new.timezone)
     conn.execute(
-        "UPDATE identity.tenants SET timezone = %s, sovereign_adapters = %s, market = %s"
-        " WHERE id = %s",
-        (new.timezone, list(new.sovereign_adapters), new.market, subject.tenant_id),
+        "UPDATE identity.tenants SET timezone = %s, sovereign_adapters = %s, market = %s,"
+        " entity_jurisdiction = %s WHERE id = %s",
+        (
+            new.timezone,
+            list(new.sovereign_adapters),
+            new.market,
+            new.entity_jurisdiction,
+            subject.tenant_id,
+        ),
     )
     details: dict[str, Any] = {"fields": changed}
-    if "market" in changed:
-        details["market"] = {"from": current.market, "to": new.market}
+    for f in ("market", "entity_jurisdiction"):
+        if f in changed:
+            details[f] = {"from": getattr(current, f), "to": getattr(new, f)}
     append(conn, tenant_id=subject.tenant_id, actor=actor, action="tenant.settings_updated",
            resource_type="tenant_settings", resource_id=str(subject.tenant_id),
            details=details)  # fmt: skip

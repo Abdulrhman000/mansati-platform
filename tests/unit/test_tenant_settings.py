@@ -18,6 +18,17 @@ def test_known_fields_pass_through_normalized():
     assert values == {"timezone": "Asia/Riyadh", "sovereign_adapters": ("a", "b")}
 
 
+@pytest.mark.parametrize("entity", ["uae_federal", "abu_dhabi", "dubai", None])
+def test_entity_jurisdiction_passes_through_and_may_be_undetermined(entity):
+    assert _normalize({"entity_jurisdiction": entity}) == {"entity_jurisdiction": entity}
+
+
+@pytest.mark.parametrize("entity", ["", "global", "tenant", "Dubai", 1])
+def test_an_unknown_entity_jurisdiction_is_refused(entity):
+    with pytest.raises(SettingsInvalid, match="اختصاص الجهة"):
+        _normalize({"entity_jurisdiction": entity})
+
+
 @pytest.mark.parametrize("market", ["ae", "sa"])
 def test_market_passes_through(market):
     assert _normalize({"market": market}) == {"market": market}
