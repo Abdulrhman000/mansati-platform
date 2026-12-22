@@ -7,7 +7,8 @@
 - ``latest`` (``gap.read``): آخر تشغيل. كل قارئ يرى فجوات معاييره، ومنحة الإدارة فجوات وحدتها
   (``app.gap_engine.scope``)؛ وفجوات الإطار كله (ممارسة غير مربوطة) والتغطية الكلية لمنحة المستأجر.
   ``coverage_summary`` عدد المغطى وغير المغطى. ``stale`` إن نُشرت نسخة أحدث بعد التشغيل، أو تغيّر
-  اختصاص الجهة فتغيّر إلزام الإطار (T-119-cont)، بأسبابه في ``stale_reasons``. و
+  اختصاص الجهة فتغيّر إلزام الإطار (T-119-cont)، أو تغيّر ما يُحتسب من الأدلة في نطاق القارئ
+  (T-117)، بأسبابه في ``stale_reasons``. و
   ``suspension`` تفسير الهبوط بسبب دليل ينتظر المراجعة (``app.gap_engine.suspension``، Q-298).
 - ``link`` و ``unlink`` (``gap.link`` على معيار البند): ربط إنسان لإجراء أو اختصاص ببند، ومنه تأكيد
   بند مقترح؛ و ``reject`` يرفض الاقتراح فلا يعود (T-108-cont2).
@@ -33,6 +34,7 @@ from app.evidence.api import (
     EvidenceIndex,
     EvidenceService,
     agreed_definitions,
+    counting,
     holds_frequency,
 )
 from app.framework.api import (
@@ -74,6 +76,8 @@ RESOURCE = "gap"
 STALE_AR = {
     "framework_version": "نُشرت نسخة أحدث من الإطار؛ أعد تشغيل الفجوات",
     "entity_jurisdiction": "تغيّر اختصاص الجهة فتغيّر ما يُعد مخالفة؛ أعد تشغيل الفجوات",
+    "evidence_changed": "تغيّر ما يُحتسب من الأدلة بعد هذا التشغيل: اعتُمد دليل أو حل محله بديل، أو"
+    " أُوقف احتسابه أو عاد، أو فُتح تعارض أرقام أو حُسم؛ أعد تشغيل الفجوات",
 }
 _LATEST = (
     "SELECT id, version_id, coverage_record_id, coverage_with_suspended_record_id, gap_record_id,"
@@ -375,10 +379,12 @@ class GapService:
             raise GapNotFound("لم يُشغَّل محرك الفجوات على هذا الإطار بعد")
         (run_id, version_id, coverage_id, counterfactual_id, gap_id, review_id, entity,
          computed_at) = row  # fmt: skip
-        stale = self._stale(conn, subject, nodes[0], version_id, entity)
         system = Subject.for_system(subject.tenant_id, subject.license_state)
         coverage = self.hub.get(conn, system, coverage_id)
         record = self.hub.get(conn, system, gap_id)
+        stale = self._stale(conn, subject, nodes[0], version_id, entity)
+        if self._evidence_changed(conn, reader, nodes[0].framework_code, record):
+            stale.append({"code": "evidence_changed", "message_ar": STALE_AR["evidence_changed"]})
         counterfactual = None if counterfactual_id is None else self.hub.get(
             conn, system, counterfactual_id)  # fmt: skip
         result = coverage_document(run_id, coverage, record, mine)
@@ -429,6 +435,18 @@ class GapService:
         if enforceable(code, entity, registry) != enforceable(code, now, registry):
             found.append("entity_jurisdiction")
         return [{"code": c, "message_ar": STALE_AR[c]} for c in found]
+
+    @staticmethod
+    def _evidence_changed(
+        conn: Connection, reader: Reader, framework_code: str, record: DecisionRecord
+    ) -> bool:
+        """هل اختلف المحتسب والموقوف الآن عما في لقطة التشغيل؟ مقارنة حال بحال لا بالأوقات، فمسودة
+        جديدة أو تغيّر عاد كما كان لا يجعله قديماً. والمقارنة على ما في نطاق القارئ وحده: تغيّر دليل
+        خارجه لا يُقال له، ولا أن شيئاً تغيّر."""
+        then = {e["evidence_item_id"]: e["status"] for e in record.inputs["evidence"]
+                if e["status"] in ("approved", "suspended")}  # fmt: skip
+        now = counting(conn, framework_code, [UUID(i) for i in then])
+        return any(state != then.get(i) for i, key, unit, state in now if reader.sees(key, unit))
 
     def _linkable(
         self, conn: Connection, subject: Subject, framework_id: UUID, node_code: str
