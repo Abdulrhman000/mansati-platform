@@ -7,6 +7,7 @@
   (``draft.review``)، لا من طلبها ولا ممن حررها. الاعتماد يعيد البوابات على حالة الأدلة الآن،
   ويُرفض لمسودة مبطلة أو معلّمة.
 - ``export_sections`` (``draft.read``): نصوص التصدير وما يمنع كلاً منها، بإعادة البوابات (T-113).
+- ``drafts`` القائمة، و ``place`` و ``authors`` و ``decision`` حول كل مسودة (``listing.py``، T-117).
 - ``get`` المستويان الأول والثاني من الشرح مع إسناد كل جملة، و ``trace`` المسار الكامل.
 
 الأعلام تُحسب عند القراءة: ``evidence_changed`` من بصمة الأدلة، و ``framework_changed`` من آخر نسخة
@@ -39,12 +40,13 @@ from app.drafting.context import snapshot
 from app.drafting.generate import DONE_ACTION, Generation
 from app.drafting.jobs import JOB_TYPE, DraftPayload
 from app.drafting.ledger import claim_document
+from app.drafting.listing import Listing
 from app.drafting.output import MAX_SUMMARY, MAX_TEXT
 from app.drafting.record import ClaimRow, DraftRow
 from app.framework.api import FrameworkNotFound, NodeRef, locate, published
 from app.model_gateway.api import PENDING_MESSAGE
 from app.organization.api import current_graph
-from app.policy.api import PermissionDenied, Subject, authorize, require
+from app.policy.api import Subject, authorize, require
 from app.register.api import RegisterChoice, RegisterUnresolved, audience_of, choose
 from app.shared.contracts import validate
 from app.shared.tenancy import Connection, tenant_scope
@@ -52,7 +54,6 @@ from app.shared.tenancy import Connection, tenant_scope
 INVALIDATED = "draft.invalidated"
 EDITABLE = ("gate_failed", "provenance_failed", "awaiting_review", "changes_requested")
 MAX_NOTES = 2_000
-_DECIDERS = ("draft.approve", "draft.review")
 _STALE = "تغير دليل مُسنَد إليه أو نُشرت نسخة إطار أحدث بعد كتابة المسودة؛ اطلب مسودة جديدة"
 
 
@@ -60,7 +61,7 @@ def _iso(value: Any) -> str | None:
     return None if value is None else value.isoformat()
 
 
-class DraftingService(Generation):
+class DraftingService(Listing, Generation):
     def request(
         self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
     ) -> dict[str, Any]:
@@ -301,15 +302,6 @@ class DraftingService(Generation):
         self._contracts()
         return row
 
-    def _decider(self, subject: Subject, row: DraftRow) -> None:
-        """منحة القرار في النطاق، ثم فصل المهام عن كل من كتب المسودة."""
-        resource = self._resource(subject, row.criterion_key, row.id)
-        granted = [a for a in _DECIDERS if authorize(subject, a, resource).allowed]
-        if not granted:
-            raise PermissionDenied(authorize(subject, _DECIDERS[0], resource))
-        for author in row.authors:
-            require(subject, granted[0], resource, {"submitted_by": author})
-
     @staticmethod
     def _current(row: DraftRow, revision: int) -> None:
         if row.revision != revision:
@@ -412,7 +404,8 @@ class DraftingService(Generation):
         pending = None if row.pending_until is None else {
             "message": PENDING_MESSAGE, "retry_at": _iso(row.pending_until)}  # fmt: skip
         return {"draft": doc, "claims": claims, "pending": pending,
-                "flag_reasons": self._reasons(conn, tenant, row, flags)}  # fmt: skip
+                "flag_reasons": self._reasons(conn, tenant, row, flags),
+                **self._around(conn, subject, row)}  # fmt: skip
 
 
 def invalidate(

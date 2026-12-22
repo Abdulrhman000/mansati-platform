@@ -5,7 +5,7 @@ import { excellence } from "../api/excellence";
 import type { Framework, ReadinessNode } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
 import { withQuery } from "../nav";
-import { canForTenant, ownUnits } from "../permissions";
+import { can, canForTenant, ownUnits } from "../permissions";
 import { useLoad } from "./async";
 import { Latin, Link } from "./ui";
 
@@ -84,12 +84,12 @@ export function TextArea({
 export const publishedVersion = (f: Framework) =>
   f.versions.filter((v) => v.status === "published").at(-1);
 
-/** الأطر المنشورة. قائمة الأطر بنطاق الجهة، فمن نطاقه معيار أو إدارة لا يطلبها. */
+/** الأطر المنشورة. من نطاقه معيار أو إدارة يرد له الخادم أسماء المنشور وحده. */
 export function useFrameworks(info: SessionInfo) {
-  const allowed = canForTenant(info, "framework.read");
+  const allowed = can(info, "framework.published.read");
   const loaded = useLoad(excellence.frameworks, allowed);
   const list = (loaded.data ?? []).filter((f) => publishedVersion(f));
-  return { ...loaded, allowed, list };
+  return { ...loaded, list };
 }
 
 export function FrameworkSelect({
@@ -103,13 +103,6 @@ export function FrameworkSelect({
   onChange: (id: string) => void;
   empty?: string;
 }) {
-  if (!of.allowed)
-    return value ? null : (
-      <p className="hint">
-        قائمة الأطر تلزمها منحة على مستوى الجهة. افتح هذه الشاشة من رابط يحمل الإطار، أو اطلبه من مدير
-        النظام.
-      </p>
-    );
   if (of.data && of.list.length === 0) return <p>لا إطار منشوراً في هذه الجهة بعد.</p>;
   return (
     <Select label="الإطار" value={value} onChange={onChange} empty={of.loading ? "جارٍ التحميل…" : empty}

@@ -8,6 +8,7 @@ import type { SessionInfo } from "./api/identity";
 export type Action =
   | "library.search"
   | "framework.read"
+  | "framework.published.read"
   | "org.read"
   | "evidence.read"
   | "evidence.submit"
@@ -30,6 +31,7 @@ const REVIEWER = "reviewer";
 export const ACTION_ROLES: Record<Action, readonly string[]> = {
   "library.search": ["system_admin", OWNER, REVIEWER],
   "framework.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
+  "framework.published.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "org.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "evidence.read": [OWNER, CONTRIBUTOR, REVIEWER],
   "evidence.submit": [CONTRIBUTOR],
@@ -49,7 +51,7 @@ export const ACTION_ROLES: Record<Action, readonly string[]> = {
 const holding = (info: SessionInfo, action: Action) =>
   info.roles.filter((g) => ACTION_ROLES[action].includes(g.role));
 
-/** بنطاق الجهة كلها: لما مورده بلا معيار (البحث، وقائمة الأطر، وتشغيل الفجوات). */
+/** بنطاق الجهة كلها: لما مورده بلا معيار (البحث، ونسخ الأطر وفروقها، وتشغيل الفجوات). */
 export function canForTenant(info: SessionInfo, action: Action): boolean {
   return holding(info, action).some((g) => g.scope_kind === "tenant");
 }
@@ -59,6 +61,12 @@ export function can(info: SessionInfo, action: Action, criterionKey?: string): b
   return holding(info, action).some(
     (g) => criterionKey === undefined || g.scope_kind !== "criterion" || g.scope_id === criterionKey,
   );
+}
+
+/** هل كل منح الإجراء على إدارات؟ عندها يلزم المورد وحدة، وإلا رفضه الخادم. */
+export function byUnitOnly(info: SessionInfo, action: Action): boolean {
+  const grants = holding(info, action);
+  return grants.length > 0 && grants.every((g) => g.scope_kind === "department");
 }
 
 /** وحدات المستخدم من منح نطاق الإدارة (لرافع لا يقرأ الهيكل كله). */

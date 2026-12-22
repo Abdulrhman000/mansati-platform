@@ -3,12 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sentenceText } from "../screens/DraftItem";
 import { axeViolations, mockApi, renderAt } from "./helpers";
-import { DRAFT, EV, FW, KEY, LISTS, NODE, as, draft, gapRun, ok, pickFramework, sessionOf } from "./samples";
+import { DRAFT, EV, FW, KEY, LISTS, NODE, OTHER, as, draft, draftEntry, gapRun, ok, pickFramework, sessionOf } from "./samples";
 
 const at = `/reports?draft=${DRAFT}`;
 const TRACE = `GET /drafts/${DRAFT}/trace`;
 const REVIEW = `POST /drafts/${DRAFT}/review`;
 const OWNER = { ...sessionOf(as("criterion_owner")), ...LISTS };
+const listOf = (items: unknown[], total = items.length) => ok({ total, limit: 20, offset: 0, items });
 const FRESH = { [`GET /frameworks/${FW}/gaps`]: ok(gapRun()) };
 
 afterEach(() => vi.useRealTimers());
@@ -57,17 +58,13 @@ describe("طلب مسودة", () => {
     expect(screen.getByRole("link", { name: "افتح المسودة" })).toHaveAttribute("href", at);
   });
 
-  it("المراجع يفتح بالمعرّف ولا يطلب، والدور بلا مسودات يُشرح له", async () => {
-    mockApi({ ...sessionOf(as("reviewer")), ...LISTS, [TRACE]: ok(draft()) });
+  it("المراجع يفتح من قائمته ولا يطلب، والدور بلا مسودات يُشرح له", async () => {
+    mockApi({ ...sessionOf(as("reviewer")), ...LISTS, "GET /drafts": listOf([draftEntry()]), [TRACE]: ok(draft()) });
     const user = userEvent.setup();
     const { unmount } = renderAt("/reports");
-    const id = await screen.findByLabelText("معرّف المسودة");
+    const link = await screen.findByRole("link", { name: "1.2 · إدارة الخدمات" });
     expect(screen.queryByRole("form", { name: "طلب مسودة" })).toBeNull();
-    await user.type(id, "ليس معرّفاً");
-    expect(screen.getByRole("button", { name: "فتح" })).toBeDisabled();
-    await user.clear(id);
-    await user.type(id, ` ${DRAFT}`);
-    await user.click(screen.getByRole("button", { name: "فتح" }));
+    await user.click(link);
     expect(await screen.findByText("تنتظر مراجعة إنسان")).toBeInTheDocument();
     unmount();
     mockApi({ ...sessionOf(as("evidence_contributor")), ...LISTS });
@@ -77,6 +74,33 @@ describe("طلب مسودة", () => {
     mockApi({ ...sessionOf(as("criterion_owner", "criterion", "DEMO:9")), ...LISTS, ...FRESH });
     renderAt(`/reports?framework=${FW}`);
     expect(await screen.findByText("لا بند في نطاقك تُطلب له مسودة في هذا الإطار.")).toBeInTheDocument();
+  });
+});
+
+describe("قائمة المسودات", () => {
+  it("تعرض البند والحالة، وتصفّي وتقلّب، وتميّز ما كتبه القارئ وما أُبطل", async () => {
+    const api = mockApi({
+      ...OWNER,
+      "GET /drafts": listOf([draftEntry({ authored_by_me: true, invalidated: true }), draftEntry({ id: OTHER, status: "approved", document_type: "جديد" })], 21),
+    });
+    const user = userEvent.setup();
+    const { container } = renderAt("/reports");
+    const [, first, second] = await screen.findAllByRole("row");
+    expect(first).toHaveTextContent("ملف الترشح");
+    expect(first).toHaveTextContent("تنتظر مراجعة إنسان، وأبطلها تغيير السوق، ويراجعها غيرك");
+    expect(second).toHaveTextContent("اعتمدها إنسان");
+    expect(second).not.toHaveTextContent("ويراجعها غيرك");
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "التالي" }));
+    await waitFor(() => expect(api.find("GET /drafts").at(-1)?.path).toBe("/drafts?offset=20"));
+    await user.selectOptions(await screen.findByLabelText("الحالة"), "اعتمدها إنسان");
+    await waitFor(() => expect(api.find("GET /drafts").at(-1)?.path).toBe("/drafts?status=approved&offset=0"));
+  });
+
+  it("بلا مسودات في النطاق", async () => {
+    mockApi({ ...sessionOf(as("reviewer", "department", OTHER)), ...LISTS });
+    renderAt("/reports");
+    expect(await screen.findByText("لا مسودات بهذا الوصف في نطاقك.")).toBeInTheDocument();
   });
 });
 
@@ -132,13 +156,29 @@ describe("المسودة", () => {
     expect(screen.queryByText("تحرير النص")).toBeNull();
   });
 
-  it("طالبها لا يعتمدها، ومن خارج المعيار يُقال له", async () => {
+  it("طالبها ومن حررها لا يعتمدانها ويُقال لهما لماذا، ومن بلا منحة يُقال له", async () => {
     const info = as("criterion_owner");
-    mockApi({ ...LISTS, ...sessionOf(info), [TRACE]: ok(draft({ requested_by: info.user_id })) });
-    const { unmount } = renderAt(at);
-    expect(await screen.findByText(/طلبت هذه المسودة، فيعتمدها غيرك/)).toBeInTheDocument();
-    unmount();
-    mockApi({ ...LISTS, ...sessionOf(as("reviewer", "criterion", "DEMO:9")), [TRACE]: ok(draft()) });
+    const mine = (requested: boolean) => ({
+      authors: [
+        { user_id: OTHER, name: null, requested: !requested, edited: false },
+        { user_id: info.user_id, name: info.display_name, requested, edited: true },
+      ],
+      decision: { can_decide: false, reason: "author" as const },
+    });
+    for (const [requested, text] of [[true, /طلبت هذه المسودة، فيعتمدها غيرك/], [false, /حررت هذه المسودة، فيعتمدها غيرك/]] as const) {
+      mockApi({ ...LISTS, ...sessionOf(info), [TRACE]: ok(draft({}, mine(requested))) });
+      const { unmount } = renderAt(at);
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.getByText("من كتبها").nextElementSibling).toHaveTextContent(
+        requested ? "سارة الأحمد: طلبها وحررها" : "مستخدم غير معروف: طلبها",
+      );
+      expect(screen.queryByRole("button", { name: "اعتماد المسودة" })).toBeNull();
+      unmount();
+    }
+    mockApi({
+      ...LISTS, ...sessionOf(as("reviewer", "criterion", "DEMO:9")),
+      [TRACE]: ok(draft({}, { decision: { can_decide: false, reason: "no_grant" } })),
+    });
     renderAt(at);
     expect(await screen.findByText("يعتمدها مالك المعيار أو المراجع في نطاق هذا المعيار.")).toBeInTheDocument();
   });

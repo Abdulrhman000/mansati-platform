@@ -1,7 +1,7 @@
 /** بيانات مخترعة لاختبارات شاشات العمل على الإطار: لا اسم جهة ولا نص دليل حقيقي. */
 import { screen } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import type { Conflict, DraftTrace, EvidenceDetail, Gap, GapRun, ReadinessNode } from "../api/excellence";
+import type { Conflict, DraftEntry, DraftTrace, EvidenceDetail, Gap, GapRun, ReadinessNode } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
 import { SESSION } from "./helpers";
 
@@ -43,6 +43,7 @@ export const NODES: ReadinessNode[] = [
     code: "1.2",
     title_ar: "إدارة الخدمات",
     criterion_key: KEY,
+    scope: "criterion",
     requirements: [{ requirement_id: REQ, description_ar: "سياسة معتمدة", type: "document" }],
   },
 ];
@@ -52,6 +53,7 @@ export const LISTS = {
   "GET /frameworks": ok(FRAMEWORKS),
   "GET /evidence/readiness": ok({ nodes: NODES }),
   "GET /org/graph": ok(UNITS),
+  "GET /drafts": ok({ total: 0, limit: 20, offset: 0, items: [] }),
 };
 
 export function evidence(over: Partial<EvidenceDetail> = {}, doc: Partial<EvidenceDetail["evidence"]> = {}): EvidenceDetail {
@@ -176,6 +178,27 @@ export const gapRun = (over: Partial<GapRun> = {}): GapRun => ({
 
 const TEXT = `العنوان 😀\nبلغ الرضا 81% [[EV:${EV}]]. جملة بلا سند.`;
 const at = (part: string) => Array.from(TEXT.slice(0, TEXT.indexOf(part))).length;
+const PLACE = {
+  framework_id: FW,
+  framework_code: "DEMO",
+  framework_name_ar: "إطار تجريبي",
+  node_id: NODE,
+  node_code: "1.2",
+  node_title_ar: "إدارة الخدمات",
+  criterion_key: KEY,
+};
+export const draftEntry = (over: Partial<DraftEntry> = {}): DraftEntry => ({
+  ...PLACE,
+  id: DRAFT,
+  status: "awaiting_review",
+  document_type: "award_submission",
+  revision: 1,
+  invalidated: false,
+  authored_by_me: false,
+  created_at: "2026-12-01T08:00:00Z",
+  reviewed_at: null,
+  ...over,
+});
 export const draft = (over: Partial<DraftTrace["draft"]> = {}, view: Partial<DraftTrace> = {}): DraftTrace => ({
   draft: {
     id: DRAFT,
@@ -197,6 +220,9 @@ export const draft = (over: Partial<DraftTrace["draft"]> = {}, view: Partial<Dra
     review: null,
     ...over,
   },
+  place: PLACE,
+  authors: [{ user_id: OTHER, name: "سالم", requested: true, edited: false }],
+  decision: { can_decide: true, reason: null },
   claims: [
     {
       id: CLAIM,

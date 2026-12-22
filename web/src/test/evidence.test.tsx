@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axeViolations, mockApi, renderAt } from "./helpers";
-import { CONFLICT, EV, EV2, FW, KEY, LISTS, NODE, REQ, UNIT, as, evidence, ok, pickFramework, sessionOf } from "./samples";
+import { CONFLICT, EV, EV2, FW, KEY, LISTS, NODE, REQ, SERIES, UNIT, as, evidence, ok, pickFramework, sessionOf } from "./samples";
 
 // jsdom لا يرى ملف ``user.upload`` في فحص ``required``، فيُرسل النموذج بحدثه بعد التأكد من تفعيل الزر.
 const page = (items = [evidence()], total = items.length) => ok({ total, limit: 50, offset: 0, items });
@@ -146,6 +146,23 @@ describe("رفع دليل", () => {
 });
 
 describe("دليل واحد", () => {
+  it("منحة الإدارة: قائمة الأطر متاحة، والوحدة الواحدة تُختار وتُرسل", async () => {
+    const api = mockApi({
+      ...LISTS, ...sessionOf(as("evidence_contributor", "department", UNIT)),
+      "GET /evidence": page([]), "POST /evidence": ok({ id: EV, sub_evidence: [], rejected_attachments: [], attachments_not_extracted: 0 }),
+    });
+    const user = userEvent.setup();
+    renderAt("/evidence");
+    await pickFramework(user, 1);
+    await user.selectOptions(await screen.findByLabelText("البند"), NODE);
+    expect(screen.getByLabelText("الوحدة")).toHaveValue(UNIT);
+    await user.type(screen.getByLabelText("عنوان الدليل"), "محضر");
+    await user.upload(screen.getByLabelText("الملف"), new File(["x"], "a.pdf", { type: "application/pdf" }));
+    fireEvent.submit(screen.getByRole("form", { name: "رفع دليل" }));
+    await waitFor(() => expect(api.find("POST /evidence")).toHaveLength(1));
+    expect(sentFields(api.find("POST /evidence")[0])).toMatchObject({ unit_id: UNIT });
+  });
+
   it("المراجع يرى النص قبل التغيير وبعده، ولا يؤكد قبل أن يقر بقراءته", async () => {
     const api = mockApi({
       ...sessionOf(REVIEWER),
@@ -255,6 +272,7 @@ describe("دليل واحد", () => {
     expect(sentFields(api.find(`POST /evidence/${EV}/replace`)[0])).not.toHaveProperty("subcriterion_id");
     unmount();
     const series = {
+      id: SERIES[0],
       name_ar: "رضا المتعاملين", unit: "percent", target: "90", baseline: { period: "2023", value: "70" },
       methodology: { formula_ar: "الراضون ÷ الكل", source_ar: "استبيان" },
       values: [{ period: "2025", value: "81", source_evidence_item_id: EV2 }],

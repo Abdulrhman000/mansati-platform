@@ -10,10 +10,11 @@ import uuid
 import psycopg
 import pytest
 
+from app.commercial.api import LicenseState
 from app.evidence.api import EvidenceConflict, EvidenceInvalid, EvidenceNotFound, EvidenceSettings
 from app.integration.api import FileRejected
 from app.organization.api import OrgService, OrgSettings
-from app.policy.api import PermissionDenied, Role
+from app.policy.api import Grant, PermissionDenied, Role, Scope, ScopeKind, Subject
 from app.shared.contracts import load_schema, validate
 from tests import file_samples as s
 from tests.evidence_helpers import (
@@ -296,6 +297,43 @@ def test_department_scope_follows_the_unit_of_the_evidence(database, world, tmp_
     assert run(database, world["svc"].get, dept, uuid.UUID(created["id"]))["evidence"][
         "unit_id"
     ] == str(units["S1.D1"])
+
+
+def test_a_department_reads_readiness_of_its_own_evidence(database, world, tmp_path):
+    """T-117 (Q-318): بنود الإطار ليختار منها، والأعداد من وحداته وحدها؛ وما عداها لا يظهر."""
+    svc, org, fid = world["svc"], world["org"], world["framework_id"]
+    org_service = OrgService(files(tmp_path), OrgSettings.from_defaults())
+    run(database, org_service.import_file, org.admin(), org_xlsx(org_rows(1, 2, 1)), "u.xlsx")
+    with database.app_scope(org.id) as conn:
+        units = dict(conn.execute("SELECT code, id::text FROM organization.units").fetchall())
+    req = str(node(world, "1.1.1").requirements[0].id)
+    for unit in ("S1.D1", "S1.D2"):
+        upload(database, world, s.png(), "a.png", requirement_id=req, unit_id=units[unit])
+    upload(database, world, s.png(), "a.png", requirement_id=req)  # بلا وحدة
+
+    def seen(who):
+        out = run(database, svc.readiness, who, fid)
+        first = next(n for n in out["nodes"] if n["code"] == "1.1.1")
+        return first["scope"], first["requirements"][0]["pending"], out["total"]
+
+    everything = seen(person(org, Role.CRITERION_OWNER))
+    assert everything[:2] == ("criterion", 3)
+    for role in (Role.EVIDENCE_CONTRIBUTOR, Role.REVIEWER, Role.CRITERION_OWNER):
+        assert seen(person(org, role, f"unit:{units['S1.D1']}")) == ("units", 1, everything[2])
+        assert seen(person(org, role, f"unit:{units['S1']}")) == ("units", 2, everything[2])
+    outsider = person(org, Role.EVIDENCE_CONTRIBUTOR, f"unit:{uuid.uuid4()}")
+    admin = person(org, Role.SYSTEM_ADMIN, f"unit:{units['S1']}")
+    for who in (outsider, admin, person(world["other"], Role.EVIDENCE_CONTRIBUTOR)):
+        with pytest.raises((PermissionDenied, EvidenceNotFound)):
+            run(database, svc.readiness, who, fid)
+    both = Subject(uuid.uuid4(), org.id, frozenset({
+        Grant(Role.EVIDENCE_CONTRIBUTOR, Scope(ScopeKind.CRITERION, KEY)),
+        Grant(Role.EVIDENCE_CONTRIBUTOR, Scope(ScopeKind.DEPARTMENT, units["S1.D1"])),
+    }), LicenseState.ACTIVE)  # fmt: skip
+    assert seen(both) == ("criterion", 3, everything[2])
+    scopes = {n["criterion_key"]: n["scope"]
+              for n in run(database, svc.readiness, both, fid)["nodes"]}  # fmt: skip
+    assert scopes.pop(KEY) == "criterion" and set(scopes.values()) == {"units"}
 
 
 # --- القفل والبديل (X-11) ---

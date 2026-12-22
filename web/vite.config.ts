@@ -12,8 +12,8 @@ export default defineConfig(({ mode }) => ({
     modulePreload: { polyfill: false },
   },
   server: {
-    // للاختبار وحده: فحص المطابقة يقرأ مصدر الأدوار والأغراض والسجل. خادم التطوير لا يخرج عن web/.
-    fs: { allow: mode === "test" ? [".", "../app", "../config"] : ["."] },
+    // للاختبار وحده: فحص المطابقة يقرأ مصدر الأدوار والأغراض والعقود. خادم التطوير لا يخرج عن web/.
+    fs: { allow: mode === "test" ? [".", "../app", "../config", "../docs/architecture/03-data-contracts"] : ["."] },
     proxy: { "/api": { target: "http://127.0.0.1:8000", rewrite: (p) => p.replace(/^\/api/, "") } },
   },
   test: {

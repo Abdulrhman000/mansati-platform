@@ -35,7 +35,9 @@ from app.policy.capability.entitlement import (
 )
 
 
-def _covers(scope: Scope, resource: Resource) -> bool:
+def _covers(scope: Scope, resource: Resource, action: str) -> bool:
+    if action in az.ANY_SCOPE_ACTIONS:  # T-117، لا من النص قبل OPA
+        return True
     if scope.kind is ScopeKind.TENANT:
         return True
     if scope.kind is ScopeKind.DEPARTMENT:  # Q-180 (T-102a)، لا من النص قبل OPA
@@ -70,7 +72,7 @@ def legacy_authorize(
         granted = next(
             (f"{g.role}:{g.scope.kind}" for g in subject.grants
              if _holds(g.role, g.scope.kind, action, g.manages_structure)
-             and _covers(g.scope, resource)),
+             and _covers(g.scope, resource, action)),
             None,
         )  # fmt: skip
     if granted is None:
@@ -220,7 +222,7 @@ class ReferenceEngine:
             scope = grant["scope"]
             path = resource.get("unit_path")
             covers = (
-                scope["kind"] == "tenant"
+                scope["kind"] == "tenant" or action in az.ANY_SCOPE_ACTIONS
                 or (scope["kind"] == "criterion" and resource["criterion_id"] is not None
                     and scope["id"] == resource["criterion_id"])
                 or (scope["kind"] == "department" and isinstance(path, list)

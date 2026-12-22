@@ -2,7 +2,8 @@
 
 - ``GET /frameworks`` و ``GET /frameworks/{id}`` و ``GET /frameworks/{id}/versions/{n}`` و
   ``GET /frameworks/{id}/versions/{n}/criteria/{code}`` (منحة المعيار تكفي) و
-  ``GET /frameworks/{id}/diff?from=&to=`` (``framework.read``).
+  ``GET /frameworks/{id}/diff?from=&to=`` (``framework.read``). ومن منحته معيار أو إدارة يقرأ من
+  ``GET /frameworks`` أسماء الأطر المنشورة وحدها (``framework.published.read``).
 - ``POST /frameworks`` و ``POST /frameworks/{id}/versions`` و ``POST /frameworks/{id}/criteria`` و
   ``PATCH /criteria/{id}`` و ``DELETE /criteria/{id}`` و ``POST /criteria/{id}/review`` و
   ``PUT /frameworks/{id}/rubric`` و ``POST /frameworks/import`` (XLSX) (``framework.manage``).

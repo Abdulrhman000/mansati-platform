@@ -82,6 +82,8 @@ export interface ReadinessNode {
   code: string;
   title_ar: string;
   criterion_key: string;
+  /** ``units``: الأعداد من أدلة وحدات القارئ وحدها. */
+  scope: "criterion" | "units";
   requirements: { requirement_id: string; description_ar: string; type: string }[];
 }
 
@@ -123,12 +125,22 @@ export interface EvidenceEntry {
   review: ReviewFlag[];
 }
 
+export interface Methodology {
+  formula_ar: string;
+  source_ar: string;
+  scope_ar?: string | null;
+  sample_ar?: string | null;
+  frequency?: string | null;
+  owner_unit_id?: string | null;
+}
+
 export interface KpiSeries {
+  id: string;
   name_ar: string;
   unit: string;
   target: string | null;
   baseline: { period: string; value: string } | null;
-  methodology: { formula_ar: string; source_ar: string } | null;
+  methodology: Methodology | null;
   values: { period: string; value: string; source_evidence_item_id: string }[];
 }
 
@@ -304,8 +316,33 @@ export interface Claim {
   proof_degree: string | null;
 }
 
+/** إطار المسودة وبندها. */
+export interface DraftPlace {
+  framework_id: string;
+  framework_code: string;
+  framework_name_ar: string;
+  node_id: string;
+  node_code: string;
+  node_title_ar: string;
+  criterion_key: string;
+}
+
+export interface DraftEntry extends DraftPlace {
+  id: string;
+  status: string;
+  document_type: string;
+  revision: number;
+  invalidated: boolean;
+  authored_by_me: boolean;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
 export interface DraftView {
   draft: Draft;
+  place: DraftPlace;
+  authors: { user_id: string; name: string | null; requested: boolean; edited: boolean }[];
+  decision: { can_decide: boolean; reason: "author" | "no_grant" | null };
   claims: Claim[];
   pending: { message: string; retry_at: string } | null;
   flag_reasons: { evidence_item_id: string; reason: string; message_ar: string }[];
@@ -323,6 +360,8 @@ export interface DraftRequest {
   situation?: string;
 }
 
+/** أقصى صفحة يقبلها الخادم (``evidence.list.max_limit``). */
+const SOURCES = 200;
 const framework = (id: string) => `/frameworks/${id}`;
 const practice = (id: string, kind: string, code: string, node: string) =>
   withQuery(`${framework(id)}/${kind}`, { practice: code, node_code: node });
@@ -342,6 +381,13 @@ export const excellence = {
 
   evidenceList: (query: Record<string, string>) =>
     request<EvidencePage>("GET", withQuery("/evidence", query)),
+  /** أحدث المعتمد: الخادم يرتب من الأقدم، فإن زاد العدد على صفحة طُلبت آخرها. */
+  approvedEvidence: async () => {
+    const from = (offset: number) =>
+      request<EvidencePage>("GET", withQuery("/evidence", { status: "approved", limit: String(SOURCES), offset: String(offset) }));
+    const first = await from(0);
+    return first.total > SOURCES ? from(first.total - SOURCES) : first;
+  },
   evidence: (id: string) => request<EvidenceDetail>("GET", `/evidence/${id}`),
   upload: (file: File, fields: Record<string, string>) =>
     uploadWithFields<UploadResult>("/evidence", file, fields),
@@ -352,6 +398,14 @@ export const excellence = {
   reject: (id: string, reason: string) =>
     request<unknown>("POST", `/evidence/${id}/reject`, { reason_ar: reason }),
   confirmReview: (id: string) => request<unknown>("POST", `/evidence/${id}/review`),
+
+  createSeries: (body: Record<string, unknown>) =>
+    request<{ id: string; evidence_id: string }>("POST", "/kpi-series", body),
+  addValues: (id: string, values: { period: string; value: string; source_evidence_item_id: string }[]) =>
+    request<{ added: number }>("POST", `/kpi-series/${id}/values`, { values }),
+  importValues: (id: string, file: File) => request<{ added: number }>("POST", `/kpi-series/${id}/import`, file),
+  setMethodology: (id: string, methodology: Record<string, string>) =>
+    request<unknown>("PUT", `/kpi-series/${id}/methodology`, { methodology }),
 
   conflicts: (state: string, offset: number) =>
     request<{ total: number; limit: number; offset: number; items: Conflict[] }>(
@@ -370,6 +424,10 @@ export const excellence = {
   rejectPractice: (id: string, code: string, node: string) =>
     request<unknown>("PUT", practice(id, "practice-rejections", code, node)),
 
+  drafts: (status: string, offset: number) =>
+    request<{ total: number; limit: number; offset: number; items: DraftEntry[] }>(
+      "GET", withQuery("/drafts", { status, offset: String(offset) }),
+    ),
   requestDraft: (body: DraftRequest) =>
     request<DraftView & { excluded_evidence: { reason: string; message_ar: string }[] }>("POST", "/drafts", body),
   /** المسار الكامل: المسودة نفسها ومعها عناوين الأدلة وسجلات القرار. */

@@ -43,3 +43,9 @@ holds(grant) if {
 	input.action in tables.department_actions
 	scope.covers(grant.scope)
 }
+
+# إجراءات any_scope_actions (أسماء الأطر المنشورة، T-117) يملكها الدور بأي منحة له أياً كان نطاقها.
+holds(grant) if {
+	input.action in tables.any_scope_actions
+	input.action in tables.permissions[grant.role]
+}

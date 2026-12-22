@@ -11,6 +11,7 @@ from app.commercial.api import ENFORCEMENT, LicenseState, Operation
 from app.policy.authorize import (
     ACTION_OPERATIONS,
     ACTIONS,
+    ANY_SCOPE_ACTIONS,
     DEPARTMENT_ACTIONS,
     LICENCE_EXEMPT,
     PERMISSIONS,
@@ -46,7 +47,8 @@ EXPECTED = {
         "audit.read", "audit.personal.read", "audit.verify", "audit.export",
         "org.read", "org.import", "org.manage", "org.personal.read",
         "org.lexicon.manage", "org.persona.manage", "org.persona.approve",
-        "framework.read", "framework.manage", "framework.extract", "framework.publish",
+        "framework.read", "framework.published.read", "framework.manage",
+        "framework.extract", "framework.publish",
         "framework.reference_verify", "framework.reference_approve",
         "studio.read", "studio.design", "studio.approve", "studio.supervise", "library.search",
     },
@@ -54,7 +56,7 @@ EXPECTED = {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
         "draft.read",
         "org.read", "framework.read", "evidence.lock", "evidence.replace",
-        "evidence.unlock",
+        "evidence.unlock", "framework.published.read",
         "gap.read", "gap.run", "gap.link", "org.lesson.record", "framework.clause_assess",
         "studio.read", "studio.design", "studio.supervise",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
@@ -62,11 +64,12 @@ EXPECTED = {
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",
-                                "org.lesson.record", "advisor.proposal.read"},
+                                "org.lesson.record", "advisor.proposal.read",
+                                "framework.published.read"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "evidence.conflict.resolve", "draft.read", "draft.review", "audit.read", "org.read",
-        "framework.read",
+        "framework.read", "framework.published.read",
         "evidence.personal.read", "gap.read", "gap.run", "studio.read", "studio.supervise",
         "org.lexicon.approve", "org.lesson.approve",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
@@ -102,9 +105,25 @@ def test_full_matrix(role, action, scope, resource_criterion, tenant):
     expected = (
         tenant == TENANT
         and action in EXPECTED[role]
-        and (scope == TENANT_SCOPE or resource_criterion == scope.id)
+        and (scope == TENANT_SCOPE or resource_criterion == scope.id or action in ANY_SCOPE_ACTIONS)
     )
     assert decision.allowed is expected, decision.reason
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_only_the_published_names_are_read_at_any_scope(role):
+    """T-117: منحة المعيار أو الإدارة تقرأ قائمة الأسماء، ولا تصير بها قارئة الأطر كلها."""
+    assert {"framework.published.read"} == ANY_SCOPE_ACTIONS
+    names = Resource("framework", TENANT)
+    for scope in (CRITERION, Scope(ScopeKind.DEPARTMENT, str(uuid.uuid4()))):
+        subject = _subject(Grant(role, scope))
+        assert authorize(subject, "framework.published.read", names).allowed
+        assert not authorize(subject, "framework.read", names).allowed
+        elsewhere = Resource("framework", OTHER_TENANT)
+        assert not authorize(subject, "framework.published.read", elsewhere).allowed
+    assert not authorize(_subject(), "framework.published.read", names).allowed
+    system = Subject.for_system(TENANT, LicenseState.ACTIVE)
+    assert not authorize(system, "framework.published.read", names).allowed
 
 
 def test_no_grants_and_unknown_actions_are_denied():

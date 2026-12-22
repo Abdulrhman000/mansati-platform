@@ -1,6 +1,6 @@
 /**
  * سجل الأدلة (``/evidence``، T-106): القائمة ومرشحاتها، وما ينتظر المراجعة (``?view=review``)، وتعارض
- * الأرقام (``?view=conflicts``)، ودليل واحد (``?item=``). الخادم يقصر كل قائمة على نطاق القارئ.
+ * الأرقام (``?view=conflicts``)، ومؤشر جديد (``?view=kpi``)، ودليل واحد (``?item=``). الخادم يقصر كل قائمة على نطاق القارئ.
  */
 import { useCallback, useState } from "react";
 import { excellence } from "../api/excellence";
@@ -14,6 +14,7 @@ import { can } from "../permissions";
 import { Conflicts } from "./Conflicts";
 import { EvidenceItem } from "./EvidenceItem";
 import { EvidenceForm } from "./EvidenceForm";
+import { KpiForm } from "./Kpi";
 
 const SHOW: [string, string, Record<string, string>][] = [
   ["needs_review", "يحتاج مراجعة", { needs_review: "1" }],
@@ -128,11 +129,22 @@ export function Evidence({ info }: { info: SessionInfo }) {
         <Link to={withQuery("/evidence", { view: "conflicts" })} current={onConflicts}>
           تعارض الأرقام
         </Link>
+        {can(info, "evidence.submit") ? (
+          <Link to={withQuery("/evidence", { view: "kpi" })} current={view === "kpi"}>
+            مؤشر جديد
+          </Link>
+        ) : null}
       </nav>
       {item ? (
         <EvidenceItem key={item} id={item} info={info} />
       ) : onConflicts ? (
         <Conflicts id={conflict} info={info} />
+      ) : view === "kpi" && can(info, "evidence.submit") ? (
+        <>
+          <h1>مؤشر جديد</h1>
+          <p>لكل قيمة مصدر: ملف معتمد تظهر فيه. تُراجع السلسلة وتُعتمد كأي دليل.</p>
+          <KpiForm info={info} />
+        </>
       ) : (
         <>
           <h1>{view === "review" ? "أدلة تنتظر المراجعة" : "الأدلة والمؤشرات"}</h1>
@@ -142,9 +154,7 @@ export function Evidence({ info }: { info: SessionInfo }) {
               غير رافعه أنه ما زال يثبت البند.
             </p>
           ) : null}
-          {frameworks.allowed ? (
-            <FrameworkSelect of={frameworks} value={framework} onChange={setFramework} empty="كل الأطر" />
-          ) : null}
+          <FrameworkSelect of={frameworks} value={framework} onChange={setFramework} empty="كل الأطر" />
           <EvidenceList key={`${view ?? ""}:${version}`} framework={framework}
             initial={view === "review" ? "needs_review" : ""} />
           {can(info, "evidence.submit") && view !== "review" ? (

@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
@@ -119,6 +119,20 @@ def framework_code(conn: Connection, framework_id: UUID) -> str:
 def version_name(conn: Connection, version_id: UUID) -> str:
     """اسم الإطار كما في نسخته، لعنوان ملف التصدير (T-113)."""
     return record.version_by_id(conn, version_id).name_ar
+
+
+@dataclass(frozen=True)
+class Place:
+    """مكان بند للعرض: إطاره باسمه في نسخة البند، وعنوانه."""
+
+    framework_code: str
+    framework_name_ar: str
+    title_ar: str
+
+
+def places(conn: Connection, node_ids: Collection[UUID]) -> dict[UUID, Place]:
+    """أماكن بنود دفعة واحدة، لقائمة المسودات (T-117). بند غير موجود لا يرد."""
+    return {i: Place(*rest) for i, *rest in record.places(conn, node_ids)}
 
 
 def published(conn: Connection, framework_id: UUID) -> list[NodeRef]:

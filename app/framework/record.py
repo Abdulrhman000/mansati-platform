@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -263,6 +263,16 @@ def write_nodes(
 def nodes(conn: Connection, version_id: UUID) -> list[Stored]:
     rows = conn.execute(f"{_NODE} WHERE version_id = %s ORDER BY ordinal, code", (version_id,))
     return [_node(r) for r in rows.fetchall()]
+
+
+def places(conn: Connection, node_ids: Collection[UUID]) -> list[tuple[UUID, str, str, str]]:
+    """(البند، رمز إطاره، اسم الإطار في نسخة البند، عنوان البند)."""
+    return conn.execute(
+        "SELECT n.id, f.code, v.name_ar, n.title_ar FROM framework.nodes n"
+        " JOIN framework.versions v ON v.id = n.version_id"
+        " JOIN framework.frameworks f ON f.id = v.framework_id WHERE n.id = ANY(%s)",
+        (list(node_ids),),
+    ).fetchall()
 
 
 def node(conn: Connection, node_id: UUID) -> Stored:

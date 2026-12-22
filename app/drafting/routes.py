@@ -1,6 +1,7 @@
 """واجهة الصياغة (C6، T-111؛ CLAUDE.md §3.4).
 
 - ``POST /drafts`` (``draft.request``): 202 ومسودة ``requested``؛ الصياغة مهمة في الطابور.
+- ``GET /drafts?status=&limit=&offset=`` (``draft.read``): مسودات نطاق القارئ وحده وعددها.
 - ``GET /drafts/{id}`` و ``GET /drafts/{id}/trace`` (``draft.read``): النص بإسناد كل جملة والسطر
   والخطوات، ثم المسار الكامل.
 - ``PATCH /drafts/{id}/text`` (``draft.request``): تحرير يعيد البوابات.
@@ -77,6 +78,14 @@ def request_draft(
     request: Request, subject: SubjectDep, conn: ConnDep, body: DraftRequest
 ) -> dict[str, Any]:
     return _call(request, "request", conn, subject, body.model_dump(), client_ip(request))
+
+
+@router.get("/drafts")
+def listing(
+    request: Request, subject: SubjectDep, conn: ConnDep, status: str | None = None,
+    limit: int | None = None, offset: int = 0,
+) -> dict[str, Any]:  # fmt: skip
+    return _call(request, "drafts", conn, subject, status, limit, offset)
 
 
 @router.get("/drafts/{draft_id}")

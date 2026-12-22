@@ -1,11 +1,12 @@
 /** ما نُسخ من الخادم إلى الواجهة يطابق مصدره في المستودع، فلا يتباعدان بصمت. */
 import { describe, expect, it } from "vitest";
 import policy from "../../../app/policy/rego/mansati/tables/data.json?raw";
+import draftSchema from "../../../docs/architecture/03-data-contracts/draft-section.schema.json?raw";
 import registry from "../../../app/framework/registry.py?raw";
 import register from "../../../config/register/register-matrix.json?raw";
 import type { SessionInfo } from "../api/identity";
-import { AUDIENCES, DOCUMENT_TYPES, PURPOSES, SITUATIONS } from "../labels";
-import { ACTION_ROLES, can, canForTenant, ownUnits } from "../permissions";
+import { AUDIENCES, DOCUMENT_TYPES, DRAFT_STATUS, PURPOSES, SITUATIONS } from "../labels";
+import { ACTION_ROLES, byUnitOnly, can, canForTenant, ownUnits } from "../permissions";
 import { SESSION } from "./helpers";
 
 type Named = Record<string, { label_ar: string; audience?: string | null; situation?: string | null }>;
@@ -24,6 +25,11 @@ describe("مطابقة المصدر", () => {
     const block = registry.slice(registry.indexOf("PURPOSES: Mapping"));
     const rows = [...block.slice(0, block.indexOf("\n}")).matchAll(/"([a-z_]+)": "([^"]+)"/g)];
     expect(PURPOSES).toEqual(Object.fromEntries(rows.map((m) => [m[1], m[2]])));
+  });
+
+  it("حالات المسودة كما في عقدها", () => {
+    const schema = JSON.parse(draftSchema) as { properties: { status: { enum: string[] } } };
+    expect(Object.keys(DRAFT_STATUS).sort()).toEqual([...schema.properties.status.enum].sort());
   });
 
   it("أنواع المستندات وقراؤها ومواقفها", () => {
@@ -56,5 +62,8 @@ describe("ما يُعرض بحسب النطاق", () => {
     expect(canForTenant(as("tenant", ""), "gap.run")).toBe(true);
     expect(can(as("tenant", ""), "evidence.approve")).toBe(false);
     expect(ownUnits(as("department", "u1"))).toEqual(["u1"]);
+    expect(byUnitOnly(as("department", "u1"), "gap.link")).toBe(true);
+    expect(byUnitOnly(as("criterion", "F:1"), "gap.link")).toBe(false);
+    expect(byUnitOnly(as("department", "u1"), "evidence.submit")).toBe(false);
   });
 });

@@ -8,6 +8,8 @@ export const CSRF_HEADER = "X-CSRF-Token";
 export const CSRF_COOKIE = "__Host-mansati_csrf";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+const ROWS_SHOWN = 20;
+
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: string | null;
@@ -41,8 +43,11 @@ function readDetail(data: unknown): [string | null, string | null] {
   const detail = data && typeof data === "object" && "detail" in data ? data.detail : null;
   if (typeof detail === "string") return [detail, null];
   if (!detail || typeof detail !== "object") return [null, null];
-  const { message, code } = detail as { message?: unknown; code?: unknown };
-  return [typeof message === "string" ? message : null, typeof code === "string" ? code : null];
+  const { message, code, errors } = detail as { message?: unknown; code?: unknown; errors?: unknown };
+  const rows = Array.isArray(errors) ? (errors as { line?: unknown; message?: unknown }[]) : [];
+  // أخطاء ملف مستورد بسطرها، ليُصلح دون تخمين.
+  const lines = rows.filter((r) => typeof r.line === "number").map((r) => `السطر ${String(r.line)}: ${String(r.message)}`);
+  return [typeof message === "string" ? [message, ...lines.slice(0, ROWS_SHOWN)].join("\n") : null, typeof code === "string" ? code : null];
 }
 
 /** نص UTF-8 بترميز base64، لترويسة لا تقبل إلا ASCII. */

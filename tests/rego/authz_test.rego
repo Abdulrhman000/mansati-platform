@@ -442,3 +442,17 @@ test_library_search_is_tenant_wide_and_agent_search_is_the_systems if {
 	decide(sys_req("library.agent_search", "expired")).allowed == false
 	decide(req("library.agent_search", [admin], "active", null)).allowed == false
 }
+
+# أسماء الأطر المنشورة (C3، T-117؛ الحزمة 1.27.0): لكل دور بأي نطاق، ولا توسّع framework.read.
+test_published_framework_names_are_read_at_any_scope if {
+	unit := {"role": "evidence_contributor", "scope": {"kind": "department", "id": "u9"}}
+	decide(req("framework.published.read", [owner_c12], "active", null)).granted == "criterion_owner:criterion"
+	decide(req("framework.published.read", [unit], "active", null)).granted == "evidence_contributor:department"
+	decide(req("framework.published.read", [unit], "expired", null)).allowed == true
+	decide(req("framework.published.read", [unit], "invalid", null)).allowed == false
+	decide(req("framework.read", [unit, owner_c12], "active", null)).code == "no_grant"
+	decide(req("framework.published.read", [], "active", null)).code == "no_grant"
+	decide(sys_req("framework.published.read", "active")).allowed == false
+	other := json.patch(req("framework.published.read", [unit], "active", null), [{"op": "replace", "path": "/resource/tenant_id", "value": "t2"}])
+	decide(other).code == "cross_tenant"
+}

@@ -1,20 +1,19 @@
 /**
- * المسودات (``/reports``، T-111): طلب مسودة لبند، أو فتح مسودة (``?draft=``). لا قائمة مسودات في الـ API،
- * فالرابط هو طريق المراجع إلى المسودة. تشغيل فجوات قديم يُنبَّه إليه ولا يمنع الطلب (Q-312).
+ * المسودات (``/reports``، T-111، T-117): قائمة ما في نطاق القارئ بمرشح الحالة، وطلب مسودة لبند،
+ * ومسودة واحدة (``?draft=``). تشغيل فجوات قديم يُنبَّه إليه ولا يمنع الطلب (Q-312).
  */
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 import { excellence } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
 import { Loadable, useAction, useLoad } from "../components/async";
-import { FrameworkSelect, NodeSelect, Select, useFrameworks } from "../components/pickers";
-import { Field, Link } from "../components/ui";
-import { AUDIENCES, DOCUMENT_TYPES, SITUATIONS } from "../labels";
+import { FrameworkSelect, NodeSelect, Pager, Select, useFrameworks } from "../components/pickers";
+import { Latin, Link } from "../components/ui";
+import { AUDIENCES, DOCUMENT_TYPES, DRAFT_STATUS, SITUATIONS, labelOf } from "../labels";
 import { navigate, useQuery, withQuery } from "../nav";
 import { can } from "../permissions";
+import { formatDateTime } from "../strings";
 import { DraftItem } from "./DraftItem";
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function RequestForm({ info }: { info: SessionInfo }) {
   const query = useQuery();
@@ -110,22 +109,66 @@ function RequestForm({ info }: { info: SessionInfo }) {
   );
 }
 
-function OpenForm() {
-  const [id, setId] = useState("");
-  const clean = id.trim();
+function DraftList() {
+  const [status, setStatus] = useState("");
+  const [offset, setOffset] = useState(0);
+  const page = useLoad(useCallback(() => excellence.drafts(status, offset), [status, offset]));
   return (
-    <form aria-labelledby="open-title" className="panel"
-      onSubmit={(e) => {
-        e.preventDefault();
-        navigate(withQuery("/reports", { draft: clean }));
-      }}>
-      <h2 id="open-title">فتح مسودة</h2>
-      <Field label="معرّف المسودة" value={id} onChange={(e) => setId(e.target.value)} maxLength={60} latin
-        hint="يظهر في صفحة المسودة. يرسله من طلبها إلى المراجع، أو يرسل رابط الصفحة." />
-      <button type="submit" disabled={!UUID.test(clean)}>
-        فتح
-      </button>
-    </form>
+    <section aria-labelledby="list-title">
+      <h2 id="list-title">المسودات في نطاقك</h2>
+      <Select label="الحالة" value={status} empty="كل الحالات" options={Object.entries(DRAFT_STATUS)}
+        onChange={(value) => { setStatus(value); setOffset(0); }} />
+      <Loadable of={page}>
+        {({ items, total, limit }) =>
+          total === 0 ? (
+            <p>لا مسودات بهذا الوصف في نطاقك.</p>
+          ) : (
+            <>
+              <div className="scroll">
+                <table>
+                  <caption>
+                    عدد المسودات: <Latin>{total}</Latin>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">البند</th>
+                      <th scope="col">الإطار</th>
+                      <th scope="col">نوع المستند</th>
+                      <th scope="col">الحالة</th>
+                      <th scope="col">طُلبت في</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((d) => (
+                      <tr key={d.id}>
+                        <th scope="row">
+                          <Link to={withQuery("/reports", { draft: d.id })}>
+                            <Latin>{d.node_code}</Latin> · <bdi>{d.node_title_ar}</bdi>
+                          </Link>
+                        </th>
+                        <td>
+                          <bdi>{d.framework_name_ar}</bdi>
+                        </td>
+                        <td>{DOCUMENT_TYPES[d.document_type]?.label ?? d.document_type}</td>
+                        <td>
+                          {labelOf(DRAFT_STATUS, d.status)}
+                          {d.invalidated ? "، وأبطلها تغيير السوق" : ""}
+                          {d.authored_by_me && d.status === "awaiting_review" ? "، ويراجعها غيرك" : ""}
+                        </td>
+                        <td>
+                          <bdi>{formatDateTime(d.created_at)}</bdi>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pager total={total} limit={limit} offset={offset} onMove={setOffset} />
+            </>
+          )
+        }
+      </Loadable>
+    </section>
   );
 }
 
@@ -142,8 +185,8 @@ export function Drafts({ info }: { info: SessionInfo }) {
   return (
     <>
       <h1>المسودات والتقارير</h1>
+      <DraftList />
       {can(info, "draft.request") ? <RequestForm info={info} /> : null}
-      <OpenForm />
     </>
   );
 }

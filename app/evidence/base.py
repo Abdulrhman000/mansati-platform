@@ -122,7 +122,7 @@ class Base:
     def _resource(
         conn: Connection,
         subject: Subject,
-        key: str,
+        key: str | None,
         unit_id: UUID | None,
         item_id: UUID | None = None,
     ) -> Resource:

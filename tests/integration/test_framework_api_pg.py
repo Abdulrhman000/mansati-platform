@@ -119,6 +119,8 @@ def call(http, operation, ids):
 
 
 def allowed(operation, role, scope):
+    if operation == "list" and role is not None:
+        return True  # أسماء المنشور بأي نطاق (T-117)
     if role is None or scope == "department":
         return False
     if operation in READS:
@@ -138,6 +140,25 @@ def test_permission_matrix(http, orgs, role, scope):
         else:
             assert response.status_code == 403, (operation, response.status_code)
             assert response.json()["detail"] == "غير مصرح"
+
+
+@pytest.mark.parametrize("scope", [s for s in SCOPES if s != "tenant"])
+@pytest.mark.parametrize("role", [r for r in ROLES if r is not None])
+def test_a_scoped_reader_lists_published_names_only(http, orgs, role, scope):
+    """T-117 (Q-318): لا مسودة إطار ولا نسخة غير منشورة، ولا أثر لوجودهما."""
+    a, b = orgs
+    ids = seeded(http, a)
+    _as(http, subject(a, Role.SYSTEM_ADMIN, "tenant"))
+    whole = {f["id"]: len(f["versions"]) for f in call(http, "list", ids).json()}
+    assert whole == {ids["fid"]: 2, ids["empty"]: 1}
+    _as(http, subject(a, role, scope))
+    [only] = call(http, "list", ids).json()
+    assert only["id"] == ids["fid"]
+    [version] = only["versions"]
+    assert (version["version_no"], version["status"]) == (1, "published")
+    assert set(version) == {"id", "version_no", "status", "name_ar", "name_en", "published_at"}
+    _as(http, subject(b, role, scope))
+    assert call(http, "list", ids).json() == []
 
 
 def test_admin_operations_succeed(http, orgs):

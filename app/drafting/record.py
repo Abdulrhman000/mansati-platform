@@ -92,6 +92,28 @@ def get(conn: Connection, draft_id: UUID, *, lock: bool = False) -> DraftRow:
     return DraftRow(*row)
 
 
+def criteria(conn: Connection) -> list[str]:
+    """المعايير التي فيها مسودات، ليقرر المستدعي ما يقرؤه الفاعل منها."""
+    rows = conn.execute("SELECT DISTINCT criterion_key FROM drafting.drafts ORDER BY 1").fetchall()
+    return [str(r[0]) for r in rows]
+
+
+def page(
+    conn: Connection, keys: Collection[str], status: str | None, limit: int, offset: int
+) -> tuple[int, list[DraftRow]]:
+    """(العدد، الصفحة) من مسودات المعايير ``keys``، الأحدث أولاً."""
+    where = (
+        " FROM drafting.drafts WHERE criterion_key = ANY(%s) AND (%s::text IS NULL OR status = %s)"
+    )
+    params = (list(keys), status, status)
+    count = conn.execute(f"SELECT count(*){where}", params).fetchone()
+    rows = conn.execute(
+        f"SELECT {_COLUMNS}{where} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",  # noqa: S608
+        (*params, limit, offset),
+    ).fetchall()
+    return int(count[0]) if count else 0, [DraftRow(*r) for r in rows]
+
+
 def update(
     conn: Connection, tenant: UUID, draft_id: UUID, now: datetime,
     values: Mapping[str, Any], content: Mapping[str, Any] | None = None,

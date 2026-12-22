@@ -25,8 +25,13 @@ function shown(value: unknown): string {
   return KPI_UNITS[text] ?? FREQUENCIES[text] ?? text;
 }
 
-/** اسم السلسلة، ومعه معرّفها القصير: الاسم نفسه قد يتكرر بين المصدرين. */
-const seriesName = (k: ConflictKpi) => `${k.name_ar} (${k.series_id.slice(0, 8)})`;
+/**
+ * رقم المصدر في هذه الصفحة: المختلفان يحملان الاسم نفسه عادة، فالاسم وحده لا يدل على أي رقم يُعتمد.
+ * الرقم نفسه في جدول القيم وجدول الفروق وقائمة الاختيار.
+ */
+const sourceLabel = (conflict: Conflict, series: string) =>
+  `المصدر ${conflict.kpis.findIndex((k) => k.series_id === series) + 1}`;
+const seriesName = (conflict: Conflict, k: ConflictKpi) => `${sourceLabel(conflict, k.series_id)}: ${k.name_ar}`;
 
 /** قيمة السلسلة لكل فترة مختلف عليها كما وردت فيها؛ القيمة قبل خط الأساس. */
 function valuesOf(conflict: Conflict, series: string) {
@@ -61,7 +66,10 @@ function Merge({ conflict, info, decide, busy }: FormProps) {
     <>
       <Select label="السلسلة المعتمدة" value={adopted} empty="اختر السلسلة" required
         onChange={(id) => { setAdopted(id); setGiven({}); }}
-        options={conflict.kpis.map((k) => [k.series_id, seriesName(k)])}
+        options={conflict.kpis.map((k) => [
+          k.series_id,
+          [seriesName(conflict, k), ...valuesOf(conflict, k.series_id).map((v) => `${v.value} في ${v.period}`)].join("، "),
+        ])}
         hint="إن كان الرقم الصحيح ليس في أي سلسلة، فارفع سلسلة بديلة بدليلها واعتمدها أولاً." />
       {kpi ? (
         <>
@@ -78,7 +86,7 @@ function Merge({ conflict, info, decide, busy }: FormProps) {
             <ul>
               {dropped.map((k) => (
                 <li key={k.series_id}>
-                  <bdi>{seriesName(k)}</bdi>: <Latin>{k.periods.join("، ") || "—"}</Latin>
+                  <bdi>{seriesName(conflict, k)}</bdi>: <Latin>{k.periods.join("، ") || "—"}</Latin>
                 </li>
               ))}
             </ul>
@@ -113,7 +121,7 @@ function Rename({ conflict, decide, busy }: FormProps) {
     <>
       <p>اكتب لكل مؤشر اسماً يطابق ما يقيسه. ما تتركه فارغاً يبقى باسمه.</p>
       {conflict.kpis.map((k) => (
-        <Field key={k.series_id} label={`الاسم الجديد لـ ${seriesName(k)}`} value={names[k.series_id] ?? ""}
+        <Field key={k.series_id} label={`الاسم الجديد لـ ${seriesName(conflict, k)}`} value={names[k.series_id] ?? ""}
           maxLength={300} onChange={(e) => setNames((old) => ({ ...old, [k.series_id]: e.target.value }))} />
       ))}
       <Reason busy={busy} ready={changed.length > 0} label="اعتماد التسمية"
@@ -205,6 +213,7 @@ function Values({ conflict }: { conflict: Conflict }) {
                     {s.origin === "kpi_baseline" ? " (خط أساس)" : ""}
                   </td>
                   <td>
+                    {conflict.kpis.some((k) => k.series_id === s.kpi_series_id) ? `${sourceLabel(conflict, s.kpi_series_id)}: ` : ""}
                     <bdi>{s.name_ar}</bdi>
                   </td>
                   <td>
@@ -234,7 +243,7 @@ function Differences({ conflict }: { conflict: Conflict }) {
             <th scope="col">الوجه</th>
             {conflict.kpis.map((k) => (
               <th key={k.series_id} scope="col">
-                <bdi>{seriesName(k)}</bdi>
+                <bdi>{seriesName(conflict, k)}</bdi>
               </th>
             ))}
           </tr>

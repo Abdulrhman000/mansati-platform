@@ -416,7 +416,8 @@ NEEDS_REVIEW = (
 """دليل له علم مراجعة مفتوح، أو مربوط بأصل حل محله بديل. المرفوض والمُحَل لا يُراجعان."""
 _FLAGGED = (  # شرط ثابت، والقيم معاملات
     "SELECT subcriterion_id, count(*) FROM evidence.items WHERE framework_id = %s"  # noqa: S608
-    " AND criterion_key = ANY(%s) AND status <> 'rejected' AND superseded_by IS NULL"
+    " AND (criterion_key = ANY(%s) OR unit_id::text = ANY(%s))"
+    " AND status <> 'rejected' AND superseded_by IS NULL"
     f" AND {NEEDS_REVIEW} GROUP BY subcriterion_id"
 )
 
@@ -439,9 +440,11 @@ def reviews(conn: Connection, it: Item) -> list[dict[str, Any]]:
     return out
 
 
-def flagged(conn: Connection, framework_id: UUID, keys: Collection[str]) -> list[tuple[UUID, int]]:
-    """(البند، عدد أدلته الحية الموسومة للمراجعة) في المعايير ``keys``."""
-    rows = conn.execute(_FLAGGED, (framework_id, list(keys))).fetchall()
+def flagged(
+    conn: Connection, framework_id: UUID, keys: Collection[str], units: Collection[str] = ()
+) -> list[tuple[UUID, int]]:
+    """(البند، عدد أدلته الحية الموسومة للمراجعة) في المعايير ``keys`` أو الوحدات ``units``."""
+    rows = conn.execute(_FLAGGED, (framework_id, list(keys), list(units))).fetchall()
     return [(r[0], int(r[1])) for r in rows]
 
 
