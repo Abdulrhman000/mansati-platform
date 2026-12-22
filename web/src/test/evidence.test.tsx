@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axeViolations, mockApi, renderAt } from "./helpers";
-import { CONFLICT, EV, EV2, FW, KEY, LISTS, NODE, REQ, UNIT, as, evidence, ok, pickFramework, sessionOf } from "./samples";
+import { CONFLICT, EV, EV2, FW, KEY, LISTS, NODE, REQ, SERIES, UNIT, as, evidence, ok, pickFramework, sessionOf } from "./samples";
 
 // jsdom لا يرى ملف ``user.upload`` في فحص ``required``، فيُرسل النموذج بحدثه بعد التأكد من تفعيل الزر.
 const page = (items = [evidence()], total = items.length) => ok({ total, limit: 50, offset: 0, items });
@@ -272,6 +272,7 @@ describe("دليل واحد", () => {
     expect(sentFields(api.find(`POST /evidence/${EV}/replace`)[0])).not.toHaveProperty("subcriterion_id");
     unmount();
     const series = {
+      id: SERIES[0],
       name_ar: "رضا المتعاملين", unit: "percent", target: "90", baseline: { period: "2023", value: "70" },
       methodology: { formula_ar: "الراضون ÷ الكل", source_ar: "استبيان" },
       values: [{ period: "2025", value: "81", source_evidence_item_id: EV2 }],

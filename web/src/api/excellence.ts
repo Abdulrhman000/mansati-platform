@@ -125,12 +125,22 @@ export interface EvidenceEntry {
   review: ReviewFlag[];
 }
 
+export interface Methodology {
+  formula_ar: string;
+  source_ar: string;
+  scope_ar?: string | null;
+  sample_ar?: string | null;
+  frequency?: string | null;
+  owner_unit_id?: string | null;
+}
+
 export interface KpiSeries {
+  id: string;
   name_ar: string;
   unit: string;
   target: string | null;
   baseline: { period: string; value: string } | null;
-  methodology: { formula_ar: string; source_ar: string } | null;
+  methodology: Methodology | null;
   values: { period: string; value: string; source_evidence_item_id: string }[];
 }
 
@@ -350,6 +360,8 @@ export interface DraftRequest {
   situation?: string;
 }
 
+/** أقصى صفحة يقبلها الخادم (``evidence.list.max_limit``). */
+const SOURCES = 200;
 const framework = (id: string) => `/frameworks/${id}`;
 const practice = (id: string, kind: string, code: string, node: string) =>
   withQuery(`${framework(id)}/${kind}`, { practice: code, node_code: node });
@@ -369,6 +381,13 @@ export const excellence = {
 
   evidenceList: (query: Record<string, string>) =>
     request<EvidencePage>("GET", withQuery("/evidence", query)),
+  /** أحدث المعتمد: الخادم يرتب من الأقدم، فإن زاد العدد على صفحة طُلبت آخرها. */
+  approvedEvidence: async () => {
+    const from = (offset: number) =>
+      request<EvidencePage>("GET", withQuery("/evidence", { status: "approved", limit: String(SOURCES), offset: String(offset) }));
+    const first = await from(0);
+    return first.total > SOURCES ? from(first.total - SOURCES) : first;
+  },
   evidence: (id: string) => request<EvidenceDetail>("GET", `/evidence/${id}`),
   upload: (file: File, fields: Record<string, string>) =>
     uploadWithFields<UploadResult>("/evidence", file, fields),
@@ -379,6 +398,14 @@ export const excellence = {
   reject: (id: string, reason: string) =>
     request<unknown>("POST", `/evidence/${id}/reject`, { reason_ar: reason }),
   confirmReview: (id: string) => request<unknown>("POST", `/evidence/${id}/review`),
+
+  createSeries: (body: Record<string, unknown>) =>
+    request<{ id: string; evidence_id: string }>("POST", "/kpi-series", body),
+  addValues: (id: string, values: { period: string; value: string; source_evidence_item_id: string }[]) =>
+    request<{ added: number }>("POST", `/kpi-series/${id}/values`, { values }),
+  importValues: (id: string, file: File) => request<{ added: number }>("POST", `/kpi-series/${id}/import`, file),
+  setMethodology: (id: string, methodology: Record<string, string>) =>
+    request<unknown>("PUT", `/kpi-series/${id}/methodology`, { methodology }),
 
   conflicts: (state: string, offset: number) =>
     request<{ total: number; limit: number; offset: number; items: Conflict[] }>(

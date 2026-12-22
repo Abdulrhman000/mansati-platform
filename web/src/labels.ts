@@ -66,6 +66,8 @@ export const KPI_UNITS: Labels = {
   ratio: "نسبة",
 };
 
+export const KPI_DIRECTIONS: Labels = { higher_is_better: "الأعلى أفضل", lower_is_better: "الأقل أفضل" };
+
 export const FREQUENCIES: Labels = {
   monthly: "شهري",
   quarterly: "ربعي",
