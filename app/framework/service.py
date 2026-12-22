@@ -44,7 +44,7 @@ from uuid import UUID
 import psycopg
 
 from app.audit.api import Actor, append, enqueue_job, publish_event
-from app.framework import record
+from app.framework import clauses, record
 from app.framework.events import PUBLISHED_EVENT, FrameworkPublished
 from app.framework.extract import Extractor, Heartbeat, parse_proposal
 from app.framework.issues import Issue
@@ -418,6 +418,33 @@ class FrameworkService:
             self._audit(conn, subject, ip, "framework.draft_updated", framework_id,
                         {"version_no": ver.version_no, "op": "rubric"}, now)  # fmt: skip
         return _rubric(None if rubric.empty else rubric)
+
+    # --- حالة تطبيق بنود أيزو (``clauses.py``) ---
+
+    def set_clause_status(
+        self, conn: Connection, subject: Subject, framework_id: UUID, code: str,
+        body: Mapping[str, Any], ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        with self._clause_errors():
+            return clauses.record_status(
+                conn, subject, framework_id, code, version_no=body.get("version_no"),
+                status=body.get("status"), reason=body.get("reason"), clock=self._clock, ip=ip,
+            )  # fmt: skip
+
+    def clause_statuses(
+        self, conn: Connection, subject: Subject, framework_id: UUID
+    ) -> dict[str, Any]:
+        with self._clause_errors():
+            return clauses.statuses(conn, subject, framework_id)
+
+    @contextmanager
+    def _clause_errors(self) -> Iterator[None]:
+        try:
+            yield
+        except clauses.ClauseConflict as exc:
+            raise FrameworkConflict(exc.code, exc.message) from exc
+        except clauses.ClauseInvalid as exc:
+            raise FrameworkInvalid([exc.issue], self.settings.max_reported_errors) from exc
 
     # --- النشر ---
 

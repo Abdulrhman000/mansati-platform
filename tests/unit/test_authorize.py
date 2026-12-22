@@ -54,7 +54,7 @@ EXPECTED = {
         "draft.read",
         "org.read", "framework.read", "evidence.lock", "evidence.replace",
         "evidence.unlock",
-        "gap.read", "gap.run", "gap.link", "org.lesson.record",
+        "gap.read", "gap.run", "gap.link", "org.lesson.record", "framework.clause_assess",
         "studio.read", "studio.design", "studio.supervise",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run",
     },
