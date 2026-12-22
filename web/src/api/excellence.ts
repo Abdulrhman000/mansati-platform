@@ -1,6 +1,6 @@
 /** واجهات العمل على الإطار: المكتبة، والأدلة وتعارضاتها، والفجوات، والمسودات (C3 إلى C6). */
 import { withQuery } from "../nav";
-import { request } from "./client";
+import { request, uploadWithFields } from "./client";
 
 export interface Note {
   code: string;
@@ -344,9 +344,9 @@ export const excellence = {
     request<EvidencePage>("GET", withQuery("/evidence", query)),
   evidence: (id: string) => request<EvidenceDetail>("GET", `/evidence/${id}`),
   upload: (file: File, fields: Record<string, string>) =>
-    request<UploadResult>("POST", withQuery("/evidence", fields), file),
+    uploadWithFields<UploadResult>("/evidence", file, fields),
   replace: (id: string, file: File, fields: Record<string, string>) =>
-    request<UploadResult>("POST", withQuery(`/evidence/${id}/replace`, fields), file),
+    uploadWithFields<UploadResult>(`/evidence/${id}/replace`, file, fields),
   submit: (id: string) => request<unknown>("POST", `/evidence/${id}/submit`),
   approve: (id: string) => request<unknown>("POST", `/evidence/${id}/approve`),
   reject: (id: string, reason: string) =>

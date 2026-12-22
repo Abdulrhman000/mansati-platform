@@ -7,6 +7,9 @@ import { CONFLICT, EV, EV2, FW, KEY, LISTS, NODE, REQ, UNIT, as, evidence, ok, p
 // jsdom لا يرى ملف ``user.upload`` في فحص ``required``، فيُرسل النموذج بحدثه بعد التأكد من تفعيل الزر.
 const page = (items = [evidence()], total = items.length) => ok({ total, limit: 50, offset: 0, items });
 const item = `/evidence?item=${EV}`;
+/** حقول الدليل كما يفكها الخادم من ترويستها. */
+const sentFields = (call?: { headers: Record<string, string> }): unknown =>
+  JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(call?.headers["X-Evidence-Fields"] ?? ""), (c) => c.charCodeAt(0))));
 const REVIEWER = as("reviewer");
 const CHANGED = {
   reason: "changed",
@@ -109,8 +112,8 @@ describe("رفع دليل", () => {
     fireEvent.submit(form);
     expect(await within(form).findByText(/مرفقات لم تُقبل أو لم تُستخرج: 2/)).toBeInTheDocument();
     const [sent] = api.find("POST /evidence");
-    const query = new URLSearchParams(sent?.path.split("?")[1]);
-    expect(Object.fromEntries(query)).toEqual({ title_ar: "سياسة جديدة", subcriterion_id: NODE, requirement_id: REQ, unit_id: UNIT });
+    expect(sent?.path).not.toContain("?");
+    expect(sentFields(sent)).toEqual({ title_ar: "سياسة جديدة", subcriterion_id: NODE, requirement_id: REQ, unit_id: UNIT });
     expect(sent?.headers["X-File-Name"]).toBe(encodeURIComponent("سياسة.pdf"));
     expect(sent?.headers["Content-Type"]).toBe("application/octet-stream");
     expect(within(form).getByRole("link", { name: /افتح الدليل المحفوظ/ })).toHaveAttribute("href", `/evidence?item=${EV2}`);
@@ -249,7 +252,7 @@ describe("دليل واحد", () => {
     await user.upload(within(form).getByLabelText("الملف"), new File(["x"], "v2.pdf"));
     fireEvent.submit(form);
     expect(await within(form).findByText("حُفظ الدليل مسودة.")).toBeInTheDocument();
-    expect(api.find(`POST /evidence/${EV}/replace`)[0]?.path).not.toContain("subcriterion_id");
+    expect(sentFields(api.find(`POST /evidence/${EV}/replace`)[0])).not.toHaveProperty("subcriterion_id");
     unmount();
     const series = {
       name_ar: "رضا المتعاملين", unit: "percent", target: "90", baseline: { period: "2023", value: "70" },

@@ -45,9 +45,19 @@ function readDetail(data: unknown): [string | null, string | null] {
   return [typeof message === "string" ? message : null, typeof code === "string" ? code : null];
 }
 
+/** نص UTF-8 بترميز base64، لترويسة لا تقبل إلا ASCII. */
+function base64(text: string): string {
+  return btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(""));
+}
+
+/** رفع ملف بحقوله في ``X-Evidence-Fields`` لا في الرابط: الرابط يُكتب في سجلات الوصول. */
+export function uploadWithFields<T>(path: string, file: File, fields: Record<string, string>): Promise<T> {
+  return request<T>("POST", path, file, { "X-Evidence-Fields": base64(JSON.stringify(fields)) });
+}
+
 /** ``body`` كائن JSON، أو ``File`` يُرسل بايتاته واسمه في ``X-File-Name`` مرمَّزاً بالنسبة المئوية. */
-export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+export async function request<T>(method: Method, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json", ...extra };
   const init: RequestInit = { method, headers, credentials: "same-origin", cache: "no-store" };
   if (body instanceof File) {
     headers["Content-Type"] = "application/octet-stream";
