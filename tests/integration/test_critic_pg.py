@@ -135,7 +135,7 @@ def test_the_critic_context_is_narrower_than_the_drafters(database, world, propo
     ("change", "why"),
     [
         (lambda t: re.sub(r"\d+ \[", "95 [", t), "أرقام"),
-        (lambda t: t.replace("سجل المؤشر", "حقق المؤشر نجاحاً مضموناً وسجل"), "البوابات"),
+        (lambda t: t.replace("سجل المؤشر", "سُجلت من قبل الإدارة للمؤشر"), "البوابات"),
     ],
 )
 def test_an_unsupported_suggestion_never_reaches_the_reader(
@@ -331,7 +331,8 @@ def test_the_database_fixes_a_finished_pass_and_isolates_tenants(database, world
         "DELETE FROM drafting.critiques": psycopg.errors.InsufficientPrivilege,
         "INSERT INTO drafting.critiques (tenant_id, id, draft_id, revision, status, critic_version,"
         " code, created_at, finished_at) SELECT tenant_id, gen_random_uuid(), draft_id, 7,"
-        " 'failed', 1, 'made_up', now(), now() FROM drafting.critiques": psycopg.errors.RestrictViolation,
+        " 'failed', 1, 'made_up', now(), now()"
+        " FROM drafting.critiques": psycopg.errors.RestrictViolation,
     }
     for sql, error in changes.items():
         with pytest.raises(error), database.app_scope(world["org"].id) as conn:
