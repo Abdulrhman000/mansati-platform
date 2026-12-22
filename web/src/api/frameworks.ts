@@ -45,6 +45,31 @@ export interface VersionView {
   publish_issues: { code: string; message: string }[];
   /** هل للقارئ نشر هذه النسخة، ولماذا لا: ``published`` أو ``no_grant`` أو ``editor``. */
   publishing: { allowed: boolean; reason: string | null };
+  /** لإطار نظام النجوم وحده: أنواع القنوات التي يُطلب لها التقدير، أو سبب غيابه (Q-311). */
+  preparation_estimate: { label_ar: string; channel_types: ChannelType[]; unavailable_ar: string | null } | null;
+}
+
+export interface ChannelType {
+  id: string;
+  title_ar: string;
+}
+
+export interface EstimateRow {
+  code: string;
+  title_ar: string;
+  page: number;
+  questions_applicable: number;
+  questions_total: number;
+  /** تقدير للإعداد لا وزن: لا يدخل ``weight`` ولا درجة. */
+  estimated_share_percent: string;
+}
+
+export interface PreparationEstimate {
+  label_ar: string;
+  channel_type: ChannelType;
+  basis: { rule_ar: string; questions_applicable: number; questions_total: number; legend_page: number; formula_page: number };
+  reference: { reference_id: string; edition: string; title_ar: string };
+  axes: (EstimateRow & { sub_axes: (EstimateRow & { questions: number[]; pages: number[] })[] })[];
 }
 
 export interface Change {
@@ -69,6 +94,8 @@ const at = (id: string, no: number) => `/frameworks/${id}/versions/${no}`;
 
 export const frameworks = {
   version: (id: string, no: number) => request<VersionView>("GET", at(id, no)),
+  preparation: (id: string, no: number, channel: string) =>
+    request<PreparationEstimate>("GET", `${at(id, no)}/preparation-estimate?channel_type=${encodeURIComponent(channel)}`),
   criterion: (id: string, no: number, code: string) =>
     request<{ nodes: FrameworkNode[] }>("GET", `${at(id, no)}/criteria/${encodeURIComponent(code)}`),
   diff: (id: string, from: number, to: number) =>

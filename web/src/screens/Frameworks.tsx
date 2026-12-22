@@ -18,6 +18,7 @@ import { navigate, useQuery, withQuery } from "../nav";
 import { ACTION_ROLES, canForTenant } from "../permissions";
 import { formatDateTime } from "../strings";
 import { ImportFramework, NodeActions, NodeForm, Publish } from "./FrameworkEdit";
+import { Preparation } from "./Preparation";
 
 const ISO = "iso_standard";
 
@@ -140,6 +141,7 @@ function Whole({ of, no, manage, onListed, onEdited }: { of: Framework; no: numb
             {data.version.status === "draft" ? (
               <Publish view={data} manage={manage} onPublished={() => { view.reload(); onListed(); }} />
             ) : null}
+            <Preparation view={data} />
             <h3>البنود</h3>
             <NodeTree nodes={data.nodes} iso={data.framework.framework_type === ISO}
               extra={manage && data.version.status === "draft" ? (node) => <NodeActions view={data} node={node} onChanged={edited} /> : undefined} />

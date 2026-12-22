@@ -16,7 +16,7 @@ const NODE1: FrameworkNode = {
 const GUESS: FrameworkNode = { ...NODE1, id: OTHER, code: "2", title_ar: "الشراكات", weight: null, weight_source: null, llm_assisted: true, review_status: "pending" };
 const view = (over: Partial<VersionView> = {}): VersionView => ({
   framework: { id: FW, code: "DEMO", framework_type: "award" }, version: WORK, nodes: [NODE1, GUESS], references: [], review_pending: 0,
-  publish_issues: [], publishing: { allowed: false, reason: "editor" }, ...over,
+  publish_issues: [], preparation_estimate: null, publishing: { allowed: false, reason: "editor" }, ...over,
 });
 const V2 = `GET /frameworks/${FW}/versions/2`;
 const V1 = `GET /frameworks/${FW}/versions/1`;

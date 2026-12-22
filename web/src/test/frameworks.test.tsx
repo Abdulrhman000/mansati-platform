@@ -26,7 +26,7 @@ const view = (over: Partial<VersionView> = {}): VersionView => ({
     { reference_id: "demo-guide", edition: "2026", title_ar: "دليل تجريبي", applicability_ar: "يسري على الجهة", warnings: [{ message_ar: "استحقت مراجعته" }] },
     { reference_id: "lost", edition: null, warnings: [] },
   ],
-  review_pending: 1, publish_issues: [], publishing: { allowed: false, reason: "no_grant" }, ...over,
+  review_pending: 1, publish_issues: [], preparation_estimate: null, publishing: { allowed: false, reason: "no_grant" }, ...over,
 });
 const V = (no: number) => `GET /frameworks/${FW}/versions/${no}`;
 const DIFF = `GET /frameworks/${FW}/diff`;
