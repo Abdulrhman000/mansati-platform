@@ -34,9 +34,11 @@ holds(grant) if {
 	scope.covers(grant.scope)
 }
 
-# منحة نطاق الإدارة تملك department_actions (org.manage) على وحدتها وما تحتها أياً كان دورها
-# (Q-254؛ T-101-cont2)، والسبب يسميها بدورها كغيرها.
+# منحة نطاق الإدارة تملك department_actions (org.manage) على وحدتها وما تحتها إن حملت صلاحية
+# الهيكل الصريحة (Q-298 البند 3؛ T-101-cont3)، أياً كان دورها، والسبب يسميها بدورها كغيرها.
+# غياب الحقل أو أي قيمة غير true ← لا منحة.
 holds(grant) if {
+	grant.manages_structure == true
 	grant.scope.kind == "department"
 	input.action in tables.department_actions
 	scope.covers(grant.scope)

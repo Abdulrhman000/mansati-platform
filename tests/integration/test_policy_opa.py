@@ -56,6 +56,7 @@ GRANT_SETS = [frozenset()] + [
 GRANT_SETS.append(frozenset({Grant(Role.REVIEWER, DEPARTMENT), Grant(Role.CRITERION_OWNER)}))
 GRANT_SETS.append(frozenset({Grant(Role.REVIEWER, CRITERION), Grant(Role.CRITERION_OWNER)}))
 GRANT_SETS.append(frozenset(Grant(r) for r in Role))
+GRANT_SETS += [frozenset({Grant(r, DEPARTMENT, True)}) for r in Role]  # Q-298 (T-101-cont3)
 
 
 def _http(method: str, path: str, body: Any = None) -> Any:

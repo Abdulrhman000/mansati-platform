@@ -212,7 +212,7 @@
       "user.update"
     ]
   },
-  "revision": "1.16.0",
+  "revision": "1.19.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",

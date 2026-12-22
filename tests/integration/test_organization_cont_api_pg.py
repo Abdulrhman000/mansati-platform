@@ -24,9 +24,9 @@ XLSX = o.org_xlsx(o.full_rows())
 MASKED = ("***", None)
 
 
-def as_role(http, org, role, scope=None):  # noqa: F811
+def as_role(http, org, role, scope=None, structure=False):  # noqa: F811
     scope = scope or Scope(ScopeKind.TENANT)
-    grants = frozenset() if role is None else frozenset({Grant(role, scope)})
+    grants = frozenset() if role is None else frozenset({Grant(role, scope, structure)})
     _as(http, Subject(uuid.uuid4(), org.id, grants))
 
 
@@ -271,7 +271,7 @@ def test_raci_write_errors_and_unknown_sop(http, orgs):  # noqa: F811
 
 
 ROLES = [None, *Role]
-SCOPES = ["tenant", "criterion", "department", "other_department"]
+SCOPES = ["tenant", "criterion", "department", "other_department", "structure", "other_structure"]
 
 
 @pytest.mark.parametrize(("role", "scope"), list(itertools.product(ROLES, SCOPES)))
@@ -281,10 +281,12 @@ def test_write_permission_matrix_with_department_scope(http, orgs, role, scope):
     kinds = {"tenant": Scope(ScopeKind.TENANT), "criterion": CRITERION,
              "department": Scope(ScopeKind.DEPARTMENT, units["S1.D1"]),
              "other_department": Scope(ScopeKind.DEPARTMENT, units["S1.D2"])}  # fmt: skip
-    as_role(http, a, role, kinds[scope])
-    # Q-254 (T-101-cont2): مدير النظام، ومنحة نطاق الإدارة أياً كان دورها؛ لا مالك المعيار بدوره.
-    allowed = (role, scope) == (Role.SYSTEM_ADMIN, "tenant") or (
-        role is not None and scope == "department"
+    kinds |= {"structure": kinds["department"], "other_structure": kinds["other_department"]}
+    as_role(http, a, role, kinds[scope], structure="structure" in scope)
+    # Q-298 (T-101-cont3): مدير النظام، ومنحة إدارة بصلاحية الهيكل الصريحة؛ لا منحة إدارة وحدها.
+    # (system_admin بنطاق الإدارة لا يُخزن، ودوره يملك الإجراء بذاته.)
+    allowed = (role is not None and scope == "structure") or (
+        role is Role.SYSTEM_ADMIN and scope in ("tenant", "department")
     )
     raci = [{"role": "R", "position_code": "P-S1.D1.C1"}, {"role": "A", "position_code": "P-S1.D1"}]
     calls = {
