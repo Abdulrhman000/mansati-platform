@@ -4,7 +4,12 @@ import type { JSX } from "react";
 import { AREAS } from "./areas";
 import { ErrorAlert, Status } from "./components/ui";
 import { navigate, usePathname } from "./nav";
+import type { SessionInfo } from "./api/identity";
+import { Drafts } from "./screens/Drafts";
 import { Enrolment } from "./screens/Enrolment";
+import { Evidence } from "./screens/Evidence";
+import { Gaps } from "./screens/Gaps";
+import { Library } from "./screens/Library";
 import { Login } from "./screens/Login";
 import { Password } from "./screens/Password";
 import { Home, NotFound, Placeholder, Shell } from "./screens/Shell";
@@ -17,6 +22,14 @@ const PUBLIC: Record<string, () => JSX.Element> = {
   "/invite": () => <Enrolment kind="invitation" />,
   "/mfa-reset": () => <Enrolment kind="mfa_reset" />,
   "/sso/callback": () => <SsoCallback />,
+};
+
+/** مساحات لها شاشة؛ وغيرها يعرض «قيد البناء». */
+const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
+  "/library": Library,
+  "/evidence": Evidence,
+  "/gaps": Gaps,
+  "/reports": Drafts,
 };
 
 export function App() {
@@ -38,9 +51,11 @@ export function App() {
     return state.error ? <ErrorAlert message={errorMessage(state.error)} /> : null;
   }
   const { info } = state;
+  const Screen = SCREENS[pathname];
   const area = AREAS.find((a) => a.path === pathname);
   let page: JSX.Element;
   if (pathname === "/" || pathname === "/login") page = <Home info={info} />;
+  else if (Screen) page = <Screen info={info} />;
   else if (area) page = <Placeholder title={area.title} component={area.component} />;
   else if (pathname === "/users" && isSystemAdmin(info)) page = <Users selfId={info.user_id} />;
   else if (pathname === "/account/password") page = <Password userId={info.user_id} />;

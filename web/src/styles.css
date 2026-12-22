@@ -98,7 +98,9 @@ code {
   flex-direction: column;
   margin-block-end: 1rem;
 }
-.field input {
+.field input,
+.field select,
+.field textarea {
   font: inherit;
   padding: 0.5rem;
   border: 1px solid var(--border);
@@ -167,4 +169,66 @@ td {
   text-align: start;
   padding: 0.5rem;
   border-block-end: 1px solid var(--border);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1rem;
+}
+.tabs {
+  display: flex;
+  gap: 1.5rem;
+  margin-block-end: 1rem;
+}
+main a {
+  color: var(--accent);
+}
+main .tabs a[aria-current="page"] {
+  font-weight: bold;
+  color: var(--fg);
+}
+blockquote {
+  margin: 0.5rem 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 4px solid var(--accent);
+  white-space: pre-line;
+}
+.cards {
+  list-style: none;
+  padding: 0;
+}
+dl.facts div {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  gap: 1rem;
+  padding-block: 0.25rem;
+}
+dl.facts dt {
+  color: var(--muted);
+}
+dl.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* الشدة والحالة بنصها دائماً؛ اللون زيادة لا بديل (WCAG 1.4.1). */
+.tag {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+.tag.high {
+  background: var(--error-bg);
+  color: var(--error-fg);
+  border-color: var(--error-fg);
+}
+.tag.medium {
+  background: #fdf3e1;
+  color: #6b3d00;
+  border-color: #6b3d00;
+}
+.scroll {
+  overflow-x: auto;
 }

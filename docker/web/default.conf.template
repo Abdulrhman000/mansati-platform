@@ -20,6 +20,11 @@ server {
         return 200 "ok\n";
     }
 
+    # سقف عقد الدليل (50 MiB، evidence.file.max_bytes): افتراض nginx ميغابايت واحد فيُرد الملف 413 قبل الخادم.
+    client_max_body_size 50m;
+    # حقول الدليل ترويسة واحدة (X-Evidence-Fields) تتجاوز افتراض 8k مع وصف طويل.
+    large_client_header_buffers 4 32k;
+
     location /api/ {
         proxy_pass http://api:${API_PORT}/;
         proxy_set_header Host $host;

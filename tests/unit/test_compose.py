@@ -230,6 +230,20 @@ def test_backend_subnet_matches_the_trusted_proxies():
     assert "proxy_set_header X-Forwarded-For $remote_addr;" in nginx
 
 
+def test_web_proxy_accepts_the_largest_evidence_file_and_its_fields():
+    """nginx لا يرفض ما يقبله الخادم: الملف حتى الحد، والحقول حتى سقف ترويستها."""
+    import tomllib
+
+    nginx = (ROOT / "docker/web/default.conf.template").read_text(encoding="utf-8")
+    body = re.search(r"client_max_body_size (\d+)m;", nginx)
+    header = re.search(r"large_client_header_buffers \d+ (\d+)k;", nginx)
+    defaults = tomllib.loads((ROOT / "config/defaults.toml").read_text(encoding="utf-8"))
+    imports = defaults["connectors"]["file_import"]["max_file_bytes"]["value"]
+    largest = max(defaults["evidence"]["file"]["max_bytes"]["value"], imports)
+    assert body and int(body[1]) * 1024 * 1024 >= largest
+    assert header and int(header[1]) * 1024 > 16384
+
+
 def test_local_model_is_optional_offline_and_matches_the_routing_placeholder():
     """Q-86: ملف تعريف local-model، صورة مثبتة بالبصمة، بلا خروج ولا تنزيل، ويطابق المحول local."""
     from urllib.parse import urlsplit

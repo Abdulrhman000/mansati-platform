@@ -1,7 +1,8 @@
 """واجهة سجل الأدلة (C4، T-106؛ DS-07.R011، DS-06.R007، DS-10.R032).
 
 - ``POST /evidence`` (``evidence.submit``): بايتات الملف (``application/octet-stream``) واسمه في
-  ``X-File-Name`` مرمَّزاً بالنسبة المئوية، والحقول في الاستعلام: ``subcriterion_id`` و ``title_ar`` و
+  ``X-File-Name`` مرمَّزاً بالنسبة المئوية، والحقول في ``X-Evidence-Fields`` (كائن JSON نصي القيم
+  بترميز base64، لا في الرابط: الرابط يُكتب في سجلات الوصول): ``subcriterion_id`` و ``title_ar`` و
   ``description_ar`` و ``requirement_id`` و ``evidence_date`` و ``unit_id`` ← دليل ``draft``.
 - ``POST /evidence/{id}/submit`` و ``/approve`` و ``/reject`` (جسم ``{"reason_ar": ...}`` إلزامي).
 - ``POST /evidence/{id}/replace`` (``evidence.replace``): بديل لدليل معتمد بالحقول نفسها.
@@ -22,6 +23,8 @@
 
 from __future__ import annotations
 
+import json
+from base64 import b64decode
 from typing import Annotated, Any
 from urllib.parse import unquote
 from uuid import UUID
@@ -44,6 +47,8 @@ _422 = status.HTTP_422_UNPROCESSABLE_CONTENT
 Json = Annotated[dict[str, Any], Body()]
 FileName = Annotated[str, Header(alias="X-File-Name", min_length=1, max_length=1024)]
 Octets = Annotated[bytes, Body(media_type="application/octet-stream")]
+# أطول الحقول (الوصف 2000 محرف والعنوان 300) بترميزها أقل من 16 KiB.
+Fields = Annotated[str, Header(alias="X-Evidence-Fields", min_length=1, max_length=16384)]
 FIELDS = (
     "subcriterion_id",
     "title_ar",
@@ -92,13 +97,34 @@ def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
         raise HTTPException(_422, {"code": "index_too_large", "message": str(exc)}) from exc
 
 
-def _fields(request: Request) -> dict[str, str]:
-    return {k: v for k, v in request.query_params.items() if k in FIELDS}
+def _fields(request: Request, encoded: str) -> dict[str, str]:
+    if any(name in request.query_params for name in FIELDS):
+        raise HTTPException(
+            _422,
+            {
+                "code": "fields_in_query",
+                "message": "حقول الدليل تُرسل في X-Evidence-Fields لا في الرابط",
+            },
+        )
+    try:
+        fields = json.loads(b64decode(encoded, validate=True))
+    except (ValueError, RecursionError):
+        fields = None
+    if not isinstance(fields, dict) or not all(isinstance(v, str) for v in fields.values()):
+        raise HTTPException(
+            _422, {"code": "fields_malformed", "message": "تعذرت قراءة حقول الدليل المرسلة"}
+        )
+    return {k: v for k, v in fields.items() if k in FIELDS}
 
 
 @router.post("/evidence", status_code=status.HTTP_201_CREATED)
 def create(
-    request: Request, subject: SubjectDep, conn: ConnDep, data: Octets, file_name: FileName
+    request: Request,
+    subject: SubjectDep,
+    conn: ConnDep,
+    data: Octets,
+    file_name: FileName,
+    fields: Fields,
 ) -> dict[str, Any]:
     out: dict[str, Any] = _call(
         _service(request).create,
@@ -106,7 +132,7 @@ def create(
         subject,
         data,
         unquote(file_name),
-        _fields(request),
+        _fields(request, fields),
         client_ip(request),
     )
     return out
@@ -220,6 +246,7 @@ def replace(
     conn: ConnDep,
     data: Octets,
     file_name: FileName,
+    fields: Fields,
 ) -> dict[str, Any]:
     out: dict[str, Any] = _call(
         _service(request).replace,
@@ -228,7 +255,7 @@ def replace(
         item_id,
         data,
         unquote(file_name),
-        _fields(request),
+        _fields(request, fields),
         client_ip(request),
     )
     return out

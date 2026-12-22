@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // لا CDN ولا اتصال خارجي: كل الأصول من الحزمة نفسها، والـ API على الأصل نفسه خلف nginx (Q-51).
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   build: {
     outDir: "dist",
@@ -12,6 +12,8 @@ export default defineConfig({
     modulePreload: { polyfill: false },
   },
   server: {
+    // للاختبار وحده: فحص المطابقة يقرأ مصدر الأدوار والأغراض والسجل. خادم التطوير لا يخرج عن web/.
+    fs: { allow: mode === "test" ? [".", "../app", "../config"] : ["."] },
     proxy: { "/api": { target: "http://127.0.0.1:8000", rewrite: (p) => p.replace(/^\/api/, "") } },
   },
   test: {
@@ -31,4 +33,4 @@ export default defineConfig({
       thresholds: { lines: 90, statements: 90, functions: 90, branches: 85 },
     },
   },
-});
+}));

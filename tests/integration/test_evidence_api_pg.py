@@ -6,7 +6,9 @@
 from __future__ import annotations
 
 import itertools
+import json
 import uuid
+from base64 import b64encode
 from urllib.parse import quote
 
 import pytest
@@ -64,8 +66,17 @@ def _as(http, subject):
     http.app.dependency_overrides[routes.current_subject] = lambda: subject
 
 
-def send(http, path, data, name, **params):
-    headers = {"X-File-Name": quote(name), "Content-Type": "application/octet-stream"}
+def send(http, path, data, name, **fields):
+    encoded = b64encode(json.dumps(fields, ensure_ascii=False).encode()).decode()
+    return post_raw(http, path, data, name, encoded)
+
+
+def post_raw(http, path, data, name, encoded, **params):
+    headers = {
+        "X-File-Name": quote(name),
+        "X-Evidence-Fields": encoded,
+        "Content-Type": "application/octet-stream",
+    }
     return http.post(path, content=data, headers=headers, params=params)
 
 
@@ -195,6 +206,28 @@ def test_permission_matrix(setup, role, scope):
     reader = role is not None and role is not Role.SYSTEM_ADMIN and covers(scope)
     assert (listed["total"] > 0) is reader
     assert all(e["criterion_key"] == KEY for e in listed["items"])
+
+
+def test_fields_travel_in_a_header_never_in_the_url(setup):
+    http, node = setup["http"], str(setup["nodes"]["1.1.1"].id)
+    _as(http, person(setup["org"], Role.EVIDENCE_CONTRIBUTOR))
+    long = send(
+        http,
+        "/evidence",
+        s.png(),
+        "a.png",
+        subcriterion_id=node,
+        title_ar="ع" * 300,
+        description_ar="و" * 2000,
+    )
+    assert long.status_code == 201, long.text
+    ok = b64encode(b"{}").decode()
+    in_url = post_raw(http, "/evidence", s.png(), "a.png", ok, title_ar="x")
+    assert (in_url.status_code, in_url.json()["detail"]["code"]) == (422, "fields_in_query")
+    for raw in (b"[]", b'{"title_ar": 1}', b"{", b"\xff"):
+        bad = post_raw(http, "/evidence", s.png(), "a.png", b64encode(raw).decode())
+        assert (bad.status_code, bad.json()["detail"]["code"]) == (422, "fields_malformed")
+    assert post_raw(http, "/evidence", s.png(), "a.png", "!").status_code == 422
 
 
 def test_contributor_sees_only_its_criterion(setup):

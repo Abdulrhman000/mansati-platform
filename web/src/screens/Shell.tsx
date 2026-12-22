@@ -4,19 +4,24 @@ import type { ReactNode } from "react";
 import type { SessionInfo } from "../api/identity";
 import { AREAS } from "../areas";
 import { Latin, Link } from "../components/ui";
-import { navigate, usePathname } from "../nav";
+import { navigate, usePathname, useQuery } from "../nav";
 import { isSystemAdmin, useSession } from "../session";
 import { PLATFORM_NAME } from "../strings";
+
+/** معاملات تفتح شاشة أخرى في المسار نفسه، بخلاف ما يصفّيها (الإطار). */
+const PLACES = ["view", "item", "conflict", "draft"];
 
 export function Shell({ info, children }: { info: SessionInfo; children: ReactNode }) {
   const { logout } = useSession();
   const pathname = usePathname();
+  const query = useQuery();
+  const place = [pathname, ...PLACES.map((key) => query.get(key))].join("|");
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
     // نقل التركيز إلى المحتوى عند تغيّر الصفحة (قارئات الشاشة ولوحة المفاتيح).
     main.current?.focus();
-  }, [pathname]);
+  }, [place]);
 
   return (
     <div className="shell">

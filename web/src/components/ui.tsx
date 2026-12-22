@@ -47,15 +47,16 @@ export function Status({ children }: { children: ReactNode }) {
   );
 }
 
-export function Link({ to, children }: { to: string; children: ReactNode }) {
-  const current = usePathname() === to;
+/** ``current`` لرابط باستعلام؛ وإلا يُقارن المسار. */
+export function Link({ to, children, current }: { to: string; children: ReactNode; current?: boolean }) {
+  const here = usePathname() === to;
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     navigate(to);
   };
   return (
-    <a href={to} onClick={onClick} aria-current={current ? "page" : undefined}>
+    <a href={to} onClick={onClick} aria-current={(current ?? here) ? "page" : undefined}>
       {children}
     </a>
   );
