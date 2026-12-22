@@ -331,6 +331,29 @@ export interface DraftEntry extends DraftPlace {
   reviewed_at: string | null;
 }
 
+/** ملاحظة على جملة؛ المواضع بمحارف Unicode كمواضع الجمل. */
+export interface CritiqueNote {
+  field: "text_ar" | "summary_ar";
+  offset: number;
+  end_offset: number;
+  quote_ar: string;
+  quote_offset: number;
+  kind: string;
+  pack_rule_id: string | null;
+  comment_ar: string;
+  suggestion_ar: string | null;
+  suggestion_refused_ar: string | null;
+}
+
+/** ملاحظات الناقد التحريري على النسخة الحالية (عقد ``editorial-critique``). */
+export interface Critique {
+  status: "requested" | "completed" | "failed";
+  message_ar: string;
+  notes: CritiqueNote[];
+  dropped_notes: number;
+  retry_at: string | null;
+}
+
 export interface DraftView {
   draft: Draft;
   place: DraftPlace;
@@ -338,6 +361,7 @@ export interface DraftView {
   decision: { can_decide: boolean; reason: "author" | "no_grant" | null };
   claims: Claim[];
   pending: { message: string; retry_at: string } | null;
+  critique: Critique | null;
   flag_reasons: { evidence_item_id: string; reason: string; message_ar: string }[];
 }
 
@@ -427,6 +451,6 @@ export const excellence = {
   draft: (id: string) => request<DraftTrace>("GET", `/drafts/${id}/trace`),
   editDraft: (id: string, body: { text_ar: string; summary_ar?: string; revision: number }) =>
     request<DraftView>("PATCH", `/drafts/${id}/text`, body),
-  reviewDraft: (id: string, body: { decision: string; notes_ar?: string; revision: number }) =>
+  reviewDraft: (id: string, body: { decision: string; notes_ar?: string; revision: number; without_critique?: true }) =>
     request<DraftView>("POST", `/drafts/${id}/review`, body),
 };

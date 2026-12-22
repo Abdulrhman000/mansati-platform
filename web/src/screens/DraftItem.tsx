@@ -2,10 +2,10 @@
  * مسودة واحدة (T-111؛ CLAUDE.md §3.1 و §3.4، CR-004): كل جملة بأدلتها وادعائها، والشرح بثلاثة مستويات
  * (سطر، ثم خطوات، ثم المسار الكامل)، وما يمنع اعتمادها، والقرار البشري على النسخة التي قُرئت.
  */
-import { useCallback, useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { ReactNode, Ref } from "react";
 import { excellence } from "../api/excellence";
-import type { Claim, DraftTrace } from "../api/excellence";
+import type { Claim, CritiqueNote, DraftTrace } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
 import { Loadable, useAction, useLoad } from "../components/async";
 import { EvidenceLink, TextArea } from "../components/pickers";
@@ -13,12 +13,11 @@ import { ErrorAlert, Latin, Status } from "../components/ui";
 import { DRAFT_FLAGS, DRAFT_STATUS, PROOF_DEGREES, labelOf } from "../labels";
 import { can } from "../permissions";
 import { formatDateTime } from "../strings";
+import { CritiqueState, MARKS, Notes, placeSuggestion, waitsForCritic } from "./Critique";
 
 const WORKING = ["requested", "generating"];
 const EDITABLE = ["gate_failed", "provenance_failed", "awaiting_review", "changes_requested"];
 const REFRESH_MS = 5000;
-/** وسوم الإسناد داخل النص (``[[EV:…]]`` ونظائرها)؛ تُعرض روابط بجانب الجملة. */
-const MARKS = /\s*\[\[[A-Z]+:[0-9a-f-]+\]\]/gi;
 
 /** مواضع الجمل بمحارف Unicode كما يعدّها الخادم، لا بوحدات UTF-16. */
 export function sentenceText(text: string, start: number, end: number): string {
@@ -26,6 +25,7 @@ export function sentenceText(text: string, start: number, end: number): string {
 }
 
 type Titles = ReadonlyMap<string, string>;
+type OnUse = ((note: CritiqueNote) => void) | null;
 
 function Sources({ ids, titles }: { ids: string[]; titles: Titles }) {
   return (
@@ -66,22 +66,26 @@ function ClaimDetails({ claim, titles }: { claim: Claim; titles: Titles }) {
   );
 }
 
-function Text({ view, titles }: { view: DraftTrace; titles: Titles }) {
+function Text({ view, titles, onUse }: { view: DraftTrace; titles: Titles; onUse: OnUse }) {
   const { text_ar: text, sentences = [] } = view.draft;
   if (!text) return null;
   const claims = new Map(view.claims.map((c) => [c.id, c]));
+  const notes = view.critique?.notes.filter((n) => n.field === "text_ar") ?? [];
+  const starts = new Set(sentences.map((s) => s.offset));
   return (
     <section aria-labelledby="text-title">
       <h2 id="text-title">النص بإسناد كل جملة</h2>
       <ol className="cards">
         {sentences.map((s) => {
           const body = sentenceText(text, s.offset, s.end_offset);
+          const about = <Notes notes={notes.filter((n) => n.offset === s.offset)} onUse={onUse} />;
           if (s.kind === "heading")
             return (
               <li key={s.offset}>
                 <h3>
                   <bdi>{body}</bdi>
                 </h3>
+                {about}
               </li>
             );
           const own = s.claim_ids.flatMap((id) => claims.get(id) ?? []);
@@ -101,10 +105,12 @@ function Text({ view, titles }: { view: DraftTrace; titles: Titles }) {
               {own.map((c) => (
                 <ClaimDetails key={c.id} claim={c} titles={titles} />
               ))}
+              {about}
             </li>
           );
         })}
       </ol>
+      <Notes notes={notes.filter((n) => !starts.has(n.offset))} onUse={onUse} />
     </section>
   );
 }
@@ -202,15 +208,18 @@ function Review({ view, info, onChanged }: ActionProps) {
   const { busy, run, outcome } = useAction();
   const [notes, setNotes] = useState("");
   const [read, setRead] = useState(false);
+  const [without, setWithout] = useState(false);
   const { draft } = view;
   if (draft.status !== "awaiting_review") return null;
-  const blocked = draft.flags.length > 0 || draft.invalidated !== null;
+  const waiting = waitsForCritic(view);
+  const blocked = draft.flags.length > 0 || draft.invalidated !== null || (waiting && !without);
   const send = (decision: "approve" | "request_changes") =>
     void run(async () => {
       await excellence.reviewDraft(draft.id, {
         decision,
         revision: draft.revision,
         ...(notes.trim() ? { notes_ar: notes.trim() } : {}),
+        ...(decision === "approve" && waiting && without ? { without_critique: true as const } : {}),
       });
       onChanged(decision === "approve" ? "اعتُمدت المسودة." : "أُعيدت المسودة لطلب تعديل.");
       return null;
@@ -237,6 +246,17 @@ function Review({ view, info, onChanged }: ActionProps) {
             جمله في هذه النسخة.
           </label>
         </p>
+        {waiting ? (
+          <>
+            <p>الاعتماد ينتظر الناقد التحريري. طلب التعديل لا ينتظره.</p>
+            <p>
+              <label>
+                <input type="checkbox" checked={without} onChange={(e) => setWithout(e.target.checked)} /> أعتمد
+                بلا انتظار ملاحظات الناقد، ويُسجل ذلك في التدقيق.
+              </label>
+            </p>
+          </>
+        ) : null}
         <button type="button" disabled={busy || blocked || !read} onClick={() => send("approve")}>
           اعتماد المسودة
         </button>
@@ -254,15 +274,41 @@ function Review({ view, info, onChanged }: ActionProps) {
   );
 }
 
-function Edit({ view, info, onChanged }: ActionProps) {
+const canEdit = ({ draft, place }: DraftTrace, info: SessionInfo) =>
+  Boolean(draft.text_ar) && EDITABLE.includes(draft.status) && draft.flags.length === 0 &&
+  can(info, "draft.request", place.criterion_key);
+
+interface Editor {
+  use: (note: CritiqueNote) => void;
+}
+
+function Edit({ view, info, onChanged, ref }: ActionProps & { ref: Ref<Editor> }) {
   const { draft } = view;
   const { busy, run, outcome } = useAction();
   const [text, setText] = useState(draft.text_ar ?? "");
   const [summary, setSummary] = useState(draft.summary_ar ?? "");
-  if (!draft.text_ar || !EDITABLE.includes(draft.status) || draft.flags.length) return null;
-  if (!can(info, "draft.request", view.place.criterion_key)) return null;
+  const [moved, setMoved] = useState<{ field: CritiqueNote["field"]; at: [number, number] | null } | null>(null);
+  const box = useRef<HTMLDetailsElement>(null);
+  const textArea = useRef<HTMLTextAreaElement>(null);
+  const summaryArea = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(ref, () => ({
+    use: (note) => {
+      const [current, set] = note.field === "text_ar" ? [text, setText] : [summary, setSummary];
+      const placed = placeSuggestion(current, draft[note.field] ?? "", note);
+      if (placed) set(placed.text);
+      if (box.current) box.current.open = true;
+      setMoved({ field: note.field, at: placed && [placed.start, placed.end] });
+    },
+  }));
+  useEffect(() => {
+    if (!moved) return;
+    const area = (moved.field === "text_ar" ? textArea : summaryArea).current;
+    area?.focus();
+    if (moved.at) area?.setSelectionRange(...moved.at);
+  }, [moved, textArea, summaryArea]);
+  if (!canEdit(view, info)) return null;
   return (
-    <details>
+    <details ref={box}>
       <summary>تحرير النص</summary>
       <form aria-label="تحرير النص"
         onSubmit={(e) => {
@@ -278,8 +324,15 @@ function Edit({ view, info, onChanged }: ActionProps) {
           });
         }}>
         <p>من يحرر النص لا يعتمده. أبقِ وسم الدليل بعد كل رقم كما هو، فبدونه يُحجب النص.</p>
-        <TextArea label="النص" value={text} onChange={setText} maxLength={20000} rows={12} required />
-        <TextArea label="السطر الملخص" value={summary} onChange={setSummary} maxLength={600} rows={2} />
+        {moved ? (
+          <Status>
+            {moved.at
+              ? "نُقل الاقتراح إلى المحرر ولم يُحفظ. راجعه ثم احفظ."
+              : "لم يُنقل الاقتراح: الجملة تغيّرت في المحرر أو تكررت. عدّلها بنفسك."}
+          </Status>
+        ) : null}
+        <TextArea ref={textArea} label="النص" value={text} onChange={setText} maxLength={20000} rows={12} required />
+        <TextArea ref={summaryArea} label="السطر الملخص" value={summary} onChange={setSummary} maxLength={600} rows={2} />
         <button type="submit" disabled={busy || !text.trim()}>
           حفظ وإعادة الفحص
         </button>
@@ -292,7 +345,8 @@ function Edit({ view, info, onChanged }: ActionProps) {
 export function DraftItem({ id, info }: { id: string; info: SessionInfo }) {
   const loaded = useLoad(useCallback(() => excellence.draft(id), [id]));
   const [notice, setNotice] = useState<string | null>(null);
-  const { data, reload } = loaded;
+  const editor = useRef<Editor>(null);
+  const { data, reload, refresh } = loaded;
   const working = data !== null && WORKING.includes(data.draft.status);
 
   useEffect(() => {
@@ -302,6 +356,13 @@ export function DraftItem({ id, info }: { id: string; info: SessionInfo }) {
     return () => clearTimeout(timer);
   }, [data, reload, working]);
 
+  const waiting = data !== null && waitsForCritic(data);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(refresh, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [refresh, waiting]);
+
   return (
     <>
       <h1>مسودة</h1>
@@ -309,6 +370,7 @@ export function DraftItem({ id, info }: { id: string; info: SessionInfo }) {
         {(view) => {
           const { draft } = view;
           const titles: Titles = new Map(view.evidence.map((e) => [e.id, e.title_ar]));
+          const onUse: OnUse = canEdit(view, info) ? (note) => editor.current?.use(note) : null;
           const props = {
             view,
             info,
@@ -368,12 +430,14 @@ export function DraftItem({ id, info }: { id: string; info: SessionInfo }) {
                 <Status>الصياغة جارية. تتحدث الصفحة وحدها، ويمكنك العودة إليها برابطها.</Status>
               ) : null}
               <Problems view={view} />
+              {view.critique ? <CritiqueState pass={view.critique} waiting={waiting} /> : null}
               {draft.summary_ar ? (
                 <p>
                   <strong>الخلاصة:</strong> <bdi>{draft.summary_ar.replace(MARKS, "")}</bdi>
                 </p>
               ) : null}
-              <Text view={view} titles={titles} />
+              <Notes notes={view.critique?.notes.filter((n) => n.field === "summary_ar") ?? []} onUse={onUse} />
+              <Text view={view} titles={titles} onUse={onUse} />
               <Reasoning view={view} titles={titles} />
               {draft.review ? (
                 <section aria-labelledby="last-title" className="panel">
@@ -390,7 +454,7 @@ export function DraftItem({ id, info }: { id: string; info: SessionInfo }) {
                 </section>
               ) : null}
               <Review key={`r${draft.revision}`} {...props} />
-              <Edit key={`e${draft.revision}`} {...props} />
+              <Edit key={`e${draft.revision}`} ref={editor} {...props} />
             </>
           );
         }}

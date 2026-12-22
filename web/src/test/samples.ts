@@ -240,6 +240,7 @@ export const draft = (over: Partial<DraftTrace["draft"]> = {}, view: Partial<Dra
     },
   ],
   pending: null,
+  critique: null,
   flag_reasons: [],
   evidence: [{ id: EV, title_ar: "استبيان الرضا", evidence_date: null }],
   decision_records: [{ id: uuid(70), engine_id: "claim.proof", engine_version: "1.1.0", computed_at: "2026-12-01T08:00:00Z" }],

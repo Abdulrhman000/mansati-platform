@@ -129,6 +129,19 @@ export const DRAFT_FLAGS: Labels = {
   framework_changed: "نُشرت نسخة أحدث من الإطار بعد كتابة المسودة، فلا تُعتمد. اطلب مسودة جديدة.",
 };
 
+/** أنواع ملاحظات الناقد التحريري. */
+export const CRITIQUE_KINDS: Labels = {
+  literal_translation: "ترجمة حرفية",
+  word_order: "ترتيب الكلمات",
+  connector: "أداة الربط",
+  register: "مستوى الخطاب",
+  rhythm: "إيقاع الجملة",
+  punctuation: "علامات الترقيم",
+  exaggeration: "مبالغة",
+  unsupported: "قول بلا سند",
+  clarity: "وضوح المعنى",
+};
+
 /** سلم الإثبات (CR-004): أعلى درجة تسندها الأدلة المعتمدة، يحسبها النظام لا النموذج. */
 export const PROOF_DEGREES: Labels = {
   exists: "موجود",

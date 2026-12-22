@@ -1,5 +1,5 @@
 /** حالات كل شاشة: التحميل، والخطأ مع إعادة المحاولة، والإجراء الجاري ونتيجته. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { errorMessage, ERRORS } from "../strings";
 import { ErrorAlert, Status } from "./ui";
@@ -9,6 +9,8 @@ export interface Loaded<T> {
   error: unknown;
   loading: boolean;
   reload: () => void;
+  /** قراءة دورية صامتة: فشلها يبقي المعروض وما كتبه المستخدم فيه. */
+  refresh: () => void;
 }
 
 /** يحمّل بـ ``load`` (ثابتة المرجع) ما دام ``when``. ``reload`` يبقي المعروض حتى يصل الجديد. */
@@ -19,7 +21,10 @@ export function useLoad<T>(load: () => Promise<T>, when = true): Loaded<T> {
     data: null,
     error: null,
   });
+  // رقم آخر قراءة صريحة: رد دوري بدأ قبلها لا يطمس نتيجتها.
+  const latest = useRef(0);
   useEffect(() => {
+    latest.current += 1;
     if (!when) return;
     let live = true;
     load().then(
@@ -31,12 +36,22 @@ export function useLoad<T>(load: () => Promise<T>, when = true): Loaded<T> {
     };
   }, [load, when, round]);
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  const refresh = useCallback(() => {
+    const asked = latest.current;
+    load().then(
+      (data) => {
+        if (latest.current === asked) setState({ by: load, data, error: null });
+      },
+      () => undefined,
+    );
+  }, [load]);
   const mine = when && state.by === load;
   return {
     data: mine ? state.data : null,
     error: mine ? state.error : null,
     loading: when && !mine,
     reload,
+    refresh,
   };
 }
 

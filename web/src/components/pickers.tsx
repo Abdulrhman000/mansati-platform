@@ -1,6 +1,6 @@
 /** اختيار الإطار والبند والوحدة، وروابط الأدلة. الإطار المختار في العنوان (``?framework=``) بين الشاشات. */
 import { useId } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { excellence } from "../api/excellence";
 import type { Framework, ReadinessNode } from "../api/excellence";
 import type { SessionInfo } from "../api/identity";
@@ -57,6 +57,7 @@ export function TextArea({
   hint,
   required,
   rows = 3,
+  ref,
 }: {
   label: string;
   value: string;
@@ -65,12 +66,13 @@ export function TextArea({
   hint?: string;
   required?: boolean;
   rows?: number;
+  ref?: Ref<HTMLTextAreaElement>;
 }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <textarea id={id} dir="auto" rows={rows} value={value} maxLength={maxLength} required={required}
+      <textarea ref={ref} id={id} dir="auto" rows={rows} value={value} maxLength={maxLength} required={required}
         aria-describedby={hint ? `${id}-hint` : undefined} onChange={(e) => onChange(e.target.value)} />
       {hint ? (
         <p id={`${id}-hint`} className="hint">
