@@ -19,9 +19,9 @@ from app.reports.export.check import EVIDENCE_HEAD, FileCheck, read_xlsx
 from app.reports.export.docx import Document, Ref, Text, W
 from app.reports.export.ooxml import clean, digits, split
 from app.reports.export.xlsx import (
-    LRI,
+    AFTER,
+    BEFORE,
     MAX_CELL,
-    PDI,
     Cell,
     CellTooLong,
     Count,
@@ -263,7 +263,7 @@ def test_formula_like_text_stays_text(text):
 def test_plain_text_is_untouched_and_mixed_text_is_isolated():
     assert defuse("نص عادي") == "نص عادي"
     assert isolate("ISO 9001") == "ISO 9001" and isolate("نص") == "نص"
-    assert isolate("وفق ISO 9001 فقط") == f"وفق {LRI}ISO 9001{PDI} فقط"
+    assert isolate("وفق ISO 9001 فقط") == f"وفق {BEFORE}ISO 9001{AFTER} فقط"
     with pytest.raises(CellTooLong):
         Workbook("ع", "س", sheets=[Sheet("أ", (1,), [[Cell("ن" * (MAX_CELL + 1))]])]).save()
 
@@ -307,6 +307,7 @@ def test_sheets_are_right_to_left_with_formula_totals():
     for number in range(1, 5):
         root = part(data, f"xl/worksheets/sheet{number}.xml")
         assert root.find(f"{{{S}}}sheetViews/{{{S}}}sheetView").get("rightToLeft") == "1"
+        assert root.find(f"{{{S}}}sheetPr/{{{S}}}pageSetUpPr").get("fitToPage") == "1"
         assert "confidential" in root.find(f"{{{S}}}headerFooter/{{{S}}}oddHeader").text
     formulas = {}
     for row in read_xlsx(data)[texts.SHEET_SUMMARY]:

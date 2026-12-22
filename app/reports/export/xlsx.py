@@ -4,7 +4,9 @@
   ``'`` كي لا يصير معادلة إن حُفظ الملف CSV (``defuse``).
 - المعادلات من هذا الكود وحده، وبصيغتين: ``COUNTA`` و ``COUNTIF`` على مدى في ورقة؛ والقيمة المخزنة
   معها يحسبها الكاتب ويعيد الفاحص حسابها من خلايا الملف.
-- خلية يختلط فيها العربي برمز: الرمز بين عازلي اتجاه (LRI و PDI)؛ خلية الرمز وحده اتجاهها من اليسار.
+- خلية يختلط فيها العربي برمز: الرمز بين علامتي LRM وخارجهما RLM، فيبقى الرمز سليماً وترتيب ما حوله
+  عربياً. عوازل Unicode (LRI و PDI) لا يحترمها Excel ويرسمها مربعات ظاهرة.
+- خلية الرمز وحده اتجاهها من اليسار.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 FONT = "Arial"
 MAX_CELL = 32767  # حد Excel لنص الخلية
-LRI, PDI = "\u2066", "\u2069"
+BEFORE, AFTER = "\u200f\u200e", "\u200e\u200f"
 _TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml"
 _RISKY = ("=", "+", "-", "@", "\t", "\r", "＝", "＋", "－", "＠")
 Style = Literal["text", "code", "head", "title", "ratio", "count"]
@@ -75,7 +77,7 @@ def isolate(text: str) -> str:
     parts = split(text)
     if len(parts) < 2:
         return text
-    return "".join(f"{LRI}{part}{PDI}" if ltr else part for part, ltr in parts)
+    return "".join(f"{BEFORE}{part}{AFTER}" if ltr else part for part, ltr in parts)
 
 
 def column(index: int) -> str:
@@ -136,8 +138,9 @@ class Workbook:
                 self._cell(f"{column(i)}{number}", v) for i, v in enumerate(row))))  # fmt: skip
         head = self.classification.replace("&", "&&")
         return ooxml.xml(_s(
-            "worksheet", None, _s("sheetViews", None, view), cols, data,
-            _s("pageSetup", {"paperSize": 9, "orientation": "landscape"}),
+            "worksheet", None, _s("sheetPr", None, _s("pageSetUpPr", {"fitToPage": 1})),
+            _s("sheetViews", None, view), cols, data,
+            _s("pageSetup", {"paperSize": 9, "orientation": "landscape", "fitToHeight": 0}),
             _s("headerFooter", None, _s("oddHeader", None, f"&C{head}")),
         ))  # fmt: skip
 
