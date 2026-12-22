@@ -188,7 +188,9 @@ class StudioService(ApprovalSteps):
             require(subject, "gap.run", Resource("gap", subject.tenant_id))
             raise StudioRejected("partial_view", "يلزم نطاق المؤسسة كلها لقراءة الفجوات")
         if view["stale"]:
-            raise StudioRejected("gaps_stale", "نُشرت نسخة أحدث من الإطار؛ أعد تشغيل الفجوات")
+            raise StudioRejected(
+                "gaps_stale", "؛ ".join(r["message_ar"] for r in view["stale_reasons"])
+            )
         with tenant_scope(conn, subject.tenant_id):
             nodes, guides = self._nodes(conn, framework_id), governing(conn, framework_id)
         snapshot = plan.GapSnapshot(confirmed_places(view), {

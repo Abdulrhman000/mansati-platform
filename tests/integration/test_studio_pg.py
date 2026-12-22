@@ -237,7 +237,7 @@ def test_a_partial_reader_cannot_build_the_advisor(database, world, tmp_path, pr
 
 @pytest.mark.parametrize("answer,code", [
     ({"partial": True, "stale": False}, "partial_view"),
-    ({"partial": False, "stale": True}, "gaps_stale"),
+    ({"partial": False, "stale": True, "stale_reasons": [{"message_ar": "تغيّر"}]}, "gaps_stale"),
     (GapConflict("contract_pending", "معلّق"), "contract_pending"),
 ])  # fmt: skip
 def test_advisor_needs_a_current_and_complete_gap_run(

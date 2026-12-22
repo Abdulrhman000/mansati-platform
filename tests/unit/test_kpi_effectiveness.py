@@ -21,6 +21,7 @@ from app.gap_engine.effectiveness import (
     review_inputs,
 )
 from app.gap_engine.review_texts import ADVICE, ITEMS, REACHED, REASONS, STATUSES
+from app.gap_engine.sources import kpi_facts
 from tests.engine_helpers import a2, compute, ids
 
 E, S, V, B, P, N = ids(6, seed=108)
@@ -268,5 +269,10 @@ def test_a_definition_agreed_in_a_conflict_decision_is_not_called_missing():
     rows = index({"id": E, "counted": True})
     [k] = review_inputs(rows, {E: doc}, NODE, {}, 3, agreed)["kpis"]
     assert k["has_formula"] and k["has_source"] and k["has_owner"] and k["has_frequency"]
+    # والفجوة تقرأ التعريف نفسه (Q-309 البند 4)
+    assert kpi_facts({E: doc}, agreed)[0]["methodology_documented"] is True
+    assert kpi_facts({E: doc}, {"other": agreed[E]})[0]["methodology_documented"] is False
+    half = {E: {"formula_ar": "أ ÷ ب", "source_ar": " "}}
+    assert kpi_facts({E: doc}, half)[0]["methodology_documented"] is False
     outside = index({"id": E, "counted": True, "subcriterion_id": "gone"})
     assert review_inputs(outside, {E: series()}, NODE, {}, 3) is None

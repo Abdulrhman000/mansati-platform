@@ -40,7 +40,7 @@ from app.evidence.api import EvidenceIndex
 from app.framework.api import NodeRef, default_registry
 from app.gap_engine.engine import reached
 from app.gap_engine.facts import KpiValue
-from app.gap_engine.sources import has_text
+from app.gap_engine.sources import agreed_methodology, has_text
 from app.gap_engine.watch import window
 
 ENGINE = "kpi.effectiveness"
@@ -324,8 +324,7 @@ def review_inputs(
         if code is None:
             continue
         ruled = (agreed or {}).get(r["id"], {})
-        method = {**{k: v for k, v in ruled.items() if v}, **{
-            k: v for k, v in (d.get("methodology") or {}).items() if v}}  # fmt: skip
+        method = agreed_methodology(d, ruled)
         frequency = has_text(method, "frequency") or (False if frequency_held else None)
         base = d.get("baseline")
         assessments = []

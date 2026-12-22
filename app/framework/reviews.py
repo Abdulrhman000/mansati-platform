@@ -28,7 +28,9 @@ from app.framework.registry import (
     Registry,
     Verified,
     default_registry,
+    entity_document,
 )
+from app.identity.api import entity_jurisdiction
 from app.policy.api import Resource, Subject, require
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
@@ -72,11 +74,13 @@ def listing(conn: Connection, subject: Subject, now: datetime) -> dict[str, Any]
     with tenant_scope(conn, subject.tenant_id):
         registry = effective(conn)
         rows = conn.execute(_REVIEWS + " WHERE r.outcome = 'new_edition' AND d.review_id IS NULL")
+        entity = entity_jurisdiction(conn, subject.tenant_id)
         waiting = {r[1]: _document(r) for r in rows.fetchall()}
     today = now.astimezone(UTC).date()
     items = [row.document(today) | {"pending_review": waiting.get(i)}
              for i, row in registry.rows.items()]  # fmt: skip
     return {"registry_version": registry.version, "note_ar": NOTE_AR,
+            "entity_jurisdiction": entity_document(entity),
             "review_due": [i["reference_id"] for i in items if i["review_due"]],
             "references": items}  # fmt: skip
 
