@@ -179,14 +179,28 @@ def test_iso_has_titles_only_and_templates_are_placeholders():
         assert ALL[pack_id].manifest["weights"]["status"] == "template_placeholder"
 
 
-def test_iso_2026_clauses_are_numbers_titles_and_pages_only():
+def test_iso_2026_clauses_have_numbers_titles_pages_and_our_own_guidance():
     d, m = draft("iso-9001-2026"), ALL["iso-9001-2026"].manifest
     assert [n.code for n in d.nodes if n.kind == "criterion"] == [str(i) for i in range(4, 11)]
     assert {n.code for n in d.nodes} == set(m["clause_pages"]) and len(d.nodes) == 75
-    assert all(n.clause_ref == n.code and not n.evidence and not n.intent_ar for n in d.nodes)
+    assert all(n.clause_ref == n.code and not n.evidence for n in d.nodes)
+    # إرشاد تطبيق قصير بصياغتنا لكل بند له متطلب، ولا شيء للبند الجامع (Q-311، CLAUDE.md §5)
+    parents = {n.parent_code for n in d.nodes}
+    assert all(bool(n.intent_ar) == (n.code not in parents) for n in d.nodes)
+    assert all(40 < len(n.intent_ar) < 400 for n in d.nodes if n.intent_ar)
+    assert "our own application guidance" in m["copyright"]
     codes_ = {n.code: n for n in d.nodes}
     assert codes_["6.1.3"].title_en == "Actions to address opportunities"
     assert m["clause_pages"]["10.2"] == 23 and codes_["10.2"].parent_code == "10"
+
+
+def test_the_text_gate_reads_the_guidance_too(tree, capsys):
+    def boast(doc):
+        doc["sheets"]["nodes"][1]["intent_ar"] = "نتائج مضمونة 100% للعميل"
+
+    edit(tree, "iso-9001-2026", "framework.json", boast)
+    assert ci.main(["--check"], root=tree) == 1
+    assert "intent_ar" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("contracts", ["sourced_weights", "without_sourced_weights"])

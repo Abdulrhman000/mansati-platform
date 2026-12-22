@@ -1,7 +1,7 @@
 {
  "format_version": 1,
  "pack_id": "iso-9001-2026",
- "pack_version": "1.0.0",
+ "pack_version": "1.1.0",
  "kind": "reference",
  "framework_type": "iso_standard",
  "title_ar": "أيزو 9001:2026 نظم إدارة الجودة، البنود 4 إلى 10",
@@ -104,7 +104,7 @@
   "10.1": 23,
   "10.2": 23
  },
- "copyright": "Clause numbers and short clause titles only; no normative requirement text (02 C3: iso_standard stores the clause number, not its protected text).",
+ "copyright": "Clause numbers, short clause titles and our own application guidance (intent_ar) only; no normative requirement text (02 C3: iso_standard stores the clause number, not its protected text).",
  "frameworks": [
   {
    "file": "framework.json",

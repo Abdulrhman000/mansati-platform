@@ -384,7 +384,7 @@ def contract_rubric(rubric: Rubric | None) -> dict[str, Any] | None:
 
 
 def arabic_texts(pack: Pack) -> Iterable[tuple[str, str]]:
-    """(الموضع، النص) لكل عنوان عربي في الحزمة: الأسماء والعقد وتسميات المسطرة."""
+    """(الموضع، النص) لكل نص عربي في الحزمة: الأسماء والعقد وإرشادها والمسطرة."""
     yield f"{pack.pack_id}: title_ar", pack.manifest["title_ar"]
     for fw in pack.frameworks:
         draft = fw.parsed.draft
@@ -393,6 +393,8 @@ def arabic_texts(pack: Pack) -> Iterable[tuple[str, str]]:
         yield f"{fw.code}: name_ar", draft.name_ar
         for n in ordered(draft.nodes):
             yield f"{fw.code}/{n.code}", n.title_ar
+            if n.intent_ar:
+                yield f"{fw.code}/{n.code}: intent_ar", n.intent_ar
         for owner, rubric in [(None, draft.rubric), *((n.code, n.rubric) for n in draft.nodes)]:
             if rubric is None:
                 continue
