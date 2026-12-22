@@ -17,7 +17,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from app.framework import record
-from app.framework.model import WeightSource
+from app.framework.model import TENANT_WEIGHTED_TYPE, WeightSource
 from app.framework.record import FrameworkNotFound, Stored
 from app.shared.tenancy import Connection
 
@@ -51,6 +51,14 @@ class NodeRef:
     obligation: str | None = None
     """نية المعيار وإلزامه لمحرك الفجوات (T-108، CR-004 البند 2)؛ ``None`` غير محدد."""
     weight_source: WeightSource | None = None
+    framework_type: str = ""
+
+    @property
+    def published_weight(self) -> Decimal | None:
+        """الوزن الذي يصلح للترتيب: منشور بمصدره وصفحته، أو أوزان المستأجر لجائزته الداخلية
+        (Q-301، Q-306). وزن بلا مصدر في إطار آخر ليس منشوراً."""
+        own = self.framework_type == TENANT_WEIGHTED_TYPE
+        return self.weight if own or self.weight_source is not None else None
 
 
 def criterion_key(framework_code: str, criterion_code: str) -> str:
@@ -80,7 +88,7 @@ def _ref(fw: record.Framework, ver: record.Version, by_code: Mapping[str, Stored
     key = criterion_key(fw.code, criterion_code(by_code, n.code))
     return NodeRef(stored.id, fw.id, fw.code, ver.id, ver.version_no, n.code, n.kind, n.title_ar,
                    key, n.results_periods, requirements, n.parent_code, n.weight, n.intent_ar,
-                   n.obligation, n.weight_source)  # fmt: skip
+                   n.obligation, n.weight_source, fw.framework_type)  # fmt: skip
 
 
 def locate(conn: Connection, node_id: UUID) -> NodeRef:

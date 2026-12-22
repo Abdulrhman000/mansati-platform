@@ -6,7 +6,9 @@
 - **الأدلة** (``EvidenceFacts``): المعرّف والحالة والبند والمتطلب والوحدة والنوع.
 - **المؤشرات** (``KpiFacts``): خط الأساس، والمستهدف (Q-297)، وهل وُثقت المنهجية (``kpi-series``
   1.1.0)، والقيم بفتراتها.
-- **الممارسات** (``PracticeFacts``): إجراء أو اختصاص قائم، وما رُبط به من بنود.
+- **الممارسات** (``PracticeFacts``): إجراء أو اختصاص قائم ووحدته، وما رُبط به من بنود، وما اقتُرح له
+  آلياً ولم يؤكده إنسان (``suggestions``، T-108-cont2).
+- **الأوزان:** ``weight`` المنشور وحده، للترتيب لا للحساب (Q-301).
 - **الادعاءات** (``ClaimFacts``): ادعاء بأدلته المذكورة ونطاقه من الوحدات؛ مصدرها سجل الادعاء
   (T-111).
 
@@ -20,7 +22,7 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
-from app.engines.api import Amount, CoverageOutput, EvidenceIds, Frozen, Key, sorted_by
+from app.engines.api import Amount, CoverageOutput, EvidenceIds, Frozen, Key, Weight, sorted_by
 
 Code = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z.]{1,20}$")]
 KpiPeriod = Annotated[str, StringConstraints(pattern=r"^\d{4}(-Q[1-4]|-H[12]|-(0[1-9]|1[0-2]))?$")]
@@ -41,6 +43,9 @@ class CriterionFacts(Frozen):
     criterion_key: str = Field(min_length=3, max_length=61)
     obligation: Obligation | None = None
     intent_ar: Annotated[str, StringConstraints(max_length=2000)] | None = None
+    parent_code: Code | None = None
+    weight: Weight | None = None
+    """وزن البند بين إخوته إن نشره مصدر الإطار (أو أدخله المستأجر لجائزته)، وإلا ``None``."""
     results_periods: list[str] = Field(default_factory=list)
     requirements: Annotated[list[RequirementRef], sorted_by("requirement_id")] = Field(
         default_factory=list
@@ -80,16 +85,41 @@ class KpiFacts(Frozen):
     values: Annotated[list[KpiValue], sorted_by("period")] = Field(default_factory=list)
 
 
+Practice = Annotated[str, StringConstraints(pattern=r"^(sop|mandate):[A-Za-z0-9._-]{1,40}$")]
+
+
+class Suggestion(Frozen):
+    """بند اقترحته مطابقة حتمية لممارسة غير مربوطة، وسبب الاقتراح. ليس ربطاً ولا توثيقاً."""
+
+    status: Literal["suggested"] = "suggested"
+    node_code: Code
+    matched_terms: list[Annotated[str, StringConstraints(max_length=100)]] = Field(
+        default_factory=list
+    )
+    """كلمات الممارسة التي وردت في نص البند، بعد تطبيع الكتابة العربية."""
+    matched_links: list[Practice] = Field(default_factory=list)
+    """ممارسات ربطها إنسان بالبند وتشترك مع هذه في اختصاص."""
+
+
 class PracticeFacts(Frozen):
-    practice: Annotated[str, StringConstraints(pattern=r"^(sop|mandate):[A-Za-z0-9._-]{1,40}$")]
+    practice: Practice
+    unit_id: UUID | None = None
     linked_node_codes: list[Code] = Field(default_factory=list)
     candidate_node_codes: list[Code] = Field(default_factory=list)
     """بنود تغطيها الممارسة دون ربط (اقتراح يُراجع): فجوة لكل بند. بلا مرشح: فجوة على الإطار."""
+    suggestions: Annotated[list[Suggestion], sorted_by("node_code")] = Field(default_factory=list)
+    """سبب كل مرشح اقتُرح آلياً."""
 
     @field_validator("linked_node_codes", "candidate_node_codes")
     @classmethod
     def _unique(cls, codes: list[str]) -> list[str]:
         return sorted(set(codes))
+
+    @model_validator(mode="after")
+    def _suggested_are_candidates(self) -> PracticeFacts:
+        if not {s.node_code for s in self.suggestions} <= set(self.candidate_node_codes):
+            raise ValueError("اقتراح على بند ليس من بنود الممارسة المرشحة")
+        return self
 
 
 class ClaimFacts(Frozen):

@@ -6,7 +6,16 @@ from app.engines.coverage import CoverageOutput
 from app.engines.hub import DECISION_AUDIT_ACTION, EngineHub, EngineVersionMismatch, Replay
 from app.engines.jobs import JOB_TYPE as RUN_JOB
 from app.engines.jobs import RunPayload, register_source
-from app.engines.numbers import Amount, EvidenceIds, Frozen, Key, natural_key, sorted_by, union
+from app.engines.numbers import (
+    Amount,
+    EvidenceIds,
+    Frozen,
+    Key,
+    Weight,
+    natural_key,
+    sorted_by,
+    union,
+)
 from app.engines.port import (
     Engine,
     EngineBudgetExceeded,
@@ -47,6 +56,7 @@ __all__ = [
     "RunPayload",
     "UnknownEngine",
     "V1_ENGINES",
+    "Weight",
     "WeightedSum",
     "analytics_rows",
     "canonical_json",

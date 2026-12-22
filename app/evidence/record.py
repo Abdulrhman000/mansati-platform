@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from app.evidence.model import EvidenceNotFound
+from app.shared.contracts import load_schema
 from app.shared.keyring import decrypt_field, encrypt_field
 from app.shared.tenancy import Connection
 
@@ -557,16 +558,25 @@ class Methodology:
     scope_ar: str | None = None
     sample_ar: str | None = None
     owner_unit_id: UUID | None = None
+    frequency: str | None = None
+    """دورية القياس (``kpi-series`` 1.2.0، Q-307 البند 5)."""
 
     def document(self) -> dict[str, Any]:
         unit = self.owner_unit_id
+        extra = {"frequency": self.frequency} if holds_frequency() else {}
         return {
             "formula_ar": self.formula_ar,
             "source_ar": self.source_ar,
             "scope_ar": self.scope_ar,
             "sample_ar": self.sample_ar,
             "owner_unit_id": None if unit is None else str(unit),
+            **extra,
         }
+
+
+def holds_frequency() -> bool:
+    """هل ضم عقد ``kpi-series`` دورية القياس؟ قبله لا تُقبل ولا تظهر في الوثيقة."""
+    return "frequency" in load_schema("kpi-series")["properties"]["methodology"]["properties"]
 
 
 @dataclass(frozen=True)
@@ -582,7 +592,7 @@ class Series:
     methodology: Methodology | None = None
 
 
-_METHODOLOGY = 5  # أعمدة methodology_* (0039)
+_METHODOLOGY = 6  # أعمدة methodology_* (0039، 0048)
 
 
 def renamed_sql(series: str) -> str:
@@ -603,18 +613,19 @@ _SERIES = (
     f"SELECT id, coalesce(({renamed_sql('kpi_series.id')}), name_ar), unit, direction, target,"  # noqa: S608
     " baseline_period, baseline_value,"
     " baseline_evidence_id, methodology_formula_ar, methodology_source_ar, methodology_scope_ar,"
-    " methodology_sample_ar, methodology_owner_unit_id FROM evidence.kpi_series"
+    " methodology_sample_ar, methodology_owner_unit_id, methodology_frequency"
+    " FROM evidence.kpi_series"
 )
 
 
 def _methodology_row(m: Methodology | None) -> tuple[Any, ...]:
     if m is None:
         return (None,) * _METHODOLOGY
-    return (m.formula_ar, m.source_ar, m.scope_ar, m.sample_ar, m.owner_unit_id)
+    return (m.formula_ar, m.source_ar, m.scope_ar, m.sample_ar, m.owner_unit_id, m.frequency)
 
 
 def _series(row: Sequence[Any]) -> Series:
-    m = None if row[8] is None else Methodology(*row[8:13])
+    m = None if row[8] is None else Methodology(*row[8:14])
     return Series(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], m)
 
 
@@ -623,8 +634,8 @@ def insert_series(conn: Connection, tenant_id: UUID, s: Series, by: UUID, now: d
         "INSERT INTO evidence.kpi_series (tenant_id, id, name_ar, unit, direction, target,"
         " baseline_period, baseline_value, baseline_evidence_id, created_by, created_at,"
         " methodology_formula_ar, methodology_source_ar, methodology_scope_ar,"
-        " methodology_sample_ar, methodology_owner_unit_id)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        " methodology_sample_ar, methodology_owner_unit_id, methodology_frequency)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (
             tenant_id,
             s.id,
@@ -645,8 +656,8 @@ def insert_series(conn: Connection, tenant_id: UUID, s: Series, by: UUID, now: d
 def set_methodology(conn: Connection, series_id: UUID, m: Methodology) -> None:
     conn.execute(
         "UPDATE evidence.kpi_series SET methodology_formula_ar = %s, methodology_source_ar = %s,"
-        " methodology_scope_ar = %s, methodology_sample_ar = %s, methodology_owner_unit_id = %s"
-        " WHERE id = %s",
+        " methodology_scope_ar = %s, methodology_sample_ar = %s, methodology_owner_unit_id = %s,"
+        " methodology_frequency = %s WHERE id = %s",
         (*_methodology_row(m), series_id),
     )
 
