@@ -4,13 +4,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from uuid import UUID
 
 import psycopg
 import pytest
 
 from app.policy.api import Role
-from tests.evidence_helpers import person
+from tests.evidence_helpers import T0, person
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_evidence_pg import run
 from tests.integration.test_framework_pg import service
@@ -130,6 +131,7 @@ def test_a_changed_jurisdiction_marks_the_earlier_run_stale_until_it_is_rerun(
     assert old[KEY]["code"] is None and not violations(old)  # النتيجة بما حُسبت به
     [reason] = old["stale_reasons"]
     assert reason["code"] == KEY and "أعد تشغيل" in reason["message_ar"]
+    w["gaps"]._clock = lambda: T0 + timedelta(minutes=1)  # بلا هذا يتساوى وقتا التشغيلين
     again = detect(database, w)
     assert again["stale"] is False and violations(again)
     put(http, w["org"], "abu_dhabi")
