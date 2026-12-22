@@ -26,8 +26,10 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
+from app.drafting.record import DraftNotFound
 from app.drafting.text_gate.findings import Finding
 from app.drafting.text_gate.gate import GateReport, default_gate
+from app.drafting.text_gate.numbers import MARKER, NumberToken, find_numbers
 from app.drafting.text_gate.numeric_names import load_names
 from app.drafting.text_gate.provenance import (
     EvidenceFacts,
@@ -41,17 +43,22 @@ from app.shared.config import Setting
 from app.shared.contracts import load_schema
 
 __all__ = [
+    "DraftNotFound",
     "EvidenceFacts",
     "EvidenceLookup",
     "GateOutcome",
     "GateReport",
+    "MARKER",
     "MARKETS",
     "Market",
     "MarketNotSet",
     "ProvenanceReport",
     "NOT_USABLE",
+    "NumberToken",
+    "NumericAuditor",
     "TenantMarkets",
     "check_text",
+    "find_numbers",
     "run_gates",
     "tenant_market",
 ]

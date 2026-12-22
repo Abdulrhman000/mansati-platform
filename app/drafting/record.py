@@ -154,6 +154,16 @@ def invalidate_all(conn: Connection, market: str | None, now: datetime) -> int:
     ).rowcount
 
 
+def latest_ids(conn: Connection, version_id: UUID) -> list[UUID]:
+    """أحدث مسودة لكل بند في نسخة الإطار، أياً كانت حالتها (T-113)."""
+    rows = conn.execute(
+        "SELECT DISTINCT ON (node_code) id FROM drafting.drafts WHERE framework_version_id = %s"
+        " ORDER BY node_code, created_at DESC, id",
+        (version_id,),
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
 _LIVE_CLAIMS = """
 WITH latest AS (
     SELECT DISTINCT ON (node_code) id, node_code FROM drafting.drafts

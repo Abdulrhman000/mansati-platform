@@ -110,6 +110,11 @@ def governing(conn: Connection, framework_id: UUID) -> frozenset[str]:
                      if r.governs(fw.code, fw.framework_type))  # fmt: skip
 
 
+def version_name(conn: Connection, version_id: UUID) -> str:
+    """اسم الإطار كما في نسخته، لعنوان ملف التصدير (T-113)."""
+    return record.version_by_id(conn, version_id).name_ar
+
+
 def published(conn: Connection, framework_id: UUID) -> list[NodeRef]:
     """بنود آخر نسخة منشورة بترتيب الرمز. لا نسخة منشورة ← ``FrameworkNotFound``."""
     fw = record.framework(conn, framework_id)

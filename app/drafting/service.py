@@ -6,6 +6,7 @@
 - ``review``: ``approve`` أو ``request_changes`` من مالك المعيار (``draft.approve``) أو المراجع
   (``draft.review``)، لا من طلبها ولا ممن حررها. الاعتماد يعيد البوابات على حالة الأدلة الآن،
   ويُرفض لمسودة مبطلة أو معلّمة.
+- ``export_sections`` (``draft.read``): نصوص التصدير وما يمنع كلاً منها، بإعادة البوابات (T-113).
 - ``get`` المستويان الأول والثاني من الشرح مع إسناد كل جملة، و ``trace`` المسار الكامل.
 
 الأعلام تُحسب عند القراءة: ``evidence_changed`` من بصمة الأدلة، و ``framework_changed`` من آخر نسخة
@@ -15,7 +16,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -24,6 +25,7 @@ from app.audit.api import Actor, append, enqueue_job
 from app.drafting import record
 from app.drafting.api import MarketNotSet, tenant_market
 from app.drafting.assess import (
+    CHANGED,
     Assessment,
     Content,
     assess,
@@ -131,6 +133,69 @@ class DraftingService(Generation):
             "evidence_total": context["evidence_total"],
             "register": {k: v for k, v in context["register"].items() if v is not None},
         }  # fmt: skip
+
+    def export_sections(
+        self, conn: Connection, subject: Subject, framework_id: UUID,
+        draft_ids: Collection[UUID] | None = None,
+    ) -> list[dict[str, Any]]:  # fmt: skip
+        """مسودات التصدير (T-113): المذكورة، وإلا أحدث مسودة لكل بند في آخر نسخة منشورة ضمن نطاق
+        القارئ. ``evidence_item_ids`` أدلة ادعاءاتها، و ``problems`` كل ما يمنع تصدير المسودة بفحص
+        البوابات على حالة الأدلة الآن؛ والنص ``None`` حين يوجد مانع. لا كتابة ولا تغيير حالة."""
+        with tenant_scope(conn, subject.tenant_id):
+            nodes = {n.id: n for n in published(conn, framework_id)}
+            version = next(iter(nodes.values())).version_id
+            chosen = record.latest_ids(conn, version) if draft_ids is None else draft_ids
+            out = []
+            for row in (record.get(conn, i) for i in dict.fromkeys(chosen)):
+                resource = self._resource(subject, row.criterion_key, row.id)
+                if draft_ids is None and not authorize(subject, "draft.read", resource).allowed:
+                    continue
+                require(subject, "draft.read", resource)
+                problems = self._export_problems(conn, subject, framework_id, row)
+                text, evidence = None, []
+                if not problems:
+                    content, claims = self._written(conn, subject.tenant_id, row)
+                    text = content.text_ar
+                    evidence = [str(i) for c in claims for i in c.evidence_item_ids]
+                out.append({
+                    "draft_id": str(row.id), "node_id": str(row.node_id),
+                    "node_code": row.node_code, "criterion_key": row.criterion_key,
+                    "text_ar": text, "evidence_item_ids": list(dict.fromkeys(evidence)),
+                    "reviewed_at": row.reviewed_at, "problems": problems,
+                })  # fmt: skip
+        return out
+
+    def _export_problems(
+        self, conn: Connection, subject: Subject, framework_id: UUID, row: DraftRow
+    ) -> list[tuple[str, str]]:
+        """(الرمز، الرسالة) لكل مانع؛ غير المعتمدة لا تُفحص بعد ذلك."""
+        tenant = subject.tenant_id
+        if row.framework_id != framework_id:
+            return [("other_framework", "المسودة على إطار آخر")]
+        if row.status != "approved":
+            return [("not_approved", "المسودة لم يعتمدها إنسان")]
+        found = []
+        if self._invalidated(tenant, row):
+            found.append(("invalidated", "أبطل تغيير سوق المستأجر هذه المسودة"))
+        flags = self._flags(conn, tenant, row)
+        if "framework_changed" in flags:
+            found.append(("framework_changed", "نُشرت نسخة أحدث من الإطار بعد كتابة المسودة"))
+        if "evidence_changed" in flags:
+            reasons = self._reasons(conn, tenant, row, flags) or [
+                {"reason": "changed", "message_ar": CHANGED["changed"]}]  # fmt: skip
+            found += [("unresolved_conflict" if r["reason"] == "disputed" else "evidence_changed",
+                       r["message_ar"]) for r in reasons]  # fmt: skip
+        if not found:
+            content, _ = self._written(conn, tenant, row)
+            try:
+                status = self._assess(conn, subject, row, content).status
+            except DraftConflict as exc:
+                return [(exc.code, exc.message)]
+            if status == "provenance_failed":
+                found.append(("number_without_evidence", "في النص رقم بلا دليل معتمد يسنده"))
+            elif status != "awaiting_review":
+                found.append(("gates_failed", "النص لا يجتاز البوابات بقواعدها الحالية"))
+        return list(dict.fromkeys(found))
 
     def edit(
         self, conn: Connection, subject: Subject, draft_id: UUID, body: Mapping[str, Any],
