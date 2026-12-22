@@ -76,6 +76,7 @@
     "event.stream.manage": "write",
     "event.stream.read": "read",
     "evidence.approve": "write",
+    "evidence.conflict.resolve": "write",
     "evidence.link": "write",
     "evidence.lock": "write",
     "evidence.personal.read": "read",
@@ -168,6 +169,7 @@
       "draft.read",
       "draft.review",
       "evidence.approve",
+      "evidence.conflict.resolve",
       "evidence.personal.read",
       "evidence.read",
       "evidence.reject",
@@ -223,11 +225,12 @@
       "user.update"
     ]
   },
-  "revision": "1.19.0",
+  "revision": "1.21.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",
     "evidence.approve",
+    "evidence.conflict.resolve",
     "evidence.reject"
   ],
   "system_actions": [

@@ -171,6 +171,9 @@ class Decision:
 # أو تأجيله) لمالك المعيار والمراجع. ``advisor.proposal.raise`` لفاعل النظام وحده: الرادار يرفع
 # مقترحاً ولا يبت فيه، ولا يقرأ دليلاً (Q-291 البند 8). مدير النظام لا يملك شيئاً منها (Q-296
 # البند 12) [افتراض، سؤال في وصف PR].
+# T-116-cont: ``evidence.conflict.resolve`` (حسم تعارض رقمين معتمدين) للمراجع الذي يعتمد الأدلة، على
+# نطاق كل المصادر المتعارضة، وبفصل المهام عن كل من قدّم رقماً؛ وليس لفاعل النظام ولا لمدير النظام
+# [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -238,6 +241,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "evidence.read",
             "evidence.approve",
             "evidence.reject",
+            "evidence.conflict.resolve",
             "evidence.personal.read",
             "gap.read",
             "gap.run",
@@ -269,7 +273,13 @@ SYSTEM_SAFETY_ACTIONS = frozenset({"agent.suspend"})
 DEPARTMENT_ACTIONS = frozenset({"org.manage"})
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS | DEPARTMENT_ACTIONS
 SEPARATION_OF_DUTIES = frozenset(
-    {"evidence.approve", "evidence.reject", "draft.approve", "draft.review"}
+    {
+        "evidence.approve",
+        "evidence.reject",
+        "evidence.conflict.resolve",
+        "draft.approve",
+        "draft.review",
+    }
 )
 
 _R, _W = Operation.READ, Operation.WRITE
@@ -287,7 +297,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,
     "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
     "evidence.lock": _W, "evidence.unlock": _W, "evidence.replace": _W,
-    "evidence.personal.read": _R,
+    "evidence.personal.read": _R, "evidence.conflict.resolve": _W,
     "gap.read": _R, "gap.run": Operation.TASK_START, "gap.link": _W,
     "studio.read": _R, "studio.design": _W, "studio.approve": _W, "studio.supervise": _W,
     "advisor.proposal.read": _R, "advisor.proposal.decide": _W,

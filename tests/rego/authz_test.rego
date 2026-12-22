@@ -246,6 +246,19 @@ test_evidence_personal_read_is_the_reviewers_in_scope if {
 	decide(req("evidence.personal.read", [reviewer_c12], "expired", "1.2")).allowed == true
 }
 
+# T-116-cont (الحزمة 1.21.0): حسم تعارض رقمين للمراجع في نطاقه، لا لمن قدّم رقماً ولا لفاعل النظام.
+test_conflict_resolution_is_the_reviewers_and_never_a_submitters if {
+	action := "evidence.conflict.resolve"
+	decide(req(action, [reviewer_c12], "active", "1.2")).granted == "reviewer:criterion"
+	decide(req(action, [reviewer_c12], "active", "1.3")).code == "no_grant"
+	decide(req(action, [owner_c12], "active", "FW:1.2")).code == "no_grant"
+	decide(req(action, [admin], "active", null)).code == "no_grant"
+	decide(sys_req(action, "active")).allowed == false
+	decide(req(action, [reviewer_c12], "expired", "1.2")).allowed == false
+	decide(written_by(action, reviewer_c12, "1.2", "u1")).code == "separation_of_duties"
+	decide(written_by(action, reviewer_c12, "1.2", "u2")).allowed == true
+}
+
 # T-101-cont3 (الحزمة 1.19.0، Q-298 البند 3): org.manage لمدير النظام ولمنحة إدارة بصلاحية الهيكل
 # الصريحة أياً كان دورها؛ لا لمنحة إدارة بلاها، ولا لأي قيمة غير true، ولا خارج وحدة المنحة.
 test_org_manage_is_admin_or_explicit_department_permission_only if {
