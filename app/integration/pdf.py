@@ -39,7 +39,10 @@ from app.integration.safety import quiet_parser_loggers
 
 quiet_parser_loggers()
 
-_VERSION = re.compile(rb"^%PDF-(\d\.\d)")
+_LEAD = rb"\A[ \t\r\n\f\v]{0,16}"
+"""فراغ ASCII قبل التوقيع، بحد ثابت: ملفات رسمية حقيقية تبدأ بسطر زائد. وأي بايت آخر قبله يُرفض."""
+_HEADER = re.compile(_LEAD + rb"%PDF-")
+_VERSION = re.compile(_LEAD + rb"%PDF-(\d\.\d)")
 _MAX_TEXT = 300
 _DECOMPRESSION_CAPS = (
     "maximum_declared_stream_length",
@@ -59,6 +62,10 @@ class _Encrypted(Exception):  # noqa: N818 - إشارة داخلية لا خطأ
 class _Reader(PdfReader):
     def _handle_encryption(self, password: str | bytes | None) -> None:
         raise _Encrypted
+
+
+def is_pdf(data: bytes) -> bool:
+    return _HEADER.match(data) is not None
 
 
 def _overwrites(limits: ImportLimits) -> dict[str, Any]:

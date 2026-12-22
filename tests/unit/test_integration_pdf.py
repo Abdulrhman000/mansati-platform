@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import io
 
 import pytest
@@ -128,3 +129,19 @@ def test_limit_detection_follows_wrapped_causes():
     outer.__cause__ = inner
     assert pdf._limited(outer)
     assert not pdf._limited(ValueError())
+
+
+# --- T-120: فراغ ASCII قبل التوقيع ---
+
+
+@pytest.mark.parametrize("lead", [b"\n", b"\r\n", b" \t\r\n\f\v", b"\n" * 16])
+def test_ascii_whitespace_before_the_signature_is_accepted(lead):
+    plain, data = s.pdf(info=s.PDF_INFO), lead + s.pdf(info=s.PDF_INFO)
+    got = inspect(data, "a.pdf", LIMITS)
+    assert got.metadata == inspect(plain, "a.pdf", LIMITS).metadata
+    assert got.sha256 == hashlib.sha256(data).hexdigest()  # على البايتات كما وصلت
+
+
+@pytest.mark.parametrize("lead", [b"\n" * 17, b"\x00", b"x", b"\n<html>", b"\xef\xbb\xbf", b"\xa0"])
+def test_anything_else_before_the_signature_is_refused(lead):
+    assert code(lead + s.pdf()) == "unsupported_type"
