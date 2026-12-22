@@ -69,7 +69,7 @@ def test_notes_warn_in_the_draft_and_never_change_its_state_or_text():
 
     class Ports:
         def facts(self, tenant_id, ids):
-            return {i: EvidenceFacts("approved", None) for i in ids}
+            return {i: EvidenceFacts(i, "approved") for i in ids}
 
         def market(self, tenant_id):
             return "ae"
