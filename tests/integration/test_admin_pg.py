@@ -227,7 +227,8 @@ def test_session_state_for_the_ui_shows_only_own_tenant(database, orgs, http):
     body = info.json()
     assert body["user_id"] == str(user_id) and body["tenant_slug"] == a.slug
     assert body["tenant_id"] == str(a.id) != str(b.id)
-    assert body["roles"] == [{"role": "reviewer", "scope_kind": "tenant", "scope_id": ""}]
+    assert body["roles"] == [{"role": "reviewer", "scope_kind": "tenant", "scope_id": "",
+                              "manages_structure": False}]  # fmt: skip
     assert body["mfa_enabled"] is True and body["csrf_token"] == csrf[CSRF_HEADER]
     assert http.cookies.get("__Host-mansati_csrf") == csrf[CSRF_HEADER]
     http.cookies.clear()

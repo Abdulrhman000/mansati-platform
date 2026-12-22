@@ -37,6 +37,10 @@ class UserNotFound(LookupError):
     """المستخدم غير موجود في المستأجر الحالي (ومنه: مستخدم مستأجر آخر، فـ RLS يخفيه)."""
 
 
+class GrantNotFound(LookupError):
+    """المستخدم لا يحمل هذه المنحة، فلا تُضاف إليها صلاحية الهيكل ولا تُسحب منها."""
+
+
 class DuplicateEmail(ValueError):
     """البريد مستخدم في المستأجر نفسه."""
 
@@ -76,6 +80,10 @@ def _keep_an_admin(conn: Connection, tenant_id: UUID, user_id: UUID) -> None:
     others, counted = row if row is not None else (0, False)
     if counted and others == 0:
         raise LastSystemAdmin
+
+
+STRUCTURE_PERMISSION = "org.manage"
+"""``details.permission`` في حدثي منح الدور وسحبه: الحدث عن صلاحية الهيكل وحدها، لا عن المنحة."""
 
 
 @dataclass(frozen=True)
@@ -184,12 +192,13 @@ def _insert_grant(
 def _grants(conn: Connection, user_ids: list[UUID]) -> dict[UUID, set[Grant]]:
     result: dict[UUID, set[Grant]] = {user_id: set() for user_id in user_ids}
     rows = conn.execute(
-        "SELECT user_id, role, scope_kind, scope_id FROM identity.role_assignments "
+        "SELECT user_id, role, scope_kind, scope_id, manages_structure "
+        "FROM identity.role_assignments "
         "WHERE user_id = ANY(%s)",
         (user_ids,),
     ).fetchall()
-    for user_id, role, kind, scope_id in rows:
-        result[user_id].add(Grant(Role(role), Scope(ScopeKind(kind), scope_id)))
+    for user_id, role, kind, scope_id, structure in rows:
+        result[user_id].add(Grant(Role(role), Scope(ScopeKind(kind), scope_id), structure))
     return result
 
 
@@ -264,7 +273,8 @@ def _require_user_exists(conn: Connection, user_id: UUID) -> None:
 
 
 def assign_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant) -> bool:
-    """يمنح الدور بنطاقه. يعيد ``False`` إن كان ممنوحاً من قبل (بلا حدث تدقيق مكرر)."""
+    """يمنح الدور بنطاقه، بلا صلاحية الهيكل أبداً (``set_structure``). يعيد ``False`` إن كان
+    ممنوحاً من قبل (بلا حدث تدقيق مكرر)."""
     require(subject, "user.role.assign", _user_resource(subject, user_id))
     if grant.role is Role.SYSTEM_ADMIN and grant.scope != TENANT_SCOPE:
         raise ValueError("system_admin بنطاق المستأجر فقط")
@@ -296,12 +306,13 @@ def revoke_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant)
     _require_user_exists(conn, user_id)
     if grant.role is Role.SYSTEM_ADMIN:
         _keep_an_admin(conn, subject.tenant_id, user_id)
-    cur = conn.execute(
+    row = conn.execute(
         "DELETE FROM identity.role_assignments "
-        "WHERE user_id = %s AND role = %s AND scope_kind = %s AND scope_id = %s",
+        "WHERE user_id = %s AND role = %s AND scope_kind = %s AND scope_id = %s "
+        "RETURNING manages_structure",
         (user_id, grant.role.value, grant.scope.kind.value, grant.scope.id),
-    )
-    if cur.rowcount == 0:
+    ).fetchone()
+    if row is None:
         return False
     append(
         conn,
@@ -314,9 +325,52 @@ def revoke_role(conn: Connection, subject: Subject, user_id: UUID, grant: Grant)
             "role": grant.role.value,
             "scope_kind": grant.scope.kind.value,
             "scope_id": grant.scope.id,
+            **({"manages_structure": True} if row[0] else {}),  # سُحبت معها صلاحية الهيكل
         },
     )
     revoke_sessions(conn, subject, user_id, "role_revoked")
+    return True
+
+
+def set_structure(
+    conn: Connection, subject: Subject, user_id: UUID, grant: Grant, *, allowed: bool
+) -> bool:
+    """يضيف صلاحية تعديل الهيكل (``org.manage``) إلى منحة إدارة قائمة أو يسحبها منها (Q-298
+    البند 3). لمدير النظام وحده بإجراءي منح الدور وسحبه، ولا تُضاف على وحدة غير نشطة (Q-257).
+    يعيد ``False`` بلا تدقيق إن لم يتغير شيء؛ والمنحة نفسها باقية في الحالين."""
+    action = "user.role.assign" if allowed else "user.role.revoke"
+    require(subject, action, _user_resource(subject, user_id))
+    grant = Grant(grant.role, grant.scope, manages_structure=True)  # يرفض غير نطاق الإدارة
+    _require_user_exists(conn, user_id)
+    if allowed:
+        _check_department(conn, grant)
+    key = (user_id, grant.role.value, grant.scope.kind.value, grant.scope.id)
+    where = "WHERE user_id = %s AND role = %s AND scope_kind = %s AND scope_id = %s"
+    cur = conn.execute(
+        f"UPDATE identity.role_assignments SET manages_structure = %s {where} "  # noqa: S608
+        "AND manages_structure <> %s",
+        (allowed, *key, allowed),
+    )
+    if cur.rowcount == 0:
+        held = conn.execute(f"SELECT 1 FROM identity.role_assignments {where}", key)  # noqa: S608
+        if held.fetchone() is None:
+            raise GrantNotFound(str(user_id))
+        return False
+    append(
+        conn,
+        tenant_id=subject.tenant_id,
+        actor=actor_for(subject),
+        action="user.role_assigned" if allowed else "user.role_revoked",
+        resource_type="user",
+        resource_id=str(user_id),
+        details={
+            "role": grant.role.value,
+            "scope_kind": grant.scope.kind.value,
+            "scope_id": grant.scope.id,
+            "permission": STRUCTURE_PERMISSION,
+        },
+    )
+    revoke_sessions(conn, subject, user_id, "role_assigned" if allowed else "role_revoked")
     return True
 
 

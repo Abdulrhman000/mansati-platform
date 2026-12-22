@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from app.identity import auth, invitations, oidc, saml, sessions, sso
 from app.identity.passwords import PasswordPolicyError
 from app.identity.ratelimit import RateLimiter
-from app.identity.routes import GrantBody
+from app.identity.routes import GrantOut
 from app.identity.settings import identity_settings
 from app.identity.web import (
     CSRF_HEADER,
@@ -126,7 +126,7 @@ class SessionInfoOut(BaseModel):
     tenant_id: UUID
     tenant_slug: str
     tenant_name: str
-    roles: list[GrantBody]
+    roles: list[GrantOut]
     mfa_enabled: bool
     csrf_token: str
 
@@ -136,13 +136,7 @@ def session(request: Request, current: AuthDep, conn: ConnDep) -> SessionInfoOut
     """حالة الجلسة للواجهة (Q-21). رمز CSRF مشتق من رمز الجلسة، فيُعاد دون تخزينه."""
     subject = current.subject
     info = auth.session_info(conn, subject)
-    roles = sorted(
-        (
-            GrantBody(role=g.role, scope_kind=g.scope.kind, scope_id=g.scope.id)
-            for g in subject.grants
-        ),
-        key=lambda g: (g.role.value, g.scope_kind.value, g.scope_id),
-    )
+    roles = GrantOut.of(subject.grants)
     return SessionInfoOut(
         user_id=subject.user_id,
         email=info.email,

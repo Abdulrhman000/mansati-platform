@@ -171,14 +171,16 @@ test_department_scope_keeps_tenant_and_licence_checks if {
 
 # T-101-cont (الحزمة 1.8.0): org.manage لواجهات الكتابة (Q-248) بنطاق الإدارة على وحدة المورد،
 # و org.personal.read لكشف أسماء الأشخاص (Q-235) لمدير النظام وحده.
+manager_dept := object.union(reader_dept, {"manages_structure": true})
+
 test_org_manage_follows_the_department_scope if {
-	base := req("org.manage", [reader_dept], "active", null)
+	base := req("org.manage", [manager_dept], "active", null)
 	decide(in_unit(base, ["22222222-2222-2222-2222-222222222222", dept])).granted == "criterion_owner:department"
 	decide(in_unit(base, ["22222222-2222-2222-2222-222222222222"])).code == "no_grant"
 	decide(base).code == "no_grant"
 	decide(req("org.manage", [admin], "active", null)).granted == "system_admin:tenant"
 	decide(req("org.manage", [owner], "active", null)).code == "no_grant"
-	decide(in_unit(req("org.manage", [reader_dept], "expired", null), [dept])).license_state == "expired"
+	decide(in_unit(req("org.manage", [manager_dept], "expired", null), [dept])).license_state == "expired"
 }
 
 test_org_personal_read_is_admin_only if {
@@ -244,20 +246,30 @@ test_evidence_personal_read_is_the_reviewers_in_scope if {
 	decide(req("evidence.personal.read", [reviewer_c12], "expired", "1.2")).allowed == true
 }
 
-# T-101-cont2 (الحزمة 1.11.0، Q-254): org.manage لمدير النظام ولمنحة نطاق الإدارة أياً كان دورها،
-# لا لمالك المعيار بنطاق المستأجر أو المعيار، ولا خارج وحدة المنحة.
-test_org_manage_is_admin_or_department_grant_only if {
+# T-101-cont3 (الحزمة 1.19.0، Q-298 البند 3): org.manage لمدير النظام ولمنحة إدارة بصلاحية الهيكل
+# الصريحة أياً كان دورها؛ لا لمنحة إدارة بلاها، ولا لأي قيمة غير true، ولا خارج وحدة المنحة.
+test_org_manage_is_admin_or_explicit_department_permission_only if {
 	path := ["22222222-2222-2222-2222-222222222222", dept]
+	outside := ["22222222-2222-2222-2222-222222222222"]
 	every role in ["criterion_owner", "reviewer", "evidence_contributor"] {
 		g := {"role": role, "scope": {"kind": "department", "id": dept}}
-		decide(in_unit(req("org.manage", [g], "active", null), path)).granted == sprintf("%s:department", [role])
-		decide(in_unit(req("org.manage", [g], "active", null), ["22222222-2222-2222-2222-222222222222"])).code == "no_grant"
-		t := {"role": role, "scope": {"kind": "tenant", "id": ""}}
-		decide(in_unit(req("org.manage", [t], "active", null), path)).code == "no_grant"
+		decide(in_unit(req("org.manage", [g], "active", null), path)).code == "no_grant"
+		every value in [false, null, "true", 1] {
+			weak := object.union(g, {"manages_structure": value})
+			decide(in_unit(req("org.manage", [weak], "active", null), path)).code == "no_grant"
+		}
+		explicit := object.union(g, {"manages_structure": true})
+		decide(in_unit(req("org.manage", [explicit], "active", null), path)).granted == sprintf("%s:department", [role])
+		decide(in_unit(req("org.manage", [explicit], "active", null), outside)).code == "no_grant"
+		every action in ["org.import", "org.personal.read", "user.role.assign", "studio.approve"] {
+			decide(in_unit(req(action, [explicit], "active", null), path)).code == "no_grant"
+		}
 	}
-	decide(in_unit(req("org.manage", [{"role": "criterion_owner", "scope": {"kind": "criterion", "id": "1.2"}}], "active", "1.2"), path)).code == "no_grant"
+	every scope in [{"kind": "tenant", "id": ""}, {"kind": "criterion", "id": "1.2"}] {
+		g := {"role": "criterion_owner", "scope": scope, "manages_structure": true}
+		decide(in_unit(req("org.manage", [g], "active", "1.2"), path)).code == "no_grant"
+	}
 	decide(in_unit(req("org.manage", [admin], "active", null), path)).granted == "system_admin:tenant"
-	decide(in_unit(req("org.import", [reader_dept], "active", null), path)).code == "no_grant"
 }
 
 # محرك الفجوات (C5، T-108؛ الحزمة 1.13.0): القراءة بنطاق المعيار، والتشغيل بنطاق المستأجر وحده، وربط
