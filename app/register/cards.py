@@ -10,12 +10,9 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -30,14 +27,13 @@ from app.drafting.api import (
 )
 from app.engines.api import EngineHub, v1_hub
 from app.measurement.api import figure_links
-from app.organization.api import current_graph
-from app.policy.api import Resource, Subject, require
-from app.register.choice import RegisterChoice, RegisterUnresolved, audience_of, choose
-from app.register.tenant import MatrixConflict, tenant_matrix
+from app.policy.api import Subject
+from app.register.choice import RegisterChoice
+from app.register.tenant import MatrixConflict, choose_for_reader
+from app.register.texts import load_texts
 from app.shared.tenancy import Connection, tenant_scope
 from app.zero_bureaucracy.api import read_step_proposal
 
-TEXTS_PATH = Path(__file__).resolve().parents[2] / "config" / "register" / "justifications.json"
 DOCUMENT_TYPE = "justification_card"
 STEP, PROPOSAL = "zb-decision", "advisor-proposal"
 MISSING = {
@@ -82,12 +78,6 @@ class Draft:
         )
 
 
-@lru_cache(maxsize=1)
-def load_texts(path: Path = TEXTS_PATH) -> dict[str, Any]:
-    texts: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return texts
-
-
 class CardService:
     def __init__(
         self, lookup: EvidenceLookup, markets: TenantMarkets, advisor: AdvisorService | None,
@@ -112,14 +102,10 @@ class CardService:
         self, conn: Connection, subject: Subject, draft: Draft, reader_code: str | None,
         audience_level: str | None,
     ) -> RegisterChoice:  # fmt: skip
-        if reader_code is not None and audience_level is not None:
-            raise RegisterUnresolved("audience_conflict", "حدد المتلقي برمزه أو بمستواه، لا بهما")
-        level = audience_level or draft.register
-        if reader_code is not None:
-            require(subject, "org.read", Resource("org_graph", subject.tenant_id))
-            level = audience_of(current_graph(conn, subject.tenant_id), reader_code)
-        return choose(DOCUMENT_TYPE, audience_level=level, situation=draft.situation,
-                      matrix=tenant_matrix(conn))  # fmt: skip
+        return choose_for_reader(
+            conn, subject, DOCUMENT_TYPE, reader_code=reader_code, audience_level=audience_level,
+            situation=draft.situation, default=draft.register,
+        )  # fmt: skip
 
     # --- المصادر ---
 

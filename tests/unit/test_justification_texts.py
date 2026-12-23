@@ -12,7 +12,8 @@ from app.advisor.texts import TEXTS, title
 from app.drafting.api import find_numbers, run_gates
 from app.engines.api import PATHS
 from app.register.api import load_matrix
-from app.register.cards import MISSING, _plain, load_texts
+from app.register.cards import MISSING, _plain
+from app.register.texts import load_texts
 from tests.unit.test_text_gate_tenant_market import Ledger, Markets
 from tests.zb_triage_samples import rules
 

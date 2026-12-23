@@ -9,7 +9,7 @@ import type { SessionInfo } from "../api/identity";
 import { Loadable, useAction, useLoad } from "../components/async";
 import { FrameworkSelect, NodeSelect, Pager, Select, useFrameworks } from "../components/pickers";
 import { Latin, Link } from "../components/ui";
-import { AUDIENCES, DOCUMENT_TYPES, DRAFT_STATUS, SITUATIONS, labelOf } from "../labels";
+import { AUDIENCES, DOCUMENT_TYPES, DRAFTED_TYPES, DRAFT_STATUS, SITUATIONS, labelOf } from "../labels";
 import { navigate, useQuery, withQuery } from "../nav";
 import { can } from "../permissions";
 import { formatDateTime } from "../strings";
@@ -83,10 +83,10 @@ function RequestForm({ info }: { info: SessionInfo }) {
       ) : null}
       <div className="filters">
         <Select label="نوع المستند" value={type} onChange={setType}
-          options={Object.entries(DOCUMENT_TYPES).map(([key, d]) => [key, d.label])} />
+          options={DRAFTED_TYPES.map((key) => [key, DOCUMENT_TYPES[key]?.label ?? key])} />
         {document?.audience ? null : (
           <Select label="القارئ" value={audience} onChange={setAudience} empty="اختر القارئ" required
-            options={Object.entries(AUDIENCES)} />
+            options={Object.entries(AUDIENCES).filter(([key]) => key !== "customer")} />
         )}
         {document?.situation ? null : (
           <Select label="الموقف" value={situation} onChange={setSituation} empty="اختر الموقف" required

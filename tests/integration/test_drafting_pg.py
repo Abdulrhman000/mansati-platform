@@ -589,7 +589,8 @@ def test_a_request_is_refused_with_a_reason(database, world, proposed_drafting):
     refused("no_approved_evidence", run, database, service.request, who, body(world))
     upload(database, world, s.png(), "a.png")  # غير معتمد
     refused("no_approved_evidence", run, database, service.request, who, body(world))
-    for fields, code in (({"document_type": "poem"}, "unknown_document_type"),
+    for fields, code in (({"document_type": "return_certificate"}, "built_from_records"),
+                         ({"document_type": "poem"}, "unknown_document_type"),
                          ({"document_type": "leadership_report"}, "situation_missing"),
                          ({"document_type": "early_warning_report", "reader_code": "E-0"},
                           "unknown_person")):  # fmt: skip

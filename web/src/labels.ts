@@ -279,9 +279,25 @@ export const DOCUMENT_TYPES: Readonly<
   award_submission: { label: "ملف الترشح", audience: "top_leadership", situation: "achievement" },
   leadership_report: { label: "تقرير القيادة الشهري", audience: "top_leadership", situation: null },
   early_warning_report: { label: "تقرير الإنذار المبكر", audience: null, situation: "early_warning" },
+  justification_card: { label: "بطاقة تبرير القرار", audience: null, situation: null },
+  return_certificate: { label: "شهادة العائد الموثقة", audience: null, situation: "achievement" },
+  quarterly_saving_summary: { label: "ملخص الوفر الربعي", audience: null, situation: "achievement" },
+  zb_portfolio_report: { label: "تقرير محفظة تصفير البيروقراطية", audience: null, situation: "request" },
 };
-export const AUDIENCES: Labels = { top_leadership: "الإدارة العليا", department_head: "مدير إدارة" };
-export const SITUATIONS: Labels = { achievement: "إنجاز", early_warning: "إنذار مبكر" };
+/** ما تُطلب له مسودة؛ الباقي يُبنى من السجلات بلا نموذج، والخادم يرفض صياغته. */
+export const DRAFTED_TYPES: readonly string[] = ["award_submission", "leadership_report", "early_warning_report"];
+export const AUDIENCES: Labels = {
+  top_leadership: "الإدارة العليا",
+  department_head: "مدير إدارة",
+  executive_staff: "موظف تنفيذي",
+  customer: "متعامل",
+};
+export const SITUATIONS: Labels = {
+  achievement: "إنجاز",
+  early_warning: "إنذار مبكر",
+  request: "طلب",
+  escalation: "تصعيد",
+};
 
 /** هل يُحتسب الدليل في التغطية والصياغة، ولماذا لا. */
 export function countingState(e: EvidenceEntry): string {
