@@ -3,6 +3,7 @@
 
 from app.engines.catalog import V1_ENGINES, register_v1, v1_hub
 from app.engines.coverage import CoverageOutput
+from app.engines.graph import RANK
 from app.engines.hub import DECISION_AUDIT_ACTION, EngineHub, EngineVersionMismatch, Replay
 from app.engines.jobs import JOB_TYPE as RUN_JOB
 from app.engines.jobs import RunPayload, register_source
@@ -29,6 +30,7 @@ from app.engines.port import (
     canonical_json,
 )
 from app.engines.record import DecisionRecord, DecisionRecordNotFound
+from app.engines.roi import money
 from app.engines.sources import analytics_rows, coverage_inputs, org_graph, rubric_inputs
 from app.engines.triage import Facts
 from app.engines.triage_rules import PATHS, RuleSet
@@ -55,6 +57,7 @@ __all__ = [
     "InvalidEngineOutput",
     "Key",
     "PATHS",
+    "RANK",
     "RUN_JOB",
     "Replay",
     "RuleSet",
@@ -66,6 +69,7 @@ __all__ = [
     "analytics_rows",
     "canonical_json",
     "coverage_inputs",
+    "money",
     "natural_key",
     "org_graph",
     "register_source",
