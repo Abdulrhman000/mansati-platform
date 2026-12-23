@@ -133,7 +133,10 @@
     "user.read": "read",
     "user.role.assign": "write",
     "user.role.revoke": "write",
-    "user.update": "write"
+    "user.update": "write",
+    "zb.baseline.freeze": "write",
+    "zb.procedure.manage": "write",
+    "zb.procedure.read": "read"
   },
   "permissions": {
     "criterion_owner": [
@@ -161,7 +164,9 @@
       "org.read",
       "studio.design",
       "studio.read",
-      "studio.supervise"
+      "studio.supervise",
+      "zb.procedure.manage",
+      "zb.procedure.read"
     ],
     "evidence_contributor": [
       "advisor.proposal.read",
@@ -173,7 +178,9 @@
       "gap.read",
       "org.lesson.record",
       "org.read",
-      "studio.supervise"
+      "studio.supervise",
+      "zb.procedure.manage",
+      "zb.procedure.read"
     ],
     "reviewer": [
       "advisor.proposal.decide",
@@ -198,7 +205,9 @@
       "org.lexicon.approve",
       "org.read",
       "studio.read",
-      "studio.supervise"
+      "studio.supervise",
+      "zb.baseline.freeze",
+      "zb.procedure.read"
     ],
     "system_admin": [
       "agent.manage",
@@ -244,16 +253,19 @@
       "user.read",
       "user.role.assign",
       "user.role.revoke",
-      "user.update"
+      "user.update",
+      "zb.procedure.manage",
+      "zb.procedure.read"
     ]
   },
-  "revision": "1.27.0",
+  "revision": "1.28.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",
     "evidence.approve",
     "evidence.conflict.resolve",
-    "evidence.reject"
+    "evidence.reject",
+    "zb.baseline.freeze"
   ],
   "system_actions": [
     "advisor.proposal.raise",

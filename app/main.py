@@ -11,6 +11,7 @@ T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``�
 T-103: ``/org/lexicon`` و ``/org/lessons`` و ``/org/personas``.
 T-115: ``/advisor`` (الصندوق والعدستان والمهارات؛ الرادار نفسه مشترك في العامل).
 T-113: ``/frameworks/{id}/exports`` (ملفات DOCX و XLSX).
+T-201: ``/zb/procedures`` (حصر الإجراءات وخط الأساس المجمّد؛ مثل ``/org``).
 T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ الصياغة نفسها مهمة في العامل).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
@@ -78,6 +79,8 @@ from app.shared.db import DbSettings
 from app.studio.api import StudioService, StudioSettings
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
+from app.zero_bureaucracy.api import BaselineService, ZbSettings
+from app.zero_bureaucracy.routes import router as zb_router
 
 TELEMETRY_OFF: TelemetryConfig = {
     "tracing": False,
@@ -110,6 +113,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             entitlement=lambda conn, tenant: capabilities.entitlements(conn, tenant).packs,
             queue=enqueue_extraction if gateway_ready() else None,
         )  # fmt: skip
+    if getattr(app.state, "zero_bureaucracy", None) is None and app.state.org is not None:
+        app.state.zero_bureaucracy = BaselineService(app.state.org.files,
+                                                     ZbSettings.from_defaults())  # fmt: skip
     if getattr(app.state, "library", None) is None:
         app.state.library = LibraryService(LibrarySettings.from_defaults(),
                                            os.environ.get("MANSATI_ENVIRONMENT", ""))  # fmt: skip
@@ -225,4 +231,5 @@ def create_app() -> FastAPI:
     app.include_router(advisor_router)
     app.include_router(reconciliation_router)
     app.include_router(knowledge_router)
+    app.include_router(zb_router)
     return app

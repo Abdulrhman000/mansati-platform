@@ -51,6 +51,7 @@ EXPECTED = {
         "framework.extract", "framework.publish",
         "framework.reference_verify", "framework.reference_approve",
         "studio.read", "studio.design", "studio.approve", "studio.supervise", "library.search",
+        "zb.procedure.read", "zb.procedure.manage",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -60,12 +61,13 @@ EXPECTED = {
         "gap.read", "gap.run", "gap.link", "org.lesson.record", "framework.clause_assess",
         "studio.read", "studio.design", "studio.supervise",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
-        "library.search",
+        "library.search", "zb.procedure.read", "zb.procedure.manage",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",
                                 "org.lesson.record", "advisor.proposal.read",
-                                "framework.published.read"},
+                                "framework.published.read", "zb.procedure.read",
+                                "zb.procedure.manage"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "evidence.conflict.resolve", "draft.read", "draft.review", "audit.read", "org.read",
@@ -73,7 +75,7 @@ EXPECTED = {
         "evidence.personal.read", "gap.read", "gap.run", "studio.read", "studio.supervise",
         "org.lexicon.approve", "org.lesson.approve",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
-        "library.search",
+        "library.search", "zb.procedure.read", "zb.baseline.freeze",
     },
 }  # fmt: skip
 

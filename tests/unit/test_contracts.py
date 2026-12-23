@@ -32,6 +32,9 @@ INVALID_EXPECTED = {
     "organization-sop/rename-is-not-a-reason": ("enum", "review_reason"),
     "organization-sop/two-responsible": ("maxContains", "raci"),
     "organization-sop/unknown-task-class": ("enum", "task_class"),
+    "procedure/estimate-with-high-confidence": ("enum", "confidence"),
+    "procedure/frozen-without-date": ("type", "frozen_at"),
+    "procedure/missing-figure-with-value": ("type", "value"),
     "policy-decision/bad-input-hash": ("pattern", "input_hash"),
     "license-claims/bad-environment": ("enum", "environment"),
     "domain-event/zero-seq": ("minimum", "seq"),
@@ -76,8 +79,8 @@ def _key(path):
 # --- المخططات نفسها ---
 
 
-def test_twenty_eight_contracts_are_discovered():
-    assert len(NAMES) == 29
+def test_every_contract_is_discovered():
+    assert len(NAMES) == 30
 
 
 @pytest.mark.parametrize("name", NAMES)

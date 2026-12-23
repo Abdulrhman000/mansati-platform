@@ -954,3 +954,35 @@ value = 3
 unit = "items"
 status = "تقدير"
 source = "T-120-cont: أقرب معايير يُبحث بعناوينها الإنجليزية عن سؤال عربي في دليل بلا نص عربي [تقدير]"
+
+# --- تصفير البيروقراطية: خط الأساس (C25، T-201) ---
+
+[zero_bureaucracy.baseline.max_limit]
+value = 200
+unit = "items"
+status = "تقدير"
+source = "T-201: سقف صفحة قائمة الإجراءات؛ الجهة النموذجية 300 إجراء (DS-04.R002) [تقدير]"
+
+[zero_bureaucracy.baseline.max_reported_errors]
+value = 200
+unit = "errors"
+status = "تقدير"
+source = "T-201: سقف أخطاء الملف أو الطلب في الاستجابة الواحدة، والعدد الكلي يُذكر معه، كاستيراد الهيكل [تقدير]"
+
+[zero_bureaucracy.estimate.observed_medium_days]
+value = 90
+unit = "days"
+status = "تقدير"
+source = "DS-04.R004: أقصر فترة سجلات تعطي تقدير الحجم ثقة متوسطة، ودونها منخفضة؛ تعايرها الجهة [تقدير]"
+
+[zero_bureaucracy.estimate.peer_min_samples]
+value = 3
+unit = "samples"
+status = "تقدير"
+source = "DS-04.R004: أقل عدد قيم مقيسة لحساب وسيط الأقران، ودونه يبقى الرقم ناقصاً [تقدير]"
+
+[zero_bureaucracy.estimate.peer_medium_samples]
+value = 10
+unit = "samples"
+status = "تقدير"
+source = "DS-04.R004: عدد القيم المقيسة الذي يعطي وسيط الأقران ثقة متوسطة، ودونه منخفضة [تقدير]"

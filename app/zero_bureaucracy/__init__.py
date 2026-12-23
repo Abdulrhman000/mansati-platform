@@ -1,6 +1,6 @@
-"""السياق 16: Zero-Bureaucracy Engine (docs/architecture/01-bounded-contexts.md §1).
+"""السياق 16: Zero-Bureaucracy Engine (docs/architecture/01-bounded-contexts.md §16، C25).
 
-هيكل فقط في T-001؛ المكونات تُبنى في مهامها من 05-builder-handoff.md.
+T-201 (T-200 ZB-1): الإجراءات وخطواتها وخط الأساس المجمّد بنسخة. المسارات والقواعد في T-202.
 """
 
 from app.shared.context import ContextInfo

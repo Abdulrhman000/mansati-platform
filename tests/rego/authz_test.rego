@@ -456,3 +456,26 @@ test_published_framework_names_are_read_at_any_scope if {
 	other := json.patch(req("framework.published.read", [unit], "active", null), [{"op": "replace", "path": "/resource/tenant_id", "value": "t2"}])
 	decide(other).code == "cross_tenant"
 }
+
+# خط الأساس لتصفير البيروقراطية (C25، T-201؛ الحزمة 1.28.0): بوحدة الإجراء، والتجميد لمراجع لم يحرر المسودة.
+zb_grant(role) := {"role": role, "scope": {"kind": "department", "id": "u1"}}
+
+zb_at(action, role, path) := json.patch(req(action, [zb_grant(role)], "active", null), [{"op": "add", "path": "/resource/unit_path", "value": path}])
+
+test_baseline_follows_the_unit_and_the_freezer_is_not_an_editor if {
+	every role in ["criterion_owner", "evidence_contributor", "system_admin"] {
+		decide(zb_at("zb.procedure.manage", role, ["u1", "s1"])).allowed == true
+		decide(zb_at("zb.procedure.manage", role, ["u2", "s1"])).code == "no_grant"
+		decide(zb_at("zb.baseline.freeze", role, ["u1", "s1"])).code == "no_grant"
+	}
+	decide(zb_at("zb.procedure.manage", "reviewer", ["u1", "s1"])).code == "no_grant"
+	frozen := zb_at("zb.baseline.freeze", "reviewer", ["u1", "s1"])
+	decide(frozen).allowed == true
+	own := json.patch(frozen, [{"op": "add", "path": "/context/submitted_by", "value": frozen.subject.user_id}])
+	decide(own).code == "separation_of_duties"
+	decide(req("zb.procedure.read", [admin], "expired", null)).allowed == true
+	decide(req("zb.procedure.manage", [admin], "expired", null)).allowed == false
+	every action in ["zb.procedure.read", "zb.procedure.manage", "zb.baseline.freeze"] {
+		decide(sys_req(action, "active")).allowed == false
+	}
+}

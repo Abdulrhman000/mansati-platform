@@ -37,6 +37,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [draft-section.schema.json](draft-section.schema.json) | مسودة قسم بإسناداتها | Drafting & Quality |
 | [claim.schema.json](claim.schema.json) | ادعاء بأجزائه السبعة ودرجة إثباته وسجل قرارها | Drafting & Quality |
 | [editorial-critique.schema.json](editorial-critique.schema.json) | ملاحظات الناقد التحريري العربي على نسخة مسودة، يقرر فيها إنسان | Drafting & Quality |
+| [procedure.schema.json](procedure.schema.json) | إجراء محرك تصفير البيروقراطية بنسخة واحدة من خط أساسه، وكل رقم فيه بأساسه وثقته ومصدره | Zero-Bureaucracy Engine (C25) |
 | [agent-charter.schema.json](agent-charter.schema.json) | ميثاق الوكيل من المصنع: الشخصية والخطوات والقيود والأبعاد بفئاتها والأسئلة | Agent Studio |
 | [agent-team-plan.schema.json](agent-team-plan.schema.json) | خطة الفرقة: الأعضاء وسبب الاستدعاء والتشغيل الجاف والختم والقرارات | Agent Studio |
 | [proposal.schema.json](proposal.schema.json) | مقترح الاستشاري بسجل قراره وأدلته وقراراته البشرية | Advisor (C23) |
@@ -135,6 +136,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `editorial-critique` | 1.0.0 (جديد) | ملاحظات الناقد التحريري العربي على نسخة مسودة، يقرر فيها إنسان (T-112) | عقد جديد |
 | `model-invocation` | 1.4.0 | `task_type` يضيف `editorial_critique` (T-112) | MINOR: توسيع enum |
 | `audit-event` | 1.35.0 | `draft.critiqued` (T-112) | MINOR: توسيع enum |
+| `audit-event` | 1.36.0 | `zb.procedure_saved` و `zb.baseline_frozen` و `zb.write_rejected` (T-201) | MINOR: توسيع enum |
+| `procedure` | 1.0.0 (جديد) | إجراء محرك التصفير بنسخة من خط أساسه، وكل رقم بأساسه وثقته (T-201) | عقد جديد |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

@@ -1,0 +1,149 @@
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "tenant_id": "11111111-1111-4111-8111-111111111112",
+  "code": "PR-1",
+  "title_ar": "إصدار تصريح",
+  "unit_id": "11111111-1111-4111-8111-111111111113",
+  "sop_id": null,
+  "version": 1,
+  "status": "draft",
+  "annual_volume": {
+    "value": null,
+    "unit_ar": "معاملة في السنة",
+    "basis": "missing",
+    "confidence": null,
+    "label_ar": "ناقص"
+  },
+  "steps": [
+    {
+      "step_no": 1,
+      "title_ar": "استلام الطلب",
+      "step_type": "document_request",
+      "step_type_ar": "طلب مستند",
+      "documents": [
+        {
+          "name_ar": "شهادة",
+          "holder_ar": "جهة أخرى"
+        }
+      ],
+      "approvals": [],
+      "data_fields": null,
+      "processing_minutes": {
+        "value": 10,
+        "unit_ar": "دقيقة",
+        "basis": "measured",
+        "confidence": "high",
+        "label_ar": "مقيس، ثقة عالية",
+        "source_ar": "سجل النظام لشهر"
+      },
+      "waiting_minutes": {
+        "value": 60,
+        "unit_ar": "دقيقة",
+        "basis": "measured",
+        "confidence": "high",
+        "label_ar": "مقيس، ثقة عالية",
+        "source_ar": "سجل النظام لشهر"
+      },
+      "repetitions": {
+        "value": 1,
+        "unit_ar": "مرة",
+        "basis": "measured",
+        "confidence": "high",
+        "label_ar": "مقيس، ثقة عالية",
+        "source_ar": "سجل النظام لشهر"
+      },
+      "data_confidence": {
+        "basis": "measured",
+        "confidence": "high",
+        "label_ar": "مقيس، ثقة عالية"
+      }
+    },
+    {
+      "step_no": 2,
+      "title_ar": "الاعتماد",
+      "step_type": "approval",
+      "step_type_ar": "موافقة",
+      "documents": null,
+      "approvals": [
+        {
+          "approver_ar": "مدير الإدارة",
+          "decides": false
+        }
+      ],
+      "data_fields": null,
+      "processing_minutes": {
+        "value": 5,
+        "unit_ar": "دقيقة",
+        "basis": "estimated",
+        "confidence": "low",
+        "label_ar": "تقدير بالوكالة، ثقة منخفضة",
+        "source_ar": "تقدير رئيس القسم",
+        "method": "stated",
+        "method_ar": "تقدير من يعرف العمل"
+      },
+      "waiting_minutes": {
+        "value": null,
+        "unit_ar": "دقيقة",
+        "basis": "missing",
+        "confidence": null,
+        "label_ar": "ناقص"
+      },
+      "repetitions": {
+        "value": null,
+        "unit_ar": "مرة",
+        "basis": "missing",
+        "confidence": null,
+        "label_ar": "ناقص"
+      },
+      "data_confidence": {
+        "basis": "missing",
+        "confidence": null,
+        "label_ar": "ناقص"
+      }
+    }
+  ],
+  "totals": {
+    "steps": 2,
+    "processing_minutes_per_transaction": {
+      "value": null,
+      "unit_ar": "دقيقة",
+      "basis": "missing",
+      "confidence": null,
+      "label_ar": "ناقص",
+      "missing_steps": [
+        2
+      ]
+    },
+    "waiting_minutes_per_transaction": {
+      "value": null,
+      "unit_ar": "دقيقة",
+      "basis": "missing",
+      "confidence": null,
+      "label_ar": "ناقص",
+      "missing_steps": [
+        2
+      ]
+    },
+    "documents": {
+      "count": 1,
+      "unrecorded_steps": [
+        2
+      ]
+    },
+    "approvals": {
+      "count": 1,
+      "unrecorded_steps": []
+    },
+    "data_fields": {
+      "count": 0,
+      "unrecorded_steps": [
+        1,
+        2
+      ]
+    }
+  },
+  "sop_changed": false,
+  "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "updated_at": "2026-12-23T08:00:00Z",
+  "frozen_at": null
+}
