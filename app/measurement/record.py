@@ -92,7 +92,7 @@ def effective(conn: Connection, kind: str, key: str, on: date) -> Reference | No
     """المعتمد الساري يوم ``on``؛ ولتاريخ السريان نفسه آخر ما اعتُمد."""
     row = conn.execute(
         _REFERENCE + " WHERE kind = %s AND key = %s AND status = 'approved'"
-        " AND effective_from <= %s ORDER BY effective_from DESC, decided_at DESC, id LIMIT 1",
+        " AND effective_from <= %s ORDER BY effective_from DESC, decided_seq DESC LIMIT 1",
         (kind, key, on),
     ).fetchone()
     return None if row is None else Reference(*row)
