@@ -327,20 +327,10 @@ class StudioService(ApprovalSteps):
                 code = self.gate(tenant_id, _joined(value))
         ready = value is not None and code is None
         with tenant_scope(conn, tenant_id):
-            b = record.load(conn, payload.build_id, for_update=True)
-            if not _awaits(b, payload.proposal_id):
+            if not close_proposal(conn, tenant_id, payload.build_id, payload.proposal_id,
+                                  str(payload.requested_by), self._clock(),
+                                  value if ready else None, code, reply.invocation_id):  # fmt: skip
                 return "discarded"
-            result = _proposal(payload.proposal_id, "pending_review" if ready else "failed",
-                               value if ready else None, code, reply.invocation_id)  # fmt: skip
-            now = self._clock()
-            record.save(conn, replace(b, proposal=result, updated_at=now))
-            action = "studio.proposal_ready" if ready else "studio.proposal_failed"
-            append(conn, tenant_id=tenant_id, actor=Actor("system", "studio.proposer"),
-                   action=action, resource_type="agent_build", resource_id=str(b.id),
-                   outcome="success" if ready else "failure", now=now,
-                   details={"proposal_id": str(payload.proposal_id), "code": code,
-                            "requested_by": str(payload.requested_by),
-                            "invocation_id": result["invocation_id"]})  # fmt: skip
         return "pending_review" if ready else str(code)
 
     def decide_proposal(
@@ -542,6 +532,29 @@ def _specialists(blueprint: Blueprint) -> list[dict[str, Any]]:
 def _awaits(b: Build, proposal_id: UUID) -> bool:
     return (b.status in EDITABLE and b.proposal is not None and b.proposal["status"] == "queued"
             and b.proposal["id"] == str(proposal_id))  # fmt: skip
+
+
+def close_proposal(
+    conn: Connection, tenant_id: UUID, build_id: UUID, proposal_id: UUID, requested_by: str,
+    now: datetime, text: Mapping[str, Any] | None = None, code: str | None = None,
+    invocation_id: UUID | None = None,
+) -> bool:  # fmt: skip
+    """نتيجة المقترح المنتظَر: ``pending_review`` بنصه أو ``failed`` برمزه، مُدققة. ``False`` إن حل
+    محله طلب أحدث أو لم يعد منتظَراً. داخل معاملة المستأجر، ولا تحتاج خدمة المصنع."""
+    b = record.load(conn, build_id, for_update=True)
+    if not _awaits(b, proposal_id):
+        return False
+    ready = text is not None
+    result = _proposal(proposal_id, "pending_review" if ready else "failed", text, code,
+                       invocation_id)  # fmt: skip
+    record.save(conn, replace(b, proposal=result, updated_at=now))
+    append(conn, tenant_id=tenant_id, actor=Actor("system", "studio.proposer"),
+           action="studio.proposal_ready" if ready else "studio.proposal_failed",
+           resource_type="agent_build", resource_id=str(b.id),
+           outcome="success" if ready else "failure", now=now,
+           details={"proposal_id": str(proposal_id), "code": code, "requested_by": requested_by,
+                    "invocation_id": result["invocation_id"]})  # fmt: skip
+    return True
 
 
 def _proposal(

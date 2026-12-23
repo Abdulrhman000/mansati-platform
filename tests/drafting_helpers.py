@@ -89,9 +89,9 @@ def drafting(database, world, reply=output, critic=None, **ports):
     return DraftingService(built, DraftSettings.from_defaults(), clock=clock), model, harness
 
 
-def work(database, world, service):
-    """ينفذ مهام الطابور المستحقة الآن بعامل حقيقي."""
-    jobs.configure(lambda: service)
+def work(database, world, service, provider=None):
+    """ينفذ مهام الطابور المستحقة الآن بعامل حقيقي. ``provider`` بدل الخدمة الجاهزة."""
+    jobs.configure(provider or (lambda: service))
     worker = JobWorker(database.app_conn, REGISTRY, JOBS, licensing=LICENCE, worker_id="w-draft",
                        clock=world["clock"])  # fmt: skip
     try:

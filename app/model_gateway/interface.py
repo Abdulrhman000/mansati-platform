@@ -56,6 +56,16 @@ class GatewayError(Exception):
         super().__init__(code)
         self.code, self.attempts = code, tuple(attempts)
 
+    @property
+    def reason(self) -> str:
+        """الرمز الذي يُعرض ويُدقَّق: ``model_not_certified`` بدل ``no_eligible_adapter`` حين يكون في
+        السلسلة نموذج لم يمنعه إلا شرط G2. المنع نفسه لا يتغير."""
+        if self.code == "no_eligible_adapter" and any(
+            a.outcome == "blocked_by_g2" for a in self.attempts
+        ):
+            return "model_not_certified"
+        return self.code
+
 
 class InvalidRequest(GatewayError):
     """طلب لا يطابق الواجهة (لا يُسجَّل؛ خطأ مبرمج)."""

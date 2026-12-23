@@ -85,7 +85,7 @@ class GatewayExtractor:
             result = self.gateway.generate(TASK_TYPE, messages, self.max_tokens, classification,
                                            None, ctx=ctx)  # fmt: skip
         except GatewayError as exc:
-            return Proposal("refused", None, code=exc.code)
+            return Proposal("refused", None, code=exc.reason)
         except TokenCapReached:
             return Proposal("refused", None, code="token_cap_reached")
         return Proposal(result.status, result.text, result.invocation_id, result.message,

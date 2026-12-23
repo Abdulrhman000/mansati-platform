@@ -284,6 +284,28 @@ def test_extraction_outcomes(database, tmp_path, orgs, framework_cont):  # noqa:
             job_id=job_id)  # fmt: skip
 
 
+def test_a_dead_extraction_job_is_audited_as_failed(database, tmp_path, orgs, framework_cont):  # noqa: F811
+    """T-118: المهمة تموت بلا خدمة، ويبقى للطالب حدث نتيجة لا طلب بلا نهاية."""
+    a, _ = orgs
+
+    class Broken:
+        def propose(self, *args, **kwargs):
+            raise RuntimeError("sensitive-detail")
+
+    svc = service(tmp_path, Broken())
+    created = run(database, svc.create, a.admin(), "DEAD", "methodology", "منهجية")
+    fid = uuid.UUID(created["framework"]["id"])
+    out = run(database, svc.extract_document, a.admin(), fid, docx(["x"]), "d.docx")
+    with database.app_scope(a.id) as conn:
+        conn.execute(
+            "UPDATE audit.jobs SET attempts = max_attempts - 1 WHERE id = %s", (out["job_id"],)
+        )
+    assert drain(database, a, svc) == ["dead"]
+    outcome, details = audits(database, a, "framework.extraction_failed")[-1]
+    assert details["code"] == "job_failed" and details["job_id"] == out["job_id"]
+    assert outcome == "failure" and "sensitive-detail" not in str(details)
+
+
 def _payload(database, org, job_id):
     from app.audit.jobs import REGISTRY
     from app.shared.keyring import JOB_PAYLOAD_COLUMN

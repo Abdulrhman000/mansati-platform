@@ -255,12 +255,14 @@ def gaps(
     for e in sorted(entries, key=lambda e: natural_key(e["code"])):
         code, ids = e["code"], e["evidence_item_ids"]
         state = (texts.COVERED if code in covered else
-                 texts.UNCOVERED if code in uncovered else None)  # fmt: skip
+                 texts.UNCOVERED if code in uncovered else
+                 texts.FROM_CHILDREN if e["coverage"] is not None else
+                 texts.UNMEASURED)  # fmt: skip
         ratio: Value = Number(e["coverage"]) if e["coverage"] is not None and ids else cell(
             texts.NOT_A_RATIO if e["coverage"] is None else texts.NO_EVIDENCE)  # fmt: skip
         source = weights.get(code)
         cover.rows.append([
-            cell(code, True), cell(titles.get(code)), cell(state or texts.UNMEASURED), ratio,
+            cell(code, True), cell(titles.get(code)), cell(state), ratio,
             cell(texts.BASES.get(e.get("basis") or "")), cell("\n".join(ids), True),
             cell(None if source is None else citation_line(source)),
         ])  # fmt: skip

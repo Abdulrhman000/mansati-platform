@@ -17,6 +17,7 @@ from app.model_gateway import gateway as gateway_module
 from app.model_gateway.adapters import MockAdapter, OpenAICompatibleAdapter, Secret
 from app.model_gateway.api import (
     PENDING_MESSAGE,
+    Attempt,
     CallContext,
     ChainEntry,
     InvalidRequest,
@@ -193,6 +194,14 @@ def test_confidential_never_reaches_hosted_public(classification):
     assert blocked.error_code == "blocked_by_classification"
     assert success.status == "success" and success.data_classification == classification
     assert [a.outcome for a in result.attempts] == ["blocked_by_classification", "success"]
+
+
+def test_reason_names_certification_only_when_it_is_the_last_block():
+    g2 = Attempt("local", "m1", "blocked_by_g2")
+    hosted = Attempt("pub", "p1", "blocked_by_classification")
+    assert RoutingBlocked("no_eligible_adapter", [hosted, g2]).reason == "model_not_certified"
+    assert RoutingBlocked("no_eligible_adapter", [hosted]).reason == "no_eligible_adapter"
+    assert RoutingBlocked("other", [g2]).reason == "other"
 
 
 def test_confidential_with_only_hosted_is_blocked_without_any_call():

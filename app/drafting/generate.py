@@ -8,6 +8,7 @@
   عدد محاولات الطابور.
 - رفض السياسة (التصنيف، أو السقف، أو الرخصة) ومخرج لا يُقرأ: ``gate_failed`` بملاحظة، لا إعادة
   آلية ولا تخفيف لبوابة [افتراض]؛ الطلب الجديد قرار إنسان.
+- موت المهمة لأي سبب يغلق المسودة من ``closing.py`` في معاملة الموت، بلا هذه الخدمة.
 - الدرجة من ``claim.proof`` بسجل قرار لكل ادعاء، على أدلة اللقطة التي ما زالت معتمدة.
 """
 
@@ -18,12 +19,13 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.audit.api import Actor, enqueue_job
+from app.audit.api import enqueue_job
 from app.commercial.api import LicenseDenied
 from app.drafting import record
 from app.drafting.api import NOT_USABLE, MarketNotSet
-from app.drafting.assess import TG_REFUSED, TG_UNREADABLE, Content, assess, finding
+from app.drafting.assess import TG_REFUSED, TG_UNREADABLE, Content, assess
 from app.drafting.base import CLASSIFICATION, TASK_TYPE, DraftingUnavailable
+from app.drafting.closing import SYSTEM, stop_draft
 from app.drafting.context import approved_items, for_model
 from app.drafting.critic import Critic
 from app.drafting.ledger import analysis, covers, proof_inputs, requirement_text
@@ -32,9 +34,16 @@ from app.drafting.record import ClaimRow, DraftRow
 from app.policy.api import Subject
 from app.shared.tenancy import Connection, tenant_scope
 
-SYSTEM = Actor(type="system", id="drafting")
 DONE_ACTION = {"awaiting_review": "draft.generated", "gate_failed": "draft.gate_failed",
                "provenance_failed": "draft.provenance_failed"}  # fmt: skip
+
+
+NOT_CERTIFIED = "model_not_certified"
+"""``GatewayError.reason`` حين منع شرط G2 وحده آخر نموذج مسموح (CLAUDE.md §3.7، P-09)."""
+NOT_CERTIFIED_AR = (
+    "لم تُكتب المسودة: النموذج المتاح غير معتمد بعد لهذا الجمهور. لا تُكتب مسودة قبل أن يجتاز تقييم"
+    " العربية الرسمية. راجع مدير النظام، ثم اطلب مسودة جديدة."
+)
 
 
 class _Refused(Exception):  # noqa: N818 - نتيجة نهائية بملاحظة
@@ -65,17 +74,6 @@ class Generation(Critic):
         except _Refused as exc:
             with tenant_scope(conn, tenant_id):
                 return self._fail(conn, tenant_id, draft_id, exc)
-
-    def abandon(self, tenant_id: UUID, draft_id: UUID) -> None:
-        """آخر محاولة انتهت بخطأ غير متوقع: لا تبقى المسودة ``generating`` بلا مهمة. باتصال مستقل،
-        لأن معاملة المهمة تُلغى مع الخطأ."""
-        if self.ports.connect is None:  # pragma: no cover - ``generate`` يرفض قبله
-            return
-        with self.ports.connect() as own, tenant_scope(own, tenant_id):
-            if record.get(own, draft_id, lock=True).status in ("requested", "generating"):
-                self._fail(own, tenant_id, draft_id, _Refused(
-                    TG_REFUSED, "job_failed", "تعذرت الصياغة بعد محاولات متكررة؛ اطلب مسودة جديدة"
-                ))  # fmt: skip
 
     def _run(
         self, conn: Connection, tenant_id: UUID, draft: DraftRow,
@@ -141,12 +139,14 @@ class Generation(Critic):
                 ctx=CallContext(tenant_id, heartbeat=heartbeat),
             )
         except GatewayError as exc:
-            code = exc.code
+            code = exc.reason
         except TokenCapReached:
             code = "token_cap_reached"
         except LicenseDenied:
             code = "license_denied"
-        raise _Refused(TG_REFUSED, code, f"رفضت بوابة النماذج الصياغة بالسياسة (الرمز {code})")
+        message = NOT_CERTIFIED_AR if code == NOT_CERTIFIED else (
+            f"رفضت بوابة النماذج الصياغة بالسياسة (الرمز {code})")  # fmt: skip
+        raise _Refused(TG_REFUSED, code, message)
 
     def _pending(self, conn: Connection, tenant_id: UUID, draft_id: UUID, result: Any) -> str:
         from app.drafting.jobs import JOB_TYPE, DraftPayload
@@ -185,8 +185,5 @@ class Generation(Critic):
         return rows
 
     def _fail(self, conn: Connection, tenant_id: UUID, draft_id: UUID, exc: _Refused) -> str:
-        record.update(conn, tenant_id, draft_id, self._clock(), {"status": "gate_failed"},
-                      {"gate_findings": [finding(exc.rule, exc.message)]})  # fmt: skip
-        self._audit(conn, tenant_id, SYSTEM, "draft.gate_failed", draft_id, {"code": exc.code},
-                    "failure")  # fmt: skip
+        stop_draft(conn, tenant_id, draft_id, self._clock(), exc.rule, exc.code, exc.message)
         return "gate_failed"

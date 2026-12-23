@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -247,3 +248,51 @@ def test_success_and_retry_write_no_dead_letter_event(database, no_dead_events):
         assert runner(registry, clock).run_once(conn).outcome == "succeeded"
     assert attempts == [1, 2]
     assert new_dead_events(database, no_dead_events) == []
+
+
+# --- أثر الموت على صاحب المهمة (T-118) ---
+
+
+def dying(on_dead, handler=None):
+    def boom(ctx, payload):
+        raise RuntimeError("sensitive-detail")
+
+    registry = registry_with(handler or boom, max_attempts=1)
+    name = registry.names()[0]
+    registry._types[name] = replace(registry.get(name), on_dead=on_dead)
+    return registry
+
+
+def test_on_dead_gets_the_payload_in_the_death_transaction(database):
+    seen = []
+    registry = dying(lambda dead: seen.append((dead.tenant_id, dead.job_id, dict(dead.payload))))
+    job = put(database, registry)
+    with database.app_conn() as conn:
+        assert runner(registry, Clock()).run_once(conn).outcome == "dead"
+        assert runner(registry, Clock()).run_once(conn) is None
+    assert seen == [(TENANT_A, job.job_id, seen[0][2])] and seen[0][2]
+
+
+def test_on_dead_runs_when_the_lease_of_the_last_attempt_expires(database):
+    seen = []
+    registry, clock = dying(lambda dead: seen.append(dead.job_id)), Clock()
+    job = put(database, registry)
+    with database.app_conn() as conn:
+        runner(registry, clock, "dying").claim(conn)
+        clock.advance(seconds=LEASE)
+        assert runner(registry, clock, "reaper").reap(conn) == 1
+    assert seen == [job.job_id]
+
+
+def test_a_failing_on_dead_is_logged_and_the_job_still_dies(database, no_dead_events, caplog):
+    def broken(dead):
+        dead.conn.execute("SELECT 1 / 0")
+
+    registry = dying(broken)
+    put(database, registry)
+    with database.app_conn() as conn:
+        assert runner(registry, Clock()).run_once(conn).outcome == "dead"
+    assert jobs(database, "status") == [("dead",)]
+    assert len(new_dead_events(database, no_dead_events)) == 1
+    assert "DivisionByZero" in caplog.text and "RuntimeError" in caplog.text
+    assert "sensitive-detail" not in caplog.text

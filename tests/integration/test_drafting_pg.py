@@ -8,6 +8,7 @@ from __future__ import annotations
 import itertools
 import json
 import uuid
+from dataclasses import replace
 
 import psycopg
 import pytest
@@ -338,6 +339,76 @@ def test_an_unexpected_error_does_not_leave_a_draft_generating(database, world, 
         work(database, world, service)
     final = run(database, service.get, who, draft_id(view))
     assert final["draft"]["status"] == "gate_failed" and rules(final) == {"TG-041"}
+
+
+def test_a_job_whose_service_cannot_be_built_ends_the_draft(
+    database, world, proposed_drafting, caplog
+):
+    """T-118: بناء الخدمة يفشل قبل أي مسودة، فتموت المهمة ولا تبقى المسودة «جارية». وسجل العامل
+    باسم الخطأ وحده، بلا رسالته."""
+    approved(database, world)
+    service, _, _ = drafting(database, world)
+    who = owner(world)
+    view = run(database, service.request, who, body(world))
+
+    def broken():
+        raise LookupError("sensitive-detail")
+
+    for _ in range(drafting_jobs.MAX_ATTEMPTS):
+        assert run(database, service.get, who, draft_id(view))["draft"]["status"] == "requested"
+        work(database, world, service, broken)
+        world["clock"].advance(days=1)
+    final = run(database, service.get, who, draft_id(view))
+    assert final["draft"]["status"] == "gate_failed" and final["pending"] is None
+    [found] = final["draft"]["gate_findings"]
+    assert found["rule_id"] == "TG-041" and "اطلب مسودة جديدة" in found["message_ar"]
+    [event] = audits(database, world["org"], "draft.gate_failed")
+    assert event[1]["code"] == "job_failed"
+    assert caplog.text.count("LookupError") == drafting_jobs.MAX_ATTEMPTS
+    assert "sensitive-detail" not in caplog.text
+    again = run(database, service.request, who, body(world))  # الطلب الجديد يمر
+    work(database, world, service)
+    done = run(database, service.get, who, draft_id(again))
+    assert done["draft"]["status"] == "awaiting_review"
+
+
+def test_a_worker_that_died_on_the_last_attempt_does_not_leave_a_draft_generating(
+    database, world, proposed_drafting
+):
+    """العامل مات أثناء المحاولة الأخيرة: لا معالج يعمل، والحاصد وحده يغلق المسودة."""
+    approved(database, world)
+    service, _, _ = drafting(database, world)
+    who = owner(world)
+    view = run(database, service.request, who, body(world))
+    with database.app_scope(world["org"].id) as conn:
+        conn.execute("UPDATE drafting.drafts SET status = 'generating' WHERE id = %s",
+                     (draft_id(view),))  # fmt: skip
+        conn.execute("UPDATE audit.jobs SET status = 'running', attempts = max_attempts,"
+                     " claim_token = gen_random_uuid(), lease_until = %s"
+                     " WHERE tenant_id = %s AND job_type = 'drafting.generate'",
+                     (world["clock"].now, world["org"].id))  # fmt: skip
+    world["clock"].advance(days=1)
+    work(database, world, service)
+    final = run(database, service.get, who, draft_id(view))
+    assert final["draft"]["status"] == "gate_failed" and rules(final) == {"TG-041"}
+
+
+def test_an_uncertified_model_is_named_in_arabic(database, world, proposed_drafting):
+    """T-118: منع G2 يُقال نصاً، والمنع نفسه كما هو: لا استدعاء للنموذج."""
+    approved(database, world)
+    service, model, _ = drafting(database, world)
+    adapter = service.ports.gateway.routing.adapters["local"]
+    adapter.models["m1"] = replace(adapter.models["m1"], g2_certified=False)
+    who = owner(world)
+    view = run(database, service.request, who, body(world))
+    work(database, world, service)
+    final = run(database, service.get, who, draft_id(view))
+    [found] = final["draft"]["gate_findings"]
+    assert "غير معتمد بعد لهذا الجمهور" in found["message_ar"]
+    assert "no_eligible_adapter" not in found["message_ar"]
+    assert final["draft"]["status"] == "gate_failed" and model.calls == []
+    [event] = audits(database, world["org"], "draft.gate_failed")
+    assert event[1]["code"] == "model_not_certified"
 
 
 def test_the_worker_without_a_gateway_retries_later(database, world, proposed_drafting):

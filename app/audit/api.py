@@ -11,7 +11,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -23,6 +24,7 @@ from app.shared.tenancy import Connection
 
 __all__ = [
     "Actor",
+    "DeadJob",
     "VerifyResult",
     "append",
     "check_chain",
@@ -35,6 +37,18 @@ __all__ = [
     "subscribe_in",
     "verify",
 ]
+
+
+@dataclass(frozen=True)
+class DeadJob:
+    """ما يتلقاه ``on_dead`` في معاملة الانتقال إلى ``dead`` (سياق المستأجر مضبوط)."""
+
+    conn: Connection = field(repr=False)
+    tenant_id: UUID
+    job_id: UUID
+    payload: Mapping[str, Any] = field(repr=False)
+    """الحمولة كما خُزنت، بلا تحقق: قد يكون عدم صلاحها سبب الموت."""
+    now: datetime
 
 
 def define_event(name: str, payload_model: type[BaseModel], *, schema_version: int = 1) -> None:
@@ -74,12 +88,15 @@ def register_job(
     name: str, payload_model: type[BaseModel], handler: Callable[[Any, Any], None], *,
     max_attempts: int | None = None,
     job_class: Literal["read", "export", "retention", "other"] = "other",
+    on_dead: Callable[[DeadJob], None] | None = None,
 ) -> None:  # fmt: skip
     """يسجل نوع مهمة في سجل الطابور (``app.audit.jobs.REGISTRY``) مرة واحدة لكل اسم. المعالج
-    يتلقى ``JobContext`` والحمولة بعد التحقق منها."""
+    يتلقى ``JobContext`` والحمولة بعد التحقق منها. ``on_dead`` ينهي حالة «جارٍ» لصاحب المهمة إن
+    ماتت لأي سبب، في معاملة موتها وبلا خدمة."""
     from app.audit.jobs import REGISTRY
 
-    REGISTRY.register(name, payload_model, handler, max_attempts=max_attempts, job_class=job_class)
+    REGISTRY.register(name, payload_model, handler, max_attempts=max_attempts, job_class=job_class,
+                      on_dead=on_dead)  # fmt: skip
 
 
 def enqueue_job(

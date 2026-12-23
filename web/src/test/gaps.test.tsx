@@ -94,6 +94,8 @@ describe("الفجوات", () => {
     renderAt(at);
     expect(await screen.findByText("يؤكده مالك هذا المعيار أو يرفضه.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /تأكيد ربط/ })).toBeNull();
+    // الكلمات مطبّعة بعقدها، فيُقال ذلك بدل أن تبدو خطأ إملائياً
+    expect(screen.getByText(/كلمات مشتركة \(بعد توحيد كتابة/)).toHaveTextContent("خدمة");
     expect(screen.queryByRole("button", { name: "حساب الفجوات الآن" })).toBeNull();
     expect(screen.getByText(/المعروض معايير نطاقك وحدها/)).toBeInTheDocument();
   });

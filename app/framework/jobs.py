@@ -9,6 +9,8 @@
   فـ ``confidential`` فما فوق لا يُوجَّه إلى محول مستضاف (CLAUDE.md §3.7).
 - **«معلق» يعيد المحاولة** بتراجع الطابور (A8)؛ والرفض بالسياسة أو المقترح غير الصالح أو المسودة
   المحررة نتيجة نهائية تُدقَّق ``framework.extraction_failed``، والمهمة تنتهي بلا إعادة.
+- **موت المهمة** لأي سبب يُدقَّق ``framework.extraction_failed`` بالرمز ``job_failed`` (T-118): لا حالة
+  «جارٍ» محفوظة للاستخراج، فالحدث هو نتيجته.
 - **الخدمة** يحقنها العامل بـ ``configure``؛ قبل ذلك تُعاد المهمة لاحقاً ولا تضيع.
 """
 
@@ -20,7 +22,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.audit.api import register_job
+from app.audit.api import Actor, DeadJob, append, register_job
 
 if TYPE_CHECKING:
     from app.framework.service import FrameworkService
@@ -63,4 +65,17 @@ def handle(ctx: Any, payload: ExtractPayload) -> None:
                                heartbeat=ctx.extend_lease)  # fmt: skip
 
 
-register_job(JOB_TYPE, ExtractPayload, handle, max_attempts=MAX_ATTEMPTS)
+def dead_extraction(dead: DeadJob) -> None:
+    from app.framework.service import EXTRACTION_FAILED, RESOURCE, audit_wired
+
+    payload = dead.payload
+    if audit_wired(EXTRACTION_FAILED):
+        append(dead.conn, tenant_id=dead.tenant_id,
+               actor=Actor(type="user", id=payload["requested_by"], ip=payload.get("ip")),
+               action=EXTRACTION_FAILED, resource_type=RESOURCE,
+               resource_id=payload["framework_id"], outcome="failure", now=dead.now,
+               details={"code": "job_failed", "errors": 0, "job_id": str(dead.job_id),
+                        "file_id": payload["file_id"]})  # fmt: skip
+
+
+register_job(JOB_TYPE, ExtractPayload, handle, max_attempts=MAX_ATTEMPTS, on_dead=dead_extraction)

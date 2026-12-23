@@ -299,7 +299,8 @@ def test_an_uncertified_model_never_criticises(database, world, proposed_critic)
     )
     work(database, world, service)
     seen = run(database, service.get, who, draft_id(view))["critique"]
-    assert seen["code"] == "no_eligible_adapter" and model.critic_calls == []
+    assert seen["code"] == "model_not_certified" and model.critic_calls == []
+    assert "غير معتمد بعد لهذا الجمهور" in seen["message_ar"]
 
 
 @pytest.mark.parametrize("reply", ["لا كائن", {"notes": 1}])
@@ -318,6 +319,21 @@ def test_an_unexpected_error_ends_as_a_visible_failure(database, world, proposed
         work(database, world, service)
         world["clock"].advance(days=1)
     assert run(database, service.get, who, draft_id(view))["critique"]["code"] == "job_failed"
+
+
+def test_a_critique_whose_service_cannot_be_built_ends_visibly(database, world, proposed_critic):
+    approved(database, world)
+    service, _, who, view = pending_critic(database, world)
+
+    def broken():
+        raise LookupError
+
+    for _ in range(drafting_jobs.MAX_ATTEMPTS):
+        work(database, world, service, broken)
+        world["clock"].advance(days=1)
+    seen = run(database, service.get, who, draft_id(view))
+    assert (seen["critique"]["status"], seen["critique"]["code"]) == ("failed", "job_failed")
+    assert seen["draft"]["status"] == "awaiting_review"
 
 
 def test_the_worker_without_a_gateway_retries_and_a_repeat_is_harmless(

@@ -126,7 +126,7 @@ function Suggestions({ run, framework, titles, info, onChanged }: {
                   {titles.has(s.node_code) ? <> · <bdi>{titles.get(s.node_code)}</bdi></> : null}
                 </p>
                 <p className="hint">{s.label_ar}</p>
-                {s.matched_terms.length ? <p>كلمات مشتركة: <bdi>{s.matched_terms.join("، ")}</bdi></p> : null}
+                {s.matched_terms.length ? <p>كلمات مشتركة (بعد توحيد كتابة الهمزات والتاء المربوطة): <bdi>{s.matched_terms.join("، ")}</bdi></p> : null}
                 {s.matched_links.length ? (
                   <p>ممارسات قريبة رُبطت بالبند: {s.matched_links.map((c) => <span key={c}><Practice code={c} /> </span>)}</p>
                 ) : null}

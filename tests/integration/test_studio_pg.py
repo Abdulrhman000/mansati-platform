@@ -669,6 +669,35 @@ def test_a_failed_proposal_is_closed_and_the_factory_still_works(
     accepted(database, c, build)
 
 
+def test_a_dead_proposal_job_closes_the_proposal_and_a_new_request_works(
+    database, cast, proposed_studio
+):
+    """T-118: تعذّر بناء الخدمة لا يبقي المقترح ``queued``. ومهمة قديمة ماتت لا تمس طلباً أحدث."""
+    from app.audit.api import DeadJob
+    from app.audit.jobs import REGISTRY
+
+    c = cast
+    build = drafted(database, c)
+    run(database, c.studio.request_proposal, c.designer, build)
+    first = claim(database, c.org)
+    run(database, c.studio.request_proposal, c.designer, build)
+    second = claim(database, c.org)
+
+    def die(payload):
+        with database.app_scope(c.org.id) as conn:
+            REGISTRY.get(jobs.JOB_TYPE).on_dead(DeadJob(
+                conn, c.org.id, uuid.uuid4(), payload.model_dump(mode="json"),
+                c.studio._clock()))  # fmt: skip
+        return run(database, c.studio.get, c.designer, build)["proposal"]
+
+    assert die(first)["status"] == "queued"
+    closed = die(second)
+    assert (closed["status"], closed["code"], closed["text"]) == ("failed", "job_failed", None)
+    assert audits(database, c.org, "studio.proposal_failed")[-1][2]["code"] == "job_failed"
+    view = run(database, c.studio.request_proposal, c.designer, build)
+    assert view["proposal"]["status"] == "queued"
+
+
 def test_proposal_pending_superseded_and_unconfigured(database, cast, proposed_studio):
     c = cast
     build = submitted(database, c)
