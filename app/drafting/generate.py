@@ -38,6 +38,14 @@ DONE_ACTION = {"awaiting_review": "draft.generated", "gate_failed": "draft.gate_
                "provenance_failed": "draft.provenance_failed"}  # fmt: skip
 
 
+NOT_CERTIFIED = "model_not_certified"
+"""``GatewayError.reason`` حين منع شرط G2 وحده آخر نموذج مسموح (CLAUDE.md §3.7، P-09)."""
+NOT_CERTIFIED_AR = (
+    "لم تُكتب المسودة: النموذج المتاح غير معتمد بعد لهذا الجمهور. لا تُكتب مسودة قبل أن يجتاز تقييم"
+    " العربية الرسمية. راجع مدير النظام، ثم اطلب مسودة جديدة."
+)
+
+
 class _Refused(Exception):  # noqa: N818 - نتيجة نهائية بملاحظة
     def __init__(self, rule: str, code: str, message: str) -> None:
         super().__init__(message)
@@ -131,12 +139,14 @@ class Generation(Critic):
                 ctx=CallContext(tenant_id, heartbeat=heartbeat),
             )
         except GatewayError as exc:
-            code = exc.code
+            code = exc.reason
         except TokenCapReached:
             code = "token_cap_reached"
         except LicenseDenied:
             code = "license_denied"
-        raise _Refused(TG_REFUSED, code, f"رفضت بوابة النماذج الصياغة بالسياسة (الرمز {code})")
+        message = NOT_CERTIFIED_AR if code == NOT_CERTIFIED else (
+            f"رفضت بوابة النماذج الصياغة بالسياسة (الرمز {code})")  # fmt: skip
+        raise _Refused(TG_REFUSED, code, message)
 
     def _pending(self, conn: Connection, tenant_id: UUID, draft_id: UUID, result: Any) -> str:
         from app.drafting.jobs import JOB_TYPE, DraftPayload

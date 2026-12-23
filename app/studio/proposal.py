@@ -91,7 +91,7 @@ class GatewayProposer:
                                            None, ctx=CallContext(tenant_id,
                                                                  heartbeat=heartbeat))  # fmt: skip
         except GatewayError as exc:
-            return Reply("refused", code=exc.code)
+            return Reply("refused", code=exc.reason)
         except TokenCapReached:
             return Reply("refused", code="token_cap_reached")
         return Reply(result.status, result.text, result.invocation_id, result.message,

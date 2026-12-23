@@ -8,6 +8,7 @@ from __future__ import annotations
 import itertools
 import json
 import uuid
+from dataclasses import replace
 
 import psycopg
 import pytest
@@ -390,6 +391,24 @@ def test_a_worker_that_died_on_the_last_attempt_does_not_leave_a_draft_generatin
     work(database, world, service)
     final = run(database, service.get, who, draft_id(view))
     assert final["draft"]["status"] == "gate_failed" and rules(final) == {"TG-041"}
+
+
+def test_an_uncertified_model_is_named_in_arabic(database, world, proposed_drafting):
+    """T-118: منع G2 يُقال نصاً، والمنع نفسه كما هو: لا استدعاء للنموذج."""
+    approved(database, world)
+    service, model, _ = drafting(database, world)
+    adapter = service.ports.gateway.routing.adapters["local"]
+    adapter.models["m1"] = replace(adapter.models["m1"], g2_certified=False)
+    who = owner(world)
+    view = run(database, service.request, who, body(world))
+    work(database, world, service)
+    final = run(database, service.get, who, draft_id(view))
+    [found] = final["draft"]["gate_findings"]
+    assert "غير معتمد بعد لهذا الجمهور" in found["message_ar"]
+    assert "no_eligible_adapter" not in found["message_ar"]
+    assert final["draft"]["status"] == "gate_failed" and model.calls == []
+    [event] = audits(database, world["org"], "draft.gate_failed")
+    assert event[1]["code"] == "model_not_certified"
 
 
 def test_the_worker_without_a_gateway_retries_later(database, world, proposed_drafting):

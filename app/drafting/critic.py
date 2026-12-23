@@ -49,6 +49,7 @@ MESSAGES = {
     "stale": "تغيرت أدلة المسودة أو إطارها أو سوق المستأجر قبل أن يقرأها الناقد",
     "unreadable_output": "مخرج الناقد لا يطابق البنية المطلوبة، فلم يُؤخذ منه شيء",
     "job_failed": "تعذرت تمريرة الناقد وتوقفت مهمتها؛ يراجع المراجع النص بنفسه",
+    "model_not_certified": "لم تُنفذ تمريرة الناقد: النموذج المتاح غير معتمد بعد لهذا الجمهور",
 }
 _REFUSED = "رفضت بوابة النماذج تمريرة الناقد بالسياسة (الرمز {code})"
 
@@ -172,7 +173,7 @@ class Critic(DraftState):
                 ctx=CallContext(tenant_id, actor=CRITIC, heartbeat=heartbeat),
             )  # fmt: skip
         except GatewayError as exc:
-            code = exc.code
+            code = exc.reason
         except TokenCapReached:
             code = "token_cap_reached"
         except LicenseDenied:

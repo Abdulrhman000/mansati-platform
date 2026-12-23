@@ -299,7 +299,8 @@ def test_an_uncertified_model_never_criticises(database, world, proposed_critic)
     )
     work(database, world, service)
     seen = run(database, service.get, who, draft_id(view))["critique"]
-    assert seen["code"] == "no_eligible_adapter" and model.critic_calls == []
+    assert seen["code"] == "model_not_certified" and model.critic_calls == []
+    assert "غير معتمد بعد لهذا الجمهور" in seen["message_ar"]
 
 
 @pytest.mark.parametrize("reply", ["لا كائن", {"notes": 1}])
