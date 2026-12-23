@@ -70,6 +70,7 @@ from app.integration.api import ConnectorError, FileImport, FileStore, ImportLim
 from app.measurement.api import LedgerService, RoiSettings
 from app.measurement.routes import router as measurement_router
 from app.organization.api import OrgService, OrgSettings
+from app.organization.holders_routes import router as holders_router
 from app.organization.knowledge_routes import router as knowledge_router
 from app.organization.reconciliation_routes import router as reconciliation_router
 from app.organization.routes import router as org_router
@@ -239,6 +240,7 @@ def create_app() -> FastAPI:
     app.include_router(advisor_router)
     app.include_router(reconciliation_router)
     app.include_router(knowledge_router)
+    app.include_router(holders_router)
     app.include_router(zb_router)
     app.include_router(measurement_router)
     return app

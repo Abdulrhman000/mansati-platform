@@ -5,10 +5,12 @@ T-102، والسجل في T-110، وتسكين الوكلاء)، و ``unit_exist
 ``reconcile`` وما يلزمه (T-116) ليكشف سجل الأدلة تعارض أرقامه بالمقارنة نفسها، و ``position_exists``
 لمالك المؤشر في قرار التعارض (T-116-cont)، و ``stems`` و ``unit_ids`` لاقتراح بنود الممارسة ونطاق
 وحدتها في محرك الفجوات (T-108-cont2)، و ``sop_outlines`` لربط إجراءات محرك التصفير بأدلتها دون نسخها
-(T-201)، و ``step_accountable`` لصاحب A في حذف خطوة أو دمجها (T-202)."""
+(T-201)، و ``step_accountable`` لصاحب A في حذف خطوة أو دمجها (T-202)، و ``holder_on`` لشاغل وظيفته
+المعتمد في يوم القرار (T-202-cont)."""
 
 from app.organization.facts import Claim, Source, number, reconcile, term_key
 from app.organization.graph import Graph, Issue, Link, Person, Position, Unit
+from app.organization.holders_record import Holder, day_of, holder_on
 from app.organization.knowledge_record import approved_synonyms
 from app.organization.reach import reach
 from app.organization.record import (
@@ -29,6 +31,7 @@ from app.organization.similarity import stems
 __all__ = [
     "Claim",
     "Graph",
+    "Holder",
     "Issue",
     "Link",
     "OrgImportInvalid",
@@ -43,6 +46,8 @@ __all__ = [
     "approved_synonyms",
     "audit_wired",
     "current_graph",
+    "day_of",
+    "holder_on",
     "number",
     "position_exists",
     "reach",

@@ -230,6 +230,13 @@ def display_names(conn: Connection, user_ids: Collection[UUID]) -> dict[UUID, st
     return {r[0]: str(r[1]) for r in rows}
 
 
+def user_status(conn: Connection, user_id: UUID) -> str | None:
+    """``active`` أو ``disabled``، أو ``None`` لمن ليس في المستأجر؛ لسياق آخر داخل ``tenant_scope``
+    (ربط المستخدم بوظيفته، T-202-cont)."""
+    row = conn.execute("SELECT status FROM identity.users WHERE id = %s", (user_id,)).fetchone()
+    return None if row is None else str(row[0])
+
+
 def get_user(conn: Connection, subject: Subject, user_id: UUID) -> User:
     require(subject, "user.read", _user_resource(subject, user_id))
     rows = conn.execute(_SELECT + " WHERE id = %s", (user_id,)).fetchall()

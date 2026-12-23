@@ -967,3 +967,23 @@ def without_roi_contracts(zb_contracts: Path) -> Path:
     _audit_names(zb_contracts, _block(ROI_PROPOSAL, "audit-actions"), add=False)
     _clear()
     return zb_contracts
+
+
+# --- T-202-cont: audit-event 1.41.0 ---
+LINK_PROPOSAL = ROOT / ".pr" / "phase-b-position-link-contracts.md"
+
+
+@pytest.fixture
+def link_contracts(zb_contracts: Path) -> Path:
+    """عقود تصفير البيروقراطية ومعها أحداث ربط الوظائف."""
+    _audit_names(zb_contracts, _block(LINK_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    return zb_contracts
+
+
+@pytest.fixture
+def without_link_contracts(zb_contracts: Path) -> Path:
+    """العقد قبل ضم مقترح T-202-cont، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    _audit_names(zb_contracts, _block(LINK_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    return zb_contracts

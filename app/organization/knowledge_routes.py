@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -37,9 +38,13 @@ JsonBody = Annotated[dict[str, Any], Body()]
 def _call(request: Request, name: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
     ledger = getattr(request.app.state, "evidence", None)
     service = KnowledgeService(ledger, KnowledgeSettings.from_defaults())
+    return answered(getattr(service, name), *args, **kwargs)
+
+
+def answered(run: Callable[..., dict[str, Any]], *args: Any, **kwargs: Any) -> dict[str, Any]:
+    """النتيجة، أو الرفض بحالة HTTP ورسالته العربية."""
     try:
-        result: dict[str, Any] = getattr(service, name)(*args, **kwargs)
-        return result
+        return run(*args, **kwargs)
     except PermissionDenied as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(exc.decision)) from exc
     except OrgNotFound as exc:
