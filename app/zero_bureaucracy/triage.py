@@ -55,6 +55,7 @@ from app.zero_bureaucracy.base import (
 )
 from app.zero_bureaucracy.content import UNSPECIFIED, VOLUME
 from app.zero_bureaucracy.document import json_digest
+from app.zero_bureaucracy.hooks import path_changed
 from app.zero_bureaucracy.triage_record import Decision, Run, StoredRules
 from app.zero_bureaucracy.view import frozen_baseline, text_or_none
 
@@ -198,6 +199,7 @@ class TriageService(Audited):
                     "decision_record_id": str(made.id), "steps": len(outcomes),
                     "proposed": len(paths), "missing": outcomes.count("missing"),
                 })  # fmt: skip
+                path_changed(conn, subject, procedure_id)
                 return self._view(conn, subject, procedure_id)
         except REJECTIONS as exc:
             self._rejected(conn, subject, ip, "triage", procedure_id, exc)

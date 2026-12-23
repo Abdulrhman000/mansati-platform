@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -239,3 +239,56 @@ def presence(conn: Connection, subject_ids: Sequence[UUID]) -> dict[UUID, bool]:
         (list(subject_ids),),
     ).fetchall()
     return {r[0]: r[1] for r in rows}
+
+
+# --- تشغيل الوكيل (بطاقة الأداء C24، T-208؛ الهجرة 0061) ---
+
+
+@dataclass(frozen=True)
+class AgentRun:
+    id: UUID
+    skill_id: str
+    outcome: str
+    violations: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class AgentProposal:
+    """مقترح رفعه تشغيل للوكيل: ترتيبه من القاعدة ووضعه الآن."""
+
+    id: UUID
+    order: int
+    status: str
+
+
+def add_run(
+    conn: Connection, tenant_id: UUID, agent_id: UUID, skill_id: str, violations: Sequence[str],
+    proposal_ids: Sequence[UUID], user_id: UUID, now: datetime, *, refused: bool = False,
+) -> None:  # fmt: skip
+    conn.execute(
+        "INSERT INTO advisor.skill_runs (tenant_id, id, agent_id, skill_id, outcome, violations,"
+        " proposal_ids, run_by, run_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        (tenant_id, uuid4(), agent_id, skill_id, "refused" if refused else "completed",
+         list(violations), list(proposal_ids), user_id, now),
+    )  # fmt: skip
+
+
+def agent_history(
+    conn: Connection, agent_id: UUID, first: date, last: date
+) -> tuple[list[AgentRun], list[AgentProposal]]:
+    """تشغيلات الوكيل بين يومين بتوقيت الجهة، وما رفعته من مقترحات. لسياق يصرّح للمستخدم بنفسه."""
+    window = (
+        " FROM advisor.skill_runs r WHERE r.agent_id = %s"
+        " AND identity.local_day(r.tenant_id, r.run_at) BETWEEN %s AND %s"
+    )
+    runs = conn.execute(
+        "SELECT r.id, r.skill_id, r.outcome, r.violations" + window + " ORDER BY r.seq",
+        (agent_id, first, last),
+    )
+    raised = conn.execute(
+        "SELECT p.id, p.order_seq, p.status FROM advisor.proposals p WHERE p.id IN"  # noqa: S608
+        " (SELECT unnest(r.proposal_ids)" + window + ") ORDER BY p.order_seq",
+        (agent_id, first, last),
+    )
+    return ([AgentRun(r[0], r[1], r[2], tuple(r[3])) for r in runs.fetchall()],
+            [AgentProposal(*r) for r in raised.fetchall()])  # fmt: skip

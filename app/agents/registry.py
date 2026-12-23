@@ -331,3 +331,18 @@ def suspend_supervised(
                    now=moment)  # fmt: skip
         suspended.append(agent.id)
     return suspended
+
+
+def suspend_proposed(
+    conn: Connection, subject: Subject, agent: AgentDefinition, notice_id: UUID,
+    ip: str | None, now: datetime,
+) -> None:  # fmt: skip
+    """إيقاف قرره مشرف الوكيل على اقتراح (C24، T-208)، داخل ``tenant_scope`` المستدعي الذي تحقق من
+    القرار: التنفيذ بصلاحية النظام (كـ Q-210) والتدقيق باسم المشرف."""
+    system = Subject.for_system(subject.tenant_id, subject.license_state)
+    require(system, "agent.suspend", Resource("agent", subject.tenant_id, str(agent.id)))
+    record.update(conn, agent.changed(now, status="suspended"))
+    append(conn, tenant_id=subject.tenant_id, action="agent.suspended", resource_type="agent",
+           actor=Actor(type="user", id=str(subject.user_id), ip=ip), resource_id=str(agent.id),
+           details={"from": agent.status, "to": "suspended", "reason": "supervisor_decision",
+                    "notice_id": str(notice_id)}, now=now)  # fmt: skip

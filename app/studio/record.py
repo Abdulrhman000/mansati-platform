@@ -146,3 +146,29 @@ def approve(
         " reason, decided_by, decided_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (tenant_id, uuid4(), b.id, b.revision, b.seal, kind, decision, reason, by, now),
     )
+
+
+@dataclass(frozen=True)
+class Origin:
+    """الخطة المنشورة التي خرج منها الوكيل: نتيجة تشغيلها الجاف، وقرار الفرز إن كانت من مسار."""
+
+    build_id: UUID
+    agent_id: UUID
+    within_targets: bool
+    decision_id: UUID | None
+
+
+def origins(
+    conn: Connection, *, agent_id: UUID | None = None, procedure_id: UUID | None = None
+) -> list[Origin]:
+    """لبوابة النضج (C24، T-208): أصل وكيل، أو وكلاء كل مسارات إجراء."""
+    rows = conn.execute(
+        "SELECT b.id, a.value::uuid, b.body #> '{dry_run,within_targets}' = 'true'::jsonb,"
+        " s.decision_id FROM studio.builds b CROSS JOIN LATERAL jsonb_each_text(b.agent_ids) a"
+        " LEFT JOIN studio.agent_specs s ON s.tenant_id = b.tenant_id AND s.build_id = b.id"
+        " WHERE b.status = 'deployed' AND (a.value = %s OR b.body #>> '{spec,procedure_id}' = %s)"
+        " ORDER BY a.value",
+        (None if agent_id is None else str(agent_id),
+         None if procedure_id is None else str(procedure_id)),
+    )  # fmt: skip
+    return [Origin(r[0], r[1], bool(r[2]), r[3]) for r in rows.fetchall()]

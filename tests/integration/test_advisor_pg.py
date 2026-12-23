@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from app import subscribers
 from app.advisor import radar
 from app.advisor import service as advisor_service
-from app.advisor.api import AdvisorRejected, AdvisorService, AdvisorSettings, Ports
+from app.advisor.api import AdvisorRejected, AdvisorService, AdvisorSettings, Ports, agent_history
 from app.advisor.lens import COLUMNS
 from app.advisor.skills import SKILLS
 from app.agents import record as agent_record
@@ -525,6 +525,31 @@ def test_an_agent_narrows_the_lens_to_its_unit_and_its_team(database, adv, propo
         assert info.value.code == code
     with pytest.raises(LookupError):
         play(database, adv, "benchmarking", agent_id=uuid.uuid4())
+    # سجل أداء الوكيل (T-208): المكتمل وما رفضته الحدود، ولو تراجعت معاملته
+    with database.app_scope(adv.org.id) as conn:
+        runs = conn.execute("SELECT agent_id, outcome, violations, cardinality(proposal_ids)"
+                            " FROM advisor.skill_runs ORDER BY seq").fetchall()  # fmt: skip
+    assert runs == [
+        (agent, "completed", [], len(out["proposals"])),
+        (agent, "refused", ["outside_agent_lens"], 0),
+        (agent, "refused", ["outside_agent_lens"], 0),
+        (agent, "refused", ["skill_not_in_team"], 0),
+    ]
+
+
+def test_a_run_of_an_agent_records_the_new_proposals_once(database, adv, proposed_advisor):
+    detect(database, adv.world)
+    agent = deployed(database, adv, code="ADV-002", lens="macro",
+                     skills=["excellence.institutional_innovation"])  # fmt: skip
+    for _ in range(2):
+        out = play(database, adv, "institutional_innovation", agent_id=agent)
+    play(database, adv, "institutional_innovation")  # بلا وكيل: لا سجل له
+    ids = [uuid.UUID(p["id"]) for p in out["proposals"]]
+    with database.app_scope(adv.org.id) as conn:
+        rows = conn.execute("SELECT proposal_ids FROM advisor.skill_runs ORDER BY seq").fetchall()
+        runs, raised = agent_history(conn, agent, T0.date(), T0.date())
+    assert ids and rows == [(ids,), ([],)]  # المقترح نفسه لا يُعد مرتين
+    assert len(runs) == 2 and [(p.id, p.status) for p in raised] == [(i, "open") for i in ids]
 
 
 def test_a_skill_needs_its_capability_and_must_be_one_of_the_five(

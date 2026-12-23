@@ -1,7 +1,17 @@
-"""الواجهة العامة لسياق advisor (C23): الصندوق للشاشات (T-117) والتقارير، والعدسة والمهارات."""
+"""الواجهة العامة لسياق advisor (C23): الصندوق للشاشات (T-117) والتقارير، والعدسة والمهارات،
+و ``agent_history`` لبطاقة أداء الوكيل (T-208)."""
 
 from app.advisor.base import AdvisorRejected, AdvisorSettings, Ports
-from app.advisor.record import ProposalNotFound
+from app.advisor.record import AgentProposal, AgentRun, ProposalNotFound, agent_history
 from app.advisor.service import AdvisorService
 
-__all__ = ["AdvisorRejected", "AdvisorService", "AdvisorSettings", "Ports", "ProposalNotFound"]
+__all__ = [
+    "AdvisorRejected",
+    "AdvisorService",
+    "AdvisorSettings",
+    "AgentProposal",
+    "AgentRun",
+    "Ports",
+    "ProposalNotFound",
+    "agent_history",
+]
