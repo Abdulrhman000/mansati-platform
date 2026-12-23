@@ -296,6 +296,51 @@ def unit_ids(conn: Connection) -> dict[str, UUID]:
     return {str(r[0]): r[1] for r in rows}
 
 
+@dataclass(frozen=True)
+class SopStep:
+    step_no: int
+    title_ar: str
+    task_class: str
+    mandate_id: UUID
+
+
+@dataclass(frozen=True)
+class SopOutline:
+    """دليل إجراء لسياق آخر: رأسه وخطواته، بلا RACI ولا أشخاص."""
+
+    id: UUID
+    code: str
+    title_ar: str
+    unit_id: UUID
+    steps: tuple[SopStep, ...] = ()
+
+
+def sop_outlines(
+    conn: Connection, codes: Collection[str], with_steps: bool = True
+) -> dict[str, SopOutline]:
+    """أدلة الإجراءات بأرقامها ``codes`` للمستأجر الحالي (محرك التصفير، T-201)؛ السياق المالك يصرّح
+    للمستخدم. ``conn`` داخل ``tenant_scope``."""
+    wanted = (list(codes),)
+    steps: dict[UUID, list[SopStep]] = {}
+    if with_steps:
+        rows = conn.execute(
+            "SELECT st.sop_id, st.step_no, st.title_ar, st.task_class, st.mandate_id"
+            " FROM organization.sop_steps st JOIN organization.sops s"
+            " ON s.tenant_id = st.tenant_id AND s.id = st.sop_id"
+            " WHERE s.code = ANY(%s) ORDER BY st.step_no",
+            wanted,
+        )
+        for row in rows.fetchall():
+            steps.setdefault(row[0], []).append(SopStep(*row[1:]))
+    heads = conn.execute(
+        "SELECT id, code, title_ar, unit_id FROM organization.sops WHERE code = ANY(%s)", wanted
+    )
+    return {
+        r[1]: SopOutline(r[0], r[1], r[2], r[3], tuple(steps.get(r[0], ())))
+        for r in heads.fetchall()
+    }
+
+
 def position_exists(conn: Connection, position_id: UUID) -> bool:
     """هل الوظيفة في هيكل المستأجر الحالي؟ (مالك المؤشر في قرار التعارض، T-116-cont)."""
     sql = "SELECT 1 FROM organization.positions WHERE id = %s"
