@@ -47,6 +47,7 @@ EXPECTED = {
         "audit.read", "audit.personal.read", "audit.verify", "audit.export",
         "org.read", "org.import", "org.manage", "org.personal.read",
         "org.lexicon.manage", "org.persona.manage", "org.persona.approve",
+        "org.position_link.manage", "org.position_link.approve",
         "framework.read", "framework.published.read", "framework.manage",
         "framework.extract", "framework.publish",
         "framework.reference_verify", "framework.reference_approve",

@@ -118,6 +118,8 @@
     "org.persona.approve": "write",
     "org.persona.manage": "write",
     "org.personal.read": "read",
+    "org.position_link.approve": "write",
+    "org.position_link.manage": "write",
     "org.read": "read",
     "roi.entry.approve": "write",
     "roi.entry.manage": "task_start",
@@ -260,6 +262,8 @@
       "org.persona.approve",
       "org.persona.manage",
       "org.personal.read",
+      "org.position_link.approve",
+      "org.position_link.manage",
       "org.read",
       "settings.manage",
       "settings.read",
@@ -282,13 +286,14 @@
       "zb.triage.run"
     ]
   },
-  "revision": "1.32.0",
+  "revision": "1.33.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",
     "evidence.approve",
     "evidence.conflict.resolve",
     "evidence.reject",
+    "org.position_link.approve",
     "roi.entry.approve",
     "roi.reference.approve",
     "zb.baseline.freeze",

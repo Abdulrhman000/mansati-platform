@@ -331,6 +331,21 @@ test_persona_is_admin_only if {
 	decide(sys_req(action, "active")).allowed == false
 }
 
+# ربط المستخدم بوظيفته (T-202-cont؛ الحزمة 1.33.0): لمدير النظام وحده، والمعتمد غير من سجل.
+test_position_link_is_admin_only if {
+	every action in ["org.position_link.manage", "org.position_link.approve"] {
+		decide(req(action, [admin], "active", null)).granted == "system_admin:tenant"
+		decide(req(action, [admin], "expired", null)).allowed == false
+		decide(req(action, [owner], "active", null)).code == "no_grant"
+		decide(sys_req(action, "active")).allowed == false
+	}
+}
+
+test_position_link_is_approved_by_another if {
+	decide(written_by("org.position_link.approve", admin, null, "u1")).code == "separation_of_duties"
+	decide(written_by("org.position_link.approve", admin, null, "u2")).allowed == true
+}
+
 # الصياغة (C6، T-111؛ الحزمة 1.15.0): المالك يطلب ويقرأ ويعتمد، والمراجع يبت دون تعديل، وكلاهما بفصل المهام؛
 # لا شيء منها لمدير النظام ولا لفاعل النظام.
 written_by(action, grant, criterion, author) := json.patch(req(action, [grant], "active", criterion), [{"op": "replace", "path": "/context/submitted_by", "value": author}])
