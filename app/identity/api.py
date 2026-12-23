@@ -3,13 +3,14 @@
 (Q-242، T-109-cont2)، وخطاف تغييره (T-111)، واختصاص الجهة للإطار والفجوات (Q-310، T-119-cont)،
 واسمه وصورة أرقامه للتصدير (T-113)،
 وأسماء عرض مستخدمين لسياق صرّح لقارئه (T-117)، وحالة حساب
-لربطه بوظيفته (T-202-cont)."""
+لربطه بوظيفته (T-202-cont)، ويوم اللحظة بمنطقة المستأجر (T-202-order)."""
 
 from app.identity.tenant_settings import (
     SovereignApprovals,
     TenantMarkets,
     TenantProfile,
     entity_jurisdiction,
+    local_day,
     on_market_change,
     profile,
 )
@@ -25,6 +26,7 @@ __all__ = [
     "client_ip",
     "display_names",
     "entity_jurisdiction",
+    "local_day",
     "now",
     "on_market_change",
     "profile",

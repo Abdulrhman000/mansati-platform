@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -33,6 +33,7 @@ from app.engines.api import (
     v1_hub,
 )
 from app.evidence.api import counted_items
+from app.identity.api import local_day
 from app.measurement import base, sources, view
 from app.measurement import record as store
 from app.measurement.base import (
@@ -109,7 +110,7 @@ class LedgerService(SeriesLinks):
         with tenant_scope(conn, subject.tenant_id):
             require(subject, READ, Resource(REFERENCE, subject.tenant_id))
             require_wired()
-            current = store.effective(conn, HOUR_COST, HOUR_COST, self._today())
+            current = store.effective(conn, HOUR_COST, HOUR_COST, self._today(conn, subject))
             return {"hour_cost_set": current is not None,
                     "default_tolerance": str(self.settings.default_tolerance),
                     "items": [view.reference_view(r) for r in store.references(conn)]}  # fmt: skip
@@ -259,7 +260,7 @@ class LedgerService(SeriesLinks):
                 units = sources.units_of(conn, subject, kind, body)
                 require_units(conn, subject, MANAGE, units)
                 require_wired()
-                built = sources.build(conn, subject, kind, body, self._today())
+                built = sources.build(conn, subject, kind, body, self._today(conn, subject))
                 made = self._run(conn, subject, built.engine_id, built.inputs)
                 shared = self._share(conn, subject, body, made)
                 entry = self._entry(subject, kind, body, units, built, made, shared)
@@ -344,9 +345,10 @@ class LedgerService(SeriesLinks):
 
     def _unchanged(self, conn: Connection, subject: Subject, e: RoiEntry) -> None:
         """المدخلات من مصادرها الآن هي المحفوظة، والحساب يعيد البصمة، والعملية لم تُحتسب."""
-        built = sources.build(conn, subject, e.kind, e.request, self._today())
+        built = sources.build(conn, subject, e.kind, e.request, self._today(conn, subject))
         made, shared = self._records(conn, subject, e)
-        same = made.engine_id == built.engine_id and self._as_saved(made, built.inputs)
+        same = (made.engine_id == built.engine_id and self._as_saved(made, built.inputs)
+                and (built.first, built.last) == (e.from_date, e.to_date))  # fmt: skip
         if shared is not None:
             split = sources.contributors(e.request, made.output)
             same = same and split is not None and self._as_saved(shared, split)
@@ -494,8 +496,8 @@ class LedgerService(SeriesLinks):
             "reproduced": r.reproduced,
         }  # fmt: skip
 
-    def _today(self) -> date:
-        return self._clock().astimezone(UTC).date()
+    def _today(self, conn: Connection, subject: Subject) -> date:
+        return local_day(conn, subject.tenant_id, self._clock())
 
 
 def _parsed_links(

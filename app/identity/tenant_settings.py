@@ -27,6 +27,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import date, datetime
 from functools import cache
 from typing import Any
 from uuid import UUID
@@ -101,6 +102,15 @@ def read(conn: Connection, tenant_id: UUID) -> TenantSettings:
 def entity_jurisdiction(conn: Connection, tenant_id: UUID) -> str | None:
     """اختصاص الجهة لمستهلكي النظام (الإطار والفجوات)، في ``tenant_scope``؛ ``None``: غير محدد."""
     return read(conn, tenant_id).entity_jurisdiction
+
+
+def local_day(conn: Connection, tenant_id: UUID, moment: datetime) -> date:
+    """يوم ``moment`` بمنطقة المستأجر الزمنية، في ``tenant_scope``؛ بلا منطقة: UTC. تحسبه القاعدة
+    (الهجرة 0059)، فيوم الكود هو يوم مشغّلاتها."""
+    row = conn.execute("SELECT identity.local_day(%s, %s)", (tenant_id, moment)).fetchone()
+    assert row is not None  # noqa: S101 - دالة قياسية: صف واحد دائماً
+    day: date = row[0]
+    return day
 
 
 def profile(conn: Connection, tenant_id: UUID) -> TenantProfile:

@@ -10,7 +10,7 @@ T-102، والسجل في T-110، وتسكين الوكلاء)، و ``unit_exist
 
 from app.organization.facts import Claim, Source, number, reconcile, term_key
 from app.organization.graph import Graph, Issue, Link, Person, Position, Unit
-from app.organization.holders_record import Holder, day_of, holder_on
+from app.organization.holders_record import Holder, holder_on
 from app.organization.knowledge_record import approved_synonyms
 from app.organization.reach import reach
 from app.organization.record import (
@@ -46,7 +46,6 @@ __all__ = [
     "approved_synonyms",
     "audit_wired",
     "current_graph",
-    "day_of",
     "holder_on",
     "number",
     "position_exists",

@@ -34,7 +34,8 @@ from app.engines.api import (
     RuleSet,
     v1_hub,
 )
-from app.organization.api import SopOutline, day_of, holder_on, step_accountable
+from app.identity.api import local_day
+from app.organization.api import SopOutline, holder_on, step_accountable
 from app.policy.api import Resource, Subject, require
 from app.shared.tenancy import Connection, tenant_scope
 from app.zero_bureaucracy import record
@@ -409,7 +410,7 @@ def _accountable(
 
 def _held_by(conn: Connection, subject: Subject, position_id: UUID, now: datetime) -> UUID:
     """الربط المعتمد الذي يثبت أن المعتمِد هو صاحب A يوم القرار."""
-    held = holder_on(conn, position_id, day_of(now))
+    held = holder_on(conn, position_id, local_day(conn, subject.tenant_id, now))
     if held is None:
         raise ZbConflict("accountable_vacant", "وظيفة صاحب A لهذه الخطوة شاغرة يوم القرار: لا "
                          "مستخدم مربوط بها ربطاً معتمداً؛ سجّل الربط واعتمده أولاً")  # fmt: skip

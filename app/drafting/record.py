@@ -182,7 +182,7 @@ def latest_ids(conn: Connection, version_id: UUID) -> list[UUID]:
     """أحدث مسودة لكل بند في نسخة الإطار، أياً كانت حالتها (T-113)."""
     rows = conn.execute(
         "SELECT DISTINCT ON (node_code) id FROM drafting.drafts WHERE framework_version_id = %s"
-        " ORDER BY node_code, created_at DESC, id",
+        " ORDER BY node_code, order_seq DESC",
         (version_id,),
     ).fetchall()
     return [r[0] for r in rows]
@@ -193,7 +193,7 @@ WITH latest AS (
     SELECT DISTINCT ON (node_code) id, node_code FROM drafting.drafts
      WHERE framework_id = %s AND invalidated_at IS NULL AND node_code = ANY(%s)
        AND status IN ('awaiting_review', 'changes_requested', 'approved')
-     ORDER BY node_code, created_at DESC, id
+     ORDER BY node_code, order_seq DESC
 )
 SELECT c.id, l.node_code, c.evidence_item_ids, c.scope_unit_ids
   FROM latest l JOIN drafting.claims c ON c.draft_id = l.id

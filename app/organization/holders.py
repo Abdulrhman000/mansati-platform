@@ -21,7 +21,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.audit.api import Actor, append
-from app.identity.api import display_names, user_status
+from app.identity.api import display_names, local_day, user_status
 from app.organization import holders_record as store
 from app.organization.holders_record import Ending, Holder
 from app.organization.knowledge import KnowledgeConflict, KnowledgeSettings
@@ -89,8 +89,8 @@ class HolderService:
         """``held`` بشاغلها أو ``vacant`` في اليوم (اليوم الحالي إن لم يُذكر)."""
         require(subject, READ, _resource(subject))
         _wired()
-        day = day or store.day_of(self._clock())
         with tenant_scope(conn, subject.tenant_id):
+            day = day or local_day(conn, subject.tenant_id, self._clock())
             if store.position_status(conn, position_id) is None:
                 raise OrgNotFound("لا وظيفة بهذا المعرّف")
             found = store.holder_on(conn, position_id, day)
