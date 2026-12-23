@@ -1,7 +1,7 @@
 {
   "format_version": 1,
-  "version": 1,
-  "source": "C26 في 02-component-specs، و DS-05.R001، و DS-05.R006؛ المصفوفة الأساسية في T-110 (القيادة العليا ومدير الإدارة، والإنجاز والإنذار المبكر). النصوص صياغة الباني [افتراض] حتى يعتمدها المالك.",
+  "version": 2,
+  "source": "C26 في 02-component-specs، و DS-05.R001، و DS-05.R006؛ السجلات الأربعة والمواقف الأربعة في T-206 فوق المصفوفة الأساسية (T-110). النصوص صياغة الباني [يراجعه المالك].",
   "audiences": {
     "top_leadership": {
       "label_ar": "الإدارة العليا",
@@ -18,6 +18,22 @@
       "terminology_ar": "مصطلحات الإطار المعتمدة مربوطة بإجراءات الإدارة ومؤشراتها",
       "opening_ar": "يبدأ بما يخص الإدارة مباشرة: النتيجة وما يُطلب منها",
       "closing_ar": "يختم بالإجراء التالي ومسؤوله وموعده إن وُجد"
+    },
+    "executive_staff": {
+      "label_ar": "موظف تنفيذي",
+      "formality_ar": "لغة ودية عملية تعاونية، تخاطب الموظف زميلاً",
+      "sentence_length_ar": "جمل قصيرة، فكرة واحدة في كل جملة",
+      "terminology_ar": "كلمات العمل اليومي، ومصطلح الإطار يُشرح حين يرد أول مرة",
+      "opening_ar": "يبدأ بما يعني الموظف في عمله، بمقدمة لا تزيد على جملة",
+      "closing_ar": "يختم بالخطوة التالية ومن يسأله إن احتاج"
+    },
+    "customer": {
+      "label_ar": "متعامل",
+      "formality_ar": "لغة دافئة بسيطة مباشرة، تحترم وقت المتعامل",
+      "sentence_length_ar": "جمل قصيرة جداً، وخطوات مرتبة حين يلزم إجراء",
+      "terminology_ar": "كلمات يعرفها الجميع، بلا مصطلح فني ولا اسم إدارة داخلية",
+      "opening_ar": "يبدأ بجواب ما يسأل عنه المتعامل",
+      "closing_ar": "يختم بما على المتعامل فعله الآن، أو بأنه لا شيء عليه"
     }
   },
   "situations": {
@@ -26,6 +42,12 @@
     },
     "early_warning": {
       "label_ar": "إنذار مبكر"
+    },
+    "request": {
+      "label_ar": "طلب"
+    },
+    "escalation": {
+      "label_ar": "تصعيد"
     }
   },
   "cells": [
@@ -52,6 +74,78 @@
       "situation": "early_warning",
       "stance_ar": "يحدد المؤشر أو الإجراء المتأثر في الإدارة، والإجراء التصحيحي المطلوب",
       "alarm_tone_ar": "عملية ومباشرة: ما الخطر، وأين يقع في الإدارة، وما الإجراء وموعده، بلا لوم"
+    },
+    {
+      "audience": "top_leadership",
+      "situation": "request",
+      "stance_ar": "يعرض ما يُطلب من القيادة وسببه وأثر الموافقة والرفض، ويترك القرار لها",
+      "alarm_tone_ar": null
+    },
+    {
+      "audience": "top_leadership",
+      "situation": "escalation",
+      "stance_ar": "يعرض ما تعذر حسمه في الإدارات، وما جُرّب قبل الرفع، والقرار المطلوب من القيادة",
+      "alarm_tone_ar": "حازمة ومتزنة: الواقعة ثم أثرها ثم القرار المطلوب، بلا اتهام"
+    },
+    {
+      "audience": "department_head",
+      "situation": "request",
+      "stance_ar": "يذكر المطلوب من الإدارة وسببه وموعده، وما الذي يسهّل تنفيذه",
+      "alarm_tone_ar": null
+    },
+    {
+      "audience": "department_head",
+      "situation": "escalation",
+      "stance_ar": "يذكر الموضوع العالق في الإدارة وما اتُّخذ فيه، والإجراء المطلوب قبل رفعه إلى القيادة",
+      "alarm_tone_ar": "مباشرة ومحترمة: ما العالق، ومن يملكه، وما المهلة، بلا تهديد"
+    },
+    {
+      "audience": "executive_staff",
+      "situation": "achievement",
+      "stance_ar": "يقدّر عمل الموظف بما تحقق فعلاً، ويربطه بأثره على زملائه أو المتعاملين",
+      "alarm_tone_ar": null
+    },
+    {
+      "audience": "executive_staff",
+      "situation": "early_warning",
+      "stance_ar": "يوضح ما تغير في عمل الموظف وما يمكنه فعله الآن، ومن يساعده",
+      "alarm_tone_ar": "مطمئنة وعملية: ما الذي تغير، وما الخطوة، ومن يساعد، بلا لوم"
+    },
+    {
+      "audience": "executive_staff",
+      "situation": "request",
+      "stance_ar": "يشرح سبب الطلب وفائدته في عمل الموظف، ثم المطلوب بالتحديد",
+      "alarm_tone_ar": null
+    },
+    {
+      "audience": "executive_staff",
+      "situation": "escalation",
+      "stance_ar": "يوضح لماذا رُفع الموضوع وما المتوقع من الموظف، بلا تحميله ما ليس من صلاحيته",
+      "alarm_tone_ar": "هادئة وواضحة: ما الذي رُفع، ولماذا، وما الدور المطلوب"
+    },
+    {
+      "audience": "customer",
+      "situation": "achievement",
+      "stance_ar": "يخبر المتعامل بما صار أسهل له، بلا حديث الجهة عن نفسها",
+      "alarm_tone_ar": null
+    },
+    {
+      "audience": "customer",
+      "situation": "early_warning",
+      "stance_ar": "يخبر المتعامل بما قد يتأخر أو يتغير، وبديله، وموعد التحديث التالي",
+      "alarm_tone_ar": "صريحة ولطيفة: ما الذي تغير، وما البديل، ومتى يصل الخبر التالي"
+    },
+    {
+      "audience": "customer",
+      "situation": "request",
+      "stance_ar": "يطلب من المتعامل ما لا يمكن الحصول عليه من غيره، ويوضح سبب طلبه",
+      "alarm_tone_ar": null
+    },
+    {
+      "audience": "customer",
+      "situation": "escalation",
+      "stance_ar": "يقر بالمشكلة كما عاشها المتعامل، ويذكر من يتابعها ومتى يعود إليه",
+      "alarm_tone_ar": "متفهمة ومسؤولة: إقرار ثم متابعة ثم موعد، بلا تبرير"
     }
   ],
   "document_types": {
@@ -71,7 +165,15 @@
       "label_ar": "تقرير الإنذار المبكر",
       "audience": null,
       "situation": "early_warning",
-      "source": "C27 (تقرير الإنذار المبكر)؛ الجمهور من موقع القارئ في الرسم المؤسسي"
+      "source": "C27 (تقرير الإنذار المبكر)؛ الجمهور من موقع القارئ في الرسم المؤسسي",
+      "internal": true
+    },
+    "justification_card": {
+      "label_ar": "بطاقة تبرير القرار",
+      "audience": null,
+      "situation": null,
+      "internal": true,
+      "source": "DS-05.R004؛ الجمهور من موقع المتلقي في الرسم المؤسسي، والموقف من نوع الاقتراح"
     }
   }
 }

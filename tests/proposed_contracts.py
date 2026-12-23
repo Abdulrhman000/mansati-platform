@@ -1105,3 +1105,29 @@ def without_cost_contracts(roi_contracts: Path) -> Path:
     _audit_names(roi_contracts, _block(COST_PROPOSAL, "audit-actions"), add=False)
     _links_change(roi_contracts, add=False)
     return roi_contracts
+
+
+# --- T-206: مصفوفة السجل للجهة ---
+
+REGISTER_PROPOSAL = ROOT / ".pr" / "phase-b-writing-registers-contracts.md"
+
+
+@pytest.fixture
+def register_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بأحداث مصفوفة السجل (audit-event 1.44.0)."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(REGISTER_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_register_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(REGISTER_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

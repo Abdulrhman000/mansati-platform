@@ -22,3 +22,4 @@ class Finding:
     needs_review: bool
     match: MatchKind
     term_en: str | None = None  # مصطلح المسرد إن كانت الملاحظة عن مقابل غير معتمد
+    reason: str = ""  # سبب القاعدة إن حملته (الأنماط الآلية، T-206)

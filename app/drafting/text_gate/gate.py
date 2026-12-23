@@ -15,6 +15,7 @@ DS-05.R002 (قائمة العبارات المحظورة، الفحص الحتم
 ذلك السوق وبنود السوقين، والبديل المقترح لبند المسرد هو مقابل السوق نفسه.
 **المسرد كاملاً (Q-234):** المقابل المتجنب الذي لا يغطيه بند Q يُرفع ``TG-006`` للمراجعة ولا
 يحجب، لأن الحزمة لم تجعله مفتاحاً في أداتها؛ وما غطاه بند في الموضع نفسه لا يتكرر.
+**الأنماط الآلية (T-206):** عبارات وإيقاع من ``machine.py`` تضاف إلى ملاحظات الحزمة ولا تخفف منها.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from functools import lru_cache
 from typing import Literal
 
 from app.drafting.text_gate.findings import Finding, MatchKind, Severity
+from app.drafting.text_gate.machine import load_machine, machine_findings
 from app.drafting.text_gate.matcher import Kind, Pattern, compile_pattern
 from app.drafting.text_gate.normalize import normalize
 from app.drafting.text_gate.ruleset import GlossaryTerm, Market, Rule, Ruleset, load_ruleset
@@ -122,11 +124,13 @@ class TextGate:
                         terms[(term.term_en, *span)] = self._term_finding(
                             term, text, span, kind, quotes
                         )
+        machine = machine_findings(text, lambda span: _inside(span, quotes), ruled)
         findings = sorted(
-            [*_without_shadowed([*ruled, *terms.values()]), *structural_findings(text)],
+            [*_without_shadowed([*ruled, *terms.values()]), *structural_findings(text), *machine],
             key=lambda f: (f.start, f.rule_id),
         )
-        return GateReport(self.ruleset.version, self.market, tuple(findings), self.review_rules)
+        version = f"{self.ruleset.version}+machine-v{load_machine().version}"
+        return GateReport(version, self.market, tuple(findings), self.review_rules)
 
     def _alternative(self, rule: Rule) -> str:
         """بديل بند المسرد هو مقابل السوق؛ وإلا بديل الحزمة كما هو."""

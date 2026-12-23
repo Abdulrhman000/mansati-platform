@@ -209,6 +209,9 @@ class Decision:
 # ``agent.promotion.approve`` (الإدارة) للمدير. و ``maturity.delegation.record`` لمالك المعيار، فهو
 # يقرأ دليله والمدير لا يقرؤه. السياسة يحررها المدير ويعتمدها المراجع.
 # والشروط مجتمعة في ``promotion.rego``. لا شيء منها لفاعل النظام [افتراض].
+# مصفوفة السجل للجهة (C26، T-206؛ DS-05.R006): ``register.matrix.manage`` لمدير النظام، و
+# ``register.matrix.approve`` للمراجع غير من حررها، والقراءة لهما ولمالك المعيار الذي يطلب المسودات.
+# كلها بنطاق المستأجر، ولا شيء منها لفاعل النظام [افتراض].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -237,6 +240,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "agent.promotion.request",
             "agent.promotion.approve",
             "maturity.policy.manage",
+            "register.matrix.read",
+            "register.matrix.manage",
             "event.stream.read",
             "event.stream.manage",
             "audit.read",
@@ -281,7 +286,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"zb.procedure.read", "zb.procedure.manage", "zb.triage.run", "zb.ruleset.manage"}
         | {"roi.read", "roi.entry.manage", "roi.reference.manage"}
         | {"agent.supervise", "agent.score", "agent.promotion.request"}
-        | {"maturity.delegation.record"}
+        | {"maturity.delegation.record", "register.matrix.read"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
@@ -325,6 +330,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "agent.score",
             "agent.supervise",
             "maturity.policy.approve",
+            "register.matrix.read",
+            "register.matrix.approve",
         }
     ),
 }
@@ -363,6 +370,7 @@ SEPARATION_OF_DUTIES = frozenset(
         "agent.supervise",
         "agent.promotion.approve",
         "maturity.policy.approve",
+        "register.matrix.approve",
     }
 )
 
@@ -380,6 +388,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "agent.score": Operation.TASK_START, "agent.promotion.request": _W,
     "agent.promotion.approve": _W, "maturity.policy.manage": _W, "maturity.policy.approve": _W,
     "maturity.delegation.record": _W,
+    "register.matrix.read": _R, "register.matrix.manage": _W, "register.matrix.approve": _W,
     "event.stream.read": _R, "event.stream.manage": _W,
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,
     "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
