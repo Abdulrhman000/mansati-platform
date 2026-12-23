@@ -1,5 +1,6 @@
 """مهمة مقترح الميثاق على طابور المهام (C22، C13، C9؛ T-114، على نمط Q-263): الطلب يُدرجها ولا
-يستدعي نموذجاً، والعامل ينفذها. «معلق» يعيد المحاولة بتراجع الطابور (A8)، وما سواه نتيجة نهائية."""
+يستدعي نموذجاً، والعامل ينفذها. «معلق» يعيد المحاولة بتراجع الطابور (A8)، وما سواه نتيجة نهائية.
+وموت المهمة لأي سبب يغلق المقترح ``failed`` بالرمز ``job_failed`` (T-118)."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.audit.api import enqueue_job, register_job
+from app.audit.api import DeadJob, enqueue_job, register_job
 from app.shared.tenancy import Connection
 
 if TYPE_CHECKING:
@@ -50,4 +51,12 @@ def enqueue(conn: Connection, tenant_id: UUID, payload: ProposePayload, now: dat
     return enqueue_job(conn, tenant_id, JOB_TYPE, payload, now=now)
 
 
-register_job(JOB_TYPE, ProposePayload, handle, max_attempts=MAX_ATTEMPTS)
+def dead_proposal(dead: DeadJob) -> None:
+    from app.studio.service import close_proposal
+
+    raw = dead.payload
+    close_proposal(dead.conn, dead.tenant_id, UUID(raw["build_id"]), UUID(raw["proposal_id"]),
+                   raw["requested_by"], dead.now, code="job_failed")  # fmt: skip
+
+
+register_job(JOB_TYPE, ProposePayload, handle, max_attempts=MAX_ATTEMPTS, on_dead=dead_proposal)

@@ -24,6 +24,8 @@ from uuid import UUID
 import psycopg
 from pydantic import BaseModel, ValidationError
 
+from app.audit.api import DeadJob
+
 _TYPE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 JobClass = Literal["read", "export", "retention", "other"]
 JOB_CLASSES: tuple[JobClass, ...] = get_args(JobClass)
@@ -76,6 +78,9 @@ class JobContext:
 Handler = Callable[[JobContext, Any], None]
 
 
+OnDead = Callable[[DeadJob], None]
+
+
 @dataclass(frozen=True)
 class JobType:
     name: str
@@ -83,6 +88,9 @@ class JobType:
     handler: Handler
     max_attempts: int | None = None
     job_class: JobClass = "other"
+    on_dead: OnDead | None = None
+    """يغلق حالة «جارٍ» لصاحب المهمة حين تموت. قاعدة بيانات وحدها: لا يحتاج خدمة قد يكون تعذّر
+    بنائها سبب الموت."""
 
     def validate(self, payload: Mapping[str, Any] | BaseModel) -> BaseModel:
         try:
@@ -106,6 +114,7 @@ class Registry:
         *,
         max_attempts: int | None = None,
         job_class: JobClass = "other",
+        on_dead: OnDead | None = None,
     ) -> JobType:
         if not _TYPE.match(name):
             raise ValueError(f"اسم نوع المهمة يجب أن يكون <سياق>.<اسم>: {name!r}")
@@ -115,7 +124,7 @@ class Registry:
             raise ValueError("max_attempts يجب أن يكون موجباً")
         if job_class not in JOB_CLASSES:
             raise ValueError(f"فئة نوع المهمة غير معروفة: {job_class!r}")
-        job_type = JobType(name, payload_model, handler, max_attempts, job_class)
+        job_type = JobType(name, payload_model, handler, max_attempts, job_class, on_dead)
         self._types[name] = job_type
         return job_type
 

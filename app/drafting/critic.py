@@ -20,12 +20,13 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.audit.api import Actor, enqueue_job
+from app.audit.api import enqueue_job
 from app.commercial.api import LicenseDenied
 from app.drafting import critique, critique_record, record
 from app.drafting.api import check_text
 from app.drafting.assess import passes
 from app.drafting.base import CLASSIFICATION, DraftingUnavailable, audit_wired
+from app.drafting.closing import CRITIC, CRITIQUED, stop_critique
 from app.drafting.critique_record import CritiqueRow
 from app.drafting.output import OutputInvalid
 from app.drafting.record import DraftRow
@@ -36,9 +37,8 @@ from app.policy.api import Subject
 from app.shared.contracts import UnknownContractError, load_schema, validate
 from app.shared.tenancy import Connection, tenant_scope
 
-CONTRACT, ACTION = "editorial-critique", "draft.critiqued"
+CONTRACT, ACTION = "editorial-critique", CRITIQUED
 TASK_TYPE = "editorial_critique"
-CRITIC = Actor(type="system", id="arabic_critic")
 MESSAGES = {
     "requested": "الناقد التحريري لم ينته من هذه النسخة بعد",
     "completed": "ملاحظات بمساعدة نموذج، يقرر فيها المراجع؛ لا يتغير النص إلا بتحريره",
@@ -48,7 +48,7 @@ MESSAGES = {
     "decided": "اعتُمدت المسودة قبل أن يقرأها الناقد",
     "stale": "تغيرت أدلة المسودة أو إطارها أو سوق المستأجر قبل أن يقرأها الناقد",
     "unreadable_output": "مخرج الناقد لا يطابق البنية المطلوبة، فلم يُؤخذ منه شيء",
-    "job_failed": "تعذرت تمريرة الناقد بعد محاولات متكررة",
+    "job_failed": "تعذرت تمريرة الناقد وتوقفت مهمتها؛ يراجع المراجع النص بنفسه",
 }
 _REFUSED = "رفضت بوابة النماذج تمريرة الناقد بالسياسة (الرمز {code})"
 
@@ -105,15 +105,6 @@ class Critic(DraftState):
                 return self._critique(conn, tenant_id, row, heartbeat)
             except _Failed as exc:
                 return self._critique_failed(conn, tenant_id, row, exc)
-
-    def abandon_critique(self, tenant_id: UUID, critique_id: UUID) -> None:
-        """آخر محاولة انتهت بخطأ غير متوقع؛ باتصال مستقل لأن معاملة المهمة تُلغى."""
-        if self.ports.connect is None:  # pragma: no cover - ``critique`` يرفض قبله
-            return
-        with self.ports.connect() as own, tenant_scope(own, tenant_id):
-            row = critique_record.get(own, critique_id)
-            if row is not None and row.status == "requested":
-                self._critique_failed(own, tenant_id, row, _Failed("job_failed"))
 
     def _critique(
         self, conn: Connection, tenant_id: UUID, row: CritiqueRow,
@@ -201,12 +192,7 @@ class Critic(DraftState):
     def _critique_failed(
         self, conn: Connection, tenant_id: UUID, row: CritiqueRow, exc: _Failed
     ) -> str:
-        critique_record.update(
-            conn, tenant_id, row.id,
-            {"status": "failed", "code": exc.code, "model_invocation_id": exc.invocation,
-             "pending_until": None, "finished_at": self._clock()},
-        )  # fmt: skip
-        self._critiqued(conn, tenant_id, row, "failure", {"status": "failed", "code": exc.code})
+        stop_critique(conn, tenant_id, row, self._clock(), exc.code, exc.invocation)
         return "failed"
 
     def _critiqued(

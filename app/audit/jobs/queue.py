@@ -20,6 +20,10 @@
 **dead والتدقيق (Q-73):** كل انتقال إلى ``dead`` يكتب ``job.dead_lettered`` مرة واحدة في معاملة
 الانتقال نفسها: الفشل النهائي، واستنفاد المحاولات، وانتهاء إيجار آخر محاولة (``reap``، بدل 0012).
 
+**أثر الموت على صاحب المهمة (T-118):** ``on_dead`` لنوع المهمة يُستدعى في معاملة الانتقال نفسها
+لكل سبب، ومنه انتهاء الإيجار، ليُنهي حالة «جارٍ» بلا مهمة. إخفاقه لا يمنع الموت: يُسجل اسم خطئه وحده.
+وكل محاولة فاشلة في سجل العامل باسم الخطأ وحده، بلا رسالته: قد تحمل محتوى.
+
 **الرخصة (Q-71، T-014-cont):** قبل المعالج يُسأل ``authorize()`` بفئة النوع (``licence.py``)؛ الرفض
 يعيد المهمة إلى ``queued`` بعد ``jobs.license_deferral_seconds`` دون احتساب المحاولة (``deferred``).
 
@@ -40,7 +44,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel
 
-from app.audit.api import Actor, append
+from app.audit.api import Actor, DeadJob, append
 from app.audit.jobs.licence import LicenseStates, job_decision
 from app.audit.jobs.registry import JobContext, JobError, LeaseLost, Registry
 from app.audit.jobs.settings import JobSettings
@@ -183,6 +187,8 @@ class JobRunner:
                 job_type, attempts, max_attempts = row
                 self._dead_lettered(conn, tenant_id, job_id, job_type, attempts, max_attempts,
                                     "lease_expired")  # fmt: skip
+                self._notify_owner(conn, tenant_id, job_id, job_type)
+                log.warning("مهمة إلى dead: %s (%s، %d، lease_expired)", job_id, job_type, attempts)
                 reaped += 1
         return reaped
 
@@ -280,6 +286,25 @@ class JobRunner:
             ).rowcount
         )  # fmt: skip
 
+    def _notify_owner(self, conn: Connection, tenant_id: UUID, job_id: UUID, name: str) -> None:
+        """``on_dead`` في نقطة حفظ: إخفاقه يُسجل، ولا يعيد مهمة ميتة إلى الحياة."""
+        if name not in self.registry.names():
+            return
+        on_dead = self.registry.get(name).on_dead
+        if on_dead is None:
+            return
+        try:
+            with conn.transaction():
+                row = conn.execute(
+                    "SELECT payload_enc FROM audit.jobs WHERE tenant_id = %s AND id = %s",
+                    (tenant_id, job_id),
+                ).fetchone()
+                assert row is not None  # noqa: S101 - المستدعي يقفل الصف
+                payload = decrypt_json(conn, tenant_id, JOB_PAYLOAD_COLUMN, job_id, row[0])
+                on_dead(DeadJob(conn, tenant_id, job_id, payload, self.clock()))
+        except Exception as exc:
+            log.error("تعذّر إغلاق طلب مهمة ميتة: %s (%s، %s)", job_id, name, type(exc).__name__)
+
     def _dead_lettered(
         self,
         conn: Connection,
@@ -317,7 +342,9 @@ class JobRunner:
                 self._finish(conn, claim, "dead", error)
                 self._dead_lettered(conn, claim.tenant_id, claim.job_id, job_type, attempts,
                                     max_attempts, type(exc).__name__)  # fmt: skip
-                log.warning("مهمة إلى dead: %s (%s، %d)", claim.job_id, job_type, attempts)
+                self._notify_owner(conn, claim.tenant_id, claim.job_id, job_type)
+                log.warning("مهمة إلى dead: %s (%s، %d، %s)", claim.job_id, job_type, attempts,
+                            type(exc).__name__)  # fmt: skip
                 return RunResult(claim, "dead")
             retry_at = self.clock() + timedelta(seconds=self.settings.backoff_seconds(attempts))
             conn.execute(
@@ -326,4 +353,6 @@ class JobRunner:
                 " WHERE tenant_id = %s AND id = %s AND claim_token = %s",
                 (retry_at, error, claim.tenant_id, claim.job_id, claim.token),
             )
+            log.warning("محاولة مهمة لم تنجح: %s (%s، %d، %s)", claim.job_id, job_type, attempts,
+                        type(exc).__name__)  # fmt: skip
         return RunResult(claim, "retry")
