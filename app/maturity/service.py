@@ -36,6 +36,7 @@ from app.maturity.base import (
 from app.maturity.policy import current
 from app.maturity.record import Card, Notice, Request, StoredPolicy
 from app.maturity.view import notice_view, request_view
+from app.model_gateway.api import LinkedCall, linked_calls
 from app.policy.api import Subject
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -66,11 +67,12 @@ class CardService(Audited):
             first, last = window(local_day(conn, subject.tenant_id, self._clock()),
                                  days_of(policy, "window_days"))  # fmt: skip
             runs, raised = agent_history(conn, agent.id, first, last)
+            calls = linked_calls(conn, "agent_id", agent.id, first, last)
             card = record.latest_card(conn, agent.id)
             return {
                 "agent_id": str(agent.id), "window_start": first.isoformat(),
                 "window_end": last.isoformat(), "identity": _identity(agent),
-                "figures": _figures(runs, raised), "refusal_reasons": _reasons(runs),
+                "figures": _figures(runs, raised, calls), "refusal_reasons": _reasons(runs),
                 "scorecard": None if card is None else self._card(conn, subject, card),
                 "promotions": [self._request(conn, r) for r in record.requests(conn, agent.id)],
                 "notices": [notice_view(n) for n in record.notices(conn, agent_id=agent.id)],
@@ -220,7 +222,9 @@ def _identity(a: AgentDefinition) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def _figures(runs: list[AgentRun], raised: list[AgentProposal]) -> dict[str, Any]:
+def _figures(
+    runs: list[AgentRun], raised: list[AgentProposal], calls: list[LinkedCall]
+) -> dict[str, Any]:
     """كل رقم عدد سجلاته نفسها. فترة بلا تشغيل لا تُقاس، فلا يظهر صفر كأنه أداء."""
     reviewed = [p for p in raised if p.status in REVIEWS]
     return {
@@ -230,7 +234,7 @@ def _figures(runs: list[AgentRun], raised: list[AgentProposal]) -> dict[str, Any
         "reviewed": _figure((p.id for p in reviewed), bool(raised)),
         "accepted": _figure((p.id for p in reviewed if p.status == "accepted"), bool(reviewed)),
         "service_level": _unlinked("no_time_records"),
-        "tokens": _unlinked("not_linked"),
+        "tokens": _tokens(calls),
         "impact": _unlinked("not_linked"),
     }
 
@@ -240,6 +244,19 @@ def _figure(ids: Iterable[UUID], measured: bool) -> dict[str, Any]:
     if not measured:
         return _unlinked("no_records")
     return {"value": len(found), "reason": None, "record_ids": found}
+
+
+def _tokens(calls: list[LinkedCall]) -> dict[str, Any]:
+    """توكنز استدعاءات الوكيل المربوطة به وحدها. ما لم يُبلغ استهلاكه يُعدّ ولا يدخل المجموع صفراً.
+    ولا يُحوَّل إلى درجة كفاءة: لا معادلة لذلك في المواصفات (Q-336 البند 2)."""
+    known = [c for c in calls if c.tokens is not None]
+    if not known:
+        found = _unlinked("usage_unknown" if calls else "not_linked")
+    else:
+        found = {"value": sum(c.tokens or 0 for c in known), "reason": None,
+                 "record_ids": [str(c.id) for c in known]}  # fmt: skip
+    silent = len(calls) - len(known)
+    return {**found, "calls_without_usage": silent} if silent else found
 
 
 def _unlinked(reason: str) -> dict[str, Any]:

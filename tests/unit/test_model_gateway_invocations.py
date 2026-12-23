@@ -18,6 +18,7 @@ from app.model_gateway.invocations import (
 )
 from app.model_gateway.routing import AdapterClass
 from app.shared.contracts import ContractError, load_schema, validate
+from tests.proposed_contracts import link_fields, without_link_fields  # noqa: F401
 
 T0 = datetime(2026, 6, 1, tzinfo=UTC)
 
@@ -169,3 +170,21 @@ def test_timestamps_are_utc_and_naive_is_refused():
     assert format_timestamp(T0) == "2026-06-01T00:00:00.000000Z"
     with pytest.raises(ValueError):
         format_timestamp(datetime(2026, 1, 1))
+
+
+LINKS = {"agent_id": uuid.uuid4(), "procedure_id": uuid.uuid4()}
+
+
+def test_links_travel_with_the_record_when_the_contract_knows_them(link_fields):  # noqa: F811
+    record = invocation(**LINKS).to_contract()
+    validate("model-invocation", record)
+    assert {k: record[k] for k in LINKS} == {k: str(v) for k, v in LINKS.items()}
+    unlinked = invocation().to_contract()  # السابق: بلا صلة، لا صلة مخمّنة
+    validate("model-invocation", unlinked)
+    assert [unlinked[k] for k in LINKS] == [None, None]
+
+
+def test_links_stay_out_of_the_document_before_the_contract(without_link_fields):  # noqa: F811
+    record = invocation(**LINKS).to_contract()
+    validate("model-invocation", record)
+    assert not set(LINKS) & set(record)

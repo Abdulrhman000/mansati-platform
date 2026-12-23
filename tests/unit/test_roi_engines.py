@@ -17,6 +17,8 @@ from app.engines.roi import (
     DirectSaving,
     HoursInputs,
     HoursSaved,
+    NetInputs,
+    NetSaving,
     money,
 )
 from app.measurement.api import RoiSettings
@@ -133,3 +135,55 @@ def test_an_unreadable_verdict_is_a_refusal(monkeypatch, answer):
     day = date(2026, 2, 1)
     verdict = attribution_check(subject, "e", [Operation("a:1", day, day)], [])
     assert (verdict.allowed, verdict.reason) == (False, "policy_error")
+
+
+# --- الوفر الصافي (T-205-cost) ---
+
+RATE = {"reference_id": "r2", "value": "3.6725", "currency": "XTS", "base": "USD",
+        "evidence_item_ids": [E[2]]}  # fmt: skip
+NET = {
+    "entry_id": "e1", "gross": "100.50", "currency": "XTS", "gross_record_id": E[0],
+    "evidence_item_ids": [E[1]], "first": "2026-02-01", "last": "2026-02-28",
+    "calls": [{"id": E[4], "local": True, "tokens": 3000},
+              {"id": E[3], "local": False, "tokens": 10, "cost": "2.000000", "currency": "USD"}],
+    "local_cost": {"reference_id": "r1", "value": "0.5", "currency": "USD",
+                   "evidence_item_ids": [E[5]]},
+    "rates": [RATE],
+}  # fmt: skip
+
+
+def net(**changes):
+    inputs = NetInputs.model_validate({**copy.deepcopy(NET), **changes})
+    return NetSaving().compute(inputs, None)
+
+
+def test_the_net_is_the_saving_minus_the_priced_calls():
+    made = net()  # (2 + 3000 × 0.5 ÷ 1,000,000) × 3.6725 = 7.35050875
+    out = made.output
+    assert (out.gross, out.model_cost, out.amount) == ("100.50", "7.35", "93.15")
+    assert (out.calls, out.tokens, out.currency) == (2, 3010, "XTS")
+    assert list(map(str, out.evidence_item_ids)) == [E[1], E[2], E[5]]
+    half = {"reference_id": "r1", "value": "5", "currency": "XTS", "evidence_item_ids": [E[5]]}
+    calls = [{"id": E[4], "local": True, "tokens": 1000}]  # 0.005 نصف للأعلى
+    out = net(calls=calls, local_cost=half, rates=[]).output
+    assert (out.model_cost, out.amount) == ("0.01", "100.49")
+
+
+def test_small_calls_are_rounded_once_after_the_sum():
+    calls = [{"id": str(uuid.UUID(int=n)), "local": False, "tokens": 1, "cost": "0.004",
+              "currency": "XTS"} for n in range(100)]  # fmt: skip
+    assert net(calls=calls, local_cost=None, rates=[]).output.model_cost == "0.40"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"calls": []}, {"local_cost": None}, {"rates": []}, {"rates": [RATE, {**RATE, "base": "EUR"}]},
+     {"rates": [{**RATE, "currency": "EUR"}]}, {"calls": [NET["calls"][1]]},
+     {"calls": [{**NET["calls"][0], "cost": "1", "currency": "USD"}]},
+     {"calls": [NET["calls"][0], {**NET["calls"][1], "cost": "0"}]},
+     {"calls": [NET["calls"][0], {**NET["calls"][1], "cost": None}]},
+     {"calls": [NET["calls"][0]] * 2}, {"evidence_item_ids": []}],
+)  # fmt: skip
+def test_an_incomplete_net_is_refused_not_estimated(changes):
+    with pytest.raises(ValueError):  # noqa: PT011 - أي نقص يرفضه النموذج
+        net(**changes)

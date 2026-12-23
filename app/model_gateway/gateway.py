@@ -398,6 +398,8 @@ class ModelGateway:
             latency_ms=latency,
             error_code=error_code,
             finished_at=finished,
+            agent_id=call.ctx.agent_id,
+            procedure_id=call.ctx.procedure_id,
         )
         self._log.record(invocation, call.ctx.actor)
         return invocation

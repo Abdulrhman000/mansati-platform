@@ -156,6 +156,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/measurement/entries/{entry_id}/approve",
         "/measurement/entries/{entry_id}/reject",
         "/measurement/entries/{entry_id}/withdraw",
+        "/measurement/entries/{entry_id}/net-saving",
         "/measurement/summary",
         "/criteria/{node_id}",
         "/criteria/{node_id}/review",

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:model-invocation:v1",
-  "x-version": "1.4.0",
+  "x-version": "1.5.0",
   "title": "ModelInvocation",
   "description": "سجل استدعاء واحد عبر بوابة النماذج. لا يُخزن نص المدخلات كاملاً.",
   "type": "object",
@@ -201,6 +201,24 @@
         "null"
       ],
       "maxLength": 100,
+      "x-sensitivity": "internal"
+    },
+    "agent_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "الوكيل الذي شُغّل النموذج باسمه إن عرفه المستدعي؛ غيابه أو null = غير مربوط، ولا يُخمَّن",
+      "x-sensitivity": "internal"
+    },
+    "procedure_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "الإجراء الذي شُغّل النموذج لأجله إن عرفه المستدعي؛ غيابه أو null = غير مربوط، ولا يُوزَّع بتقدير",
       "x-sensitivity": "internal"
     }
   },

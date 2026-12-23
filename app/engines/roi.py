@@ -1,5 +1,5 @@
-"""محركات العائد ``roi.direct_saving`` و ``roi.hours_saved`` و ``roi.cost_avoidance`` (C17 ← C31،
-T-205؛ DS-07.R003، DS-07.R006، T-200 ZB-6).
+"""محركات العائد ``roi.direct_saving`` و ``roi.hours_saved`` و ``roi.cost_avoidance``
+و ``roi.net_saving`` (C17 ← C31، T-205 و T-205-cost؛ DS-07.R003، DS-07.R006، T-200 ZB-6).
 
 - **الوفر المباشر:** (خط الأساس − الفعلي) × عدد المعاملات × تكلفة الساعة من لوائح الجهة. خط الأساس
   مجموع (دقائق المعالجة × التكرار) على خطوات الموظف. الناتج بإشارته: زمن زاد يعطي رقماً سالباً ولا
@@ -14,8 +14,9 @@ from __future__ import annotations
 
 from decimal import Decimal, localcontext
 from typing import Annotated
+from uuid import UUID
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
 from app.engines.graph import Cited, fixed
 from app.engines.numbers import (
@@ -35,6 +36,7 @@ from app.engines.numbers import (
 from app.engines.port import Engine, EngineResult
 
 MINUTES_PER_HOUR = Decimal(60)
+TOKENS_PER_UNIT = Decimal(1_000_000)
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
 Quantity = Annotated[Decimal, Field(ge=0, le=10**15, allow_inf_nan=False)]
 Price = Annotated[Decimal, Field(gt=0, le=10**15, allow_inf_nan=False)]
@@ -177,3 +179,100 @@ class CostAvoidance(Engine[AvoidanceInputs, AvoidanceOutput]):
             evidence_item_ids=union([inputs.median_evidence_ids, inputs.output_evidence_ids]),
         )  # fmt: skip
         return EngineResult(output, (f"median:{inputs.reference_key}", "tolerance"))
+
+
+class ModelCall(Frozen):
+    """استدعاء نموذج مربوط بالإجراء. المحلي يُسعَّر بمرجع الجهة، وغيره بتكلفته المسجلة."""
+
+    id: UUID
+    local: bool
+    tokens: Annotated[int, Field(ge=0)]
+    cost: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] | None = None
+    currency: Currency | None = None
+
+    @model_validator(mode="after")
+    def _priced(self) -> ModelCall:
+        if self.local != (self.cost is None) or self.local != (self.currency is None):
+            raise ValueError("التكلفة المسجلة وعملتها لغير المحلي وحده")
+        if self.cost == ZERO and self.tokens:
+            raise ValueError("استهلاك بتكلفة صفر لا سعر له")
+        return self
+
+
+class ExchangeRate(HourCost):
+    """``value`` كم من عملة الوفر (``currency``) تساوي وحدة من ``base``."""
+
+    base: Currency
+
+
+class NetInputs(Frozen):
+    entry_id: Key
+    gross: Annotated[Decimal, Field(allow_inf_nan=False)]
+    currency: Currency
+    gross_record_id: UUID
+    evidence_item_ids: Cited
+    first: Key
+    last: Key
+    calls: Annotated[list[ModelCall], Field(min_length=1), sorted_by("id")]
+    local_cost: HourCost | None
+    """تكلفة تشغيل النموذج المحلي لكل مليون توكن، من مرجع معتمد."""
+    rates: Annotated[list[ExchangeRate], sorted_by("base")]
+
+    @model_validator(mode="after")
+    def _complete(self) -> NetInputs:
+        """لا رقم ناقص المدخل: كل محلي بمرجعه، وكل عملة أخرى بسعر صرفها، ولا مرجع لا يُستعمل."""
+        used = {c.currency for c in self.calls if c.currency is not None}
+        if any(c.local for c in self.calls) != (self.local_cost is not None):
+            raise ValueError("مرجع تكلفة النموذج المحلي للاستدعاءات المحلية")
+        if self.local_cost is not None:
+            used.add(self.local_cost.currency)
+        if used - {self.currency} != {r.base for r in self.rates}:
+            raise ValueError("سعر صرف لكل عملة غير عملة الوفر، وحدها")
+        if any(r.currency != self.currency for r in self.rates):
+            raise ValueError("سعر الصرف إلى عملة الوفر")
+        return self
+
+
+class NetOutput(Frozen):
+    gross: Fixed
+    model_cost: Fixed
+    amount: Fixed
+    currency: Currency
+    calls: int
+    tokens: int
+    evidence_item_ids: EvidenceIds
+
+
+class NetSaving(Engine[NetInputs, NetOutput]):
+    """الصافي = الوفر المباشر المعتمد − تكلفة تشغيل النماذج المربوطة بإجرائه في فترته
+    (DS-07.R003). التكلفة تُقرَّب مرة واحدة بعد الجمع، فالصافي فرق رقمين معروضين."""
+
+    engine_id = "roi.net_saving"
+    version = "1.0.0"
+    determinism = "exact"
+    inputs_model = NetInputs
+    outputs_model = NetOutput
+
+    def compute(self, inputs: NetInputs, seed: int | None) -> EngineResult[NetOutput]:
+        local, rates = inputs.local_cost, {r.base: r.value for r in inputs.rates}
+        with localcontext(CONTEXT):
+            spent: dict[str, Decimal] = {}
+            if local is not None:
+                tokens = sum(c.tokens for c in inputs.calls if c.local)
+                spent[local.currency] = tokens * local.value / TOKENS_PER_UNIT
+            for c in inputs.calls:
+                if c.cost is not None and c.currency is not None:
+                    spent[c.currency] = spent.get(c.currency, ZERO) + c.cost
+            cost = sum((spent[k] * rates.get(k, ONE) for k in sorted(spent)), ZERO)
+            rounded = Decimal(money(cost))
+            net = inputs.gross - rounded
+        references = [*([local] if local else []), *inputs.rates]
+        output = NetOutput(
+            gross=money(inputs.gross), model_cost=money(rounded), amount=money(net),
+            currency=inputs.currency, calls=len(inputs.calls),
+            tokens=sum(c.tokens for c in inputs.calls),
+            evidence_item_ids=union([inputs.evidence_item_ids,
+                                     *(r.evidence_item_ids for r in references)]),
+        )  # fmt: skip
+        return EngineResult(output, ("gross", "calls", *(("local_cost",) if local else ()),
+                                     *(f"rate:{r.base}" for r in inputs.rates)))  # fmt: skip

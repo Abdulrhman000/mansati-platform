@@ -148,6 +148,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `agent-team-plan` | 1.2.0 | `source` يقبل `agent_spec`، و `approved_handoff` في سبب الاستدعاء، و `spec` اختياري (T-204) | MINOR: حقل اختياري وتوسيع enum |
 | `audit-event` | 1.42.0 | `maturity.policy_saved` و `maturity.policy_approved` و `maturity.delegation_recorded` و `maturity.promotion_reviewed` و `maturity.notice_raised` و `maturity.notice_decided` و `maturity.write_rejected` (T-208) | MINOR: توسيع enum |
 | `maturity-scorecard` | 2.0.0 | بعد غير مقيس بسببه لا بصفر، وسجلات كل رقم، ونسخة السياسة، والبصمتان (T-208) | MAJOR: الأبعاد كائنات، و `weights_version` صار `policy_version` |
+| `model-invocation` | 1.5.0 | `agent_id` و `procedure_id` حين يعرفهما المستدعي؛ غيابهما = غير مربوط (T-205-cost) | MINOR: حقلان اختياريان |
+| `audit-event` | 1.43.0 | `roi.net_saving_recorded` (T-205-cost) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

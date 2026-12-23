@@ -5,6 +5,8 @@
   الحقيقية في ``adapter`` (``local`` و ``sovereign_private`` و ``hosted_public`` و ``mock``)، ومعها
   ``adapter_name`` و ``reasoning_effort`` و ``max_tokens`` و ``cost`` و ``currency`` و
   ``department_id`` و ``capability``. يُتحقق منها قبل كل كتابة.
+- **الصلة (T-205-cost، Q-332):** ``agent_id`` و ``procedure_id`` حين يعرفهما المستدعي. العمودان
+  يُكتبان دائماً، وفي الوثيقة حين يضمهما العقد (المقترح 1.5.0)؛ وما لا صلة له يبقى بلا صلة.
 - **الحفظ:** ``PgInvocationLog`` يكتب الصف وحدث تدقيقه في معاملة واحدة تحت ``tenant_scope`` (RLS،
   migrations/0017)، **باتصال خاص قصير** لا بمعاملة المستدعي: الاستدعاء الخارجي وقع وكلّف ولو تراجعت
   معاملة المهمة بعده (Q-68)، فسجله وسقفه لا يتراجعان معها.
@@ -32,7 +34,7 @@ from uuid import UUID
 from app.audit.api import Actor, append
 from app.model_gateway.caps import CapScope
 from app.model_gateway.routing import AdapterClass
-from app.shared.contracts import validate
+from app.shared.contracts import load_schema, validate
 from app.shared.db import DbSettings
 from app.shared.tenancy import tenant_scope
 
@@ -102,9 +104,13 @@ class Invocation:
     latency_ms: int | None = None
     error_code: str | None = None
     finished_at: datetime | None = None
+    agent_id: UUID | None = None
+    procedure_id: UUID | None = None
 
     def to_contract(self) -> dict[str, object]:
         """وثيقة ``model-invocation`` 1.1.0؛ التكلفة رقم JSON والدقيقة في عمود ``numeric``."""
+        links = {"agent_id": self.agent_id, "procedure_id": self.procedure_id}
+        known = load_schema("model-invocation")["properties"]
         return {
             "id": str(self.id),
             "tenant_id": str(self.tenant_id),
@@ -128,6 +134,7 @@ class Invocation:
             "currency": self.currency,
             "department_id": None if self.department_id is None else str(self.department_id),
             "capability": self.capability,
+            **{k: None if v is None else str(v) for k, v in links.items() if k in known},
         }
 
     def audit_details(self) -> dict[str, object]:
@@ -158,8 +165,9 @@ INSERT INTO model_gateway.invocations
     (tenant_id, id, task_type, adapter_name, adapter_class, model, data_classification,
      department_id, capability, reasoning_effort, prompt_sha256, prompt_chars, max_tokens,
      input_tokens, output_tokens, cost, currency, latency_ms, status, error_code, started_at,
-     finished_at)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+     finished_at, agent_id, procedure_id)
+VALUES (%s, %s,
+        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 # التوكنز المعروفة؛ ورد ناجح بلا usage يُحسب بحده الأعلى max_tokens للمخرج.
 _USED = """
@@ -193,6 +201,7 @@ class PgInvocationLog:
                     i.reasoning_effort, i.prompt_sha256, i.prompt_chars, i.max_tokens,
                     i.input_tokens, i.output_tokens, i.cost, i.currency, i.latency_ms,
                     i.status, i.error_code, i.started_at, i.finished_at,
+                    i.agent_id, i.procedure_id,
                 ),
             )  # fmt: skip
             append(

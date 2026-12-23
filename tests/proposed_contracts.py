@@ -1054,3 +1054,54 @@ def without_maturity_contracts(maturity_contracts: Path) -> Path:
     _audit_names(maturity_contracts, maturity_block("audit-actions"), add=False)
     _clear()
     return maturity_contracts
+
+
+# --- T-205-cost: model-invocation 1.5.0 و audit-event 1.43.0 ---
+COST_PROPOSAL = ROOT / ".pr" / "phase-b-model-cost-contracts.md"
+
+
+def _links_change(folder: Path, *, add: bool) -> None:
+    def change(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = _block(COST_PROPOSAL, "invocation-links")
+        for name in fields:
+            schema["properties"].pop(name, None)
+        if add:
+            schema["properties"].update(fields)
+
+    _edit(folder, "model-invocation", change)
+    _clear()
+
+
+@pytest.fixture
+def link_fields(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """عقد الاستدعاء بحقلي الوكيل والإجراء."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _links_change(folder, add=True)
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_link_fields(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """عقد الاستدعاء قبل الضم، حتى بعد أن يضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _links_change(folder, add=False)
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def cost_contracts(roi_contracts: Path) -> Path:
+    """عقود الدفتر ومعها حدث الصافي وحقلا الربط."""
+    _audit_names(roi_contracts, _block(COST_PROPOSAL, "audit-actions"), add=True)
+    _links_change(roi_contracts, add=True)
+    return roi_contracts
+
+
+@pytest.fixture
+def without_cost_contracts(roi_contracts: Path) -> Path:
+    _audit_names(roi_contracts, _block(COST_PROPOSAL, "audit-actions"), add=False)
+    _links_change(roi_contracts, add=False)
+    return roi_contracts

@@ -15,10 +15,12 @@ from fastapi.testclient import TestClient
 
 from app.agents import record as agent_record
 from app.agents.api import AgentDefinition
+from app.audit.api import Actor
 from app.engines.api import v1_hub
 from app.main import create_app
 from app.maturity import gate
 from app.maturity.api import MaturityService, PolicyService
+from app.model_gateway.invocations import PgInvocationLog
 from app.policy.api import Grant, Role, Subject
 from app.shared.contracts import validate
 from app.shared.tenancy import tenant_scope
@@ -58,6 +60,7 @@ from tests.proposed_contracts import (  # noqa: F401
     without_maturity_contracts,
     zb_contracts,
 )
+from tests.unit.test_model_gateway_invocations import invocation
 
 OWNER, ADMIN, REVIEWER = Role.CRITERION_OWNER, Role.SYSTEM_ADMIN, Role.REVIEWER
 UNLINKED = {"value": "0", "basis": "entity", "source_ar": "قرار الجهة: لا سجل يربطه بالوكيل بعد"}
@@ -248,6 +251,34 @@ def test_a_new_agent_shows_not_measured_and_every_figure_links_to_its_records(re
     assert (made["maturity_score"], made["eligible_level"]) == (None, None)
     assert made["missing"] == ["accuracy", "compliance", "stability"]
     assert refused(ready.request(card=made)) == "score_not_measured"
+
+
+def test_tokens_come_from_the_calls_linked_to_the_agent_alone(ready, database):
+    """T-205-cost: توكنز الوكيل من استدعاءاته بمعرّفاتها، ولا تصير درجة كفاءة (Q-336)."""
+
+    def call(**fields):
+        made = invocation(**{"tenant_id": ready.org.id, "started_at": ready.clock.now, **fields})
+        PgInvocationLog(database.app).record(made, Actor(type="system", id="model_gateway"))
+        return str(made.id)
+
+    agent = uuid.UUID(ready.agent)
+    call(), call(agent_id=uuid.uuid4()), call(procedure_id=uuid.uuid4())
+    assert ready.card()["figures"]["tokens"]["reason"] == "not_linked"
+    call(agent_id=agent, status="timeout", input_tokens=None, output_tokens=None)
+    assert ready.card()["figures"]["tokens"] == {
+        "value": None, "reason": "usage_unknown", "record_ids": [],
+        "calls_without_usage": 1}  # fmt: skip
+    mine = {
+        call(agent_id=agent),
+        call(agent_id=agent, status="error", error_code="output_pii_leak"),
+    }
+    old = call(agent_id=agent, started_at=ready.clock.now - timedelta(days=90))
+    found = ready.card(ready.supervisor)["figures"]["tokens"]
+    assert (found["value"], found["reason"], found["calls_without_usage"]) == (24, None, 1)
+    assert set(found["record_ids"]) == mine and old not in mine
+    ready.work("a" * 25)
+    efficiency = ready.score()["dimensions"]["efficiency"]
+    assert efficiency["value"] is None and efficiency["reason"] == "not_linked"
 
 
 def test_records_outside_the_window_do_not_count(ready):
