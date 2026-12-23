@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.organization.api import Graph
-from app.register.matrix import AUDIENCE_LEVELS, SITUATIONS, RegisterMatrix, load_matrix
+from app.register.matrix import AUDIENCE_LEVELS, CUSTOMER, SITUATIONS, RegisterMatrix, load_matrix
 
 Reason = Literal[
     "unknown_document_type",
@@ -50,6 +50,7 @@ class RegisterChoice:
     closing_ar: str
     stance_ar: str
     alarm_tone_ar: str | None
+    matrix_source: str = "platform"
 
 
 def audience_of(graph: Graph, person_code: str) -> str:
@@ -91,7 +92,8 @@ def _situation(fixed: str | None, given: str | None, matrix: RegisterMatrix) -> 
         )
     situation = fixed or given
     if situation is None:
-        raise RegisterUnresolved("situation_missing", "حدّد موقف المستند: إنجاز أو إنذار مبكر")
+        raise RegisterUnresolved("situation_missing", "حدّد موقف المستند: إنجاز، أو إنذار مبكر، أو "
+                                 "طلب، أو تصعيد")  # fmt: skip
     if situation not in matrix.situations:
         raise RegisterUnresolved("situation_not_built", f"لا سجل متاح بعد للموقف «{situation}»")
     return situation
@@ -112,6 +114,8 @@ def choose(
             "unknown_document_type", f"نوع مستند بلا سجل في المصفوفة: «{document_type}»"
         )
     level = _audience(kind.audience, audience_level, matrix)
+    if kind.internal and level == CUSTOMER:
+        raise RegisterUnresolved("audience_conflict", "مستند داخلي لا يُوجَّه إلى متعامل")
     state = _situation(kind.situation, situation, matrix)
     audience, cell = matrix.audiences[level], matrix.cells[level, state]
     return RegisterChoice(
@@ -126,4 +130,5 @@ def choose(
         closing_ar=audience.closing_ar,
         stance_ar=cell.stance_ar,
         alarm_tone_ar=cell.alarm_tone_ar,
+        matrix_source=matrix.source,
     )

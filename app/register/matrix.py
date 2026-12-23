@@ -5,19 +5,19 @@
 والمصطلحات والمقدمة والختام)، ولكل خلية (جمهور × موقف) الموقف ونبرة الإنذار، ولكل نوع مستند ما
 يثبّته من الجمهور أو الموقف.
 
-**T-110 المصفوفة الأساسية:** الجمهوران ``top_leadership`` و ``department_head``، والموقفان
-``achievement`` و ``early_warning``. ``executive_staff`` و ``customer`` و ``request`` و
-``escalation`` قيم معروفة في C26 لا تُقبل في الملف قبل T-206. الملف يُرفض إن نقصت خلية أو تكررت،
-فلا جمهور بلا ملف لموقف من مواقفه.
+**السجلات الأربعة والمواقف الأربعة (T-206):** الملف يُرفض إن نقصت خلية أو تكررت، فلا جمهور بلا ملف
+لموقف من مواقفه. ومصفوفة الجهة (``tenant.py``) بالبنية نفسها. مدخل C26 ``role`` بلا قيم معرّفة في
+المواصفات، فلا يُقرأ ولا يُخترع (Q-288 البند 3).
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Collection
+from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 MATRIX_PATH = Path(__file__).resolve().parents[2] / "config" / "register" / "register-matrix.json"
 FORMAT_VERSION = 1
@@ -25,9 +25,7 @@ FORMAT_VERSION = 1
 # قيم C26 كلها (02-component-specs)، وهي قيم ``skill-manifest.register`` الأربع (Q-99).
 AUDIENCE_LEVELS = ("top_leadership", "department_head", "executive_staff", "customer")
 SITUATIONS = ("achievement", "early_warning", "request", "escalation")
-# ما تبنيه T-110؛ الباقي في T-206 (السجلات الأربعة والمواقف).
-BUILT_AUDIENCES = frozenset({"top_leadership", "department_head"})
-BUILT_SITUATIONS = frozenset({"achievement", "early_warning"})
+CUSTOMER = "customer"
 
 AUDIENCE_FIELDS = ("label_ar", "formality_ar", "sentence_length_ar", "terminology_ar",
                    "opening_ar", "closing_ar")  # fmt: skip
@@ -61,6 +59,8 @@ class DocumentType:
     label_ar: str
     audience: str | None  # None: من موقع القارئ في الرسم
     situation: str | None  # None: من المستدعي
+    internal: bool = False
+    """مستند داخلي لا يُوجَّه إلى متعامل."""
 
 
 @dataclass(frozen=True)
@@ -70,12 +70,15 @@ class RegisterMatrix:
     situations: dict[str, str]  # الموقف ← وسمه العربي
     cells: dict[tuple[str, str], Cell]
     document_types: dict[str, DocumentType]
+    source: Literal["platform", "tenant"] = "platform"
+    """رقما نسختي المنصة والجهة مستقلان، فالمصدر جزء من هوية النسخة."""
 
 
 def _required(entry: dict[str, Any], key: str, owner: str) -> str:
     value = entry.get(key)
-    if not isinstance(value, str) or not value.strip() or len(value) > _MAX_TEXT:
-        raise MatrixError(f"{owner}: الحقل {key} نص مطلوب بطول لا يتجاوز {_MAX_TEXT}")
+    if (not isinstance(value, str) or not value.strip() or len(value) > _MAX_TEXT
+            or not value.isprintable()):  # fmt: skip
+        raise MatrixError(f"{owner}: الحقل {key} سطر مطلوب بطول لا يتجاوز {_MAX_TEXT}")
     return value
 
 
@@ -89,7 +92,14 @@ def _mapping(value: Any, owner: str) -> dict[str, Any]:
     return value
 
 
-def _value(value: Any, allowed: frozenset[str], owner: str) -> str | None:
+def _flag(entry: dict[str, Any], key: str, owner: str) -> bool:
+    value = entry.get(key, False)
+    if not isinstance(value, bool):
+        raise MatrixError(f"{owner}: الحقل {key} قيمته true أو false")
+    return value
+
+
+def _value(value: Any, allowed: Collection[str], owner: str) -> str | None:
     if value is not None and (not isinstance(value, str) or value not in allowed):
         raise MatrixError(f"{owner}: قيمة غير مبنية في المصفوفة «{value}»")
     return value
@@ -104,12 +114,12 @@ def parse_matrix(doc: Any) -> RegisterMatrix:
         raise MatrixError("إصدار المصفوفة عدد صحيح موجب")
     audiences: dict[str, Audience] = {}
     for level, entry in _mapping(doc.get("audiences"), "audiences").items():
-        _value(level, BUILT_AUDIENCES, "audiences")
+        _value(level, AUDIENCE_LEVELS, "audiences")
         entry = _mapping(entry, level)
         audiences[level] = Audience(level, *(_required(entry, k, level) for k in AUDIENCE_FIELDS))
     situations: dict[str, str] = {}
     for code, entry in _mapping(doc.get("situations"), "situations").items():
-        _value(code, BUILT_SITUATIONS, "situations")
+        _value(code, SITUATIONS, "situations")
         situations[code] = _required(_mapping(entry, code), "label_ar", code)
     if not audiences or not situations:
         raise MatrixError("المصفوفة بلا جمهور أو بلا موقف")
@@ -136,10 +146,28 @@ def parse_matrix(doc: Any) -> RegisterMatrix:
         entry = _mapping(entry, code)
         types[code] = DocumentType(
             code, _required(entry, "label_ar", code),
-            _value(entry.get("audience"), frozenset(audiences), code),
-            _value(entry.get("situation"), frozenset(situations), code),
+            _value(entry.get("audience"), audiences, code),
+            _value(entry.get("situation"), situations, code), _flag(entry, "internal", code),
         )  # fmt: skip
+        if types[code].internal and types[code].audience == CUSTOMER:
+            raise MatrixError(f"{code}: مستند داخلي لا يُوجَّه إلى متعامل")
     return RegisterMatrix(version, audiences, situations, cells, types)
+
+
+def document(matrix: RegisterMatrix) -> dict[str, Any]:
+    """محتوى المصفوفة بحقولها المعروفة وحدها، بلا رقم نسخة: ما يُحفظ لمصفوفة الجهة وتُحسب بصمته."""
+
+    def plain(item: Any, key: str) -> dict[str, Any]:
+        return {k: v for k, v in asdict(item).items() if k != key}
+
+    return {
+        "format_version": FORMAT_VERSION,
+        "audiences": {k: plain(a, "level") for k, a in matrix.audiences.items()},
+        "situations": {k: {"label_ar": v} for k, v in matrix.situations.items()},
+        "cells": [{"audience": a, "situation": s, **asdict(c)}
+                  for (a, s), c in sorted(matrix.cells.items())],
+        "document_types": {k: plain(t, "code") for k, t in matrix.document_types.items()},
+    }  # fmt: skip
 
 
 def _unique_pairs(pairs: list[tuple[Any, Any]]) -> dict[Any, Any]:
