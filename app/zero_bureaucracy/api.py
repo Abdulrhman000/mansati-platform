@@ -1,8 +1,10 @@
 """الواجهة العامة لسياق zero_bureaucracy (C25): ``frozen_baseline`` يقرأ خط الأساس المجمّد ولا يعيد
 مسودة، و ``effective_paths`` منفذ مواصفة الوكيل (T-204) والوفر (T-205): المسارات المعتمدة وحدها، و
-``handoff`` مسار تحويل واحد سارٍ بخطوته وحقائقه، أو رفض بسببه (T-204)."""
+``handoff`` مسار تحويل واحد سارٍ بخطوته وحقائقه، أو رفض بسببه (T-204)، و ``read_step_proposal``
+اقتراح خطوة بأسبابه وأرقامه لبطاقة التبرير (T-206)."""
 
 from app.zero_bureaucracy.base import ProcedureNotFound, ZbConflict, ZbInvalid
+from app.zero_bureaucracy.card import StepProposal, read_step_proposal
 from app.zero_bureaucracy.handoff import Handoff, handoff, read_handoff
 from app.zero_bureaucracy.hooks import on_path_change
 from app.zero_bureaucracy.service import BaselineService, ZbSettings
@@ -13,6 +15,7 @@ __all__ = [
     "BaselineService",
     "Handoff",
     "ProcedureNotFound",
+    "StepProposal",
     "TriageService",
     "ZbConflict",
     "ZbInvalid",
@@ -22,4 +25,5 @@ __all__ = [
     "handoff",
     "on_path_change",
     "read_handoff",
+    "read_step_proposal",
 ]

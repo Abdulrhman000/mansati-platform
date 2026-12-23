@@ -80,6 +80,9 @@ from app.organization.routes import router as org_router
 from app.policy import decision_log
 from app.policy.api import CapabilityService
 from app.policy.capability.routes import router as capabilities_router
+from app.register.api import MatrixService
+from app.register.cards import CardService
+from app.register.routes import router as register_router
 from app.reports.export.routes import router as export_router
 from app.reports.export.service import ExportService
 from app.reports.export.service import Ports as ExportPorts
@@ -131,6 +134,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "maturity", None) is None:
         app.state.maturity, app.state.maturity_policy = MaturityService(), PolicyService()
     on_path_change("maturity", app.state.maturity.path_changed)  # مسار زال: تنبيه المشرف (Q-335)
+    if getattr(app.state, "register", None) is None:
+        app.state.register = MatrixService(_Markets(app))
     if getattr(app.state, "library", None) is None:
         app.state.library = LibraryService(LibrarySettings.from_defaults(),
                                            os.environ.get("MANSATI_ENVIRONMENT", ""))  # fmt: skip
@@ -152,6 +157,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.advisor = AdvisorService(ports, AdvisorSettings.from_defaults())
     if getattr(app.state, "evidence_lookup", None) is None:  # منفذ المدقق الرقمي (Q-233)
         app.state.evidence_lookup = LedgerLookup(lambda: _db(app).connect())
+    if getattr(app.state, "cards", None) is None:
+        app.state.cards = CardService(app.state.evidence_lookup, _Markets(app),
+                                      getattr(app.state, "advisor", None))  # fmt: skip
     on_market_change("drafting", invalidate)  # تغيير السوق يبطل المسودات في معاملته (Q-285)
     if getattr(app.state, "drafting", None) is None and getattr(app.state, "evidence", None):
         app.state.drafting = _drafting(app)
@@ -242,6 +250,7 @@ def create_app() -> FastAPI:
     app.include_router(evidence_router)
     app.include_router(gap_router)
     app.include_router(drafting_router)
+    app.include_router(register_router)
     app.include_router(export_router)
     app.include_router(studio_router)
     app.include_router(advisor_router)
