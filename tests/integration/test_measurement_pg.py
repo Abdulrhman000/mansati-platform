@@ -347,10 +347,19 @@ def test_a_newer_baseline_stops_what_was_built_on_the_older(world):
 
 def test_a_changed_source_needs_a_new_entry(world):
     entry = ok(world.record(world.ready()))
-    world.reference(value="25", effective_from="2026-01-15")
+    world.reference(value="25")
     assert refused(world.decide(entry)) == "inputs_changed"
     ok(world.decide(entry, "reject", note_ar="تغيرت التكلفة"))
     assert refused(world.decide(entry)) == "not_decidable"
+
+
+def test_the_last_approved_cost_wins_when_the_clock_does_not_move(world):
+    """الساعة ثابتة، وتاريخ السريان واحد: الأخير اعتماداً يسري، لا معرّف عشوائي."""
+    body = world.ready()
+    for value, amount in [("25", "125.00"), ("30", "150.00"), ("22", "110.00"),
+                          ("40", "200.00"), ("21", "105.00"), ("35", "175.00")]:  # fmt: skip
+        world.reference(value=value)
+        assert ok(world.record(body))["amount"] == amount
 
 
 def test_a_longer_time_is_shown_as_a_loss(world):

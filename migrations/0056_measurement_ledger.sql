@@ -9,6 +9,10 @@
 
 CREATE SCHEMA IF NOT EXISTS measurement;
 
+-- ترتيب الاعتماد من القاعدة لا من الساعة: لتاريخ السريان نفسه يسري آخر ما اعتُمد، ولو تساوى وقتان
+-- أو رجعت ساعة الخادم.
+CREATE SEQUENCE measurement.reference_decisions;
+
 CREATE TABLE measurement.reference_values (
     tenant_id        uuid          NOT NULL REFERENCES identity.tenants (id),
     id               uuid          NOT NULL,
@@ -28,12 +32,14 @@ CREATE TABLE measurement.reference_values (
     decided_by       uuid,
     decided_at       timestamptz,
     note_ar          text          CHECK (length(note_ar) BETWEEN 1 AND 300),
+    decided_seq      bigint,
     PRIMARY KEY (tenant_id, id),
     UNIQUE (id),
     FOREIGN KEY (tenant_id, evidence_item_id) REFERENCES evidence.items (tenant_id, id),
     CHECK ((kind = 'hour_cost') = (key = 'hour_cost')),
     CHECK ((kind = 'hour_cost') = (tolerance IS NULL)),
     CHECK (num_nonnulls(decided_by, decided_at) = CASE status WHEN 'pending' THEN 0 ELSE 2 END),
+    CHECK ((decided_seq IS NULL) = (status = 'pending')),
     CHECK (decided_by <> created_by),
     CHECK (status <> 'rejected' OR note_ar IS NOT NULL)
 );
@@ -134,6 +140,7 @@ BEGIN
         RAISE EXCEPTION 'a reference value is decided once and does not change'
             USING ERRCODE = 'check_violation';
     END IF;
+    NEW.decided_seq := nextval('measurement.reference_decisions');
     RETURN NEW;
 END
 $$;
@@ -233,6 +240,7 @@ END
 $$;
 
 GRANT USAGE ON SCHEMA measurement TO mansati_app;
+GRANT USAGE ON SEQUENCE measurement.reference_decisions TO mansati_app;
 GRANT UPDATE (status, decided_by, decided_at, note_ar)
     ON measurement.reference_values TO mansati_app;
 GRANT UPDATE (status, decided_by, decided_at, withdrawn_by, withdrawn_at, withdrawn_note_ar,
