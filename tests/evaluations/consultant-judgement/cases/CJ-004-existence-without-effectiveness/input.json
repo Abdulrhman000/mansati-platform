@@ -1,0 +1,54 @@
+{
+  "id": "CJ-004",
+  "title_ar": "سياسة معتمدة، ومؤشر لم يتحسن ثلاث فترات ولم يبلغ مستهدفه",
+  "measured_in": "alpha",
+  "units": [],
+  "criteria": [
+    {
+      "code": "1",
+      "obligation": "mandatory",
+      "requirements": []
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "criterion": "1",
+      "status": "approved"
+    },
+    {
+      "id": "E2",
+      "criterion": "1",
+      "status": "approved",
+      "kpi": {
+        "direction": "higher_is_better",
+        "has_baseline": true,
+        "methodology_documented": true,
+        "target": "80",
+        "values": {
+          "2023": "70",
+          "2024": "70",
+          "2025": "68"
+        }
+      }
+    }
+  ],
+  "practices": [],
+  "claims": [
+    {
+      "id": "C1",
+      "criterion": "1",
+      "evidence": [
+        "E1",
+        "E2"
+      ],
+      "scope_units": []
+    }
+  ],
+  "sentences": [
+    {
+      "text_ar": "السياسة فعالة",
+      "claim": "C1"
+    }
+  ]
+}

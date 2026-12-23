@@ -1,0 +1,32 @@
+{
+  "id": "CJ-008",
+  "title_ar": "معيار إرشادي ومعيار إلزامي، وكلاهما غير مغطى",
+  "measured_in": "alpha",
+  "units": [],
+  "criteria": [
+    {
+      "code": "1",
+      "obligation": "advisory",
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "document"
+        }
+      ]
+    },
+    {
+      "code": "2",
+      "obligation": "mandatory",
+      "requirements": [
+        {
+          "id": "R2",
+          "type": "document"
+        }
+      ]
+    }
+  ],
+  "evidence": [],
+  "practices": [],
+  "claims": [],
+  "sentences": []
+}

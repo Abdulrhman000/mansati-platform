@@ -1,0 +1,33 @@
+{
+  "id": "CJ-003",
+  "title_ar": "جملة حكم بلا أي دليل مرتبط",
+  "measured_in": "alpha",
+  "units": [],
+  "criteria": [
+    {
+      "code": "1",
+      "obligation": "mandatory",
+      "requirements": []
+    }
+  ],
+  "evidence": [],
+  "practices": [],
+  "claims": [
+    {
+      "id": "C1",
+      "criterion": "1",
+      "evidence": [],
+      "scope_units": []
+    }
+  ],
+  "sentences": [
+    {
+      "text_ar": "العملية مطبقة وفعالة",
+      "claim": null
+    },
+    {
+      "text_ar": "العملية مطبقة وفعالة",
+      "claim": "C1"
+    }
+  ]
+}

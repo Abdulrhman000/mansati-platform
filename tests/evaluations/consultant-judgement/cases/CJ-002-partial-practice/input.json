@@ -1,0 +1,57 @@
+{
+  "id": "CJ-002",
+  "title_ar": "ادعاء تطبيق في كل الإدارات وأدلة من إدارتين من خمس",
+  "measured_in": "alpha",
+  "units": [
+    "إدارة أ",
+    "إدارة ب",
+    "إدارة ج",
+    "إدارة د",
+    "إدارة هـ"
+  ],
+  "criteria": [
+    {
+      "code": "1",
+      "obligation": "mandatory",
+      "requirements": []
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "criterion": "1",
+      "status": "approved",
+      "unit": "إدارة أ"
+    },
+    {
+      "id": "E2",
+      "criterion": "1",
+      "status": "approved",
+      "unit": "إدارة ب"
+    }
+  ],
+  "practices": [],
+  "claims": [
+    {
+      "id": "C1",
+      "criterion": "1",
+      "evidence": [
+        "E1",
+        "E2"
+      ],
+      "scope_units": [
+        "إدارة أ",
+        "إدارة ب",
+        "إدارة ج",
+        "إدارة د",
+        "إدارة هـ"
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "text_ar": "العملية مطبقة في جميع الإدارات",
+      "claim": "C1"
+    }
+  ]
+}

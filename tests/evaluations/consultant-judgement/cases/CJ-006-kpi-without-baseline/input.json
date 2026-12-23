@@ -1,0 +1,32 @@
+{
+  "id": "CJ-006",
+  "title_ar": "مؤشر بلا خط أساس ولا معادلة ولا مصدر",
+  "measured_in": "alpha",
+  "units": [],
+  "criteria": [
+    {
+      "code": "1",
+      "obligation": "mandatory",
+      "requirements": []
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "criterion": "1",
+      "status": "approved",
+      "kpi": {
+        "direction": "higher_is_better",
+        "has_baseline": false,
+        "methodology_documented": false,
+        "target": null,
+        "values": {
+          "2025": "42"
+        }
+      }
+    }
+  ],
+  "practices": [],
+  "claims": [],
+  "sentences": []
+}

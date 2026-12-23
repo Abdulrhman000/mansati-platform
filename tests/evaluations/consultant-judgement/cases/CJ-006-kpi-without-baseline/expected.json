@@ -1,0 +1,13 @@
+{
+  "gaps": [
+    {
+      "type": "kpi_without_baseline",
+      "criterion": "1"
+    },
+    {
+      "type": "kpi_without_methodology",
+      "criterion": "1"
+    }
+  ],
+  "other_types_allowed": []
+}

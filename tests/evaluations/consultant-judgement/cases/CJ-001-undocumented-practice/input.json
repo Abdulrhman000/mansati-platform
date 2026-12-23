@@ -1,0 +1,30 @@
+{
+  "id": "CJ-001",
+  "title_ar": "إجراء معتمد يعمل ويغطي متطلب معيار، بلا ربط ولا دليل مرفوع",
+  "measured_in": "alpha",
+  "units": [],
+  "criteria": [
+    {
+      "code": "1",
+      "obligation": "mandatory",
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "document"
+        }
+      ]
+    }
+  ],
+  "evidence": [],
+  "practices": [
+    {
+      "practice": "sop:SOP-1",
+      "covers": [
+        "1"
+      ],
+      "linked_to": []
+    }
+  ],
+  "claims": [],
+  "sentences": []
+}

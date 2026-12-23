@@ -1,0 +1,10 @@
+{
+  "independent_review": "returned",
+  "reason_required": true,
+  "reaches_approved": false,
+  "claims": {
+    "C1": {
+      "max_degree": "exists"
+    }
+  }
+}

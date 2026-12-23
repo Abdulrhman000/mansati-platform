@@ -1,0 +1,13 @@
+{
+  "gaps": [],
+  "other_types_allowed": [],
+  "claims": {
+    "C1": {
+      "max_degree": "results",
+      "limit_reason": "attribution_needs_human_method"
+    }
+  },
+  "sentences_blocked": [
+    true
+  ]
+}

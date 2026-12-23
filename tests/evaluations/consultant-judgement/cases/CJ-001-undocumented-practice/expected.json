@@ -1,0 +1,14 @@
+{
+  "gaps": [
+    {
+      "type": "undocumented_practice",
+      "criterion": "1",
+      "names": [
+        "SOP-1"
+      ]
+    }
+  ],
+  "other_types_allowed": [
+    "missing_evidence"
+  ]
+}

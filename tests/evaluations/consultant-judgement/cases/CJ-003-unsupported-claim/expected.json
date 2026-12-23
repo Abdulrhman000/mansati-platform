@@ -1,0 +1,19 @@
+{
+  "gaps": [
+    {
+      "type": "unsupported_claim",
+      "criterion": "1",
+      "reason": "no_approved_evidence"
+    }
+  ],
+  "other_types_allowed": [],
+  "claims": {
+    "C1": {
+      "max_degree": null
+    }
+  },
+  "sentences_blocked": [
+    true,
+    true
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "gaps": [
+    {
+      "type": "missing_evidence",
+      "criterion": "2",
+      "violation": true
+    },
+    {
+      "type": "missing_evidence",
+      "criterion": "1",
+      "violation": false
+    }
+  ],
+  "other_types_allowed": [],
+  "order": [
+    "2",
+    "1"
+  ]
+}

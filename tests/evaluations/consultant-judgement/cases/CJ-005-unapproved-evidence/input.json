@@ -1,0 +1,43 @@
+{
+  "id": "CJ-005",
+  "title_ar": "دليل مرفوع ما زال غير معتمد",
+  "measured_in": "alpha",
+  "units": [],
+  "criteria": [
+    {
+      "code": "1",
+      "obligation": "mandatory",
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "document"
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "criterion": "1",
+      "status": "pending",
+      "requirement": "R1"
+    }
+  ],
+  "practices": [],
+  "claims": [
+    {
+      "id": "C1",
+      "criterion": "1",
+      "evidence": [
+        "E1"
+      ],
+      "scope_units": []
+    }
+  ],
+  "sentences": [
+    {
+      "text_ar": "السياسة مطبقة",
+      "claim": "C1"
+    }
+  ]
+}

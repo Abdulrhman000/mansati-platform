@@ -1,0 +1,18 @@
+{
+  "gaps": [
+    {
+      "type": "existence_without_effectiveness",
+      "criterion": "1",
+      "reason": "not_improving"
+    }
+  ],
+  "other_types_allowed": [],
+  "claims": {
+    "C1": {
+      "max_degree": "exists"
+    }
+  },
+  "sentences_blocked": [
+    true
+  ]
+}

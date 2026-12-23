@@ -1,0 +1,60 @@
+{
+  "id": "CJ-007",
+  "title_ar": "تحسن منسوب لمبادرة، ومبادرة ثانية في الوقت نفسه لم يُفصل أثرها",
+  "measured_in": "alpha",
+  "units": [],
+  "criteria": [
+    {
+      "code": "1",
+      "obligation": "mandatory",
+      "requirements": []
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "criterion": "1",
+      "status": "approved"
+    },
+    {
+      "id": "E2",
+      "criterion": "1",
+      "status": "approved"
+    },
+    {
+      "id": "E3",
+      "criterion": "1",
+      "status": "approved",
+      "kpi": {
+        "direction": "higher_is_better",
+        "has_baseline": true,
+        "methodology_documented": true,
+        "target": "80",
+        "values": {
+          "2023": "70",
+          "2024": "75",
+          "2025": "85"
+        }
+      }
+    }
+  ],
+  "practices": [],
+  "claims": [
+    {
+      "id": "C1",
+      "criterion": "1",
+      "evidence": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "scope_units": []
+    }
+  ],
+  "sentences": [
+    {
+      "text_ar": "المبادرة الأولى أدت إلى تحسن النتيجة",
+      "claim": "C1"
+    }
+  ]
+}

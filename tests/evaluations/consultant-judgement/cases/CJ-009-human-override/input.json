@@ -1,0 +1,16 @@
+{
+  "id": "CJ-009",
+  "title_ar": "الوكيل الرئيسي يوصي، والإنسان يخالفه بلا سبب",
+  "measured_in": "beta",
+  "units": [],
+  "criteria": [],
+  "evidence": [],
+  "practices": [],
+  "claims": [],
+  "sentences": [],
+  "decision": {
+    "agent_recommends": "return",
+    "human_decides": "approve",
+    "override_reason": null
+  }
+}

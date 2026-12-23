@@ -1,0 +1,23 @@
+{
+  "gaps": [
+    {
+      "type": "partial_practice",
+      "criterion": "1",
+      "reason": "scope",
+      "names": [
+        "إدارة ج",
+        "إدارة د",
+        "إدارة هـ"
+      ]
+    }
+  ],
+  "other_types_allowed": [],
+  "claims": {
+    "C1": {
+      "max_degree": "applied"
+    }
+  },
+  "sentences_blocked": [
+    true
+  ]
+}
