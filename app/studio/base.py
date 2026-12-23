@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -89,9 +89,24 @@ class StudioBase:
         self._audit(conn, subject, ip, action, b.id, details)
         return self._view(conn, subject, b)
 
-    @staticmethod
-    def _view(conn: Connection, subject: Subject, b: Build) -> dict[str, Any]:
-        return documents.view(subject.tenant_id, b, record.approvals(conn, b))
+    def _view(self, conn: Connection, subject: Subject, b: Build) -> dict[str, Any]:
+        return documents.view(subject.tenant_id, b, record.approvals(conn, b),
+                              self._spec_view(conn, subject.tenant_id, b))  # fmt: skip
+
+    # تكملها ``SpecSteps`` و ``StudioService``.
+
+    def _spec_view(self, conn: Connection, tenant_id: UUID, b: Build) -> dict[str, Any] | None:
+        raise NotImplementedError
+
+    def _spec_ready(self, conn: Connection, tenant_id: UUID, b: Build) -> None:
+        raise NotImplementedError
+
+    def _create(
+        self, conn: Connection, subject: Subject, source: str, blueprint: Blueprint,
+        body: Mapping[str, Any], subtasks: Sequence[str] | None, supervisor_id: UUID | None,
+        ip: str | None,
+    ) -> dict[str, Any]:  # fmt: skip
+        raise NotImplementedError
 
     def _audit(
         self, conn: Connection, subject: Subject, ip: str | None, action: str, build_id: UUID,

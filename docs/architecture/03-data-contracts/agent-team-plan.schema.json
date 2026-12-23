@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:agent-team-plan:v1",
-  "x-version": "1.1.0",
+  "x-version": "1.2.0",
   "title": "AgentTeamPlan",
   "description": "خطة فرقة من المصنع (C22): ميثاقها وأعضاؤها وسبب استدعاء كل منهم وتقرير التشغيل الجاف وختمها وقراراتها البشرية. لا نشر بلا موافقة كل مشرف واعتماد الإدارة.",
   "type": "object",
@@ -44,7 +44,8 @@
       "type": "string",
       "enum": [
         "goal",
-        "institutional_advisor"
+        "institutional_advisor",
+        "agent_spec"
       ],
       "x-sensitivity": "internal"
     },
@@ -223,7 +224,8 @@
                   "open_gaps_in_unit",
                   "open_gaps_in_criterion",
                   "goal_request",
-                  "advisory_specialist"
+                  "advisory_specialist",
+                  "approved_handoff"
                 ]
               },
               "text_ar": {
@@ -765,6 +767,11 @@
         "null"
       ],
       "format": "date-time",
+      "x-sensitivity": "internal"
+    },
+    "spec": {
+      "$ref": "urn:mansati:contracts:agent-spec-draft:v1",
+      "description": "مع source = agent_spec وحده",
       "x-sensitivity": "internal"
     }
   }

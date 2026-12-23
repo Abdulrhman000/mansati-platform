@@ -45,6 +45,29 @@ class AdvisorBody(_Body):
     specialists: list[Key] = Field(default_factory=list, max_length=10)
 
 
+class SpecBody(_Body):
+    """مسار تحويل معتمد (T-204). لا هدف ولا مشرف ولا أداة هنا: كلها من مصادرها المسجلة."""
+
+    source: Literal["agent_spec"]
+    decision_id: UUID
+    domain: Key
+
+
+Line = Annotated[str, StringConstraints(min_length=2, max_length=300)]
+Lines = Annotated[list[Line], Field(max_length=20)]
+
+
+class SpecEdit(_Body):
+    """ما لا مصدر مسجل له. قائمة فارغة تمحو ما كُتب."""
+
+    domain: Key | None = None
+    inputs: Lines | None = None
+    outputs: Lines | None = None
+    success_indicators: Lines | None = None
+    decision_limits: Lines | None = None
+    skills: list[SkillId] | None = Field(default=None, max_length=20)
+
+
 class ReferenceEdit(_Body):
     reference_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9.-]{0,59}$")]
     purposes: list[Key] = Field(min_length=1, max_length=20)
@@ -66,6 +89,7 @@ class UpdateBody(_Body):
                                                                max_length=500)  # fmt: skip
     subtasks: list[Key] | None = Field(default=None, min_length=1, max_length=10)
     members: list[MemberEdit] = Field(default_factory=list, max_length=50)
+    spec: SpecEdit | None = None
 
 
 class DecisionBody(_Body):
@@ -125,13 +149,16 @@ def agent_reference(
 @router.post("/builds", status_code=status.HTTP_201_CREATED)
 def create(
     request: Request, subject: SubjectDep, conn: ConnDep,
-    body: Annotated[GoalBody | AdvisorBody, Field(discriminator="source")],
+    body: Annotated[GoalBody | AdvisorBody | SpecBody, Field(discriminator="source")],
 ) -> dict[str, Any]:  # fmt: skip
     out: dict[str, Any]
     if isinstance(body, GoalBody):
         out = _call(request, "create_from_goal", conn, subject, body.goal_ar,
                     body.supervisor_user_id, domain=body.domain, subtasks=body.subtasks,
                     ip=client_ip(request))  # fmt: skip
+    elif isinstance(body, SpecBody):
+        out = _call(request, "create_from_spec", conn, subject, body.decision_id, body.domain,
+                    client_ip(request))  # fmt: skip
     else:
         out = _call(request, "create_advisor", conn, subject, body.framework_id,
                     body.supervisor_user_id, ip=client_ip(request),
@@ -162,7 +189,8 @@ def update(
     out: dict[str, Any] = _call(
         request, "update", conn, subject, build_id, answers=body.answers,
         decisions=body.decisions, subtasks=body.subtasks, members=members,
-        adopt_recommended=body.adopt_recommended, ip=client_ip(request))  # fmt: skip
+        adopt_recommended=body.adopt_recommended, ip=client_ip(request),
+        spec=None if body.spec is None else body.spec.model_dump(exclude_none=True))  # fmt: skip
     return out
 
 

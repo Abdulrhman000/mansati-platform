@@ -1,0 +1,185 @@
+{
+  "decision_id": "00000000-0000-4000-8000-000000000001",
+  "decision_record_id": "00000000-0000-4000-8000-000000000002",
+  "procedure_id": "00000000-0000-4000-8000-000000000003",
+  "baseline_version": 1,
+  "step_no": 2,
+  "status": "current",
+  "stale_reasons": [],
+  "missing": [
+    "success_indicators",
+    "escalation"
+  ],
+  "fields": {
+    "goal": {
+      "title_ar": "الهدف",
+      "state": "recorded",
+      "items": [
+        {
+          "text_ar": "مطابقة الطلب بالسجل",
+          "basis": "recorded"
+        }
+      ],
+      "sources": [],
+      "position": null,
+      "entered_by": null,
+      "entered_at": null
+    },
+    "scope": {
+      "title_ar": "النطاق",
+      "state": "recorded",
+      "items": [
+        {
+          "text_ar": "الإجراء PR-1: إجراء تجريبي",
+          "basis": "recorded"
+        }
+      ],
+      "sources": [
+        {
+          "kind": "baseline_step",
+          "ref": "00000000-0000-4000-8000-000000000003/1/2"
+        }
+      ],
+      "position": null,
+      "entered_by": null,
+      "entered_at": null
+    },
+    "inputs": {
+      "title_ar": "المدخلات",
+      "state": "recorded",
+      "items": [],
+      "sources": [
+        {
+          "kind": "baseline_step",
+          "ref": "00000000-0000-4000-8000-000000000003/1/2"
+        }
+      ],
+      "position": null,
+      "entered_by": null,
+      "entered_at": null
+    },
+    "outputs": {
+      "title_ar": "المخرجات",
+      "state": "entered",
+      "items": [
+        {
+          "text_ar": "تقرير مطابقة",
+          "basis": "entered"
+        }
+      ],
+      "sources": [],
+      "position": null,
+      "entered_by": "00000000-0000-4000-8000-000000000009",
+      "entered_at": "2026-12-23T08:00:00Z"
+    },
+    "success_indicators": {
+      "title_ar": "مؤشرات النجاح",
+      "state": "missing",
+      "items": [],
+      "sources": [],
+      "position": null,
+      "entered_by": null,
+      "entered_at": null
+    },
+    "skills": {
+      "title_ar": "المهارات المطلوبة",
+      "state": "entered",
+      "items": [
+        {
+          "text_ar": "evidence.lookup",
+          "basis": "entered"
+        }
+      ],
+      "sources": [],
+      "position": null,
+      "entered_by": "00000000-0000-4000-8000-000000000009",
+      "entered_at": "2026-12-23T08:00:00Z"
+    },
+    "unit": {
+      "title_ar": "الوحدة",
+      "state": "recorded",
+      "items": [
+        {
+          "text_ar": "U-1: وحدة تجريبية",
+          "basis": "recorded"
+        }
+      ],
+      "sources": [
+        {
+          "kind": "baseline_step",
+          "ref": "00000000-0000-4000-8000-000000000003/1/2"
+        }
+      ],
+      "position": null,
+      "entered_by": null,
+      "entered_at": null
+    },
+    "decision_limits": {
+      "title_ar": "حدود القرار",
+      "state": "recorded",
+      "items": [
+        {
+          "text_ar": "القرار في هذه الخطوة لـ: مدير الوحدة",
+          "basis": "recorded"
+        }
+      ],
+      "sources": [
+        {
+          "kind": "baseline_step",
+          "ref": "00000000-0000-4000-8000-000000000003/1/2"
+        }
+      ],
+      "position": null,
+      "entered_by": null,
+      "entered_at": null
+    },
+    "supervisor": {
+      "title_ar": "المشرف البشري",
+      "state": "recorded",
+      "items": [
+        {
+          "text_ar": "P-1: مدير الوحدة",
+          "basis": "recorded"
+        }
+      ],
+      "sources": [
+        {
+          "kind": "raci_accountable",
+          "ref": "00000000-0000-4000-8000-000000000004"
+        },
+        {
+          "kind": "position_link",
+          "ref": "00000000-0000-4000-8000-000000000006"
+        }
+      ],
+      "position": {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "link_id": "00000000-0000-4000-8000-000000000006"
+      },
+      "entered_by": null,
+      "entered_at": null
+    },
+    "escalation": {
+      "title_ar": "نقطة التصعيد",
+      "state": "vacant",
+      "items": [
+        {
+          "text_ar": "P-2: مدير القطاع",
+          "basis": "recorded"
+        }
+      ],
+      "sources": [
+        {
+          "kind": "reporting_line",
+          "ref": "00000000-0000-4000-8000-000000000005"
+        }
+      ],
+      "position": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "link_id": null
+      },
+      "entered_by": null,
+      "entered_at": null
+    }
+  }
+}

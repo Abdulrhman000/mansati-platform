@@ -987,3 +987,44 @@ def without_link_contracts(zb_contracts: Path) -> Path:
     _audit_names(zb_contracts, _block(LINK_PROPOSAL, "audit-actions"), add=False)
     _clear()
     return zb_contracts
+
+
+# --- T-204: agent-spec-draft 1.0.0 و agent-team-plan 1.2.0 ---
+SPEC_PROPOSAL = ROOT / ".pr" / "phase-b-agent-spec-draft-contracts.md"
+
+
+def _spec_change(folder: Path, *, add: bool) -> None:
+    target = folder / "agent-spec-draft.schema.json"
+    if not add:
+        target.unlink(missing_ok=True)
+    elif not target.exists():
+        schema = _block(SPEC_PROPOSAL, "agent-spec-draft")
+        target.write_text(json.dumps(schema, ensure_ascii=False), encoding="utf-8")
+
+    def plan(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = schema["properties"]
+        reason = fields["members"]["items"]["properties"]["invocation_reason"]
+        for enum, block in ((fields["source"]["enum"], "plan-sources"),
+                            (reason["properties"]["code"]["enum"], "plan-reasons")):  # fmt: skip
+            names = _block(SPEC_PROPOSAL, block)
+            enum[:] = [v for v in enum if v not in names] + (names if add else [])
+        fields.pop("spec", None)
+        if add:
+            fields["spec"] = _block(SPEC_PROPOSAL, "plan-spec")
+
+    _edit(folder, "agent-team-plan", plan)
+    _clear()
+
+
+@pytest.fixture
+def spec_contracts(link_contracts: Path) -> Path:
+    """عقود تصفير البيروقراطية والربط ومعها مواصفة الوكيل."""
+    _spec_change(link_contracts, add=True)
+    return link_contracts
+
+
+@pytest.fixture
+def without_spec_contracts(link_contracts: Path) -> Path:
+    """العقود قبل ضم مقترح T-204، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    _spec_change(link_contracts, add=False)
+    return link_contracts

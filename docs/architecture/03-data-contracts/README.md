@@ -40,6 +40,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [procedure.schema.json](procedure.schema.json) | إجراء محرك تصفير البيروقراطية بنسخة واحدة من خط أساسه، وكل رقم فيه بأساسه وثقته ومصدره | Zero-Bureaucracy Engine (C25) |
 | [agent-charter.schema.json](agent-charter.schema.json) | ميثاق الوكيل من المصنع: الشخصية والخطوات والقيود والأبعاد بفئاتها والأسئلة | Agent Studio |
 | [agent-team-plan.schema.json](agent-team-plan.schema.json) | خطة الفرقة: الأعضاء وسبب الاستدعاء والتشغيل الجاف والختم والقرارات | Agent Studio |
+| [agent-spec-draft.schema.json](agent-spec-draft.schema.json) | مواصفة وكيل من مسار تحويل معتمد: كل حقل بمصدره أو كاتبه أو ناقص | Agent Studio |
 | [proposal.schema.json](proposal.schema.json) | مقترح الاستشاري بسجل قراره وأدلته وقراراته البشرية | Advisor (C23) |
 | [audit-event.schema.json](audit-event.schema.json) | حدث تدقيق | Audit & Governance |
 | [domain-event.schema.json](domain-event.schema.json) | غلاف حدث نطاق (Outbox) | Audit & Governance (C18) |
@@ -143,6 +144,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.39.0 | `roi.reference_saved` و `roi.reference_approved` و `roi.reference_rejected` و `roi.evidence_linked` و `roi.entry_recorded` و `roi.entry_approved` و `roi.entry_rejected` و `roi.entry_withdrawn` و `roi.write_rejected` (T-205) | MINOR: توسيع enum |
 | `audit-event` | 1.40.0 | `roi.series_linked` و `roi.series_approved` و `roi.series_rejected` و `roi.series_withdrawn` (T-205-cont) | MINOR: توسيع enum |
 | `audit-event` | 1.41.0 | `org.position_link_saved` و `org.position_link_decided` و `org.position_ending_saved` و `org.position_ending_decided` (T-202-cont) | MINOR: توسيع enum |
+| `agent-spec-draft` | 1.0.0 | عقد جديد: مواصفة وكيل من مسار تحويل معتمد، بمصدر كل حقل ونواقصه وقِدمها (T-204) | جديد |
+| `agent-team-plan` | 1.2.0 | `source` يقبل `agent_spec`، و `approved_handoff` في سبب الاستدعاء، و `spec` اختياري (T-204) | MINOR: حقل اختياري وتوسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

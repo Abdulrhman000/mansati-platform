@@ -362,6 +362,32 @@ def position_exists(conn: Connection, position_id: UUID) -> bool:
     return conn.execute(sql, (position_id,)).fetchone() is not None
 
 
+@dataclass(frozen=True)
+class Place:
+    """وظيفة أو وحدة باسمها لسياق آخر، و ``above`` الوظيفة التي ترفع إليها. بلا أشخاص."""
+
+    id: UUID
+    code: str
+    name_ar: str
+    above: UUID | None = None
+
+
+def position_place(conn: Connection, position_id: UUID) -> Place | None:
+    """وظيفة وخط رفعها المسجل (مشرف الوكيل ونقطة تصعيده، T-204)؛ السياق المستدعي يصرّح للمستخدم."""
+    row = conn.execute(
+        "SELECT id, code, title_ar, reports_to_id FROM organization.positions WHERE id = %s",
+        (position_id,),
+    ).fetchone()
+    return None if row is None else Place(*row)
+
+
+def unit_place(conn: Connection, unit_id: UUID) -> Place | None:
+    row = conn.execute(
+        "SELECT id, code, name_ar FROM organization.units WHERE id = %s", (unit_id,)
+    ).fetchone()
+    return None if row is None else Place(*row)
+
+
 def current_graph(conn: Connection, tenant_id: UUID) -> Graph:
     """الرسم المحفوظ بالرموز لسياق آخر، قراءةً (محرك الفجوات، T-108)؛ السياق المالك يصرّح للمستخدم.
     ``conn`` داخل ``tenant_scope``."""

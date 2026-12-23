@@ -35,6 +35,7 @@ REASONS = {
     "open_gaps_in_unit": "في معايير هذه الوحدة فجوات مفتوحة من آخر تشغيل لمحرك الفجوات",
     "open_gaps_in_criterion": "في هذا المعيار فجوات مفتوحة ولا وحدة مربوطة بممارساته",
     "advisory_specialist": "طلب مصمم الفرقة متخصصاً بهذه المهارة الاستشارية",
+    "approved_handoff": "اعتُمد تحويل هذه الخطوة لوكيل في فرز إجرائها",
     "goal_request": "طلب الهدف المكتوب متخصصاً في هذا المجال",
 }
 
@@ -99,6 +100,15 @@ def goal_team(blueprint: Blueprint, goal: str) -> list[dict[str, Any]]:
     name = f"متخصص {blueprint.domain.name_ar}"
     return [_member("specialist", "micro", name, goal, blueprint.domain.team, "goal_request",
                     references=offered(blueprint))]  # fmt: skip
+
+
+def handoff_member(
+    team: TeamTemplate, goal: str, skills: Sequence[str], unit: UnitRef
+) -> dict[str, Any]:
+    """متخصص خطوة اعتُمد تحويلها (T-204): باسمها ووحدتها، وبالمهارات التي اختارها إنسان. بلا مرجع:
+    لم يُسجل له مرجع، وما ليس في القائمة مرفوض."""
+    member = _member("specialist", "micro", goal, goal, team, "approved_handoff", unit=unit)
+    return member | {"skills": list(skills)}
 
 
 def owners(snapshot: GapSnapshot) -> dict[str, UnitRef]:
