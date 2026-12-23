@@ -22,7 +22,9 @@ from psycopg.types.json import Jsonb
 from app.audit.api import Actor, append
 from app.drafting.api import MarketNotSet, TenantMarkets, check_text
 from app.engines.api import canonical_json
+from app.organization.api import current_graph
 from app.policy.api import PermissionDenied, Resource, Subject, require
+from app.register.choice import RegisterChoice, RegisterUnresolved, audience_of, choose
 from app.register.matrix import (
     AUDIENCE_LEVELS,
     SITUATIONS,
@@ -89,6 +91,21 @@ def _in_force(history: list[Stored]) -> RegisterMatrix:
     own = parse_matrix({**approved[-1].content, "version": approved[-1].version})
     types = {**platform.document_types, **own.document_types}
     return replace(own, document_types=types, source="tenant")
+
+
+def choose_for_reader(
+    conn: Connection, subject: Subject, document_type: str, *, reader_code: str | None,
+    audience_level: str | None, situation: str | None = None, default: str | None = None,
+) -> RegisterChoice:  # fmt: skip
+    """السجل لمتلقٍ يُسمى برمزه في الهيكل أو بمستواه، بالمصفوفة السارية. لا متلقي يُستنتج."""
+    if reader_code is not None and audience_level is not None:
+        raise RegisterUnresolved("audience_conflict", "حدد المتلقي برمزه أو بمستواه، لا بهما")
+    level = audience_level or default
+    if reader_code is not None:
+        require(subject, "org.read", Resource("org_graph", subject.tenant_id))
+        level = audience_of(current_graph(conn, subject.tenant_id), reader_code)
+    return choose(document_type, audience_level=level, situation=situation,
+                  matrix=tenant_matrix(conn))  # fmt: skip
 
 
 class MatrixService:

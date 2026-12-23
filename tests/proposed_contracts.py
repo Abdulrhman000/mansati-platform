@@ -1131,3 +1131,47 @@ def without_register_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-207: مصدر مصفوفة السجل في المسودة، وعقد بطاقة التبرير ---
+
+PREMIUM_PROPOSAL = ROOT / ".pr" / "phase-b-premium-reports-contracts.md"
+
+
+def _premium_change(folder: Path, *, add: bool) -> None:
+    fields = _block(PREMIUM_PROPOSAL, "draft-matrix-source")
+
+    def change(schema: dict) -> None:  # type: ignore[type-arg]
+        for name, value in fields.items():
+            schema["properties"].pop(name, None)
+            if add:
+                schema["properties"][name] = value
+
+    _edit(folder, "draft-section", change)
+    card = folder / "justification-card.schema.json"
+    card.unlink(missing_ok=True)
+    if add:
+        body = _block(PREMIUM_PROPOSAL, "justification-card")
+        card.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+    _clear()
+
+
+@pytest.fixture
+def premium_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-207. تعمل فوق نسخة تجهيز آخر إن وُجدت."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _premium_change(folder, add=True)
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_premium_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _premium_change(folder, add=False)
+    yield folder
+    monkeypatch.undo()
+    _clear()

@@ -1,0 +1,48 @@
+{
+  "kind": "zb-decision",
+  "id": "00000000-0000-4000-8000-000000000001",
+  "status": "proposed",
+  "proposal_ar": "دمج هذه الخطوة في غيرها.",
+  "why_ar": "السبب المسجل: التدقيق نفسه يتكرر في الإجراء. مدة المعالجة المسجلة للخطوة 90 دقيقة [[EV:00000000-0000-4000-8000-000000000003]].",
+  "serves_you_ar": "تنجز العمل في موضع واحد بدل العودة إلى الموضوع نفسه أكثر من مرة.",
+  "reasons": [
+    {
+      "code": "WP-10",
+      "text_ar": "التدقيق نفسه يتكرر في الإجراء"
+    }
+  ],
+  "numbers": [
+    {
+      "key": "processing_minutes",
+      "label_ar": "مدة المعالجة المسجلة للخطوة",
+      "value": "90",
+      "unit_ar": "دقيقة",
+      "period": null,
+      "evidence_item_ids": [
+        "00000000-0000-4000-8000-000000000003"
+      ],
+      "checked": false
+    }
+  ],
+  "missing": [
+    {
+      "code": "saving_not_measured",
+      "about": null,
+      "message_ar": "لا يُذكر وفر متوقع: يُقاس الوفر بعد تطبيق المسار"
+    }
+  ],
+  "sources": {
+    "decision_record_id": "00000000-0000-4000-8000-000000000002",
+    "evidence_item_ids": [
+      "00000000-0000-4000-8000-000000000003"
+    ]
+  },
+  "register": "customer",
+  "situation": "request",
+  "register_matrix": {
+    "source": "platform",
+    "version": 2
+  },
+  "llm_assisted": false,
+  "requires_human_approval": true
+}

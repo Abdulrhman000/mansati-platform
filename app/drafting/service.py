@@ -46,13 +46,14 @@ from app.model_gateway.api import PENDING_MESSAGE
 from app.organization.api import current_graph
 from app.policy.api import Subject, authorize, require
 from app.register.api import (
+    BUILT_FROM_RECORDS,
     RegisterChoice,
     RegisterUnresolved,
     audience_of,
     choose,
     tenant_matrix,
 )
-from app.shared.contracts import validate
+from app.shared.contracts import load_schema, validate
 from app.shared.tenancy import Connection, tenant_scope
 
 INVALIDATED = "draft.invalidated"
@@ -302,6 +303,10 @@ class DraftingService(Listing, Generation):
     @staticmethod
     def _register(conn: Connection, tenant: UUID, body: Mapping[str, Any]) -> RegisterChoice:
         try:
+            if body["document_type"] in BUILT_FROM_RECORDS:
+                raise RegisterUnresolved(
+                    "built_from_records", "هذا المستند يُبنى من السجلات بأدلتها، ولا يصوغه نموذج"
+                )
             level = body.get("audience_level")
             if body.get("reader_code"):
                 level = audience_of(current_graph(conn, tenant), body["reader_code"])
@@ -390,6 +395,12 @@ class DraftingService(Listing, Generation):
         }  # fmt: skip
         if row.ruleset_version is not None:
             doc["ruleset_version"] = row.ruleset_version
+        source = (record.context(conn, tenant, row.id).get("register") or {}).get("matrix_source")
+        if (
+            source is not None
+            and "register_matrix_source" in load_schema("draft-section")["properties"]
+        ):
+            doc["register_matrix_source"] = source
         validate("draft-section", doc)
         for claim in claims:
             validate("claim", claim)

@@ -1,0 +1,39 @@
+{
+  "kind": "zb-decision",
+  "id": "00000000-0000-4000-8000-000000000001",
+  "status": "proposed",
+  "proposal_ar": "دمج هذه الخطوة في غيرها.",
+  "why_ar": "السبب المسجل: التدقيق نفسه يتكرر في الإجراء.",
+  "serves_you_ar": "تنجز العمل في موضع واحد بدل العودة إلى الموضوع نفسه أكثر من مرة.",
+  "reasons": [
+    {
+      "code": "WP-10",
+      "text_ar": "التدقيق نفسه يتكرر في الإجراء"
+    }
+  ],
+  "numbers": [],
+  "missing": [
+    {
+      "code": "saving_not_measured",
+      "about": null,
+      "message_ar": "لا يُذكر وفر متوقع: يُقاس الوفر بعد تطبيق المسار"
+    },
+    {
+      "code": "without_evidence",
+      "about": "processing_minutes",
+      "message_ar": "الرقم بلا دليل معتمد مربوط به"
+    }
+  ],
+  "sources": {
+    "decision_record_id": "00000000-0000-4000-8000-000000000002",
+    "evidence_item_ids": []
+  },
+  "register": "executive_staff",
+  "situation": "request",
+  "register_matrix": {
+    "source": "platform",
+    "version": 2
+  },
+  "llm_assisted": false,
+  "requires_human_approval": true
+}

@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -30,7 +30,7 @@ from app.framework.registry import (
     default_registry,
     entity_document,
 )
-from app.identity.api import entity_jurisdiction
+from app.identity.api import entity_jurisdiction, local_day
 from app.policy.api import Resource, Subject, require
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
@@ -44,7 +44,8 @@ NOTE_AR = "يُراجع كل مرجع كل ستة أشهر على موقع نا�
 
 _REVIEWS = (
     "SELECT r.id, r.reference_id, r.base_edition, r.outcome, r.edition, r.source_url,"
-    " r.reviewed_by, r.reviewed_at, d.decision, d.reason, d.decided_by, d.decided_at"
+    " r.reviewed_by, r.reviewed_at, d.decision, d.reason, d.decided_by, d.decided_at,"
+    " identity.local_day(r.tenant_id, r.reviewed_at)"
     " FROM framework.reference_reviews r LEFT JOIN framework.reference_decisions d"
     " ON d.tenant_id = r.tenant_id AND d.review_id = r.id"
 )
@@ -64,9 +65,7 @@ def effective(conn: Connection) -> Registry:
         _REVIEWS + " WHERE r.outcome = 'unchanged' OR d.decision = 'approved'"
         " ORDER BY coalesce(d.order_seq, r.order_seq)"
     ).fetchall()
-    return default_registry().with_verified(
-        Verified(r[1], r[7].astimezone(UTC).date(), r[2], r[4], r[5]) for r in rows
-    )
+    return default_registry().with_verified(Verified(r[1], r[12], r[2], r[4], r[5]) for r in rows)
 
 
 def listing(conn: Connection, subject: Subject, now: datetime) -> dict[str, Any]:
@@ -76,7 +75,7 @@ def listing(conn: Connection, subject: Subject, now: datetime) -> dict[str, Any]
         rows = conn.execute(_REVIEWS + " WHERE r.outcome = 'new_edition' AND d.review_id IS NULL")
         entity = entity_jurisdiction(conn, subject.tenant_id)
         waiting = {r[1]: _document(r) for r in rows.fetchall()}
-    today = now.astimezone(UTC).date()
+        today = local_day(conn, subject.tenant_id, now)
     items = [row.document(today) | {"pending_review": waiting.get(i)}
              for i, row in registry.rows.items()]  # fmt: skip
     return {"registry_version": registry.version, "note_ar": NOTE_AR,
@@ -91,7 +90,8 @@ def one(conn: Connection, subject: Subject, reference_id: str, now: datetime) ->
         row = _row(effective(conn), reference_id)
         found = conn.execute(_REVIEWS + " WHERE r.reference_id = %s ORDER BY r.seq DESC LIMIT 100",
                              (reference_id,)).fetchall()  # fmt: skip
-    return row.document(now.astimezone(UTC).date()) | {"reviews": [_document(r) for r in found]}
+        today = local_day(conn, subject.tenant_id, now)
+    return row.document(today) | {"reviews": [_document(r) for r in found]}
 
 
 def review(

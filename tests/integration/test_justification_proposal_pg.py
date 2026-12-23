@@ -13,6 +13,7 @@ from app.evidence.api import LedgerLookup
 from app.identity.api import TenantMarkets
 from app.policy.api import Role
 from app.register.cards import CardService
+from app.shared.contracts import validate
 from tests.evidence_helpers import KEY, OTHER_KEY, person
 from tests.integration.test_advisor_pg import (  # noqa: F401
     FALLING,
@@ -28,7 +29,7 @@ from tests.integration.test_advisor_pg import (  # noqa: F401
     spine,
     world,
 )
-from tests.proposed_contracts import proposed_advisor  # noqa: F401
+from tests.proposed_contracts import premium_contracts, proposed_advisor  # noqa: F401
 
 
 @pytest.fixture
@@ -85,12 +86,13 @@ def test_a_number_whose_evidence_is_disputed_leaves_the_card(database, adv, http
     assert "not_provable" in {m["code"] for m in card["missing"]}
 
 
-def test_every_raised_proposal_has_a_card(database, adv, http, warned):
+def test_every_raised_proposal_has_a_card(database, adv, http, warned, premium_contracts):
     for found in box(database, adv):
         response = get(http, adv.owner, found["id"])
         assert response.status_code == 200, (found["title_ar"], response.json())
         card = response.json()
         assert card["numbers"] or {m["code"] for m in card["missing"]}
+        validate("justification-card", card)
 
 
 @pytest.mark.parametrize(

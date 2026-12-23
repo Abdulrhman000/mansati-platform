@@ -1,0 +1,115 @@
+"""مادة التقرير قبل كتابته (C27، T-207): أرقام بمصادرها، وما ينقص بسببه، وجداول السياق والأثر.
+
+**الرقم** (``Figure``) لا يوجد بلا سجل قرار ودليل: ``terms`` موضع كل حد منه في سجل قراره، والرقم
+مجموعها. الفاحص (``check``) يقرأ السجلات من جديد ويعيد الجمع على الملف الناتج.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+from uuid import UUID
+
+
+@dataclass(frozen=True)
+class Term:
+    record_id: UUID
+    path: str
+    """موضع القيمة في السجل، كـ ``output.amount``."""
+
+
+@dataclass(frozen=True)
+class Figure:
+    key: str
+    label: str
+    claim_ar: str
+    basis_ar: str
+    value: Decimal
+    places: int
+    """خانات كل حد قبل الجمع، كما يجمعها الدفتر."""
+    unit_ar: str
+    engines: tuple[str, ...]
+    terms: tuple[Term, ...]
+    evidence: tuple[str, ...]
+
+    @property
+    def shown(self) -> str:
+        return plain(self.value, 2 if self.key in MONEY else 0)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"ref": self.label, "key": self.key, "claim_ar": self.claim_ar,
+                "basis_ar": self.basis_ar, "value": self.shown, "unit_ar": self.unit_ar,
+                "engines": list(self.engines),
+                "decision_records": [{"id": str(t.record_id), "path": t.path} for t in self.terms],
+                "evidence_item_ids": list(self.evidence)}  # fmt: skip
+
+
+MONEY = {"direct", "net", "model_cost", "avoidance", "avoidance_low", "avoidance_high", "cascade"}
+
+
+@dataclass(frozen=True)
+class Missing:
+    code: str
+    about_ar: str
+    reason_ar: str
+
+
+Cell = str | Figure | None
+
+
+@dataclass(frozen=True)
+class Table:
+    head: tuple[str, ...]
+    rows: Sequence[tuple[Cell, ...]]
+    widths: tuple[int, ...]
+
+
+@dataclass
+class Story:
+    subject_id: UUID | None = None
+    details: list[tuple[str, str]] = field(default_factory=list)
+    context: list[Table] = field(default_factory=list)
+    effect: list[Figure | Table] = field(default_factory=list)
+    figures: list[Figure] = field(default_factory=list)
+    missing: list[Missing] = field(default_factory=list)
+
+    def figure(
+        self, key: str, claim_ar: str, basis_ar: str, unit_ar: str, places: int,
+        sources: Iterable[tuple[Mapping[str, Any], str, Decimal]], evidence: Iterable[str],
+    ) -> Figure:  # fmt: skip
+        """``sources``: درج إثبات كل حد، وموضعه في سجله، وقيمته."""
+        found = list(sources)
+        made = Figure(
+            key, f"F-{len(self.figures) + 1}", claim_ar, basis_ar,
+            sum((rounded(v, places) for _, _, v in found), Decimal(0)), places, unit_ar,
+            tuple(dict.fromkeys(f"{p['engine_id']} {p['engine_version']}" for p, _, _ in found)),
+            tuple(Term(UUID(p["decision_record_id"]), path) for p, path, _ in found),
+            tuple(dict.fromkeys(evidence)),
+        )  # fmt: skip
+        self.figures.append(made)
+        return made
+
+    def lacks(self, code: str, about_ar: str, reason_ar: str) -> None:
+        self.missing.append(Missing(code, about_ar, reason_ar))
+
+
+def rounded(value: Decimal, places: int) -> Decimal:
+    return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+
+
+def plain(value: Decimal, least: int = 0) -> str:
+    """بلا أصفار زائدة ولا صيغة علمية، وبخانتين على الأقل للمبلغ."""
+    bare = value.normalize() + 0
+    exponent = bare.as_tuple().exponent
+    places = max(least, -exponent if isinstance(exponent, int) else 0)
+    return format(bare.quantize(Decimal(1).scaleb(-places)), "f")
+
+
+def at(record: Mapping[str, Any], path: str) -> Decimal:
+    """قيمة الموضع في سجل القرار."""
+    found: Any = record
+    for part in path.split("."):
+        found = found[int(part)] if isinstance(found, list) else found[part]
+    return Decimal(str(found))

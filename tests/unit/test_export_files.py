@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import io
 import zipfile
-from datetime import UTC, datetime
+from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -71,7 +71,7 @@ def annex():
 
 def section(code="1.1", text=f"## النتائج\n\nبلغ المؤشر 85% [[EV:{KPI}]] وفق ISO 9001 [[CL:C1]]."):
     return {"node_code": code, "text_ar": text, "evidence_item_ids": [FILE],
-            "reviewed_at": datetime(2026, 12, 20, tzinfo=UTC)}  # fmt: skip
+            "approved_on": date(2026, 12, 20)}  # fmt: skip
 
 
 def build(text=None, header=HEADER, **kw):

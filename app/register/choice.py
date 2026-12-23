@@ -24,6 +24,7 @@ Reason = Literal[
     "situation_unknown",
     "situation_not_built",
     "situation_conflict",
+    "built_from_records",
 ]
 
 
@@ -97,6 +98,12 @@ def _situation(fixed: str | None, given: str | None, matrix: RegisterMatrix) -> 
     if situation not in matrix.situations:
         raise RegisterUnresolved("situation_not_built", f"لا سجل متاح بعد للموقف «{situation}»")
     return situation
+
+
+BUILT_FROM_RECORDS = frozenset(
+    {"justification_card", "return_certificate", "quarterly_saving_summary", "zb_portfolio_report"}
+)
+"""أنواع تُبنى من السجلات بلا نموذج (T-206، T-207): لها سجل في المصفوفة، ولا تُطلب لها مسودة."""
 
 
 def choose(

@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "source": "بصمة sha256 للمحتوى بصيغته القانونية (canonical_json)، بنمط Q-261. توقيع Ed25519 ينتظر قرار المفاتيح O-13.",
+  "templates": [
+    {
+      "id": "return-certificate",
+      "version": 1,
+      "sha256": "50bf2b7a403739f8fa9f08a1c2a224ce238a70b96038dd585f557dd2aa069673"
+    },
+    {
+      "id": "quarterly-saving-summary",
+      "version": 1,
+      "sha256": "209bb7bac8104b29d3525e0c1b6b6416607071275ce29212ef3d5a74fcea5c45"
+    },
+    {
+      "id": "zb-portfolio",
+      "version": 1,
+      "sha256": "cebda1a3fd39703c1e85d80638ce0cca8b7cf39c493d24a0da429faeecd45dfa"
+    }
+  ]
+}

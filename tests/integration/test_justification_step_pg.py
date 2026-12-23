@@ -13,7 +13,9 @@ import pytest
 from app.evidence.api import LedgerLookup
 from app.identity.api import TenantMarkets
 from app.policy.api import Role
-from app.register.cards import CardService, load_texts
+from app.register.cards import CardService
+from app.register.texts import load_texts
+from app.shared.contracts import validate
 from app.shared.tenancy import tenant_scope
 from tests import zb_samples as z
 from tests import zb_triage_samples as t
@@ -29,7 +31,11 @@ from tests.integration.test_measurement_pg import (  # noqa: F401
 from tests.integration.test_organization_api_pg import _as
 from tests.integration.test_zb_baseline_pg import ROLES, SCOPES, frozen, person
 from tests.integration.test_zb_triage_pg import ok
-from tests.proposed_contracts import roi_contracts, zb_contracts  # noqa: F401
+from tests.proposed_contracts import (  # noqa: F401
+    premium_contracts,
+    roi_contracts,
+    zb_contracts,
+)
 
 READERS = {Role.SYSTEM_ADMIN, Role.CRITERION_OWNER, Role.EVIDENCE_CONTRIBUTOR, Role.REVIEWER}
 STAFF = {"audience_level": "executive_staff"}
@@ -58,7 +64,9 @@ def lacking(card):
     return {(m["code"], m["about"]) for m in card["missing"]}
 
 
-def test_a_card_shows_only_figures_with_approved_evidence_and_names_the_rest(cards):
+def test_a_card_shows_only_figures_with_approved_evidence_and_names_the_rest(
+    cards, premium_contracts
+):
     decision = decision_of(cards)
     bare = ok(get(cards, decision, **STAFF))
     assert bare["numbers"] == [] and bare["sources"]["evidence_item_ids"] == []
@@ -80,6 +88,8 @@ def test_a_card_shows_only_figures_with_approved_evidence_and_names_the_rest(car
     assert [r["code"] for r in card["reasons"]] == ["WP-14"]
     assert card["status"] == "approved" and card["llm_assisted"] is False
     assert card["requires_human_approval"] is True
+    for shown in (bare, card):
+        validate("justification-card", shown)  # العقد المقترح (Q-338 البند 3)
 
 
 def test_a_figure_leaves_the_card_when_its_evidence_stops_counting(cards):

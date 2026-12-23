@@ -60,7 +60,12 @@ EXPECTED = {
     ("justification_card", STAFF, WARN): (STAFF, WARN),
     ("justification_card", STAFF, ASK): (STAFF, ASK),
     ("justification_card", STAFF, RAISE): (STAFF, RAISE),
-}
+    # T-207: تقارير مثبتة الموقف، والمتلقي يُسمى دائماً.
+    **{(kind, who, asked): (who, pinned)
+       for kind, pinned in (("return_certificate", WIN), ("quarterly_saving_summary", WIN),
+                            ("zb_portfolio_report", ASK))
+       for who in (TOP, HEAD, STAFF) for asked in (None, pinned)},
+}  # fmt: skip
 
 
 def raw() -> dict:
@@ -68,7 +73,8 @@ def raw() -> dict:
 
 
 def test_every_combination_gives_the_expected_register_or_a_refusal() -> None:
-    types = ("award_submission", "leadership_report", "early_warning_report", "justification_card")
+    types = ("award_submission", "leadership_report", "early_warning_report", "justification_card",
+             "return_certificate", "quarterly_saving_summary", "zb_portfolio_report")  # fmt: skip
     assert set(load_matrix().document_types) == set(types)
     space = itertools.product(types, (None, *AUDIENCE_LEVELS), (None, *SITUATIONS))
     for kind, audience, situation in space:

@@ -41,6 +41,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [agent-charter.schema.json](agent-charter.schema.json) | ميثاق الوكيل من المصنع: الشخصية والخطوات والقيود والأبعاد بفئاتها والأسئلة | Agent Studio |
 | [agent-team-plan.schema.json](agent-team-plan.schema.json) | خطة الفرقة: الأعضاء وسبب الاستدعاء والتشغيل الجاف والختم والقرارات | Agent Studio |
 | [agent-spec-draft.schema.json](agent-spec-draft.schema.json) | مواصفة وكيل من مسار تحويل معتمد: كل حقل بمصدره أو كاتبه أو ناقص | Agent Studio |
+| [justification-card.schema.json](justification-card.schema.json) | بطاقة تبرير القرار: لماذا، وكيف يخدمك، وأرقامها بأدلتها، وما ينقصها | C26، C27 |
 | [proposal.schema.json](proposal.schema.json) | مقترح الاستشاري بسجل قراره وأدلته وقراراته البشرية | Advisor (C23) |
 | [audit-event.schema.json](audit-event.schema.json) | حدث تدقيق | Audit & Governance |
 | [domain-event.schema.json](domain-event.schema.json) | غلاف حدث نطاق (Outbox) | Audit & Governance (C18) |
@@ -151,6 +152,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `model-invocation` | 1.5.0 | `agent_id` و `procedure_id` حين يعرفهما المستدعي؛ غيابهما = غير مربوط (T-205-cost) | MINOR: حقلان اختياريان |
 | `audit-event` | 1.43.0 | `roi.net_saving_recorded` (T-205-cost) | MINOR: توسيع enum |
 | `audit-event` | 1.44.0 | `register.matrix_saved` و `register.matrix_approved` و `register.write_rejected` (T-206) | MINOR: توسيع enum |
+| `draft-section` | 1.4.0 | `register_matrix_source`: مصفوفة المنصة أو الجهة (T-207، Q-338 البند 2) | MINOR: حقل اختياري |
+| `justification-card` | 1.0.0 | عقد جديد: بطاقة تبرير القرار، وكل رقم فيها بدليل، والناقص بسببه (T-207، Q-338 البند 3) | جديد |
+| `audit-event` | 1.44.1 | حذف تكرار `export.generated` من enum (T-207) | PATCH: لا قيمة تُقبل أو تُرفض بخلاف ما قبله |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

@@ -33,7 +33,9 @@ from tests.integration.test_zb_baseline_pg import (  # noqa: F401
 )
 from tests.integration.test_zb_triage_pg import ok, refused
 from tests.proposed_contracts import (  # noqa: F401
+    premium_contracts,
     register_contracts,
+    without_premium_contracts,
     without_register_contracts,
 )
 
@@ -306,7 +308,9 @@ def test_without_a_service_the_answer_is_503(http, staff):
 # --- الصياغة تقرأ السارية ---
 
 
-def test_a_draft_is_written_with_the_matrix_in_force(database, world, register_contracts):
+def test_a_draft_is_written_with_the_matrix_in_force(
+    database, world, register_contracts, premium_contracts
+):
     approved(database, world)
     org = world["org"]
     service, model, _ = drafting(database, world)
@@ -321,6 +325,9 @@ def test_a_draft_is_written_with_the_matrix_in_force(database, world, register_c
     run(database, matrices.approve, reviewer, {k: draft[k] for k in keys})
     after = run(database, service.request, owner(world), body(world))["draft"]
     assert before["register"] == after["register"]
+    # رقم الإصدار وحده لا يميز المنصة عن الجهة (Q-338 البند 2)
+    sources = [d["register_matrix_source"] for d in (before, after)]
+    assert sources == ["platform", "tenant"]
     asked = [e["details"] for e in audits(database, org, "draft.requested")]
     assert [d["register_matrix_source"] for d in asked] == ["platform", "tenant"]
     assert asked[1]["register_matrix_version"] == after["register_matrix_version"] == 1
@@ -329,3 +336,12 @@ def test_a_draft_is_written_with_the_matrix_in_force(database, world, register_c
     assert ["ابدأ بالقرار المطلوب من الإدارة العليا" in text for text in told] == [False, True]
     done = run(database, service.get, owner(world), uuid.UUID(after["id"]))["draft"]
     assert (done["kind"], done["status"]) == ("llm_assisted", "awaiting_review")  # يبقى لإنسان
+
+
+def test_before_the_contract_a_draft_does_not_name_the_source(
+    database, world, without_premium_contracts
+):
+    approved(database, world)
+    service, _, _ = drafting(database, world)
+    doc = run(database, service.request, owner(world), body(world))["draft"]
+    assert doc["register_matrix_version"] and "register_matrix_source" not in doc

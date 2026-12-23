@@ -86,6 +86,9 @@ from app.register.routes import router as register_router
 from app.reports.export.routes import router as export_router
 from app.reports.export.service import ExportService
 from app.reports.export.service import Ports as ExportPorts
+from app.reports.premium.routes import router as reports_router
+from app.reports.premium.service import ReportService
+from app.reports.premium.sources import Sources
 from app.shared.db import DbSettings
 from app.studio.api import StudioService, StudioSettings
 from app.studio.api import enqueue as enqueue_proposal
@@ -168,6 +171,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.exports = ExportService(ExportPorts(
                 app.state.drafting, app.state.evidence, app.state.gaps, app.state.evidence_lookup,
                 _Markets(app)))  # fmt: skip
+    if getattr(app.state, "reports", None) is None and getattr(app.state, "exports", None):
+        app.state.reports = ReportService(
+            app.state.exports, app.state.evidence, app.state.evidence_lookup,
+            Sources(app.state.measurement, app.state.zb_triage),
+        )  # fmt: skip
     writer = _decision_writer(app)
     try:
         yield
@@ -252,6 +260,7 @@ def create_app() -> FastAPI:
     app.include_router(drafting_router)
     app.include_router(register_router)
     app.include_router(export_router)
+    app.include_router(reports_router)
     app.include_router(studio_router)
     app.include_router(advisor_router)
     app.include_router(reconciliation_router)

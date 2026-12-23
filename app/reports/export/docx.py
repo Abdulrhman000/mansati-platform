@@ -19,6 +19,8 @@ W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 FONT = "Arial"
 REF_STYLE = "EvidenceRef"
+NOTE_STYLE = "FigureRef"
+"""حاشية رقم محسوب إلى صفه في درج الإثبات (T-207)."""
 _TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 _WIDTH = 9638  # عرض النص في A4 بهامش 2 سم، بوحدة dxa
 _COLOR = "1F3B33"
@@ -29,6 +31,7 @@ class Ref:
     """مرجع إلى سطر في ملحق الأدلة."""
 
     label: str
+    style: str = REF_STYLE
 
 
 @dataclass(frozen=True)
@@ -50,7 +53,7 @@ def _runs(items: Sequence[Inline], system: str) -> list[Any]:
     out = []
     for item in items:
         if isinstance(item, Ref):
-            out.append(_w("r", None, _w("rPr", None, _w("rStyle", {"val": REF_STYLE})),
+            out.append(_w("r", None, _w("rPr", None, _w("rStyle", {"val": item.style})),
                           text_el(W, "t", f"[{item.label}]", "w")))  # fmt: skip
             continue
         value = clean(item.value)
@@ -174,5 +177,6 @@ def _styles() -> Any:
         _style("Notice", 21, color="555555"),
         _style("TableText", 19, after=20), _style("TableHead", 19, bold=True, after=20),
         _style("Header", 19, bold=True, color="9C2F1F"), _style("Footer", 18, color="555555"),
-        _style(REF_STYLE, 18, kind="character", color="2F6B57"), grid,
+        _style(REF_STYLE, 18, kind="character", color="2F6B57"),
+        _style(NOTE_STYLE, 18, kind="character", color="2F6B57"), grid,
     )  # fmt: skip
