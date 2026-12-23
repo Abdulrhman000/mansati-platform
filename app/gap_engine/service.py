@@ -75,7 +75,7 @@ _LATEST = (
     "SELECT id, version_id, coverage_record_id, coverage_with_suspended_record_id, gap_record_id,"
     " kpi_review_record_id, entity_jurisdiction, computed_at FROM gap_engine.runs"
     " WHERE framework_id = %(framework)s"
-    " AND (%(run)s::uuid IS NULL OR id = %(run)s) ORDER BY computed_at DESC, id DESC LIMIT 1"
+    " AND (%(run)s::uuid IS NULL OR id = %(run)s) ORDER BY order_seq DESC LIMIT 1"
 )
 
 

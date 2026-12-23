@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -57,11 +57,6 @@ _ENDING = (
     "SELECT id, holder_id, ends_on, reason_ar, status, created_by, created_at, decided_at, note_ar"
     " FROM organization.position_endings"
 )
-
-
-def day_of(moment: datetime) -> date:
-    """يوم القرار بتوقيت UTC، كدفتر القياس [افتراض]."""
-    return moment.astimezone(UTC).date()
 
 
 def holder_on(conn: Connection, position_id: UUID, day: date) -> Holder | None:

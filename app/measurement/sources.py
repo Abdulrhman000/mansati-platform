@@ -17,12 +17,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from app.evidence.api import EvidenceInvalid, KpiPoint, counted_items, kpi_point, period_bounds
+from app.identity.api import local_day
 from app.measurement import record
 from app.measurement.base import (
     RoiConflict,
@@ -109,7 +110,7 @@ def _direct(conn: Connection, subject: Subject, body: Mapping[str, Any], today: 
     if last >= today:
         raise RoiConflict("period_open", "الفترة لم تنتهِ؛ لا وفر مقيس قبل نهايتها")
     baseline = latest_baseline(conn, subject, procedure_id)
-    outputs = _outputs(conn, procedure_id, baseline["version"], first)
+    outputs = _outputs(conn, subject, procedure_id, baseline["version"], first)
     steps = _steps(conn, procedure_id, baseline)
     duration_id = uuid_field(body, "duration_series_id")
     if bare := unlinked(record.linked(conn, series_ids(body)), body):
@@ -145,14 +146,20 @@ def latest_baseline(conn: Connection, subject: Subject, procedure_id: UUID) -> d
     return found
 
 
-def _outputs(conn: Connection, procedure_id: UUID, version: int, first: date) -> list[str]:
+def _outputs(
+    conn: Connection, subject: Subject, procedure_id: UUID, version: int, first: date
+) -> list[str]:
     """المسارات المعتمدة قبل بدء الفترة، من آخر خط أساس وحده (Q-330)."""
     paths = effective_paths(conn, procedure_id)
     if any(p["baseline_version"] != version for p in paths):
         raise RoiConflict("stale_baseline", "المسارات المعتمدة من خط أساس أقدم؛ أعد الفرز على آخر "
                           "خط مجمّد واعتمده")  # fmt: skip
-    ready = [p["decision_id"] for p in paths if p["decided_at"] is not None
-             and _day(datetime.fromisoformat(p["decided_at"])) < first]  # fmt: skip
+    ready = [
+        p["decision_id"]
+        for p in paths
+        if p["decided_at"] is not None
+        and local_day(conn, subject.tenant_id, datetime.fromisoformat(p["decided_at"])) < first
+    ]
     if not ready:
         raise RoiConflict("output_not_approved", "لا مسار معتمداً لهذا الإجراء قبل بدء الفترة؛ لا "
                           "يُحتسب وفر قبل اعتماد مخرجه")  # fmt: skip
@@ -242,7 +249,7 @@ def _avoidance(conn: Connection, subject: Subject, body: Mapping[str, Any]) -> B
     if output is None or output.kind != "file" or output.sha256 is None:
         raise RoiConflict("output_not_approved", "المخرج دليل ملف معتمد يُحتسب الآن؛ لا تجنب تكلفة "
                           "قبل اعتماده")  # fmt: skip
-    on = _day(output.decided_at)
+    on = local_day(conn, subject.tenant_id, output.decided_at)
     median = record.effective(conn, MEDIAN, key, on)
     if median is None:
         raise RoiConflict("median_unset", "لا وسيط إقليمياً معتمداً بهذا المفتاح سارياً يوم اعتماد "
@@ -330,7 +337,3 @@ def claims(built: Built, output: Mapping[str, Any]) -> tuple[Operation, ...]:
     if Decimal(output["total_downstream_impact"]) == 0:
         raise RoiConflict("no_impact", "لا أثر يبلغ إجراءً آخر من هذا المصدر")
     return tuple(Operation(f"procedure:{n}", built.first, built.last) for n in sorted(reached))
-
-
-def _day(moment: datetime) -> date:
-    return moment.astimezone(UTC).date()

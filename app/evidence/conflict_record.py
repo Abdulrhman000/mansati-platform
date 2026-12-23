@@ -191,7 +191,8 @@ def refresh(conn: Connection, tenant_id: UUID, now: datetime) -> list[UUID]:
     changed: list[UUID] = []
     for key, group in groups.items():
         found = contested.get(key, {})
-        current = next((owner[e.evidence_id] for e in group if e.evidence_id in owner), None)
+        mine = {owner[e.evidence_id] for e in group if e.evidence_id in owner}
+        current = next((c for c in reversed(opened) if c in mine), None)  # أول ما فُتح
         current = current or keyed.get(key)
         periods = set(found)
         if current is not None:
@@ -318,7 +319,7 @@ def conflicts(
     rows = conn.execute(
         "SELECT id, fact_key, fact_ar, reason, previous_id, opened_at FROM evidence.conflicts"  # noqa: S608
         f" WHERE (%(ids)s::uuid[] IS NULL OR id = ANY(%(ids)s)) AND {_STATES[state]}"
-        " ORDER BY opened_at DESC, id",
+        " ORDER BY order_seq DESC",
         {"ids": None if ids is None else list(ids)},
     ).fetchall()
     wanted = [r[0] for r in rows]

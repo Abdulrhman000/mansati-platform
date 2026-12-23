@@ -62,7 +62,7 @@ def effective(conn: Connection) -> Registry:
     """السجل المنشور ومعه ما اعتمده المستأجر، داخل ``tenant_scope``."""
     rows = conn.execute(
         _REVIEWS + " WHERE r.outcome = 'unchanged' OR d.decision = 'approved'"
-        " ORDER BY coalesce(d.decided_at, r.reviewed_at), r.seq"
+        " ORDER BY coalesce(d.order_seq, r.order_seq)"
     ).fetchall()
     return default_registry().with_verified(
         Verified(r[1], r[7].astimezone(UTC).date(), r[2], r[4], r[5]) for r in rows

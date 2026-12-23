@@ -151,8 +151,8 @@ def active(conn: Connection, subject_id: UUID) -> Proposal | None:
 def latest(conn: Connection, subject_id: UUID) -> Proposal | None:
     row = conn.execute(
         f"{_SELECT} WHERE subject_id = %s AND superseded_by IS NULL"
-        " ORDER BY created_at DESC, status = ANY(%s) DESC, id DESC LIMIT 1",
-        (subject_id, list(ACTIVE)),
+        " ORDER BY order_seq DESC LIMIT 1",
+        (subject_id,),
     ).fetchone()
     return None if row is None else _proposal(row)
 
