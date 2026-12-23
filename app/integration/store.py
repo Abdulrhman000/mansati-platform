@@ -113,6 +113,20 @@ class FileStore:
         return data
 
 
+class AbsentFileStore(FileStore):
+    """خدمة بلا مخزن محتوى: العامل يقرأ سجلات الملفات من القاعدة ولا يستورد ولا يفتح محتوى، و
+    ``MANSATI_FILES_DIR`` لـ ``api`` وحده (Q-239). أي قراءة أو كتابة محتوى ترفض."""
+
+    def __init__(self) -> None:
+        super().__init__(Path())
+
+    def put(self, conn: Connection, tenant_id: UUID, sha256: str, data: bytes) -> None:
+        raise ConnectorError("هذه العملية بلا مخزن ملفات: لا يُكتب محتوى")
+
+    def get(self, conn: Connection, tenant_id: UUID, sha256: str) -> bytes:
+        raise ConnectorError("هذه العملية بلا مخزن ملفات: لا يُقرأ محتوى")
+
+
 def insert(conn: Connection, record: ImportedFile) -> None:
     r = record
     name = encrypt_field(conn, r.tenant_id, NAME_COLUMN, r.id, r.original_name)

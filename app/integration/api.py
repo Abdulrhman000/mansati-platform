@@ -22,10 +22,16 @@ from app.integration.port import (
     FileRejected,
     ImportLimits,
 )
-from app.integration.store import FileStore, ImportedFile, ImportedFileNotFound
+from app.integration.store import (
+    AbsentFileStore,
+    FileStore,
+    ImportedFile,
+    ImportedFileNotFound,
+)
 from app.integration.tables import Table
 
 __all__ = [
+    "AbsentFileStore",
     "CAPABILITY",
     "IMPORTED_ACTION",
     "MESSAGES",

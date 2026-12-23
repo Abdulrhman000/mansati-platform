@@ -155,14 +155,14 @@ def _framework_extraction(licensing: Any) -> Callable[[], Any]:  # pragma: no co
     def provider() -> Any:
         if not built:
             from app.framework.api import FrameworkService, FrameworkSettings, GatewayExtractor
-            from app.integration.api import FileImport, FileStore, ImportLimits
+            from app.integration.api import AbsentFileStore, FileImport, ImportLimits
             from app.model_gateway.api import ModelGateway
             from app.policy.api import CapabilityService
 
             capabilities = CapabilityService.from_env(licensing)
             gateway = ModelGateway.from_env(licensing, capabilities)
             settings = FrameworkSettings.from_defaults()
-            files = FileImport(ImportLimits.from_defaults(), FileStore.from_env(), capabilities)
+            files = FileImport(ImportLimits.from_defaults(), AbsentFileStore(), capabilities)
             extractor = GatewayExtractor(gateway, settings.max_tokens)
             built.append(FrameworkService(files, settings, extractor))
         return built[0]
@@ -180,14 +180,14 @@ def _drafting(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلا
             from app.drafting.service import DraftingService
             from app.evidence.api import EvidenceService, EvidenceSettings, LedgerLookup
             from app.identity.api import TenantMarkets
-            from app.integration.api import FileImport, FileStore, ImportLimits
+            from app.integration.api import AbsentFileStore, FileImport, ImportLimits
             from app.model_gateway.api import ModelGateway
             from app.policy.api import CapabilityService
             from app.shared.db import DbSettings
 
             db = DbSettings.from_env("app")
             capabilities = CapabilityService.from_env(licensing)
-            files = FileImport(ImportLimits.from_defaults(), FileStore.from_env(), capabilities)
+            files = FileImport(ImportLimits.from_defaults(), AbsentFileStore(), capabilities)
             ports = Ports(EvidenceService(files, EvidenceSettings.from_defaults()),
                           LedgerLookup(db.connect), TenantMarkets(db),
                           gateway=ModelGateway.from_env(licensing, capabilities),
