@@ -3,10 +3,12 @@
 الطلب كائن JSON واحد، من نموذج أو من ملف XLSX (``sheets.py`` يبني الكائن نفسه)، فالفحص واحد:
 
 - ``code``، و ``title_ar`` و ``unit_code`` لإجراء بلا دليل، و ``annual_volume``، و ``steps``.
-- الخطوة: ``step_no`` و ``title_ar`` و ``step_type``، والقوائم ``documents`` (الاسم والجهة الحائزة)
-  و ``approvals`` (المعتمِد، وهل يتخذ قراراً فعلياً) و ``data_fields`` (البيان ومصدره)، والأرقام
-  ``processing_minutes`` و ``waiting_minutes`` (دقائق لكل تنفيذ) و ``repetitions`` (مرات التنفيذ لكل
-  معاملة). قائمة غائبة تعني «لم تُحصر»، وقائمة فارغة تعني «لا يوجد».
+- ``base_sha256``: بصمة ما قرأه المحرر، إلزامية لإجراء موجود (Q-328 البند 11).
+- الخطوة: ``step_no`` و ``title_ar`` و ``step_type`` و ``performer`` (Q-328 البند 9)،
+  والقوائم ``documents`` (الاسم والجهة الحائزة) و ``approvals`` (المعتمِد، وهل يتخذ قراراً فعلياً)
+  و ``data_fields`` (البيان ومصدره)، والأرقام ``processing_minutes`` و ``waiting_minutes`` (دقائق
+  لكل تنفيذ) و ``repetitions`` (مرات التنفيذ لكل معاملة). قائمة غائبة تعني «لم تُحصر»،
+  وقائمة فارغة تعني «لا يوجد».
 
 **الرقم** (``Figure``) لا يُقبل عارياً: أساسه ``measured`` أو ``estimated``، وثقته، ومصدره. التقدير
 يلزمه طريقة، ولا يحمل ثقة عالية (B-05). والرقم الغائب «ناقص»، لا صفر.
@@ -50,11 +52,16 @@ STEP_TYPE_AR: Mapping[str, str] = {
     "document_analysis": "تحليل مستندات", "notification": "إشعار", "payment": "دفع وتحصيل",
     "inspection": "تفتيش ومعاينة", "other": "أخرى",
 }  # fmt: skip
+UNSPECIFIED = "unspecified"
+PERFORMER_AR: Mapping[str, str] = {
+    "customer": "المتعامل", "employee": "الموظف", UNSPECIFIED: "غير محدد",
+}  # fmt: skip
 ITEMS: Mapping[str, tuple[str, str]] = {
     "documents": ("name_ar", "holder_ar"),
     "approvals": ("approver_ar", "decides"),
     "data_fields": ("name_ar", "source_ar"),
 }
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 CODE = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 MAX_NAME, MAX_SOURCE, MAX_ITEMS, MAX_STEP = 200, 300, 100, 999
 MAX_VALUE = Decimal(10) ** 12
@@ -92,6 +99,7 @@ class Step:
     approvals: tuple[Mapping[str, Any], ...] | None = None
     data_fields: tuple[Mapping[str, Any], ...] | None = None
     figures: Mapping[str, Figure] = field(default_factory=dict)
+    performer: str = UNSPECIFIED
 
 
 @dataclass(frozen=True)
@@ -101,6 +109,8 @@ class Draft:
     unit_code: str | None
     volume: Figure | None
     steps: tuple[Step, ...]
+    base: str | None = None
+    """بصمة ما قرأه المحرر، تُقارن بالمحفوظ قبل الكتابة."""
 
 
 def rounded(value: Decimal) -> Decimal:
@@ -257,7 +267,9 @@ class Reader:
             self.fail(at, "invalid_item", "الخطوة كائن فيه step_no")
             return None
         path = f"{at}."
-        self.only(value, path, ("step_no", "title_ar", "step_type", *ITEMS, *STEP_METRICS))
+        self.only(
+            value, path, ("step_no", "title_ar", "step_type", "performer", *ITEMS, *STEP_METRICS)
+        )
         figures = {m: f for m in STEP_METRICS
                    if (f := self.figure(value.get(m), path + m, m)) is not None}  # fmt: skip
         step = Step(
@@ -265,6 +277,7 @@ class Reader:
             self.choice(value, path, "step_type", STEP_TYPE_AR, required=False),
             self.items(value, path, "documents"), self.items(value, path, "approvals"),
             self.items(value, path, "data_fields"), figures,
+            self.choice(value, path, "performer", PERFORMER_AR, required=False) or UNSPECIFIED,
         )  # fmt: skip
         no = value.get("step_no")
         if isinstance(no, bool) or not isinstance(no, int) or not 1 <= no <= MAX_STEP:
@@ -282,11 +295,14 @@ def code_of(body: Mapping[str, Any]) -> str | None:
 def parse(body: Mapping[str, Any]) -> tuple[Draft | None, list[Issue]]:
     """الطلب مفحوصاً، أو ``None`` وأخطاؤه كلها."""
     r = Reader()
-    r.only(body, "", ("code", "title_ar", "unit_code", VOLUME, "steps"))
+    r.only(body, "", ("code", "title_ar", "unit_code", VOLUME, "steps", "base_sha256"))
     code = code_of(body)
     if code is None:
         r.fail("code", "invalid_code", "رقم الإجراء من حروف لاتينية وأرقام و . _ - بطول 1 إلى 40")
     title, unit = r.text(body, "", "title_ar"), r.text(body, "", "unit_code")
+    base = body.get("base_sha256")
+    if base is not None and not (isinstance(base, str) and SHA256.match(base)):
+        r.fail("base_sha256", "invalid_digest", "البصمة كما وردت في content_sha256 عند القراءة")
     volume = r.figure(body.get(VOLUME), VOLUME, VOLUME)
     raw = body.get("steps", [])
     if not isinstance(raw, list) or len(raw) > MAX_STEP:
@@ -301,4 +317,4 @@ def parse(body: Mapping[str, Any]) -> tuple[Draft | None, list[Issue]]:
             steps[step.step_no] = step
     if r.issues or code is None:
         return None, r.issues
-    return Draft(code, title, unit, volume, tuple(steps[n] for n in sorted(steps))), []
+    return Draft(code, title, unit, volume, tuple(steps[n] for n in sorted(steps)), base), []

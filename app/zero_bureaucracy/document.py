@@ -12,14 +12,17 @@ from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from typing import Any
 
+from app.shared.contracts import load_schema
 from app.zero_bureaucracy.content import (
     BASIS_AR,
     CONFIDENCE_AR,
     METHOD_AR,
+    PERFORMER_AR,
     RECORD_AR,
     STEP_METRICS,
     STEP_TYPE_AR,
     UNIT_AR,
+    UNSPECIFIED,
     VOLUME,
     Figure,
     Step,
@@ -88,7 +91,8 @@ def body(
     code: str, title_ar: str | None, unit_id: str, sop_id: str | None, steps: tuple[Step, ...],
     volume: Figure | None, titles: Mapping[int, str],
 ) -> dict[str, Any]:  # fmt: skip
-    """محتوى النسخة وحده، بلا حالتها."""
+    """محتوى النسخة وحده، بلا حالتها. ``performer`` بعد ضم ``procedure`` 1.1.0."""
+    performer = performer_wired()
     docs = []
     for s in steps:
         figures = {m: s.figures.get(m) for m in STEP_METRICS}
@@ -96,6 +100,8 @@ def body(
             "step_no": s.step_no, "title_ar": s.title_ar or titles.get(s.step_no),
             "step_type": s.step_type,
             "step_type_ar": None if s.step_type is None else STEP_TYPE_AR[s.step_type],
+            **({"performer": s.performer, "performer_ar": PERFORMER_AR[s.performer]}
+               if performer else {}),
             **{n: None if (v := getattr(s, n)) is None else [dict(i) for i in v]
                for n in ("documents", "approvals", "data_fields")},
             **{m: figure(m, f) for m, f in figures.items()},
@@ -110,11 +116,17 @@ def body(
     }  # fmt: skip
 
 
+def performer_wired() -> bool:
+    """هل يضم عقد ``procedure`` المطبَّق حقل المنفذ (1.1.0)؟"""
+    return "performer" in load_schema("procedure")["$defs"]["step"]["properties"]
+
+
 def digest(
     code: str, title_ar: str, unit_id: str, sop_id: str | None, steps: tuple[Step, ...],
     volume: Figure | None, titles: Mapping[int, str],
 ) -> str:  # fmt: skip
-    """بصمة ما أُدخل وحده: لا وسم ولا مجموع محسوب، فلا تتغير بتغير صياغة العرض."""
+    """بصمة ما أُدخل وحده: لا وسم ولا مجموع محسوب، فلا تتغير بتغير صياغة العرض. المنفذ يدخلها حين
+    يُحدد وحده، فبصمة ما حُفظ قبل إضافته تبقى كما هي."""
 
     def raw(f: Figure | None) -> list[Any] | None:
         return None if f is None else [str(f.value), f.basis, f.confidence, f.method, f.source_ar,
@@ -122,9 +134,14 @@ def digest(
 
     rows = [
         [s.step_no, s.title_ar or titles.get(s.step_no), s.step_type, s.documents, s.approvals,
-         s.data_fields, *(raw(s.figures.get(m)) for m in STEP_METRICS)]
+         s.data_fields, *(raw(s.figures.get(m)) for m in STEP_METRICS),
+         *([] if s.performer == UNSPECIFIED else [s.performer])]
         for s in steps
     ]  # fmt: skip
     facts = [code, title_ar, unit_id, sop_id, raw(volume), rows]
-    text = json.dumps(facts, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return json_digest(facts)
+
+
+def json_digest(value: Any) -> str:
+    text = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()

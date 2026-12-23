@@ -138,6 +138,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.35.0 | `draft.critiqued` (T-112) | MINOR: توسيع enum |
 | `audit-event` | 1.36.0 | `zb.procedure_saved` و `zb.baseline_frozen` و `zb.write_rejected` (T-201) | MINOR: توسيع enum |
 | `procedure` | 1.0.0 (جديد) | إجراء محرك التصفير بنسخة من خط أساسه، وكل رقم بأساسه وثقته (T-201) | عقد جديد |
+| `audit-event` | 1.38.0 | `zb.ruleset_saved` و `zb.ruleset_approved` و `zb.triaged` و `zb.decision_approved` و `zb.decision_rejected` و `zb.portfolio_ranked` (T-202) | MINOR: توسيع enum |
+| `procedure` | 1.1.0 | `performer` و `performer_ar` لكل خطوة، بـ `unspecified` لما قبلها (T-202، Q-328 البند 9) | MINOR: حقلان اختياريان |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

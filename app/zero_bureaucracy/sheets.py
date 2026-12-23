@@ -7,6 +7,7 @@
 
 - قياس بلا رقم خطوة للإجراء كله (الحجم السنوي). وقياس أو متطلب لخطوة ليست في ورقة الخطوات يضيفها،
   فيكفي ذلك لإجراء تأتي أسماء خطواته من دليله.
+- إجراء موجود يلزمه عمود «بصمة المسودة» بما قرأه المحرر (Q-328 البند 11).
 - متطلب اسمه «لا يوجد» يعني قائمة فارغة، وغياب الأسطر يعني أن المتطلبات لم تُحصر.
 """
 
@@ -23,6 +24,7 @@ from app.zero_bureaucracy.content import (
     MAX_STEP,
     METHOD_AR,
     METRIC_AR,
+    PERFORMER_AR,
     RECORD_AR,
     STEP_TYPE_AR,
     VOLUME,
@@ -44,9 +46,10 @@ _CODE = {"رقم الإجراء": "code", "code": "code", "sop_code": "code"}
 _STEP = {**_CODE, "رقم الخطوة": "step_no", "step_no": "step_no"}
 COLUMNS: Mapping[str, Mapping[str, str]] = {
     PROCEDURES: {**_CODE, "العنوان": "title_ar", "title_ar": "title_ar",
-                 "رمز الوحدة": "unit_code", "unit_code": "unit_code"},
+                 "رمز الوحدة": "unit_code", "unit_code": "unit_code",
+                 "بصمة المسودة": "base_sha256", "base_sha256": "base_sha256"},
     STEPS: {**_STEP, "الخطوة": "title_ar", "title_ar": "title_ar", "نوع الخطوة": "step_type",
-            "step_type": "step_type"},
+            "step_type": "step_type", "المنفذ": "performer", "performer": "performer"},
     REQUIREMENTS: {**_STEP, "نوع المتطلب": "kind", "kind": "kind", "الاسم": "name",
                    "name": "name", "المصدر": "source", "source": "source",
                    "قرار فعلي": "decides", "decides": "decides"},
@@ -196,6 +199,8 @@ class _Book:
             step["title_ar"] = values["title_ar"]
         if values.get("step_type") is not None:
             step["step_type"] = _choice(values["step_type"], STEP_TYPE_AR)
+        if values.get("performer") is not None:
+            step["performer"] = _choice(values["performer"], PERFORMER_AR)
 
     def requirement(self, line: Line, values: Mapping[str, str | None]) -> None:
         entry, no = self.entry(line, values), self.step_no(line, str(values["step_no"]))

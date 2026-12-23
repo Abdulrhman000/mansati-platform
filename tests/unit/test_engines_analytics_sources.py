@@ -242,11 +242,11 @@ def test_org_graph_reads_units_mandates_and_sops_without_people():
 def test_v1_catalog_registers_every_engine_once_with_its_schema():
     hub = v1_hub(clock=lambda: T0)
     described = hub.catalog()
-    assert len(described) == len(V1_ENGINES) == 8
+    assert len(described) == len(V1_ENGINES) == 10
     assert {d["engine_id"] for d in described} == {
         "coverage.weighted", "maturity.rubric", "benchmark.gap", "graph.dependency",
         "graph.cascade", "graph.value_chain", "graph.capability_gap",
-        "analytics.query"}  # fmt: skip
+        "analytics.query", "triage.ladder", "triage.mcda"}  # fmt: skip
     assert all(d["determinism"] == "exact" for d in described)
     versions = {d["engine_id"]: d["version"] for d in described}
     assert versions.pop("coverage.weighted") == "1.2.0"  # بلا أوزان منشورة (T-105-cont2)

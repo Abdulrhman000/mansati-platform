@@ -479,3 +479,25 @@ test_baseline_follows_the_unit_and_the_freezer_is_not_an_editor if {
 		decide(sys_req(action, "active")).allowed == false
 	}
 }
+
+# الفرز وقواعده (C25، T-202؛ الحزمة 1.30.0): القرار لمراجع غير من فرز، والقواعد لمراجع غير من حررها.
+test_triage_is_decided_by_another_person if {
+	every role in ["criterion_owner", "evidence_contributor", "system_admin"] {
+		decide(zb_at("zb.triage.run", role, ["u1", "s1"])).allowed == true
+		decide(zb_at("zb.triage.run", role, ["u2", "s1"])).code == "no_grant"
+		decide(zb_at("zb.decision.approve", role, ["u1", "s1"])).code == "no_grant"
+	}
+	decide(zb_at("zb.triage.run", "reviewer", ["u1", "s1"])).code == "no_grant"
+	decide(zb_at("zb.ruleset.manage", "evidence_contributor", ["u1", "s1"])).code == "no_grant"
+	decide(req("zb.ruleset.manage", [admin], "active", null)).allowed == true
+	every action in ["zb.decision.approve", "zb.ruleset.approve"] {
+		taken := zb_at(action, "reviewer", ["u1", "s1"])
+		decide(taken).allowed == true
+		own := json.patch(taken, [{"op": "add", "path": "/context/submitted_by", "value": taken.subject.user_id}])
+		decide(own).code == "separation_of_duties"
+	}
+	decide(req("zb.triage.run", [admin], "expired", null)).allowed == false
+	every action in ["zb.triage.run", "zb.decision.approve", "zb.ruleset.manage", "zb.ruleset.approve"] {
+		decide(sys_req(action, "active")).allowed == false
+	}
+}

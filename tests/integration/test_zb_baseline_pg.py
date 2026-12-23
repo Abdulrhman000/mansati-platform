@@ -64,10 +64,29 @@ def person(org, role, scope="tenant", units=None):
     return Subject(uuid.uuid4(), org.id, grants)
 
 
+def current(http, code):
+    """بصمة آخر نسخة كما يقرؤها المحرر الآن، أو ``None`` لإجراء جديد."""
+    items = http.get("/zb/procedures").json()["items"]
+    found = next((i["id"] for i in items if i["code"] == code), None)
+    return found and http.get(f"/zb/procedures/{found}").json()["content_sha256"]
+
+
 def save(http, body, status=200):
+    if status == 200:  # المحرر قرأ ما يستبدله (Q-328 البند 11)
+        body = {"base_sha256": current(http, body["code"]), **body}
     response = http.post("/zb/procedures", json=body)
     assert response.status_code == status, response.json()
     return response.json()
+
+
+def fresh_file(http):
+    """ملف العينة ومعه بصمة كل إجراء محفوظ."""
+    rows = z.rows()
+    marks = [current(http, r[0]) or "" for r in rows["الإجراءات"][1:]]
+    rows["الإجراءات"] = [
+        [*r, m] for r, m in zip(rows["الإجراءات"], ["بصمة المسودة", *marks], strict=True)
+    ]
+    return z.xlsx(rows)
 
 
 def upload(http, data=None, name="إجراءات.xlsx"):
@@ -119,7 +138,8 @@ def test_permission_matrix(http, orgs, wired, role, scope):
     assert freeze(http, draft).status_code == (200 if covers and role is Role.REVIEWER else 403)
     assert http.post("/zb/procedures", json=z.form("PR-2")).status_code == (
         200 if writes else 403)  # fmt: skip
-    assert upload(http).status_code == (200 if writes else 403)
+    data = fresh_file(http) if writes else None
+    assert upload(http, data).status_code == (200 if writes else 403)
 
 
 def test_a_department_sees_and_writes_its_units_only(http, orgs, wired):
@@ -175,7 +195,7 @@ def test_form_file_and_reading_give_the_same_tagged_document(http, orgs, wired):
     validate("procedure", form)
     assert versions == [{"version": 1, "status": "draft", "frozen_at": None}]
     assert (form["annual_volume"]["value"], form["annual_volume"]["basis"]) == (365, "estimated")
-    imported = upload(http).json()
+    imported = upload(http, fresh_file(http)).json()
     assert [(p["code"], p["version"]) for p in imported["procedures"]] == [("PR-1", 1),
                                                                           ("SOP-1", 1)]  # fmt: skip
     assert imported["ignored_sheets"] == ["ملاحظات"]
@@ -287,6 +307,30 @@ def test_the_reviewer_freezes_what_was_read(http, orgs, wired):
     assert (response.status_code, response.json()["detail"]["code"]) == (409, "draft_changed")
     assert freeze(http, empty).json()["detail"]["code"] == "no_steps"
     assert http.post(f"/zb/procedures/{read['id']}/freeze", json={}).status_code == 409
+
+
+def test_a_save_never_erases_what_its_editor_did_not_read(http, orgs, wired):
+    a, _ = orgs
+    seeded(http, a)
+    read = save(http, z.form())
+    second = save(http, z.form(annual_volume=z.measured(500)))
+    for base in ({}, {"base_sha256": read["content_sha256"]}):
+        assert save(http, z.form(**base), 409)["detail"]["code"] == "draft_changed"
+    assert upload(http).json()["detail"]["code"] == "draft_changed"  # ملف بلا بصمة
+    kept = http.get(f"/zb/procedures/{read['id']}").json()
+    assert kept["content_sha256"] == second["content_sha256"]
+    new = z.form("PR-2", base_sha256=read["content_sha256"])  # بصمة لإجراء لا وجود له
+    assert save(http, new, 409)["detail"]["code"] == "draft_changed"
+    save(http, z.form(base_sha256=second["content_sha256"]))
+
+
+def test_the_performer_is_shown_and_defaults_to_unspecified(http, orgs, wired):
+    a, _ = orgs
+    seeded(http, a)
+    steps = [z.step(1, performer="customer"), z.step(2)]
+    doc = save(http, z.form(steps=steps))
+    assert [(s["performer"], s["performer_ar"]) for s in doc["steps"]] == [
+        ("customer", "المتعامل"), ("unspecified", "غير محدد")]  # fmt: skip
 
 
 # --- الربط بالدليل ---
@@ -430,7 +474,7 @@ def test_every_change_and_refusal_is_audited_without_content(http, orgs, wired, 
     doc = frozen(http, a, z.form())
     save(http, z.form(), 403)  # المراجع لا يحصر
     _as(http, a.admin())
-    file_id = upload(http).json()["file_id"]
+    file_id = upload(http, fresh_file(http)).json()["file_id"]
     save(http, z.form(unit="X9"), 422)
     saved = audits(database, a, "zb.procedure_saved")
     assert [(e["details"]["code"], e["details"]["version"]) for e in saved] == [

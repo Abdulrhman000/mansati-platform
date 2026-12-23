@@ -23,7 +23,7 @@ def run(r: SkillRun) -> None:
     r.stop("drift", "كشف انحراف المؤشرات", "drift.detect", "unavailable",
            "محرك الانحراف لم يُبنَ بعد (T-210)")  # fmt: skip
     r.stop("triage", "ترتيب القضايا بمعايير متعددة", "triage.mcda", "unavailable",
-           "محرك الترتيب لم يُبنَ بعد (T-210)")  # fmt: skip
+           "لا معايير موزونة لترتيب القضايا بعد (T-210)")  # fmt: skip
 
 
 def _recurring(r: SkillRun) -> None:

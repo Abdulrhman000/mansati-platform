@@ -193,6 +193,9 @@ class Decision:
 # والمساهم، و ``zb.baseline.freeze`` (التجميد، وهو اعتماد) للمراجع بفصل المهام عن كل من حرر المسودة.
 # كلها بنطاق المستأجر أو وحدة الإجراء، ولا معيار للمورد. وليس منها شيء لفاعل النظام
 # [افتراض، سؤال في وصف PR].
+# الفرز (T-202؛ C25 الخطوتان 2 و 3): ``zb.triage.run`` لمن يحصر، و ``zb.decision.approve`` للمراجع
+# غير من فرز. وقواعد الفرز للمستأجر كله: ``zb.ruleset.manage`` لمدير النظام ومالك المعيار، و
+# ``zb.ruleset.approve`` للمراجع غير من حررها. والقراءة كلها بـ ``zb.procedure.read``.
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -242,6 +245,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "studio.supervise",
             "zb.procedure.read",
             "zb.procedure.manage",
+            "zb.triage.run",
+            "zb.ruleset.manage",
         }
     ),
     Role.CRITERION_OWNER: frozenset(
@@ -252,12 +257,13 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"studio.read", "studio.design", "studio.supervise", "framework.clause_assess"}
         | {"advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create"}
         | {"library.search", "framework.published.read"}
-        | {"zb.procedure.read", "zb.procedure.manage"}
+        | {"zb.procedure.read", "zb.procedure.manage", "zb.triage.run", "zb.ruleset.manage"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
         | {"gap.read", "studio.supervise", "org.lesson.record", "advisor.proposal.read"}
         | {"framework.published.read", "zb.procedure.read", "zb.procedure.manage"}
+        | {"zb.triage.run"}
     ),
     Role.REVIEWER: frozenset(
         {
@@ -286,6 +292,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "library.search",
             "zb.procedure.read",
             "zb.baseline.freeze",
+            "zb.decision.approve",
+            "zb.ruleset.approve",
         }
     ),
 }
@@ -316,6 +324,8 @@ SEPARATION_OF_DUTIES = frozenset(
         "draft.approve",
         "draft.review",
         "zb.baseline.freeze",
+        "zb.decision.approve",
+        "zb.ruleset.approve",
     }
 )
 
@@ -354,6 +364,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "export.create": Operation.EXPORT,
     "library.search": _R, "library.agent_search": Operation.TASK_START,
     "zb.procedure.read": _R, "zb.procedure.manage": _W, "zb.baseline.freeze": _W,
+    "zb.triage.run": Operation.TASK_START, "zb.decision.approve": _W,
+    "zb.ruleset.manage": _W, "zb.ruleset.approve": _W,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,

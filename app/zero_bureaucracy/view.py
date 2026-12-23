@@ -37,8 +37,7 @@ def present(conn: Connection, tenant_id: UUID, row: Procedure, v: Version) -> di
     draft = stored(conn, row, v)
     title, unit, titles = identity(row, v, sop)
     sop_id = text_or_none(row.sop_id) if v.sop_digest is not None else None
-    seal = v.content_sha256 or document.digest(
-        row.code, str(title), str(unit), sop_id, draft.steps, draft.volume, titles)  # fmt: skip
+    seal = fingerprint(conn, row, v, sop)
     doc = {
         "id": str(row.id), "tenant_id": str(tenant_id), "version": v.version, "status": v.status,
         **document.body(row.code, title, str(unit), sop_id, draft.steps, draft.volume, titles),
@@ -48,6 +47,16 @@ def present(conn: Connection, tenant_id: UUID, row: Procedure, v: Version) -> di
     }  # fmt: skip
     validate(CONTRACT, doc)
     return doc
+
+
+def fingerprint(conn: Connection, row: Procedure, v: Version, sop: SopOutline | None) -> str:
+    """بصمة نسخة كما تُقرأ الآن: المجمّدة ببصمتها، والمسودة بأسماء دليلها الحالية."""
+    if v.content_sha256 is not None:
+        return v.content_sha256
+    draft, (title, unit, titles) = stored(conn, row, v), identity(row, v, sop)
+    sop_id = text_or_none(row.sop_id) if v.sop_digest is not None else None
+    return document.digest(
+        row.code, str(title), str(unit), sop_id, draft.steps, draft.volume, titles)  # fmt: skip
 
 
 def identity(

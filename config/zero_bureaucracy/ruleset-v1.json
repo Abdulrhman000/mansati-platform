@@ -1,0 +1,518 @@
+{
+  "path_order": [
+    "eliminate",
+    "merge",
+    "simplify",
+    "replace",
+    "zero_input",
+    "proactive",
+    "automate_deterministic",
+    "agentic_handoff"
+  ],
+  "waste_source_ar": "[تقدير] تصنيف كل نمط على TIMWOODS (zeroing-references-brief.md B3) من تعريف النوعين؛ لا جدول له في المستودع",
+  "dictionary_source_ar": "zeroing-tool-extraction.md §3 E4: العبارات المذكورة نصاً وحدها (25 من 53)، والأولوية بترتيب ذكرها [تقدير]؛ يكمله مستورد الأداة (T-203)",
+  "thresholds": {
+    "waiting_days": {
+      "value": 5,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، PAT_T3B"
+    },
+    "hours_per_day": {
+      "value": 8,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، C_HoursDay"
+    },
+    "simplify_complexity": {
+      "value": 60,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، TR_SimplifyComplexity"
+    },
+    "auto_readiness": {
+      "value": 4,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، TR_AutoReady"
+    },
+    "auto_maturity_max": {
+      "value": 4,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، TR_AutoMaturity"
+    },
+    "readiness_dimensions": {
+      "value": 4,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، EX_MinDims، و T-200 §4 ZB-7"
+    },
+    "unused_automation_maturity_max": {
+      "value": 3,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §6.1 (44!Y6…AE6، WP-05)"
+    },
+    "agent_volume": {
+      "value": 5000,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، AG_MinVolume"
+    },
+    "agent_data_readiness": {
+      "value": 4,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §6.1 (51!F6)"
+    },
+    "reference_chars": {
+      "value": 15,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، HC_MinRef"
+    },
+    "minutes_per_step": {
+      "value": 15,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، CV_MinPerStep"
+    },
+    "minutes_per_visit": {
+      "value": 45,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، CV_MinPerVisit"
+    },
+    "minutes_per_document": {
+      "value": 20,
+      "basis": "sourced",
+      "source_ar": "zeroing-tool-extraction.md §5.2، CV_MinPerDoc"
+    }
+  },
+  "patterns": [
+    {
+      "code": "WP-01",
+      "name_ar": "مستند متاح لدى جهة حائزة",
+      "waste": "overprocessing",
+      "threshold": {
+        "value": 1,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T1"
+      },
+      "drives": "zero_input",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-02",
+      "name_ar": "موافقة بلا قرار",
+      "waste": "overprocessing",
+      "threshold": {
+        "value": 1,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T2"
+      },
+      "drives": "eliminate",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-03",
+      "name_ar": "فجوة انتظار",
+      "waste": "waiting",
+      "threshold": {
+        "value": 0.2,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T3"
+      },
+      "drives": null,
+      "source_ar": "zeroing-tool-extraction.md §3 E7: لا يختار علاجاً، فهو مؤشر فقط (T-200 §2)"
+    },
+    {
+      "code": "WP-04",
+      "name_ar": "تعدد نقاط التواصل",
+      "waste": "motion",
+      "threshold": {
+        "value": 2,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T4"
+      },
+      "drives": "merge",
+      "source_ar": "zeroing-tool-extraction.md §3 E7 (الفرع الثاني للدمج)، بترتيب T-200 §4 الذي يضع الدمج ثانياً"
+    },
+    {
+      "code": "WP-05",
+      "name_ar": "أتمتة غير مستغلة",
+      "waste": "skills",
+      "threshold": {
+        "value": 4,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T5"
+      },
+      "drives": null,
+      "source_ar": "zeroing-tool-extraction.md §3 E7: لا يختار علاجاً، فهو مؤشر فقط (T-200 §2)"
+    },
+    {
+      "code": "WP-06",
+      "name_ar": "استثناء متضخم",
+      "waste": "defects",
+      "threshold": {
+        "value": 0.15,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T6"
+      },
+      "drives": null,
+      "source_ar": "zeroing-tool-extraction.md §3 E7: لا يختار علاجاً، فهو مؤشر فقط (T-200 §2)"
+    },
+    {
+      "code": "WP-07",
+      "name_ar": "إعادة إدخال",
+      "waste": "overprocessing",
+      "threshold": {
+        "value": 1,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T7"
+      },
+      "drives": "zero_input",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-08",
+      "name_ar": "تشتت الجهات",
+      "waste": "transport",
+      "threshold": {
+        "value": 3,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T8"
+      },
+      "drives": "zero_input",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-09",
+      "name_ar": "تسليم داخلي",
+      "waste": "transport",
+      "threshold": {
+        "value": 1,
+        "basis": "estimated",
+        "source_ar": "[تقدير] المستخرج يذكر الحد PAT_T9 بلا قيمته؛ 1 يعني أن وروداً واحداً مؤكداً يكفي، ويصححه مستورد الأداة (T-203)"
+      },
+      "drives": "eliminate",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-10",
+      "name_ar": "تدقيق متكرر",
+      "waste": "overprocessing",
+      "threshold": {
+        "value": 2,
+        "basis": "sourced",
+        "source_ar": "zeroing-tool-extraction.md §3 E4، PAT_T10 (اثنان في الخدمة)"
+      },
+      "drives": "merge",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-11",
+      "name_ar": "إبلاغ بنتيجة في خطوة مستقلة",
+      "waste": "overproduction",
+      "threshold": {
+        "value": 1,
+        "basis": "estimated",
+        "source_ar": "[تقدير] المستخرج يذكر الحد PAT_T11 بلا قيمته؛ 1 يعني أن وروداً واحداً مؤكداً يكفي، ويصححه مستورد الأداة (T-203)"
+      },
+      "drives": "eliminate",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-12",
+      "name_ar": "حضور خارج القناة",
+      "waste": "motion",
+      "threshold": {
+        "value": 1,
+        "basis": "estimated",
+        "source_ar": "[تقدير] المستخرج يذكر الحد PAT_T12 بلا قيمته؛ 1 يعني أن وروداً واحداً مؤكداً يكفي، ويصححه مستورد الأداة (T-203)"
+      },
+      "drives": "eliminate",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-13",
+      "name_ar": "تجهيز مستندات",
+      "waste": "overprocessing",
+      "threshold": {
+        "value": 1,
+        "basis": "estimated",
+        "source_ar": "[تقدير] المستخرج يذكر الحد PAT_T13 بلا قيمته؛ 1 يعني أن وروداً واحداً مؤكداً يكفي، ويصححه مستورد الأداة (T-203)"
+      },
+      "drives": "zero_input",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    },
+    {
+      "code": "WP-14",
+      "name_ar": "تأكيد زائد",
+      "waste": "overprocessing",
+      "threshold": {
+        "value": 1,
+        "basis": "estimated",
+        "source_ar": "[تقدير] المستخرج يذكر الحد PAT_T14 بلا قيمته؛ 1 يعني أن وروداً واحداً مؤكداً يكفي، ويصححه مستورد الأداة (T-203)"
+      },
+      "drives": "simplify",
+      "source_ar": "zeroing-tool-extraction.md §3 E7، سلّم العلاج"
+    }
+  ],
+  "dictionary": [
+    {
+      "phrase": "بنتيجة",
+      "pattern": "WP-11",
+      "priority": 10
+    },
+    {
+      "phrase": "إبلاغ",
+      "pattern": "WP-11",
+      "priority": 20
+    },
+    {
+      "phrase": "إشعار",
+      "pattern": "WP-11",
+      "priority": 30
+    },
+    {
+      "phrase": "إرسال رابط",
+      "pattern": "WP-11",
+      "priority": 40
+    },
+    {
+      "phrase": "إحالة",
+      "pattern": "WP-09",
+      "priority": 50
+    },
+    {
+      "phrase": "تحويل الطلب",
+      "pattern": "WP-09",
+      "priority": 60
+    },
+    {
+      "phrase": "رفع المعاملة",
+      "pattern": "WP-09",
+      "priority": 70
+    },
+    {
+      "phrase": "مخاطبة",
+      "pattern": "WP-09",
+      "priority": 80
+    },
+    {
+      "phrase": "زيارة",
+      "pattern": "WP-12",
+      "priority": 90
+    },
+    {
+      "phrase": "الحضور",
+      "pattern": "WP-12",
+      "priority": 100
+    },
+    {
+      "phrase": "مراجعة البنك",
+      "pattern": "WP-12",
+      "priority": 110
+    },
+    {
+      "phrase": "دفع نقدي",
+      "pattern": "WP-12",
+      "priority": 120
+    },
+    {
+      "phrase": "إيداع",
+      "pattern": "WP-12",
+      "priority": 130
+    },
+    {
+      "phrase": "تسليم الأصل",
+      "pattern": "WP-12",
+      "priority": 140
+    },
+    {
+      "phrase": "الانتظار",
+      "pattern": "WP-12",
+      "priority": 150
+    },
+    {
+      "phrase": "تدقيق",
+      "pattern": "WP-10",
+      "priority": 160
+    },
+    {
+      "phrase": "مطابقة",
+      "pattern": "WP-10",
+      "priority": 170
+    },
+    {
+      "phrase": "التحقق من",
+      "pattern": "WP-10",
+      "priority": 180
+    },
+    {
+      "phrase": "تجهيز المستندات",
+      "pattern": "WP-13",
+      "priority": 190
+    },
+    {
+      "phrase": "إرفاق",
+      "pattern": "WP-13",
+      "priority": 200
+    },
+    {
+      "phrase": "تصديق",
+      "pattern": "WP-13",
+      "priority": 210
+    },
+    {
+      "phrase": "طباعة",
+      "pattern": "WP-13",
+      "priority": 220
+    },
+    {
+      "phrase": "صورة من",
+      "pattern": "WP-13",
+      "priority": 230
+    },
+    {
+      "phrase": "تأكيد البيانات",
+      "pattern": "WP-14",
+      "priority": 240
+    },
+    {
+      "phrase": "الدخول على",
+      "pattern": "WP-14",
+      "priority": 250
+    }
+  ],
+  "complexity": [
+    {
+      "field": "screens",
+      "offset": 0,
+      "multiplier": 4,
+      "cap": 20,
+      "source_ar": "zeroing-tool-extraction.md §3 E6 (47!K6)"
+    },
+    {
+      "field": "fields",
+      "offset": 0,
+      "multiplier": 0.5,
+      "cap": 20,
+      "source_ar": "zeroing-tool-extraction.md §3 E6 (47!K6)"
+    },
+    {
+      "field": "back_approvals",
+      "offset": 0,
+      "multiplier": 7,
+      "cap": 20,
+      "source_ar": "zeroing-tool-extraction.md §3 E6 (47!K6)"
+    },
+    {
+      "field": "manual_interventions",
+      "offset": 0,
+      "multiplier": 5,
+      "cap": 15,
+      "source_ar": "zeroing-tool-extraction.md §3 E6 (47!K6)"
+    },
+    {
+      "field": "data_rerequests",
+      "offset": 0,
+      "multiplier": 7,
+      "cap": 15,
+      "source_ar": "zeroing-tool-extraction.md §3 E6 (47!K6)"
+    },
+    {
+      "field": "systems",
+      "offset": 1,
+      "multiplier": 5,
+      "cap": 10,
+      "source_ar": "zeroing-tool-extraction.md §3 E6 (47!K6)"
+    }
+  ],
+  "ranking": [
+    {
+      "key": "waste",
+      "name_ar": "أنماط الهدر",
+      "weight": 30,
+      "source_ar": "zeroing-tool-extraction.md §3 E4 (AR6) و §5.2: PP_W_Waste",
+      "measures": [
+        {
+          "key": "fired_patterns",
+          "weight": 1,
+          "scale": "percentile",
+          "direction": "higher_is_better"
+        }
+      ]
+    },
+    {
+      "key": "volume",
+      "name_ar": "الحجم السنوي",
+      "weight": 25,
+      "source_ar": "zeroing-tool-extraction.md §3 E4 (AR6) و §5.2: PP_W_Volume",
+      "measures": [
+        {
+          "key": "annual_volume",
+          "weight": 1,
+          "scale": "percentile",
+          "direction": "higher_is_better"
+        }
+      ]
+    },
+    {
+      "key": "complexity",
+      "name_ar": "التعقيد الإجرائي",
+      "weight": 20,
+      "source_ar": "zeroing-tool-extraction.md §3 E4 (AR6) و §5.2: PP_W_Complexity؛ المقسوم عدد الأنماط المفعّلة (T-200 §2)",
+      "measures": [
+        {
+          "key": "pattern_share",
+          "weight": 1,
+          "scale": "direct",
+          "direction": "higher_is_better"
+        }
+      ]
+    },
+    {
+      "key": "value",
+      "name_ar": "القيمة العامة",
+      "weight": 25,
+      "source_ar": "zeroing-tool-extraction.md §3 E4 (AR6) و §5.2: PP_W_Value، وعدساتها PV_W_Customer 40 (مناصفة CV_W) و PV_W_Gov 35",
+      "measures": [
+        {
+          "key": "customer_minutes_yearly",
+          "weight": 20,
+          "scale": "percentile",
+          "direction": "higher_is_better"
+        },
+        {
+          "key": "customer_minutes",
+          "weight": 20,
+          "scale": "percentile",
+          "direction": "higher_is_better"
+        },
+        {
+          "key": "processing_minutes",
+          "weight": 35,
+          "scale": "percentile",
+          "direction": "higher_is_better"
+        }
+      ]
+    },
+    {
+      "key": "digital_readiness",
+      "name_ar": "الجاهزية الرقمية",
+      "weight": null,
+      "source_ar": "لا وزن له في وثائق المستودع لهذا الترتيب؛ تحدده الجهة. البعد من DS-04.R004",
+      "measures": []
+    },
+    {
+      "key": "risk",
+      "name_ar": "المخاطر",
+      "weight": null,
+      "source_ar": "لا وزن له في وثائق المستودع لهذا الترتيب؛ تحدده الجهة. البعد من C25 الخطوة 3",
+      "measures": []
+    },
+    {
+      "key": "regulatory_dependency",
+      "name_ar": "الاعتمادية التنظيمية",
+      "weight": null,
+      "source_ar": "لا وزن له في وثائق المستودع لهذا الترتيب؛ تحدده الجهة. البعد من C25 الخطوة 3",
+      "measures": []
+    }
+  ],
+  "ranking_minimum": {
+    "value": 3,
+    "basis": "sourced",
+    "source_ar": "zeroing-tool-extraction.md §7 البند 7: الترتيب المئيني غير مستقر دون 3 عناصر"
+  }
+}

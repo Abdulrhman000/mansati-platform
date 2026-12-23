@@ -19,23 +19,39 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
-from typing import Any, Literal
+from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from app.audit.api import Actor, append
 from app.integration.api import FileImport, FileRejected, read_tables
 from app.organization.api import SopOutline, reach, sop_outlines, unit_ids, unit_path, unit_status
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
-from app.shared.contracts import list_contracts, load_schema
 from app.shared.tenancy import Connection, tenant_scope
-from app.zero_bureaucracy import document, record, sheets
-from app.zero_bureaucracy.content import Draft, Issue, Step, code_of, parse
+from app.zero_bureaucracy import record, sheets
+from app.zero_bureaucracy.base import (
+    FREEZE,
+    FROZEN,
+    MANAGE,
+    READ,
+    REJECTIONS,
+    RESOURCE,
+    SAVED,
+    Audited,
+    ProcedureNotFound,
+    ZbConflict,
+    ZbInvalid,
+    find,
+    require_wired,
+    resource_of,
+    utcnow,
+)
+from app.zero_bureaucracy.content import UNSPECIFIED, Draft, Issue, Step, code_of, parse
+from app.zero_bureaucracy.document import performer_wired
 from app.zero_bureaucracy.estimates import EstimateSettings, Peer, resolve
 from app.zero_bureaucracy.record import Procedure, Version
 from app.zero_bureaucracy.view import (
-    CONTRACT,
+    fingerprint,
     identity,
     present,
     sop_digest,
@@ -44,30 +60,6 @@ from app.zero_bureaucracy.view import (
     text_or_none,
     version_list,
 )
-
-RESOURCE = "zb_procedure"
-READ, MANAGE, FREEZE = "zb.procedure.read", "zb.procedure.manage", "zb.baseline.freeze"
-SAVED, FROZEN, REJECTED = "zb.procedure_saved", "zb.baseline_frozen", "zb.write_rejected"
-Outcome = Literal["success", "failure"]
-
-
-class ProcedureNotFound(LookupError):  # noqa: N818 - اسم الحالة
-    """لا إجراء أو لا نسخة بهذا المعرّف للمستأجر."""
-
-
-class ZbConflict(Exception):  # noqa: N818 - رفض بقرار لا خطأ
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code, self.message = code, message
-
-
-class ZbInvalid(Exception):  # noqa: N818 - رفض بقرار لا خطأ
-    """الطلب أو الملف مرفوض كاملاً: أول الأخطاء بمواضعها، وعددها كلها."""
-
-    def __init__(self, errors: list[dict[str, Any]], limit: int) -> None:
-        self.total, self.errors = len(errors), errors[:limit]
-        self.message = f"مرفوض ولم يُحفظ منه شيء: {self.total} خطأ"
-        super().__init__(self.message)
 
 
 @dataclass(frozen=True)
@@ -84,10 +76,6 @@ class ZbSettings:
             int(s["zero_bureaucracy.baseline.max_reported_errors"].value),
             EstimateSettings.from_defaults(s),
         )
-
-
-def _utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 @dataclass
@@ -121,9 +109,9 @@ class _Context:
         return self.peers[key]
 
 
-class BaselineService:
+class BaselineService(Audited):
     def __init__(
-        self, files: FileImport, settings: ZbSettings, clock: Callable[[], datetime] = _utcnow
+        self, files: FileImport, settings: ZbSettings, clock: Callable[[], datetime] = utcnow
     ) -> None:
         self.files, self.settings, self._clock = files, settings, clock
 
@@ -139,7 +127,7 @@ class BaselineService:
                 code = code_of(body)
                 ctx = _Context.load(conn, [] if code is None else [code])
                 self._require_units(conn, subject, ctx.homes(code, body))
-                _wired()
+                require_wired()
                 draft, issues = self._check(ctx, body)
                 if draft is None:
                     errors = [{"field": i.path, "code": i.code, "message": i.message}
@@ -147,7 +135,7 @@ class BaselineService:
                     raise ZbInvalid(errors, self.settings.max_reported_errors)
                 row, version = self._write(conn, subject, ip, ctx, draft, None)
                 return self._document(conn, subject.tenant_id, row, version)
-        except _REJECTIONS as exc:
+        except REJECTIONS as exc:
             self._rejected(conn, subject, ip, "save", None, exc)
             raise
 
@@ -158,7 +146,7 @@ class BaselineService:
         try:
             with tenant_scope(conn, subject.tenant_id):
                 self._holds_somewhere(conn, subject)
-                _wired()
+                require_wired()
                 entries, issues, ignored = sheets.read(read_tables(data, name, self.files.limits))
                 conn.execute(record.LOCK, (str(subject.tenant_id),))
                 ctx = _Context.load(conn, [str(e.body["code"]) for e in entries])
@@ -183,7 +171,7 @@ class BaselineService:
                     row, version = self._write(conn, subject, ip, ctx, draft, kept.id)
                     saved.append({"id": str(row.id), "code": row.code, "version": version})
                 return {"file_id": str(kept.id), "procedures": saved, "ignored_sheets": ignored}
-        except (*_REJECTIONS, FileRejected) as exc:
+        except (*REJECTIONS, FileRejected) as exc:
             self._rejected(conn, subject, ip, "import", None, exc)
             raise
 
@@ -210,6 +198,9 @@ class BaselineService:
         file_id: UUID | None,
     ) -> tuple[Procedure, int]:  # fmt: skip
         sop, old, now = ctx.sops.get(draft.code), ctx.rows.get(draft.code), self._clock()
+        _fresh(ctx, draft, old, sop)
+        if any(s.performer != UNSPECIFIED for s in draft.steps) and not performer_wired():
+            raise ZbConflict("contract_pending", "منفذ الخطوة بانتظار ضم عقد الإجراء 1.1.0")
         unit = None if sop is not None else ctx.units[str(draft.unit_code)]
         row = record.save_procedure(
             conn, subject.tenant_id, subject.user_id, now, old, draft.code,
@@ -236,13 +227,13 @@ class BaselineService:
         try:
             with tenant_scope(conn, subject.tenant_id):
                 conn.execute(record.LOCK, (str(subject.tenant_id),))
-                row, sop = _find(conn, procedure_id)
+                row, sop = find(conn, procedure_id)
                 history = record.versions(conn, [procedure_id]).get(procedure_id, [])
                 latest = history[-1] if history else None
                 mine = latest is not None and subject.user_id in latest.editors
-                require(subject, FREEZE, _resource(conn, subject, row, sop),
+                require(subject, FREEZE, resource_of(conn, subject, row, sop),
                         {"submitted_by": subject.user_id} if mine else {})  # fmt: skip
-                _wired()
+                require_wired()
                 if row is None:
                     raise ProcedureNotFound("لا إجراء بهذا المعرّف")
                 if latest is None or latest.frozen or body.get("version") != latest.version:
@@ -254,8 +245,7 @@ class BaselineService:
                 if not draft.steps:
                     raise ZbConflict("no_steps", "لا تُجمّد نسخة بلا خطوات")
                 title, unit, titles = identity(row, latest, sop)
-                seal = document.digest(row.code, str(title), str(unit), text_or_none(row.sop_id),
-                                       draft.steps, draft.volume, titles)  # fmt: skip
+                seal = fingerprint(conn, row, latest, sop)
                 if body.get("content_sha256") != seal:
                     raise ZbConflict("draft_changed", "تغيّرت المسودة بعد قراءتك؛ اقرأها ثم جمّدها")
                 record.freeze(conn, latest.id, titles, str(title), unit, seal, subject.user_id,
@@ -265,7 +255,7 @@ class BaselineService:
                     **_tally(draft.steps, draft),
                 })  # fmt: skip
                 return self._document(conn, subject.tenant_id, row, latest.version)
-        except _REJECTIONS as exc:
+        except REJECTIONS as exc:
             self._rejected(conn, subject, ip, "freeze", procedure_id, exc)
             raise
 
@@ -281,7 +271,7 @@ class BaselineService:
             mine = None if whole.allowed else reach(conn, subject, READ, RESOURCE)
             if mine is not None and not mine:
                 raise PermissionDenied(whole)
-            _wired()
+            require_wired()
             if not 1 <= size <= cap or offset < 0:
                 error = {"field": "limit", "code": "invalid_page",
                          "message": f"حد الصفحة من 1 إلى {cap}، والإزاحة من صفر"}  # fmt: skip
@@ -308,9 +298,9 @@ class BaselineService:
     ) -> dict[str, Any]:
         """نسخة واحدة من الإجراء (الأخيرة افتراضياً) بأرقامها الموسومة وقائمة نسخه."""
         with tenant_scope(conn, subject.tenant_id):
-            row, sop = _find(conn, procedure_id)
-            require(subject, READ, _resource(conn, subject, row, sop))
-            _wired()
+            row, sop = find(conn, procedure_id)
+            require(subject, READ, resource_of(conn, subject, row, sop))
+            require_wired()
             if row is None:
                 raise ProcedureNotFound("لا إجراء بهذا المعرّف")
             return self._document(conn, subject.tenant_id, row, version)
@@ -338,37 +328,6 @@ class BaselineService:
         if not whole.allowed and not reach(conn, subject, MANAGE, RESOURCE):
             raise PermissionDenied(whole)
 
-    def _rejected(
-        self, conn: Connection, subject: Subject, ip: str | None, operation: str,
-        procedure_id: UUID | None, exc: Exception,
-    ) -> None:  # fmt: skip
-        """الرفض يُدقَّق بعد التراجع: العملية والرمز وعدد الأخطاء، بلا شيء من الطلب (نمط Q-256)."""
-        code, errors = "not_found", 0
-        if isinstance(exc, PermissionDenied):
-            state = exc.decision.license_state
-            code = "forbidden" if state is None else f"license_{state}"
-        elif isinstance(exc, ZbInvalid):
-            code, errors = "invalid_request", exc.total
-        elif isinstance(exc, (ZbConflict, FileRejected)):
-            code = exc.code
-        with tenant_scope(conn, subject.tenant_id):
-            self._audit(conn, subject, ip, REJECTED, procedure_id,
-                        {"operation": operation, "code": code, "errors": errors},
-                        "failure")  # fmt: skip
-
-    def _audit(
-        self, conn: Connection, subject: Subject, ip: str | None, action: str,
-        procedure_id: UUID | None, details: Mapping[str, object], outcome: Outcome = "success",
-    ) -> None:  # fmt: skip
-        if not _audited(action):
-            return
-        append(conn, tenant_id=subject.tenant_id, action=action, details=details, outcome=outcome,
-               actor=Actor(type="user", id=str(subject.user_id), ip=ip), resource_type=RESOURCE,
-               resource_id=text_or_none(procedure_id), now=self._clock())  # fmt: skip
-
-
-_REJECTIONS = (PermissionDenied, ZbInvalid, ZbConflict, ProcedureNotFound)
-
 
 def _linked(draft: Draft, sop: SopOutline, ctx: _Context) -> tuple[Draft, list[Issue]]:
     """إجراء له دليل: كل خطوات الدليل، ولا شيء يخالفه. تكرار ما فيه حرفياً مقبول ولا يُحفظ."""
@@ -389,6 +348,15 @@ def _linked(draft: Draft, sop: SopOutline, ctx: _Context) -> tuple[Draft, list[I
     return replace(draft, title_ar=None, unit_code=None, steps=steps), issues
 
 
+def _fresh(ctx: _Context, draft: Draft, row: Procedure | None, sop: SopOutline | None) -> None:
+    """الحفظ لا يمحو عمل غيره بصمت: البصمة المرسلة هي بصمة آخر نسخة الآن (Q-328 البند 11)."""
+    history = [] if row is None else ctx.versions.get(row.id, [])
+    now = fingerprint(ctx.conn, row, history[-1], sop) if row is not None and history else None
+    if draft.base != now:
+        raise ZbConflict("draft_changed", f"الإجراء {draft.code}: تغيّر بعد قراءتك، أو لم تُرسل بصمة "
+                         "ما قرأته (base_sha256)؛ اقرأه ثم أعد الحفظ")  # fmt: skip
+
+
 def _alone(draft: Draft, ctx: _Context) -> tuple[Draft, list[Issue]]:
     """إجراء بلا دليل: عنوانه ووحدته النشطة وأسماء خطواته إلزامية."""
     issues = []
@@ -406,23 +374,6 @@ def _alone(draft: Draft, ctx: _Context) -> tuple[Draft, list[Issue]]:
     return draft, issues
 
 
-def _find(conn: Connection, procedure_id: UUID) -> tuple[Procedure | None, SopOutline | None]:
-    row = record.procedure(conn, procedure_id)
-    return row, None if row is None else sop_outlines(conn, [row.code]).get(row.code)
-
-
-def _resource(
-    conn: Connection, subject: Subject, row: Procedure | None, sop: SopOutline | None
-) -> Resource:
-    """بوحدة الإجراء الآن. إجراء غير موجود بلا وحدة، فمنحة الإدارة تلقى 403 لا 404."""
-    unit = None if row is None else row.unit_id
-    if row is not None and row.sop_id is not None and sop is not None:
-        unit = sop.unit_id
-    path = None if unit is None else unit_path(conn, unit)
-    return Resource(RESOURCE, subject.tenant_id, text_or_none(None if row is None else row.id),
-                    unit_path=path)  # fmt: skip
-
-
 def _tally(steps: tuple[Step, ...], draft: Draft) -> dict[str, int]:
     """للتدقيق: الخطوات، وعدد الأرقام بأساسها. أعداد بلا نص ولا قيمة."""
     figures = [f for s in steps for f in s.figures.values()]
@@ -438,12 +389,3 @@ def _path(path: str, index: Mapping[int, int]) -> str:
         return path
     head, _, tail = path.removeprefix("step:").partition(".")
     return f"steps[{index[int(head)]}].{tail}"
-
-
-def _audited(action: str) -> bool:
-    return action in load_schema("audit-event")["properties"]["action"]["enum"]
-
-
-def _wired() -> None:
-    if CONTRACT not in list_contracts() or not all(map(_audited, (SAVED, FROZEN, REJECTED))):
-        raise ZbConflict("contract_pending", "خط الأساس بانتظار ضم عقد الإجراء وأحداث تدقيقه")
