@@ -59,6 +59,7 @@ __all__ = [
     "TenantMarkets",
     "check_text",
     "find_numbers",
+    "number_reason",
     "run_gates",
     "tenant_market",
 ]
@@ -78,6 +79,11 @@ _TG_MESSAGES = {
     "TG-006": "مقابل يُتجنب في المسرد الموحد",
     "TG-010": "ادعاء مطلق",
     "TG-020": "قوس بلا نظير",
+    "TG-060": "عبارة آلية",
+    "TG-061": "عبارة آلية تُراجع في سياقها",
+    "TG-062": "إيقاع رتيب",
+    "TG-063": "بدايات متكررة",
+    "TG-064": "بنود جامدة",
     "TG-021": "محرف تحكم في الاتجاه داخل النص",
 }
 _PC_MESSAGES = {
@@ -132,7 +138,8 @@ def _cut(message: str) -> str:
 
 def _gate_message(finding: Finding) -> str:
     term = f" ({finding.term_en})" if finding.term_en else ""
-    return _cut(f"{_TG_MESSAGES[finding.code]}{term}: «{finding.text}»")
+    reason = f" ({finding.reason})" if finding.reason else ""
+    return _cut(f"{_TG_MESSAGES[finding.code]}{term}{reason}: «{finding.text}»")
 
 
 def _pack(value: str, pattern: re.Pattern[str] = _PACK_RULE) -> str | None:
@@ -150,9 +157,13 @@ def _gate_item(finding: Finding) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def number_reason(finding: NumberFinding) -> str:
+    """سبب رفض الرقم بلا الرقم نفسه: لمن يذكر النقص ولا يعرض القيمة (بطاقة التبرير، T-206)."""
+    return NOT_USABLE.get(finding.status or "", _PC_MESSAGES[finding.code])
+
+
 def _number_message(finding: NumberFinding) -> str:
-    message = NOT_USABLE.get(finding.status or "", _PC_MESSAGES[finding.code])
-    return _cut(f"{message}: «{finding.text}»")
+    return _cut(f"{number_reason(finding)}: «{finding.text}»")
 
 
 @dataclass(frozen=True)

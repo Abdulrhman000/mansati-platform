@@ -12,6 +12,7 @@ from uuid import uuid4
 import pytest
 
 from app.drafting import api
+from app.drafting.text_gate.machine import load_machine
 from app.drafting.text_gate.numeric_names import load_names
 from app.drafting.text_gate.ruleset import load_ruleset
 from app.shared.contracts import ContractError, validate
@@ -57,8 +58,10 @@ def test_tenant_without_a_known_market_fails_closed(value):
 
 def test_ruleset_version_names_every_rule_source():
     outcome = api.run_gates(TENANT, "نص", Ledger(), Markets("sa"))
-    expected = f"{load_ruleset().version}+names-v{load_names().version}"
-    assert outcome.ruleset_version == expected == "style-pack-v3+claims-v1+names-v1"
+    expected = (
+        f"{load_ruleset().version}+machine-v{load_machine().version}+names-v{load_names().version}"
+    )
+    assert outcome.ruleset_version == expected == "style-pack-v3+claims-v1+machine-v1+names-v1"
 
 
 def test_ruleset_version_without_names_is_the_gate_version():
@@ -94,7 +97,10 @@ def test_draft_carries_market_and_ruleset_version_under_1_2_0(proposed_draft, ma
     text = f"بلغ الرضا 86% {ev(KPI)}."
     outcome = api.run_gates(TENANT, text, Ledger(), Markets(market))
     fields = outcome.draft_fields()
-    assert fields == {"market": market, "ruleset_version": "style-pack-v3+claims-v1+names-v1"}
+    assert fields == {
+        "market": market,
+        "ruleset_version": "style-pack-v3+claims-v1+machine-v1+names-v1",
+    }
     validate("draft-section", _draft(outcome, text, **fields))
     with pytest.raises(ContractError):
         validate("draft-section", _draft(outcome, text, market="eg"))
