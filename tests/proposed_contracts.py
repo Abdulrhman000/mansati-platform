@@ -941,12 +941,24 @@ def without_zb_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
 ROI_PROPOSAL = ROOT / ".pr" / "phase-b-measurement-ledger-contracts.md"
 
 
+SERIES_PROPOSAL = ROOT / ".pr" / "phase-b-measurement-ledger-cont-contracts.md"
+
+
 @pytest.fixture
 def roi_contracts(zb_contracts: Path) -> Path:
-    """عقود T-201 و T-202 ومعها أحداث الدفتر المقترحة؛ بلا أثر على ما ضمه المعماري."""
-    _audit_names(zb_contracts, _block(ROI_PROPOSAL, "audit-actions"), add=True)
+    """عقود T-201 و T-202 ومعها أحداث الدفتر وربط السلاسل (audit-event 1.39.0 و 1.40.0)."""
+    for proposal in (ROI_PROPOSAL, SERIES_PROPOSAL):
+        _audit_names(zb_contracts, _block(proposal, "audit-actions"), add=True)
     _clear()
     return zb_contracts
+
+
+@pytest.fixture
+def without_series_contracts(roi_contracts: Path) -> Path:
+    """عقد 1.39.0 قبل ضم مقترح T-205-cont، حتى بعد أن يضمه المعماري."""
+    _audit_names(roi_contracts, _block(SERIES_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    return roi_contracts
 
 
 @pytest.fixture

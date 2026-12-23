@@ -2,7 +2,8 @@
 
 الحزمة مجلد ``app/policy/rego/`` بصيغة حزم OPA:
 - ``mansati/*.rego``: المنطق (RBAC، والنطاق، والرخصة، والقرار المركّب؛ والقدرات والحصص وترقية
-  الباقة منذ T-018e، والكتالوج الموقع يصلها في المدخل؛ ومنع ازدواج الوفر منذ T-205).
+  الباقة منذ T-018e، والكتالوج الموقع يصلها في المدخل؛ ومنع ازدواج الوفر منذ T-205، ومجموع
+  حصصه منذ T-205-cont).
 - ``mansati/tables/data.json``: الجداول، **مولّدة** من ``app/policy/authorize.py`` وأنماط التفعيل من
   ``app/policy/capability/entitlement.py`` (مصدرها الوحيد)
   بترتيب ثابت، فلا تنحرف السياسة عن الجداول المختبرة.
@@ -26,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 BUNDLE_DIR = Path(__file__).with_name("rego")
-BUNDLE_REVISION = "1.31.0"
+BUNDLE_REVISION = "1.32.0"
 """إصدار الحزمة الذي يقبله هذا الكود. يُرفع مع كل تغيير في المنطق أو الجداول."""
 ROOT = "mansati"
 DATA_PATH = "mansati/tables/data.json"

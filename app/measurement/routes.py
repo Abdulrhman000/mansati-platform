@@ -3,7 +3,9 @@
 - ``GET`` و ``POST /measurement/references`` (``roi.reference.manage``)، و ``.../approve`` و
   ``.../reject`` (``roi.reference.approve``): تكلفة ساعة الجهة والوسيط الإقليمي بمصدرهما.
 - ``GET`` و ``POST /measurement/procedures/{id}/evidence``: أدلة أرقام خط الأساس المقيسة.
-- ``POST /measurement/entries/direct-saving`` و ``/cost-avoidance``
+- ``GET`` و ``POST /measurement/procedures/{id}/series``، و ``POST /measurement/series-links/{id}``
+  ``/approve`` و ``/reject`` و ``/withdraw``: سلسلة المؤشر التي تقيس الإجراء، باعتماد غير من ربطها.
+- ``POST /measurement/entries/direct-saving`` و ``/cost-avoidance`` و ``/cascade``
   (``roi.entry.manage``): قيد معلق بسجل قراره.
 - ``POST /measurement/entries/{id}/approve`` و ``/reject`` و ``/withdraw`` (``roi.entry.approve``).
 - ``GET /measurement/entries`` و ``/entries/{id}`` (بدرج إثباته) و ``/entries/{id}/verification``
@@ -23,7 +25,7 @@ from fastapi import APIRouter, Body, HTTPException, Query, Request, status
 
 from app.identity.api import ConnDep, SubjectDep, client_ip
 from app.measurement.api import RoiConflict, RoiInvalid, RoiNotFound
-from app.measurement.sources import AVOIDANCE, DIRECT
+from app.measurement.sources import AVOIDANCE, CASCADE, DIRECT
 from app.policy.api import PermissionDenied, denial_detail
 
 router = APIRouter(prefix="/measurement", tags=["measurement"])
@@ -103,11 +105,54 @@ def cost_avoidance(
     return _call(request, "record", conn, subject, AVOIDANCE, body, client_ip(request))
 
 
+@router.post("/entries/cascade")
+def cascade(request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody) -> dict[str, Any]:
+    return _call(request, "record", conn, subject, CASCADE, body, client_ip(request))
+
+
+@router.get("/procedures/{procedure_id}/series")
+def series(
+    procedure_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    return _call(request, "series", conn, subject, procedure_id)
+
+
+@router.post("/procedures/{procedure_id}/series")
+def link_series(
+    procedure_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "link_series", conn, subject, procedure_id, body, client_ip(request))
+
+
+@router.post("/series-links/{link_id}/approve")
+def approve_series(
+    link_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "decide_series", conn, subject, link_id, body, "approved",
+                 client_ip(request))  # fmt: skip
+
+
+@router.post("/series-links/{link_id}/reject")
+def reject_series(
+    link_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "decide_series", conn, subject, link_id, body, "rejected",
+                 client_ip(request))  # fmt: skip
+
+
+@router.post("/series-links/{link_id}/withdraw")
+def withdraw_series(
+    link_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "decide_series", conn, subject, link_id, body, "withdrawn",
+                 client_ip(request))  # fmt: skip
+
+
 @router.get("/entries")
 def entries(
     request: Request, subject: SubjectDep, conn: ConnDep,
     status: Literal["pending", "approved", "rejected", "withdrawn"] | None = None,
-    kind: Literal["direct_saving", "cost_avoidance"] | None = None,
+    kind: Literal["direct_saving", "cost_avoidance", "cascade"] | None = None,
     limit: int | None = None, offset: int = 0,
 ) -> dict[str, Any]:  # fmt: skip
     return _call(request, "entries", conn, subject, status, kind, limit, offset)

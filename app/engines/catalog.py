@@ -2,7 +2,7 @@
 
 كل محرك هنا خلف المنفذ S4 نفسه (``Engine``): مدخلات بنموذج، وبصمتان، وسجل قرار، وإعادة إنتاج (A2).
 الجدول في 02 C17؛ ما لم يُبنَ بعد له مهمته (``schedule.cpsat`` و ``drift.detect``
-و ``fsm.sla`` و ``risk.*`` و ``attribution.shapley`` و ``text.bidi_sanitize``
+و ``fsm.sla`` و ``risk.*`` و ``text.bidi_sanitize``
 و ``provenance.numeric_match``). ``trial.weighted_sum`` للاختبار وحده ولا يُسجَّل هنا.
 """
 
@@ -20,8 +20,9 @@ from app.engines.graph_chain import GraphCapabilityGap, GraphValueChain
 from app.engines.hub import EngineHub
 from app.engines.mcda import TriageMcda
 from app.engines.port import Engine, EngineSettings
-from app.engines.roi import CostAvoidance, DirectSaving
+from app.engines.roi import CostAvoidance, DirectSaving, HoursSaved
 from app.engines.rubric import MaturityRubric
+from app.engines.shapley import AttributionShapley
 from app.engines.triage import TriageLadder
 
 V1_ENGINES: tuple[type[Engine[Any, Any]], ...] = (
@@ -37,6 +38,8 @@ V1_ENGINES: tuple[type[Engine[Any, Any]], ...] = (
     TriageMcda,
     DirectSaving,
     CostAvoidance,
+    HoursSaved,
+    AttributionShapley,
 )
 
 

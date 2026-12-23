@@ -1,9 +1,10 @@
-"""محركا العائد ``roi.direct_saving`` و ``roi.cost_avoidance`` (C17 ← C31، T-205؛ DS-07.R003،
-DS-07.R006، T-200 ZB-6).
+"""محركات العائد ``roi.direct_saving`` و ``roi.hours_saved`` و ``roi.cost_avoidance`` (C17 ← C31،
+T-205؛ DS-07.R003، DS-07.R006، T-200 ZB-6).
 
 - **الوفر المباشر:** (خط الأساس − الفعلي) × عدد المعاملات × تكلفة الساعة من لوائح الجهة. خط الأساس
   مجموع (دقائق المعالجة × التكرار) على خطوات الموظف. الناتج بإشارته: زمن زاد يعطي رقماً سالباً ولا
   يصير صفراً، فلا يُخفى تراجع. قبل خصم تكلفة تشغيل النماذج.
+- **الساعات الموفرة:** الحساب نفسه بلا تكلفة ولا مبلغ، لجهة لم تعتمد تكلفة ساعتها (Q-331).
 - **تجنب التكلفة:** الوسيط الإقليمي نفسه، ومعه حدا السماحية. تقدير بمرجع، لا قياس.
 
 كل رقم داخل يحمل أدلته (``Cited``)، والناتج اتحادها. لا قيمة افتراضية لتكلفة ولا لوسيط.
@@ -64,7 +65,7 @@ class HourCost(Frozen):
     evidence_item_ids: Cited
 
 
-class DirectInputs(Frozen):
+class HoursInputs(Frozen):
     procedure_id: Key
     baseline_version: Annotated[int, Field(ge=1)]
     period: Key
@@ -74,18 +75,52 @@ class DirectInputs(Frozen):
     actual_hours: Observed
     """متوسط ساعات المعاملة الواحدة في الفترة."""
     volume: Observed
-    hour_cost: HourCost
 
 
-class DirectOutput(Frozen):
+class HoursOutput(Frozen):
     baseline_hours: Fixed
     actual_hours: Fixed
     reduction: SignedRatio | None
     """نسبة الخفض من خط الأساس؛ ``null`` إن كان خط الأساس صفراً."""
     hours_saved: Fixed
+    evidence_item_ids: EvidenceIds
+
+
+def _hours(inputs: HoursInputs) -> tuple[Decimal, HoursOutput]:
+    """الساعات الموفرة بلا تقريب، ومخرجها المعروض."""
+    actual, volume = inputs.actual_hours, inputs.volume
+    with localcontext(CONTEXT):
+        minutes = sum((s.minutes * s.repetitions for s in inputs.steps), ZERO)
+        per_transaction = (minutes - actual.value * MINUTES_PER_HOUR) / MINUTES_PER_HOUR
+        hours = per_transaction * volume.value
+        baseline = minutes / MINUTES_PER_HOUR
+        reduction = None if minutes == ZERO else per_transaction / baseline
+    return hours, HoursOutput(
+        baseline_hours=fixed(baseline), actual_hours=fixed(actual.value),
+        reduction=None if reduction is None else signed_ratio(reduction), hours_saved=fixed(hours),
+        evidence_item_ids=union([*(s.evidence_item_ids for s in inputs.steps),
+                                 actual.evidence_item_ids, volume.evidence_item_ids]),
+    )  # fmt: skip
+
+
+class HoursSaved(Engine[HoursInputs, HoursOutput]):
+    engine_id = "roi.hours_saved"
+    version = "1.0.0"
+    determinism = "exact"
+    inputs_model = HoursInputs
+    outputs_model = HoursOutput
+
+    def compute(self, inputs: HoursInputs, seed: int | None) -> EngineResult[HoursOutput]:
+        return EngineResult(_hours(inputs)[1], ("baseline", "actual_hours", "volume"))
+
+
+class DirectInputs(HoursInputs):
+    hour_cost: HourCost
+
+
+class DirectOutput(HoursOutput):
     amount: Fixed
     currency: Currency
-    evidence_item_ids: EvidenceIds
 
 
 class DirectSaving(Engine[DirectInputs, DirectOutput]):
@@ -96,22 +131,13 @@ class DirectSaving(Engine[DirectInputs, DirectOutput]):
     outputs_model = DirectOutput
 
     def compute(self, inputs: DirectInputs, seed: int | None) -> EngineResult[DirectOutput]:
-        actual, volume, cost = inputs.actual_hours, inputs.volume, inputs.hour_cost
+        cost = inputs.hour_cost
+        hours, shown = _hours(inputs)
         with localcontext(CONTEXT):
-            minutes = sum((s.minutes * s.repetitions for s in inputs.steps), ZERO)
-            per_transaction = (minutes - actual.value * MINUTES_PER_HOUR) / MINUTES_PER_HOUR
-            hours = per_transaction * volume.value
             amount = hours * cost.value
-            baseline = minutes / MINUTES_PER_HOUR
-            reduction = None if minutes == ZERO else per_transaction / baseline
-        output = DirectOutput(
-            baseline_hours=fixed(baseline), actual_hours=fixed(actual.value),
-            reduction=None if reduction is None else signed_ratio(reduction),
-            hours_saved=fixed(hours), amount=money(amount), currency=cost.currency,
-            evidence_item_ids=union([*(s.evidence_item_ids for s in inputs.steps),
-                                     actual.evidence_item_ids, volume.evidence_item_ids,
-                                     cost.evidence_item_ids]),
-        )  # fmt: skip
+        evidence = union([shown.evidence_item_ids, cost.evidence_item_ids])
+        output = DirectOutput(**{**shown.model_dump(), "evidence_item_ids": evidence},
+                              amount=money(amount), currency=cost.currency)  # fmt: skip
         return EngineResult(output, ("baseline", "actual_hours", "volume", "hour_cost"))
 
 

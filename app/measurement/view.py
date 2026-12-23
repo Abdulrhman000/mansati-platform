@@ -11,10 +11,13 @@ from uuid import UUID
 
 from app.engines.api import DecisionRecord
 from app.measurement.record import Reference, RoiEntry
-from app.measurement.sources import AVOIDANCE, DIRECT
+from app.measurement.sources import AVOIDANCE, CASCADE, DIRECT, series_ids, unlinked
 
-KIND_AR = {DIRECT: "وفر مباشر", AVOIDANCE: "تجنب تكلفة"}
-LABEL_AR = {DIRECT: "مقيس", AVOIDANCE: "تقدير بوسيط إقليمي موثّق"}
+KIND_AR = {DIRECT: "وفر مباشر", AVOIDANCE: "تجنب تكلفة", CASCADE: "أثر متتابع"}
+LABEL_AR = {DIRECT: "مقيس", AVOIDANCE: "تقدير بوسيط إقليمي موثّق",
+            CASCADE: "تقدير بأثر متتابع"}  # fmt: skip
+HOURS_AR = "مقيس، ساعات بلا مبلغ: لا تكلفة ساعة معتمدة"
+CONFIDENCE_AR = {"high": "ثقة عالية", "medium": "ثقة متوسطة", "low": "ثقة منخفضة"}
 GROSS_AR = "قبل خصم تكلفة تشغيل النماذج"
 
 
@@ -30,28 +33,51 @@ def reference_view(r: Reference) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def lapsed(entry: RoiEntry, counted: Collection[UUID]) -> list[str]:
-    """ما أوقف احتساب قيد معتمد بعد اعتماده: دليل لم يعد يُحتسب."""
-    return [f"evidence:{i}" for i in entry.evidence_item_ids if i not in counted]
+def lapsed(
+    entry: RoiEntry, counted: Collection[UUID], links: set[tuple[UUID, UUID, str]],
+    source: RoiEntry | None = None,
+) -> list[str]:  # fmt: skip
+    """ما أوقف احتساب قيد معتمد بعد اعتماده: دليل لم يعد يُحتسب، أو سلسلة سُحب ربطها، أو مصدر أثر
+    متتابع توقف احتسابه هو."""
+    lost = [f"evidence:{i}" for i in entry.evidence_item_ids if i not in counted]
+    if entry.kind == DIRECT:
+        lost += unlinked(links, entry.request)
+    if source is not None and (source.status != "approved" or lapsed(source, counted, links)):
+        lost.append(f"entry:{source.id}")
+    return lost
+
+
+def series_of(entries: Iterable[RoiEntry]) -> set[UUID]:
+    return {i for e in entries if e.kind == DIRECT for i in series_ids(e.request)}
+
+
+def label(e: RoiEntry) -> str:
+    if e.amount is None:
+        return HOURS_AR
+    known = "" if e.confidence is None else f"، {CONFIDENCE_AR[e.confidence]}"
+    return LABEL_AR[e.kind] + known
 
 
 def card(e: RoiEntry, lost: list[str]) -> dict[str, Any]:
     return {
         "id": str(e.id), "kind": e.kind, "kind_ar": KIND_AR[e.kind],
-        "basis": "measured" if e.kind == DIRECT else "estimated", "label_ar": LABEL_AR[e.kind],
-        "amount": str(e.amount), "currency": e.currency, "low": _text(e.low), "high": _text(e.high),
-        "hours_saved": _text(e.hours_saved),
+        "basis": "measured" if e.kind == DIRECT else "estimated", "label_ar": label(e),
+        "amount": _text(e.amount), "currency": e.currency,
+        "low": _text(e.low), "high": _text(e.high),
+        "hours_saved": _text(e.hours_saved), "confidence": e.confidence,
         "from": e.from_date.isoformat(), "to": e.to_date.isoformat(), "status": e.status,
         "counts": e.status == "approved" and not lost, "lapsed": lost,
         "procedure_id": _text(e.procedure_id), "baseline_version": e.baseline_version,
-        "reference_id": str(e.reference_id),
+        "reference_id": _text(e.reference_id), "source_entry_id": _text(e.source_entry_id),
         "evidence_item_ids": [str(i) for i in e.evidence_item_ids],
         "decision_record_id": str(e.decision_record_id),
+        "attribution_record_id": _text(e.attribution_record_id),
         "created_at": e.created_at.isoformat(),
         "decided_at": None if e.decided_at is None else e.decided_at.isoformat(),
         "note_ar": e.note_ar,
         "withdrawn_at": None if e.withdrawn_at is None else e.withdrawn_at.isoformat(),
-        "withdrawn_note_ar": e.withdrawn_note_ar, "gross_ar": GROSS_AR,
+        "withdrawn_note_ar": e.withdrawn_note_ar,
+        "gross_ar": None if e.kind == AVOIDANCE or e.amount is None else GROSS_AR,
     }  # fmt: skip
 
 
@@ -63,10 +89,11 @@ def proof(made: DecisionRecord) -> dict[str, Any]:
 def totals(
     entries: Iterable[tuple[RoiEntry, list[str]]], first: date, last: date
 ) -> dict[str, Any]:
-    """مجموع ما يُحتسب وحده، لكل عملة. المقيس والتقدير رقمان لا يُجمعان في رقم
-    واحد (Q-331). قيد يتجاوز حدّي المدة لا يُجزَّأ:
-    يُعدّ في ``partial`` ولا يُجمع."""
+    """مجموع ما يُحتسب وحده، لكل عملة. المقيس وتجنب التكلفة والأثر المتتابع
+    أرقام لا تُجمع في رقم واحد (Q-331). والساعات بلا مبلغ في ``hours_only``، لا في عملة.
+    قيد يتجاوز حدّي المدة لا يُجزَّأ: يُعدّ في ``partial`` ولا يُجمع."""
     counted: dict[str, list[RoiEntry]] = {}
+    hours: list[RoiEntry] = []
     left = {"pending": 0, "lapsed": 0, "partial": 0}
     for e, lost in entries:
         if e.status not in ("pending", "approved") or e.to_date < first or e.from_date > last:
@@ -77,31 +104,46 @@ def totals(
             left["lapsed"] += 1
         elif e.from_date < first or e.to_date > last:
             left["partial"] += 1
+        elif e.currency is None:
+            hours.append(e)
         else:
             counted.setdefault(e.currency, []).append(e)
     return {
         "from": first.isoformat(), "to": last.isoformat(), "gross_ar": GROSS_AR,
-        "currencies": [_currency(c, counted[c]) for c in sorted(counted)], "not_counted": left,
+        "currencies": [_currency(c, counted[c]) for c in sorted(counted)],
+        "hours_only": {"basis": "measured", "label_ar": HOURS_AR, "hours_saved": _sum_hours(hours),
+                       "entry_ids": [str(e.id) for e in hours]} if hours else None,
+        "not_counted": left,
     }  # fmt: skip
 
 
 def _currency(currency: str, entries: list[RoiEntry]) -> dict[str, Any]:
     found: dict[str, Any] = {"currency": currency}
-    for kind in (DIRECT, AVOIDANCE):
+    for kind in (DIRECT, AVOIDANCE, CASCADE):
         mine = [e for e in entries if e.kind == kind]
         found[kind] = {
             "basis": "measured" if kind == DIRECT else "estimated", "label_ar": LABEL_AR[kind],
-            "amount": str(sum((e.amount for e in mine), Decimal("0.00"))),
+            "amount": str(sum((e.amount or Decimal(0) for e in mine), Decimal("0.00"))),
             "entry_ids": [str(e.id) for e in mine],
         }  # fmt: skip
         if kind == DIRECT:
-            hours = sum((e.hours_saved or Decimal(0) for e in mine), Decimal("0.0000"))
-            found[kind]["hours_saved"] = str(hours)
+            found[kind]["hours_saved"] = _sum_hours(mine)
         if kind == AVOIDANCE:
             for bound in ("low", "high"):
                 values = (getattr(e, bound) or Decimal(0) for e in mine)
                 found[kind][bound] = str(sum(values, Decimal("0.00")))
     return found
+
+
+def _sum_hours(entries: list[RoiEntry]) -> str:
+    return str(sum((e.hours_saved or Decimal(0) for e in entries), Decimal("0.0000")))
+
+
+def shares(e: RoiEntry, made: DecisionRecord) -> list[dict[str, Any]]:
+    names = {c["key"]: c["name_ar"].strip() for c in e.request["contributors"]}
+    return [{"key": s["player"], "name_ar": names[s["player"]], "share": s["share"],
+             "hours": s["hours"], "amount": s["amount"]}
+            for s in made.output["shares"]]  # fmt: skip
 
 
 def _text(value: object) -> str | None:

@@ -10,7 +10,15 @@ from decimal import Decimal
 
 import pytest
 
-from app.engines.roi import AvoidanceInputs, CostAvoidance, DirectInputs, DirectSaving, money
+from app.engines.roi import (
+    AvoidanceInputs,
+    CostAvoidance,
+    DirectInputs,
+    DirectSaving,
+    HoursInputs,
+    HoursSaved,
+    money,
+)
 from app.measurement.api import RoiSettings
 from app.policy import authorize as az
 from app.policy.api import Operation, Subject, attribution_check
@@ -43,6 +51,13 @@ def test_direct_saving_is_baseline_minus_actual_times_volume_times_cost():
     assert (out.baseline_hours, out.hours_saved, out.amount) == ("4.0000", "15.0000", "301.50")
     assert Decimal(out.reduction) == Decimal("0.375") and out.currency == "XTS"
     assert list(map(str, out.evidence_item_ids)) == E[1:]
+
+
+def test_hours_come_out_without_an_amount_before_the_hour_cost():
+    body = {k: v for k, v in DIRECT.items() if k != "hour_cost"}
+    out = HoursSaved().compute(HoursInputs.model_validate(body), None).output
+    assert out.hours_saved == direct().hours_saved
+    assert not {"amount", "currency"} & set(out.model_dump())
 
 
 def test_a_longer_time_is_a_negative_saving_not_zero():
@@ -109,7 +124,7 @@ class Broken(ReferenceEngine):
 @pytest.mark.parametrize(
     "answer",
     [{}, {"allowed": True, "reason": "allowed"},
-     {"allowed": True, "reason": "double_count", "operations": []},
+     {"allowed": True, "reason": "shares_incomplete", "operations": []},
      {"allowed": False, "reason": "other", "operations": []}],
 )  # fmt: skip
 def test_an_unreadable_verdict_is_a_refusal(monkeypatch, answer):

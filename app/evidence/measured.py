@@ -56,11 +56,24 @@ def require_readable(conn: Connection, subject: Subject, items: Collection[Count
                                                    i.criterion_key, path))  # fmt: skip
 
 
+@dataclass(frozen=True)
+class KpiSeries:
+    unit: str
+    direction: str
+    evidence_item_ids: tuple[UUID, ...]
+
+
+def kpi_series(conn: Connection, series_id: UUID) -> KpiSeries | None:
+    found, items = record.series_many(conn, [series_id]), record.series_items(conn, [series_id])
+    if not found or not items:
+        return None
+    return KpiSeries(found[0].unit, found[0].direction, (items[0].id,))
+
+
 def kpi_point(conn: Connection, series_id: UUID, period: str) -> KpiPoint | None:
-    found = record.series_many(conn, [series_id])
-    items = record.series_items(conn, [series_id])
+    found = kpi_series(conn, series_id)
     for _, at, value, source in record.values(conn, [series_id]):
-        if found and items and at == period:
-            return KpiPoint(Decimal(value), found[0].unit, found[0].direction,
-                            (items[0].id, source))  # fmt: skip
+        if found is not None and at == period:
+            return KpiPoint(Decimal(value), found.unit, found.direction,
+                            (*found.evidence_item_ids, source))  # fmt: skip
     return None

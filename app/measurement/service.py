@@ -5,6 +5,8 @@
 - **أدلة خط الأساس** (``link``): دليل معتمد لكل رقم مقيس في آخر خط أساس مجمّد.
 - **القيود** (``record``): كل حساب سجل قرار من محرك. القيد معلق ولا يدخل مجموعاً قبل ``approve`` بيد
   غير من سجله.
+- **المساهمون:** وفر اشترك فيه أكثر من واحد يوزعه ``attribution.shapley``، ومجموع الحصص هو الوفر.
+- **الأثر المتتابع** قيد مستقل بثقته واعتماده هو، ولا يُجمع مع المقيس (DS-07.R007).
 - **الاعتماد** يعيد بناء المدخلات من مصادرها ويقارنها بالمحفوظ، ويعيد الحساب ويقارن البصمة، ثم يسأل
   قاعدة OPA عن الازدواج من جديد. أي فرق يرفض: يُسجل قيد جديد.
 - **بعد الاعتماد:** دليل لم يعد يُحتسب يوقف قيده من المجموع فوراً ويظهر سببه. و ``withdraw`` يسحبه.
@@ -21,11 +23,13 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.engines.api import (
+    RANK,
     DecisionRecord,
     EngineBudgetExceeded,
     EngineHub,
     EngineVersionMismatch,
     InvalidEngineInput,
+    money,
     v1_hub,
 )
 from app.evidence.api import counted_items
@@ -41,7 +45,6 @@ from app.measurement.base import (
     REF_MANAGE,
     REFERENCE,
     REJECTIONS,
-    Audited,
     RoiConflict,
     RoiInvalid,
     RoiNotFound,
@@ -50,12 +53,14 @@ from app.measurement.base import (
     require_wired,
 )
 from app.measurement.record import Reference, RoiEntry
-from app.measurement.sources import ENGINES, FIGURES, HOUR_COST, MEDIAN, Built
+from app.measurement.series import SeriesLinks
+from app.measurement.sources import CASCADE, FIGURES, HOUR_COST, MEDIAN, Built
 from app.organization.api import reach
 from app.policy.api import (
     Operation,
     PermissionDenied,
     Resource,
+    Split,
     Subject,
     attribution_check,
     authorize,
@@ -65,7 +70,12 @@ from app.shared.config import Setting, load_defaults
 from app.shared.tenancy import Connection, tenant_scope
 
 _KEY, _CURRENCY = re.compile(r"[a-z][a-z0-9_]{1,59}\Z"), re.compile(r"[A-Z]{3}\Z")
-TWICE = "وفر هذه العملية في هذه الفترة محتسب في قيد معتمد؛ لا يُحتسب مرتين"
+SHAPLEY = "attribution.shapley"
+REFUSALS = {
+    "double_count": "وفر هذه العملية في هذه الفترة محتسب في قيد معتمد؛ لا يُحتسب مرتين",
+    "shares_exceed_saving": "حصص المساهمين أكثر من الوفر",
+    "shares_incomplete": "حصص المساهمين أقل من الوفر",
+}
 
 
 @dataclass(frozen=True)
@@ -84,7 +94,7 @@ class RoiSettings:
                    int(s["measurement.ledger.max_limit"].value))  # fmt: skip
 
 
-class LedgerService(Audited):
+class LedgerService(SeriesLinks):
     def __init__(
         self, settings: RoiSettings, hub: EngineHub | None = None,
         clock: Callable[[], datetime] = base.utcnow,
@@ -250,10 +260,12 @@ class LedgerService(Audited):
                 require_units(conn, subject, MANAGE, units)
                 require_wired()
                 built = sources.build(conn, subject, kind, body, self._today())
-                made = self._run(conn, subject, ENGINES[kind], built.inputs)
-                entry = self._entry(subject, kind, body, units, built, made)
-                self._unique(conn, subject, entry.id, built.claims)
-                store.insert_entry(conn, subject.tenant_id, entry, built.claims)
+                made = self._run(conn, subject, built.engine_id, built.inputs)
+                shared = self._share(conn, subject, body, made)
+                entry = self._entry(subject, kind, body, units, built, made, shared)
+                claims = sources.claims(built, made.output)
+                self._unique(conn, subject, entry.id, claims, made, shared)
+                store.insert_entry(conn, subject.tenant_id, entry, claims)
                 self._audit(conn, subject, ip, base.RECORDED, ENTRY, entry.id, _facts(entry))
                 return self._detail(conn, subject, entry)
         except REJECTIONS as exc:
@@ -262,15 +274,22 @@ class LedgerService(Audited):
 
     def _entry(
         self, subject: Subject, kind: str, body: Mapping[str, Any], units: tuple[UUID, ...],
-        built: Built, made: DecisionRecord,
+        built: Built, made: DecisionRecord, shared: DecisionRecord | None,
     ) -> RoiEntry:  # fmt: skip
         out = made.output
+        amount, confidence = _decimal(out.get("amount")), None
+        if kind == CASCADE:
+            amount = Decimal(money(Decimal(out["total_downstream_impact"])))
+            confidence = min((n["confidence"] for n in out["nodes"]), key=RANK.__getitem__)
+        evidence = {*out["evidence_item_ids"], *(shared.output["evidence_item_ids"] if shared
+                                                 else ())}  # fmt: skip
         return RoiEntry(
             uuid4(), kind, dict(body), units, built.procedure_id, built.baseline_version,
-            built.reference_id, built.first, built.last, Decimal(out["amount"]),
+            built.reference_id, built.first, built.last, amount,
             _decimal(out.get("low")), _decimal(out.get("high")), _decimal(out.get("hours_saved")),
-            out["currency"], tuple(map(UUID, out["evidence_item_ids"])), made.id, "pending",
-            subject.user_id, self._clock(), None, None, None, None,
+            built.currency or out.get("currency"), tuple(map(UUID, sorted(evidence))), made.id,
+            "pending", subject.user_id, self._clock(), None, None, None, None, confidence,
+            built.source_entry_id, None if shared is None else shared.id,
         )  # fmt: skip
 
     def approve(
@@ -326,23 +345,30 @@ class LedgerService(Audited):
     def _unchanged(self, conn: Connection, subject: Subject, e: RoiEntry) -> None:
         """المدخلات من مصادرها الآن هي المحفوظة، والحساب يعيد البصمة، والعملية لم تُحتسب."""
         built = sources.build(conn, subject, e.kind, e.request, self._today())
-        made = self._made(conn, subject, e)
-        model = self.hub.engine(made.engine_id).inputs_model
-        now = model.model_validate(dict(built.inputs)).model_dump(mode="json")
-        if now != dict(made.inputs) or not self._reproduced(conn, subject, e)["reproduced"]:
+        made, shared = self._records(conn, subject, e)
+        same = made.engine_id == built.engine_id and self._as_saved(made, built.inputs)
+        if shared is not None:
+            split = sources.contributors(e.request, made.output)
+            same = same and split is not None and self._as_saved(shared, split)
+            cited(conn, subject, map(UUID, shared.output["evidence_item_ids"]))
+        if not same or not self._reproduced(conn, subject, e)["reproduced"]:
             raise RoiConflict("inputs_changed", "تغيّرت مصادر القيد بعد تسجيله؛ ارفضه وسجّل قيداً "
                               "جديداً")  # fmt: skip
-        self._unique(conn, subject, e.id, built.claims)
+        self._unique(conn, subject, e.id, sources.claims(built, made.output), made, shared)
+
+    def _as_saved(self, made: DecisionRecord, inputs: Mapping[str, Any]) -> bool:
+        model = self.hub.engine(made.engine_id).inputs_model
+        return model.model_validate(dict(inputs)).model_dump(mode="json") == dict(made.inputs)
 
     def _unique(
-        self, conn: Connection, subject: Subject, entry_id: UUID, claims: tuple[Operation, ...]
-    ) -> None:
-        """قاعدة OPA (DS-07.R008): لا عملية محتسبة مرتين."""
+        self, conn: Connection, subject: Subject, entry_id: UUID, claims: tuple[Operation, ...],
+        made: DecisionRecord, shared: DecisionRecord | None,
+    ) -> None:  # fmt: skip
+        """قاعدة OPA (DS-07.R008): لا عملية محتسبة مرتين، ومجموع الحصص هو الوفر نفسه."""
         taken = store.counted_claims(conn, [c.key for c in claims])
-        verdict = attribution_check(subject, str(entry_id), claims, taken)
+        verdict = attribution_check(subject, str(entry_id), claims, taken, _splits(made, shared))
         if not verdict.allowed:
-            twice = verdict.reason == "double_count"
-            message = TWICE if twice else "تعذّر قرار منع الازدواج فرُفض القيد"
+            message = REFUSALS.get(verdict.reason, "تعذّر قرار منع الازدواج فرُفض القيد")
             raise RoiConflict(verdict.reason, message, verdict.operations)
 
     # --- القراءة ---
@@ -399,12 +425,22 @@ class LedgerService(Audited):
         require_wired()
         found = store.entries(conn)
         counted = counted_items(conn, {i for e in found for i in e.evidence_item_ids})
-        return [(e, view.lapsed(e, counted)) for e in found
+        links = store.linked(conn, view.series_of(found))
+        by_id = {e.id: e for e in found}
+        return [(e, view.lapsed(e, counted, links, _source(e, by_id))) for e in found
                 if mine is None or (e.unit_ids and set(map(str, e.unit_ids)) <= mine)]  # fmt: skip
 
     def _detail(self, conn: Connection, subject: Subject, e: RoiEntry) -> dict[str, Any]:
-        lost = view.lapsed(e, counted_items(conn, e.evidence_item_ids))
-        return {**view.card(e, lost), "proof": view.proof(self._made(conn, subject, e))}
+        source = None if e.source_entry_id is None else store.entry(conn, e.source_entry_id)
+        links = store.linked(conn, view.series_of([e, *([source] if source else [])]))
+        lost = view.lapsed(e, counted_items(conn, e.evidence_item_ids), links, source)
+        made, shared = self._records(conn, subject, e)
+        return {
+            **view.card(e, lost), "proof": view.proof(made),
+            "contributors": [] if shared is None else view.shares(e, shared),
+            "attribution_proof": None if shared is None else view.proof(shared),
+            "cascade_links": e.request.get("edges", []),
+        }  # fmt: skip
 
     # --- المحركات ---
 
@@ -419,21 +455,43 @@ class LedgerService(Audited):
         except EngineBudgetExceeded as exc:
             raise RoiConflict("too_large", "المدخلات أكبر من حد المحرك") from exc
 
-    def _made(self, conn: Connection, subject: Subject, e: RoiEntry) -> DecisionRecord:
+    def _share(
+        self, conn: Connection, subject: Subject, body: Mapping[str, Any], made: DecisionRecord
+    ) -> DecisionRecord | None:
+        split = sources.contributors(body, made.output)
+        if split is None:
+            return None
+        shared = self._run(conn, subject, SHAPLEY, split)
+        cited(conn, subject, map(UUID, shared.output["evidence_item_ids"]))
+        return shared
+
+    def _records(
+        self, conn: Connection, subject: Subject, e: RoiEntry
+    ) -> tuple[DecisionRecord, DecisionRecord | None]:
         system = Subject.for_system(subject.tenant_id, subject.license_state)
-        return self.hub.get(conn, system, e.decision_record_id)
+        shared = e.attribution_record_id
+        return (self.hub.get(conn, system, e.decision_record_id),
+                None if shared is None else self.hub.get(conn, system, shared))  # fmt: skip
 
     def _reproduced(self, conn: Connection, subject: Subject, e: RoiEntry) -> dict[str, Any]:
+        """القيد وتوزيع حصصه معاً: ``attribution`` نتيجة إعادة حساب التوزيع، أو ``None``."""
+        main = self._replayed(conn, subject, e.decision_record_id)
+        shared = (None if e.attribution_record_id is None
+                  else self._replayed(conn, subject, e.attribution_record_id))  # fmt: skip
+        whole = main["reproduced"] and (shared is None or shared["reproduced"])
+        return {"entry_id": str(e.id), **main, "reproduced": whole, "attribution": shared}
+
+    def _replayed(self, conn: Connection, subject: Subject, record_id: UUID) -> dict[str, Any]:
         system = Subject.for_system(subject.tenant_id, subject.license_state)
         try:
-            r = self.hub.replay(conn, system, e.decision_record_id)
+            r = self.hub.replay(conn, system, record_id)
         except EngineVersionMismatch as exc:
             raise RoiConflict("engine_changed", "حُسب بإصدار محرك سابق؛ لا يُعاد بغيره") from exc
         return {
-            "entry_id": str(e.id), "decision_record_id": str(r.record.id),
-            "engine_id": r.record.engine_id, "engine_version": r.record.engine_version,
-            "input_hash": r.input_hash, "output_hash": r.output_hash,
-            "saved_output_hash": r.record.output_hash, "reproduced": r.reproduced,
+            "decision_record_id": str(r.record.id), "engine_id": r.record.engine_id,
+            "engine_version": r.record.engine_version, "input_hash": r.input_hash,
+            "output_hash": r.output_hash, "saved_output_hash": r.record.output_hash,
+            "reproduced": r.reproduced,
         }  # fmt: skip
 
     def _today(self) -> date:
@@ -460,6 +518,22 @@ def _parsed_links(
                               [f"step:{no}.{metric}"])  # fmt: skip
         found[(no, metric)] = base.uuid_field(item, "evidence_item_id")
     return [(no, metric, item) for (no, metric), item in sorted(found.items())]
+
+
+def _source(e: RoiEntry, by_id: Mapping[UUID, RoiEntry]) -> RoiEntry | None:
+    return None if e.source_entry_id is None else by_id[e.source_entry_id]
+
+
+def _splits(made: DecisionRecord, shared: DecisionRecord | None) -> list[Split]:
+    """الساعات بأجزاء من عشرة آلاف، والمبلغ بالسنت إن وُجد. الأصل من سجل الوفر لا من التوزيع."""
+    if shared is None:
+        return []
+    units = {"hours_saved": ("hours", 10_000), "amount": ("amount", 100)}
+    return [
+        Split(int(Decimal(made.output[whole]) * unit),
+              tuple(int(Decimal(s[part]) * unit) for s in shared.output["shares"]))
+        for whole, (part, unit) in units.items() if made.output.get(whole) is not None
+    ]  # fmt: skip
 
 
 def _decimal(value: Any) -> Decimal | None:

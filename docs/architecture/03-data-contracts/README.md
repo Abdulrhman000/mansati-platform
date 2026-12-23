@@ -141,6 +141,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.38.0 | `zb.ruleset_saved` و `zb.ruleset_approved` و `zb.triaged` و `zb.decision_approved` و `zb.decision_rejected` و `zb.portfolio_ranked` (T-202) | MINOR: توسيع enum |
 | `procedure` | 1.1.0 | `performer` و `performer_ar` لكل خطوة، بـ `unspecified` لما قبلها (T-202، Q-328 البند 9) | MINOR: حقلان اختياريان |
 | `audit-event` | 1.39.0 | `roi.reference_saved` و `roi.reference_approved` و `roi.reference_rejected` و `roi.evidence_linked` و `roi.entry_recorded` و `roi.entry_approved` و `roi.entry_rejected` و `roi.entry_withdrawn` و `roi.write_rejected` (T-205) | MINOR: توسيع enum |
+| `audit-event` | 1.40.0 | `roi.series_linked` و `roi.series_approved` و `roi.series_rejected` و `roi.series_withdrawn` (T-205-cont) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 
