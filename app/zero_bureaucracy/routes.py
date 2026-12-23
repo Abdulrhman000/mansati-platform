@@ -9,6 +9,14 @@
 - ``POST /zb/procedures/{id}/freeze`` (``zb.baseline.freeze``): ``{"version", "content_sha256"}``
   كما قُرئا، بيد من لم يحرر المسودة.
 
+الفرز (T-202؛ C25 الخطوتان 2 و 3):
+
+- ``GET`` و ``POST /zb/rulesets`` (``zb.ruleset.manage``)، و ``POST /zb/rulesets/approve``
+  (``zb.ruleset.approve``): نسخ القواعد واعتمادها.
+- ``POST /zb/procedures/{id}/triage`` (``zb.triage.run``) و ``GET`` لآخر فرز.
+- ``POST /zb/decisions/{id}/approve`` و ``.../reject`` (``zb.decision.approve``): بيد غير من فرز.
+- ``POST`` و ``GET /zb/portfolio``: ترتيب الإجراءات بمنحة المستأجر.
+
 الأخطاء بالعربية: 403 بلا منحة، و 404 لما ليس في المستأجر، و 409 للحالة أو العقد المعلّق، و 422
 للمحتوى بمواضعه (حقل الطلب، أو الورقة والسطر)، و 503 حين لا خدمة.
 """
@@ -24,7 +32,7 @@ from fastapi import APIRouter, Body, Header, HTTPException, Query, Request, stat
 from app.identity.api import ConnDep, SubjectDep, client_ip
 from app.integration.api import ConnectorRefused, FileRejected
 from app.policy.api import PermissionDenied, denial_detail
-from app.zero_bureaucracy.api import BaselineService, ProcedureNotFound, ZbConflict, ZbInvalid
+from app.zero_bureaucracy.api import ProcedureNotFound, ZbConflict, ZbInvalid
 
 router = APIRouter(prefix="/zb", tags=["zero_bureaucracy"])
 _422 = status.HTTP_422_UNPROCESSABLE_CONTENT
@@ -33,8 +41,14 @@ FileName = Annotated[str, Header(alias="X-File-Name", min_length=1, max_length=1
 Octets = Annotated[bytes, Body(media_type="application/octet-stream")]
 
 
-def _call(request: Request, name: str, *args: Any) -> dict[str, Any]:
-    service: BaselineService | None = getattr(request.app.state, "zero_bureaucracy", None)
+def _triage(request: Request, name: str, *args: Any) -> dict[str, Any]:
+    return _call(request, name, *args, service_name="zb_triage")
+
+
+def _call(
+    request: Request, name: str, *args: Any, service_name: str = "zero_bureaucracy"
+) -> dict[str, Any]:
+    service = getattr(request.app.state, service_name, None)
     if service is None:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "خدمة تصفير البيروقراطية غير مهيأة"
@@ -94,3 +108,63 @@ def freeze(
     procedure_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
 ) -> dict[str, Any]:
     return _call(request, "freeze", conn, subject, procedure_id, body, client_ip(request))
+
+
+@router.post("/procedures/{procedure_id}/triage")
+def triage(
+    procedure_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _triage(request, "triage", conn, subject, procedure_id, body, client_ip(request))
+
+
+@router.get("/procedures/{procedure_id}/triage")
+def latest_triage(
+    procedure_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    return _triage(request, "latest", conn, subject, procedure_id)
+
+
+@router.post("/decisions/{decision_id}/approve")
+def approve(
+    decision_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _triage(request, "approve", conn, subject, decision_id, body, client_ip(request))
+
+
+@router.post("/decisions/{decision_id}/reject")
+def reject(
+    decision_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _triage(request, "reject", conn, subject, decision_id, body, client_ip(request))
+
+
+@router.get("/rulesets")
+def rulesets(
+    request: Request, subject: SubjectDep, conn: ConnDep,
+    version: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
+) -> dict[str, Any]:  # fmt: skip
+    return _triage(request, "rules", conn, subject, version)
+
+
+@router.post("/rulesets")
+def save_ruleset(
+    request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _triage(request, "save_rules", conn, subject, body, client_ip(request))
+
+
+@router.post("/rulesets/approve")
+def approve_ruleset(
+    request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _triage(request, "approve_rules", conn, subject, body, client_ip(request))
+
+
+@router.post("/portfolio")
+def rank(request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    return _triage(request, "rank", conn, subject, client_ip(request))
+
+
+@router.get("/portfolio")
+def portfolio(request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    return _triage(request, "portfolio", conn, subject)

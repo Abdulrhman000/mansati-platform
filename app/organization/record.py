@@ -341,6 +341,21 @@ def sop_outlines(
     }
 
 
+def step_accountable(
+    conn: Connection, sop_id: UUID, step_no: int, title_ar: str | None
+) -> UUID | None:
+    """وظيفة A لخطوة دليل ما زالت بالاسم ``title_ar`` (حذف خطوة أو دمجها في محرك التصفير، T-202)، أو
+    ``None``: لا خطوة بهذا الاسم، أو لا A، أو صفها ينتظر المراجعة. السياق المالك يصرّح للمستخدم."""
+    row = conn.execute(
+        "SELECT r.position_id FROM organization.sop_steps st"
+        " JOIN organization.raci_assignments r"
+        " ON r.tenant_id = st.tenant_id AND r.step_id = st.id AND r.role = 'A'"
+        " WHERE st.sop_id = %s AND st.step_no = %s AND st.title_ar = %s AND NOT r.needs_review",
+        (sop_id, step_no, title_ar),
+    ).fetchone()
+    return None if row is None else row[0]
+
+
 def position_exists(conn: Connection, position_id: UUID) -> bool:
     """هل الوظيفة في هيكل المستأجر الحالي؟ (مالك المؤشر في قرار التعارض، T-116-cont)."""
     sql = "SELECT 1 FROM organization.positions WHERE id = %s"
