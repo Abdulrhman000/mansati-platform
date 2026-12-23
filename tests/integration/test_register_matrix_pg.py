@@ -311,6 +311,7 @@ def test_a_draft_is_written_with_the_matrix_in_force(database, world, register_c
     org = world["org"]
     service, model, _ = drafting(database, world)
     before = run(database, service.request, owner(world), body(world))["draft"]
+    work(database, world, service)  # كل طلب بمهمته: مهمتان بساعة واحدة لا ترتيب بينهما
     matrices = MatrixService(TenantMarkets(database.app))
     admin, reviewer = (licensed(org, role, user=user(database, org)) for role in (ADMIN, REVIEWER))
     view = run(database, matrices.matrix, admin)
