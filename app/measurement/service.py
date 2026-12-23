@@ -1,0 +1,473 @@
+"""دفتر القياس والعائد (C31، T-205؛ DS-07.R003، DS-07.R006 إلى DS-07.R008، T-200 ZB-6).
+
+- **المراجع** (``propose`` و ``decide_reference``): تكلفة ساعة الجهة، والوسيط الإقليمي بسماحيته. كل
+  واحد بمصدر ودليل معتمد، ولا يسري قبل اعتماد غير من سجله.
+- **أدلة خط الأساس** (``link``): دليل معتمد لكل رقم مقيس في آخر خط أساس مجمّد.
+- **القيود** (``record``): كل حساب سجل قرار من محرك. القيد معلق ولا يدخل مجموعاً قبل ``approve`` بيد
+  غير من سجله.
+- **الاعتماد** يعيد بناء المدخلات من مصادرها ويقارنها بالمحفوظ، ويعيد الحساب ويقارن البصمة، ثم يسأل
+  قاعدة OPA عن الازدواج من جديد. أي فرق يرفض: يُسجل قيد جديد.
+- **بعد الاعتماد:** دليل لم يعد يُحتسب يوقف قيده من المجموع فوراً ويظهر سببه. و ``withdraw`` يسحبه.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import Any
+from uuid import UUID, uuid4
+
+from app.engines.api import (
+    DecisionRecord,
+    EngineBudgetExceeded,
+    EngineHub,
+    EngineVersionMismatch,
+    InvalidEngineInput,
+    v1_hub,
+)
+from app.evidence.api import counted_items
+from app.measurement import base, sources, view
+from app.measurement import record as store
+from app.measurement.base import (
+    APPROVE,
+    ENTRY,
+    LOCK,
+    MANAGE,
+    READ,
+    REF_APPROVE,
+    REF_MANAGE,
+    REFERENCE,
+    REJECTIONS,
+    Audited,
+    RoiConflict,
+    RoiInvalid,
+    RoiNotFound,
+    cited,
+    require_units,
+    require_wired,
+)
+from app.measurement.record import Reference, RoiEntry
+from app.measurement.sources import ENGINES, FIGURES, HOUR_COST, MEDIAN, Built
+from app.organization.api import reach
+from app.policy.api import (
+    Operation,
+    PermissionDenied,
+    Resource,
+    Subject,
+    attribution_check,
+    authorize,
+    require,
+)
+from app.shared.config import Setting, load_defaults
+from app.shared.tenancy import Connection, tenant_scope
+
+_KEY, _CURRENCY = re.compile(r"[a-z][a-z0-9_]{1,59}\Z"), re.compile(r"[A-Z]{3}\Z")
+TWICE = "وفر هذه العملية في هذه الفترة محتسب في قيد معتمد؛ لا يُحتسب مرتين"
+
+
+@dataclass(frozen=True)
+class RoiSettings:
+    default_tolerance: Decimal
+    max_limit: int
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.default_tolerance < 1 or self.max_limit < 1:
+            raise ValueError("measurement.*: السماحية من 0 إلى أقل من 1، وحد الصفحة موجب")
+
+    @classmethod
+    def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> RoiSettings:
+        s = load_defaults() if settings is None else settings
+        return cls(Decimal(str(s["measurement.avoidance.default_tolerance"].value)),
+                   int(s["measurement.ledger.max_limit"].value))  # fmt: skip
+
+
+class LedgerService(Audited):
+    def __init__(
+        self, settings: RoiSettings, hub: EngineHub | None = None,
+        clock: Callable[[], datetime] = base.utcnow,
+    ) -> None:  # fmt: skip
+        self.settings, self._clock = settings, clock
+        self.hub = hub or v1_hub(clock=clock)
+
+    # --- المراجع ---
+
+    def references(self, conn: Connection, subject: Subject) -> dict[str, Any]:
+        """لا تُعرض قيمة افتراضية: ``hour_cost_set`` خطأ حتى تعتمد الجهة تكلفة سارية."""
+        with tenant_scope(conn, subject.tenant_id):
+            require(subject, READ, Resource(REFERENCE, subject.tenant_id))
+            require_wired()
+            current = store.effective(conn, HOUR_COST, HOUR_COST, self._today())
+            return {"hour_cost_set": current is not None,
+                    "default_tolerance": str(self.settings.default_tolerance),
+                    "items": [view.reference_view(r) for r in store.references(conn)]}  # fmt: skip
+
+    def propose(
+        self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
+    ) -> dict[str, Any]:
+        try:
+            with tenant_scope(conn, subject.tenant_id):
+                conn.execute(LOCK, (str(subject.tenant_id),))
+                require(subject, REF_MANAGE, Resource(REFERENCE, subject.tenant_id))
+                require_wired()
+                r = self._reference(subject, body)
+                cited(conn, subject, [r.evidence_item_id])
+                store.insert_reference(conn, subject.tenant_id, r)
+                self._audit(conn, subject, ip, base.REF_SAVED, REFERENCE, r.id,
+                            {"kind": r.kind, "key": r.key})  # fmt: skip
+                return view.reference_view(r)
+        except REJECTIONS as exc:
+            self._refused(conn, subject, ip, "reference_save", REFERENCE, None, exc)
+            raise
+
+    def _reference(self, subject: Subject, body: Mapping[str, Any]) -> Reference:
+        base.only(body, "kind", "key", "name_ar", "value", "currency", "tolerance", "source_ar",
+                  "evidence_item_id", "effective_from")  # fmt: skip
+        kind = body.get("kind")
+        if kind not in (HOUR_COST, MEDIAN):
+            raise RoiInvalid("kind", "hour_cost أو regional_median")
+        key, tolerance = HOUR_COST, None
+        if kind == MEDIAN:
+            key = base.text_field(body, "key", 60)
+            if not _KEY.match(key) or key == HOUR_COST:
+                raise RoiInvalid("key", "رمز بحروف لاتينية صغيرة وأرقام و _")
+            tolerance = self.settings.default_tolerance
+            if body.get("tolerance") is not None:
+                tolerance = base.decimal_field(body, "tolerance", 4)
+                if tolerance >= 1:
+                    raise RoiInvalid("tolerance", "نسبة أقل من 1، مثل 0.10")
+        elif {"key", "tolerance"} & set(body):
+            raise RoiInvalid("key", "تكلفة الساعة بلا مفتاح ولا سماحية")
+        value, currency = base.decimal_field(body, "value", 2), body.get("currency")
+        if value == 0:
+            raise RoiInvalid("value", "قيمة أكبر من صفر")
+        if not isinstance(currency, str) or not _CURRENCY.match(currency):
+            raise RoiInvalid("currency", "رمز عملة من ثلاثة حروف")
+        return Reference(
+            uuid4(), kind, key, base.text_field(body, "name_ar", 200), value, currency, tolerance,
+            base.text_field(body, "source_ar", 300), base.uuid_field(body, "evidence_item_id"),
+            base.date_field(body, "effective_from"), "pending", subject.user_id, self._clock(),
+            None, None,
+        )  # fmt: skip
+
+    def decide_reference(
+        self, conn: Connection, subject: Subject, reference_id: UUID, body: Mapping[str, Any],
+        approve: bool, ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        try:
+            with tenant_scope(conn, subject.tenant_id):
+                conn.execute(LOCK, (str(subject.tenant_id),))
+                r = store.reference(conn, reference_id)
+                require(subject, REF_APPROVE,
+                        Resource(REFERENCE, subject.tenant_id, str(reference_id)),
+                        {} if r is None else {"submitted_by": r.created_by})  # fmt: skip
+                require_wired()
+                if r is None:
+                    raise RoiNotFound("لا مرجع بهذا المعرّف")
+                if r.status != "pending":
+                    raise RoiConflict("already_decided", "حُسم هذا المرجع من قبل")
+                base.only(body, "note_ar")
+                note = base.note_field(body, needed=not approve)
+                if approve:
+                    cited(conn, subject, [r.evidence_item_id])
+                status = "approved" if approve else "rejected"
+                store.decide_reference(conn, r.id, status, subject.user_id, self._clock(), note)
+                self._audit(conn, subject, ip, base.REF_APPROVED if approve else base.REF_REJECTED,
+                            REFERENCE, r.id, {"kind": r.kind, "key": r.key})  # fmt: skip
+                decided = store.reference(conn, r.id)
+                assert decided is not None  # noqa: S101 - قُرئ تحت القفل نفسه
+                return view.reference_view(decided)
+        except REJECTIONS as exc:
+            name = "reference_approve" if approve else "reference_reject"
+            self._refused(conn, subject, ip, name, REFERENCE, reference_id, exc)
+            raise
+
+    # --- أدلة أرقام خط الأساس ---
+
+    def links(self, conn: Connection, subject: Subject, procedure_id: UUID) -> dict[str, Any]:
+        with tenant_scope(conn, subject.tenant_id):
+            units = sources.procedure_units(conn, subject, procedure_id)
+            require_units(conn, subject, READ, units)
+            require_wired()
+            return self._links(conn, subject, procedure_id)
+
+    def link(
+        self, conn: Connection, subject: Subject, procedure_id: UUID, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        try:
+            with tenant_scope(conn, subject.tenant_id):
+                conn.execute(LOCK, (str(subject.tenant_id),))
+                units = sources.procedure_units(conn, subject, procedure_id)
+                require_units(conn, subject, MANAGE, units)
+                require_wired()
+                base.only(body, "version", "links")
+                baseline = sources.latest_baseline(conn, subject, procedure_id)
+                version = baseline["version"]
+                if body.get("version") != version:
+                    raise RoiConflict("stale_baseline", "الربط على آخر خط أساس مجمّد وحده")
+                links = _parsed_links(body, baseline)
+                cited(conn, subject, [link[2] for link in links])
+                store.link_figures(conn, subject.tenant_id, subject.user_id, self._clock(),
+                                   procedure_id, version, links)  # fmt: skip
+                self._audit(conn, subject, ip, base.LINKED, "zb_procedure", procedure_id,
+                            {"version": version, "links": len(links)})  # fmt: skip
+                return self._links(conn, subject, procedure_id)
+        except REJECTIONS as exc:
+            self._refused(conn, subject, ip, "evidence_link", "zb_procedure", procedure_id, exc)
+            raise
+
+    @staticmethod
+    def _links(conn: Connection, subject: Subject, procedure_id: UUID) -> dict[str, Any]:
+        baseline = sources.latest_baseline(conn, subject, procedure_id)
+        linked = store.figure_links(conn, procedure_id, baseline["version"])
+        counted = counted_items(conn, linked.values())
+        figures = []
+        for s in baseline["steps"]:
+            for metric in FIGURES:
+                found = linked.get((s["step_no"], metric))
+                figures.append({
+                    "step_no": s["step_no"], "metric": metric, "value": s[metric]["value"],
+                    "basis": s[metric]["basis"], "label_ar": s[metric]["label_ar"],
+                    "evidence_item_id": None if found is None else str(found),
+                    "evidence_counts": found in counted,
+                })  # fmt: skip
+        return {"procedure_id": str(procedure_id), "version": baseline["version"],
+                "figures": figures}  # fmt: skip
+
+    # --- القيود ---
+
+    def record(
+        self, conn: Connection, subject: Subject, kind: str, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        try:
+            with tenant_scope(conn, subject.tenant_id):
+                conn.execute(LOCK, (str(subject.tenant_id),))
+                units = sources.units_of(conn, subject, kind, body)
+                require_units(conn, subject, MANAGE, units)
+                require_wired()
+                built = sources.build(conn, subject, kind, body, self._today())
+                made = self._run(conn, subject, ENGINES[kind], built.inputs)
+                entry = self._entry(subject, kind, body, units, built, made)
+                self._unique(conn, subject, entry.id, built.claims)
+                store.insert_entry(conn, subject.tenant_id, entry, built.claims)
+                self._audit(conn, subject, ip, base.RECORDED, ENTRY, entry.id, _facts(entry))
+                return self._detail(conn, subject, entry)
+        except REJECTIONS as exc:
+            self._refused(conn, subject, ip, f"{kind}_record", ENTRY, None, exc)
+            raise
+
+    def _entry(
+        self, subject: Subject, kind: str, body: Mapping[str, Any], units: tuple[UUID, ...],
+        built: Built, made: DecisionRecord,
+    ) -> RoiEntry:  # fmt: skip
+        out = made.output
+        return RoiEntry(
+            uuid4(), kind, dict(body), units, built.procedure_id, built.baseline_version,
+            built.reference_id, built.first, built.last, Decimal(out["amount"]),
+            _decimal(out.get("low")), _decimal(out.get("high")), _decimal(out.get("hours_saved")),
+            out["currency"], tuple(map(UUID, out["evidence_item_ids"])), made.id, "pending",
+            subject.user_id, self._clock(), None, None, None, None,
+        )  # fmt: skip
+
+    def approve(
+        self, conn: Connection, subject: Subject, entry_id: UUID, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        return self._decide(conn, subject, entry_id, body, ip, "approved", base.APPROVED)
+
+    def reject(
+        self, conn: Connection, subject: Subject, entry_id: UUID, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        return self._decide(conn, subject, entry_id, body, ip, "rejected", base.REJECTED)
+
+    def withdraw(
+        self, conn: Connection, subject: Subject, entry_id: UUID, body: Mapping[str, Any],
+        ip: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """يسحب قيداً معتمداً بسبب مكتوب: يخرج من المجموع ويبقى في الدفتر، وتتحرر عمليته."""
+        return self._decide(conn, subject, entry_id, body, ip, "withdrawn", base.WITHDRAWN)
+
+    def _decide(
+        self, conn: Connection, subject: Subject, entry_id: UUID, body: Mapping[str, Any],
+        ip: str | None, status: str, event: str,
+    ) -> dict[str, Any]:  # fmt: skip
+        try:
+            with tenant_scope(conn, subject.tenant_id):
+                conn.execute(LOCK, (str(subject.tenant_id),))
+                e = store.entry(conn, entry_id)
+                require_units(conn, subject, APPROVE, () if e is None else e.unit_ids, entry_id,
+                              None if e is None else e.created_by)  # fmt: skip
+                require_wired()
+                if e is None:
+                    raise RoiNotFound("لا قيد بهذا المعرّف")
+                if e.status != ("approved" if status == "withdrawn" else "pending"):
+                    raise RoiConflict("not_decidable", "حالة القيد لا تسمح بهذا القرار")
+                base.only(body, "note_ar")
+                note = base.note_field(body, needed=status != "approved")
+                if status == "approved":
+                    self._unchanged(conn, subject, e)
+                if status == "withdrawn":
+                    store.withdraw_entry(conn, e.id, subject.user_id, self._clock(), str(note))
+                else:
+                    store.decide_entry(conn, e.id, status, subject.user_id, self._clock(), note)
+                self._audit(conn, subject, ip, event, ENTRY, e.id, _facts(e))
+                decided = store.entry(conn, e.id)
+                assert decided is not None  # noqa: S101 - قُرئ تحت القفل نفسه
+                return self._detail(conn, subject, decided)
+        except REJECTIONS as exc:
+            self._refused(conn, subject, ip, f"entry_{status}", ENTRY, entry_id, exc)
+            raise
+
+    def _unchanged(self, conn: Connection, subject: Subject, e: RoiEntry) -> None:
+        """المدخلات من مصادرها الآن هي المحفوظة، والحساب يعيد البصمة، والعملية لم تُحتسب."""
+        built = sources.build(conn, subject, e.kind, e.request, self._today())
+        made = self._made(conn, subject, e)
+        model = self.hub.engine(made.engine_id).inputs_model
+        now = model.model_validate(dict(built.inputs)).model_dump(mode="json")
+        if now != dict(made.inputs) or not self._reproduced(conn, subject, e)["reproduced"]:
+            raise RoiConflict("inputs_changed", "تغيّرت مصادر القيد بعد تسجيله؛ ارفضه وسجّل قيداً "
+                              "جديداً")  # fmt: skip
+        self._unique(conn, subject, e.id, built.claims)
+
+    def _unique(
+        self, conn: Connection, subject: Subject, entry_id: UUID, claims: tuple[Operation, ...]
+    ) -> None:
+        """قاعدة OPA (DS-07.R008): لا عملية محتسبة مرتين."""
+        taken = store.counted_claims(conn, [c.key for c in claims])
+        verdict = attribution_check(subject, str(entry_id), claims, taken)
+        if not verdict.allowed:
+            twice = verdict.reason == "double_count"
+            message = TWICE if twice else "تعذّر قرار منع الازدواج فرُفض القيد"
+            raise RoiConflict(verdict.reason, message, verdict.operations)
+
+    # --- القراءة ---
+
+    def entries(
+        self, conn: Connection, subject: Subject, status: str | None = None,
+        kind: str | None = None, limit: int | None = None, offset: int = 0,
+    ) -> dict[str, Any]:  # fmt: skip
+        size, cap = self.settings.max_limit if limit is None else limit, self.settings.max_limit
+        with tenant_scope(conn, subject.tenant_id):
+            found = self._visible(conn, subject)
+            if not 1 <= size <= cap or offset < 0:
+                raise RoiInvalid("limit", f"حد الصفحة من 1 إلى {cap}، والإزاحة من صفر")
+            chosen = [(e, lost) for e, lost in found
+                      if status in (None, e.status) and kind in (None, e.kind)]  # fmt: skip
+            return {"total": len(chosen), "limit": size, "offset": offset,
+                    "items": [view.card(e, lost)
+                              for e, lost in chosen[offset : offset + size]]}  # fmt: skip
+
+    def summary(
+        self, conn: Connection, subject: Subject, first: date, last: date
+    ) -> dict[str, Any]:
+        with tenant_scope(conn, subject.tenant_id):
+            found = self._visible(conn, subject)
+            if last < first:
+                raise RoiInvalid("to", "نهاية المدة قبل بدايتها")
+            return view.totals(found, first, last)
+
+    def entry(self, conn: Connection, subject: Subject, entry_id: UUID) -> dict[str, Any]:
+        """بطاقة القيد ودرج إثباته: المدخلات بأدلتها، والمخرج، والبصمتان."""
+        with tenant_scope(conn, subject.tenant_id):
+            return self._detail(conn, subject, self._readable(conn, subject, entry_id))
+
+    def verification(self, conn: Connection, subject: Subject, entry_id: UUID) -> dict[str, Any]:
+        """يعيد حساب القيد من مدخلاته المحفوظة ويقارن البصمتين، بلا كتابة (A2)."""
+        with tenant_scope(conn, subject.tenant_id):
+            e = self._readable(conn, subject, entry_id)
+            return self._reproduced(conn, subject, e)
+
+    def _readable(self, conn: Connection, subject: Subject, entry_id: UUID) -> RoiEntry:
+        e = store.entry(conn, entry_id)
+        require_units(conn, subject, READ, () if e is None else e.unit_ids, entry_id)
+        require_wired()
+        if e is None:
+            raise RoiNotFound("لا قيد بهذا المعرّف")
+        return e
+
+    def _visible(self, conn: Connection, subject: Subject) -> list[tuple[RoiEntry, list[str]]]:
+        """قيود الجهة، أو ما تغطي منح الإدارة كل وحداته."""
+        whole = authorize(subject, READ, Resource(ENTRY, subject.tenant_id))
+        mine = None if whole.allowed else reach(conn, subject, READ, ENTRY)
+        if mine is not None and not mine:
+            raise PermissionDenied(whole)
+        require_wired()
+        found = store.entries(conn)
+        counted = counted_items(conn, {i for e in found for i in e.evidence_item_ids})
+        return [(e, view.lapsed(e, counted)) for e in found
+                if mine is None or (e.unit_ids and set(map(str, e.unit_ids)) <= mine)]  # fmt: skip
+
+    def _detail(self, conn: Connection, subject: Subject, e: RoiEntry) -> dict[str, Any]:
+        lost = view.lapsed(e, counted_items(conn, e.evidence_item_ids))
+        return {**view.card(e, lost), "proof": view.proof(self._made(conn, subject, e))}
+
+    # --- المحركات ---
+
+    def _run(
+        self, conn: Connection, subject: Subject, engine: str, inputs: Mapping[str, Any]
+    ) -> DecisionRecord:
+        system = Subject.for_system(subject.tenant_id, subject.license_state)
+        try:
+            return self.hub.run(conn, system, engine, inputs, triggered_by="user")
+        except InvalidEngineInput as exc:
+            raise RoiInvalid("inputs", str(exc), "invalid_inputs") from None
+        except EngineBudgetExceeded as exc:
+            raise RoiConflict("too_large", "المدخلات أكبر من حد المحرك") from exc
+
+    def _made(self, conn: Connection, subject: Subject, e: RoiEntry) -> DecisionRecord:
+        system = Subject.for_system(subject.tenant_id, subject.license_state)
+        return self.hub.get(conn, system, e.decision_record_id)
+
+    def _reproduced(self, conn: Connection, subject: Subject, e: RoiEntry) -> dict[str, Any]:
+        system = Subject.for_system(subject.tenant_id, subject.license_state)
+        try:
+            r = self.hub.replay(conn, system, e.decision_record_id)
+        except EngineVersionMismatch as exc:
+            raise RoiConflict("engine_changed", "حُسب بإصدار محرك سابق؛ لا يُعاد بغيره") from exc
+        return {
+            "entry_id": str(e.id), "decision_record_id": str(r.record.id),
+            "engine_id": r.record.engine_id, "engine_version": r.record.engine_version,
+            "input_hash": r.input_hash, "output_hash": r.output_hash,
+            "saved_output_hash": r.record.output_hash, "reproduced": r.reproduced,
+        }  # fmt: skip
+
+    def _today(self) -> date:
+        return self._clock().astimezone(UTC).date()
+
+
+def _parsed_links(
+    body: Mapping[str, Any], baseline: Mapping[str, Any]
+) -> list[tuple[int, str, UUID]]:
+    given = body.get("links")
+    if not isinstance(given, list) or not given:
+        raise RoiInvalid("links", "قائمة روابط غير فارغة")
+    steps, found = {s["step_no"]: s for s in baseline["steps"]}, {}
+    for i, item in enumerate(given):
+        at = f"links[{i}]"
+        if not isinstance(item, dict):
+            raise RoiInvalid(at, "كائن فيه step_no و metric و evidence_item_id")
+        base.only(item, "step_no", "metric", "evidence_item_id")
+        no, metric = item.get("step_no"), item.get("metric")
+        if type(no) is not int or no not in steps or metric not in FIGURES or (no, metric) in found:
+            raise RoiInvalid(at, "خطوة من خط الأساس ومقياس زمن المعالجة أو التكرار، مرة واحدة")
+        if steps[no][metric]["basis"] != "measured":
+            raise RoiConflict("not_measured", "الدليل للرقم المقيس وحده؛ التقدير لا يصير قياساً",
+                              [f"step:{no}.{metric}"])  # fmt: skip
+        found[(no, metric)] = base.uuid_field(item, "evidence_item_id")
+    return [(no, metric, item) for (no, metric), item in sorted(found.items())]
+
+
+def _decimal(value: Any) -> Decimal | None:
+    return None if value is None else Decimal(str(value))
+
+
+def _facts(e: RoiEntry) -> dict[str, object]:
+    """للتدقيق: النوع والسجل، بلا مبلغ ولا نص."""
+    return {"kind": e.kind, "decision_record_id": str(e.decision_record_id),
+            "baseline_version": e.baseline_version,
+            "evidence": len(e.evidence_item_ids)}  # fmt: skip
