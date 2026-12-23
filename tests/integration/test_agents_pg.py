@@ -26,6 +26,7 @@ from app.identity import routes, users
 from app.main import create_app
 from app.policy.api import CapabilityService, Grant, PermissionDenied, Role, Subject
 from app.policy.capability.catalog import load_catalog
+from app.zero_bureaucracy import hooks
 from tests.agent_helpers import agent_template, team_catalog
 from tests.capability_helpers import FakeLicensing, licence_status, tier_entitlement
 from tests.integration.test_auth_pg import _member, _org
@@ -162,9 +163,15 @@ def test_inactive_supervisor_is_refused(database, registry, orgs):
 def test_app_role_cannot_change_maturity_or_delete(database, registry, orgs):
     a, _ = orgs
     agent = register(database, registry, a)
-    for sql in ("UPDATE agents.agent_definitions SET maturity_level = 'L3' WHERE id = %s",
-                "DELETE FROM agents.agent_definitions WHERE id = %s"):  # fmt: skip
-        with pytest.raises(psycopg.errors.InsufficientPrivilege), database.app_scope(a.id) as conn:
+    errors = psycopg.errors
+    for sql, error in (  # المستوى عبر بوابة النضج وحدها منذ 0061 (T-208)
+        ("UPDATE agents.agent_definitions SET maturity_level = 'L3' WHERE id = %s",
+         errors.CheckViolation),
+        ("UPDATE agents.agent_definitions SET execution_mode = 'live' WHERE id = %s",
+         errors.InsufficientPrivilege),
+        ("DELETE FROM agents.agent_definitions WHERE id = %s", errors.InsufficientPrivilege),
+    ):  # fmt: skip
+        with pytest.raises(error), database.app_scope(a.id) as conn:
             conn.execute(sql, (agent.id,))
 
 
@@ -321,6 +328,7 @@ def test_api_boots_with_the_shipped_skills_directory(database, licensing, orgs):
         _as(http, orgs[0].admin())
         assert http.get(URL).status_code == 200
     assert isinstance(app.state.agents, AgentRegistry)
+    assert hooks._hooks["maturity"] == app.state.maturity.path_changed  # Q-335 البند 5
 
 
 # --- T-026a: إيقاف الوكيل إجراء أمان (Q-165)، والإيقاف التلقائي عند تعطيل المشرف (Q-164) ---

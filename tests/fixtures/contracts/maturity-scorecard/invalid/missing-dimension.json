@@ -1,18 +1,51 @@
 {
-  "id": "00000000-0000-4000-8000-000000000011",
-  "tenant_id": "00000000-0000-4000-8000-000000000001",
-  "agent_id": "00000000-0000-4000-8000-000000000010",
-  "window_start": "2026-11-01T00:00:00Z",
-  "window_end": "2026-11-30T23:59:59Z",
+  "id": "0d9c4a7e-1c1b-4d39-8a71-3f0e5b6c7d8e",
+  "tenant_id": "6a8f1f0e-55a5-4c4e-9d0a-1b2c3d4e5f60",
+  "agent_id": "9e2d7c4b-3a21-4f5e-8b6a-7c8d9e0f1a2b",
+  "card_no": 1,
+  "window_start": "2026-07-01",
+  "window_end": "2026-09-28",
   "dimensions": {
-    "accuracy": 92,
-    "compliance": 100,
-    "impact": 70,
-    "efficiency": 80
+    "accuracy": {
+      "value": "90.00",
+      "weight": "30.00",
+      "reason": null,
+      "record_ids": [
+        "2b1f0c52-7a3e-4a1d-9a55-0c6f1d2e3a4b"
+      ]
+    },
+    "compliance": {
+      "value": "100.00",
+      "weight": "25.00",
+      "reason": null,
+      "record_ids": [
+        "2b1f0c52-7a3e-4a1d-9a55-0c6f1d2e3a4b"
+      ]
+    },
+    "impact": {
+      "value": null,
+      "weight": "20.00",
+      "reason": "not_linked",
+      "record_ids": []
+    },
+    "efficiency": {
+      "value": null,
+      "weight": "10.00",
+      "reason": "not_linked",
+      "record_ids": []
+    }
   },
-  "weights_version": "w-2026.1",
-  "maturity_score": 86.4,
-  "eligible_level": "L2",
-  "decision_record_id": "00000000-0000-4000-8000-000000000012",
-  "computed_at": "2026-12-09T08:00:00Z"
+  "policy_version": 1,
+  "maturity_score": null,
+  "eligible_level": null,
+  "missing": [
+    "impact",
+    "efficiency",
+    "stability"
+  ],
+  "below_safety": false,
+  "decision_record_id": "4c5d6e7f-8091-4a2b-b3c4-d5e6f7081920",
+  "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "output_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "computed_at": "2026-09-28T09:00:00Z"
 }

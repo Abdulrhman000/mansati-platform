@@ -18,6 +18,7 @@ from app.engines.coverage import CoverageWeighted
 from app.engines.graph import GraphCascade, GraphDependency
 from app.engines.graph_chain import GraphCapabilityGap, GraphValueChain
 from app.engines.hub import EngineHub
+from app.engines.maturity import MaturityScore
 from app.engines.mcda import TriageMcda
 from app.engines.port import Engine, EngineSettings
 from app.engines.roi import CostAvoidance, DirectSaving, HoursSaved
@@ -40,6 +41,7 @@ V1_ENGINES: tuple[type[Engine[Any, Any]], ...] = (
     CostAvoidance,
     HoursSaved,
     AttributionShapley,
+    MaturityScore,
 )
 
 

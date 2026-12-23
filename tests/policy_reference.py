@@ -190,6 +190,9 @@ class ReferenceEngine:
             return {**_EMPTY, **_quota(document), "revision": self.revision}
         if query == "attribution":
             return {**_attribution(document), "revision": self.revision}
+        if query == "promotion":
+            reason = _promotion(document)
+            return {"allowed": reason == "allowed", "reason": reason, "revision": self.revision}
         return {**self._decision(document), "revision": self.revision}
 
     def _decision(self, doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -303,6 +306,29 @@ def _attribution(doc: Mapping[str, Any]) -> dict[str, Any]:
         reason = "shares_exceed_saving" if max(gaps) > 0 else "shares_incomplete"
         return {"allowed": False, "reason": reason, "operations": []}
     return {"allowed": True, "reason": "allowed", "operations": []}
+
+
+def _promotion(doc: Mapping[str, Any]) -> str:
+    """مرآة ``promotion.rego`` (T-208): أول شرط ناقص."""
+    approved = doc["approvals"]
+    pair = {approved.get("supervisor"), approved.get("management")} - {None, ""}
+    apply = doc["stage"] == "apply"
+    steps = {"L0": "L1", "L1": "L2", "L2": "L3", "L3": "L4"}
+    checks = [
+        (not (doc["stage"] in ("request", "apply") and doc["threshold"] > 0 and doc["requester"]),
+         "promotion_malformed"),
+        (steps.get(doc["from"]) != doc["to"], "not_one_step"),
+        (doc["score"] is None, "score_not_measured"),
+        (not (doc["latest"] and doc["fresh"]), "score_not_current"),
+        ((doc["score"] or 0) < doc["threshold"], "score_below_threshold"),
+        (not doc["dry_run"], "dry_run_missing"),
+        (doc["open_notice"], "notice_open"),
+        (doc["to"] in ("L3", "L4") and not doc["delegation"], "delegation_missing"),
+        (apply and not (approved.get("supervisor") and approved.get("management")),
+         "approval_missing"),
+        (apply and (len(pair) != 2 or doc["requester"] in pair), "approvers_not_separate"),
+    ]  # fmt: skip
+    return next((code for failed, code in checks if failed), "allowed")
 
 
 def _quota(doc: Mapping[str, Any]) -> dict[str, Any]:

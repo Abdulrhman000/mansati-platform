@@ -163,6 +163,19 @@ def update(conn: Connection, a: AgentDefinition) -> None:
     conn.execute(_UPDATE, (a.status, a.supervisor_user_id, a.version, a.updated_at, a.id))
 
 
+def update_level(conn: Connection, a: AgentDefinition) -> None:
+    """المستوى والدرجة والتفويض والإصدار: لبوابة النضج وحدها (C24، T-208)، ومشغّل 0061 يرفض تغييراً
+    بلا قراره المعتمد."""
+    validate("agent-definition", a.to_contract())
+    conn.execute(
+        "UPDATE agents.agent_definitions SET maturity_level = %s, maturity_score = %s,"
+        " autonomy_level = %s, autonomy_mandate_ref = %s, version = %s, updated_at = %s"
+        " WHERE id = %s",
+        (a.maturity_level, a.maturity_score, a.autonomy_level, a.autonomy_mandate_ref, a.version,
+         a.updated_at, a.id),
+    )  # fmt: skip
+
+
 def deployed_supervised_by(conn: Connection, supervisor_id: UUID) -> list[AgentDefinition]:
     """الوكلاء المنشورون تحت إشراف مستخدم، مقفلة للتحديث بترتيب ثابت (Q-164)."""
     where = " WHERE supervisor_user_id = %s AND status = 'deployed' ORDER BY id FOR UPDATE"

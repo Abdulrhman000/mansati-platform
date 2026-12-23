@@ -49,6 +49,7 @@ from app.zero_bureaucracy.base import (
 from app.zero_bureaucracy.content import UNSPECIFIED, Draft, Issue, Step, code_of, parse
 from app.zero_bureaucracy.document import performer_wired
 from app.zero_bureaucracy.estimates import EstimateSettings, Peer, resolve
+from app.zero_bureaucracy.hooks import path_changed
 from app.zero_bureaucracy.record import Procedure, Version
 from app.zero_bureaucracy.view import (
     fingerprint,
@@ -254,6 +255,7 @@ class BaselineService(Audited):
                     "code": row.code, "version": latest.version, "content_sha256": seal,
                     **_tally(draft.steps, draft),
                 })  # fmt: skip
+                path_changed(conn, subject, row.id)
                 return self._document(conn, subject.tenant_id, row, latest.version)
         except REJECTIONS as exc:
             self._rejected(conn, subject, ip, "freeze", procedure_id, exc)

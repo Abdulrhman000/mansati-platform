@@ -14,6 +14,7 @@ T-113: ``/frameworks/{id}/exports`` (ملفات DOCX و XLSX).
 T-201: ``/zb/procedures`` (حصر الإجراءات وخط الأساس المجمّد؛ مثل ``/org``).
 T-202: الفرز وقواعده وقراراته وترتيب الإجراءات تحت ``/zb``.
 T-205: دفتر القياس والعائد تحت ``/measurement``.
+T-208: بطاقة أداء الوكيل ودرجة نضجه وبوابة ترقيته.
 T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ الصياغة نفسها مهمة في العامل).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
@@ -67,6 +68,8 @@ from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
 from app.identity.tenant_routes import router as tenant_router
 from app.integration.api import ConnectorError, FileImport, FileStore, ImportLimits
+from app.maturity.api import MaturityService, PolicyService
+from app.maturity.routes import router as maturity_router
 from app.measurement.api import LedgerService, RoiSettings
 from app.measurement.routes import router as measurement_router
 from app.organization.api import OrgService, OrgSettings
@@ -84,7 +87,7 @@ from app.shared.db import DbSettings
 from app.studio.api import StudioService, StudioSettings
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
-from app.zero_bureaucracy.api import BaselineService, TriageService, ZbSettings
+from app.zero_bureaucracy.api import BaselineService, TriageService, ZbSettings, on_path_change
 from app.zero_bureaucracy.routes import router as zb_router
 
 TELEMETRY_OFF: TelemetryConfig = {
@@ -125,6 +128,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.zb_triage = TriageService(ZbSettings.from_defaults().max_reported_errors)
     if getattr(app.state, "measurement", None) is None:
         app.state.measurement = LedgerService(RoiSettings.from_defaults())
+    if getattr(app.state, "maturity", None) is None:
+        app.state.maturity, app.state.maturity_policy = MaturityService(), PolicyService()
+    on_path_change("maturity", app.state.maturity.path_changed)  # مسار زال: تنبيه المشرف (Q-335)
     if getattr(app.state, "library", None) is None:
         app.state.library = LibraryService(LibrarySettings.from_defaults(),
                                            os.environ.get("MANSATI_ENVIRONMENT", ""))  # fmt: skip
@@ -226,6 +232,7 @@ def create_app() -> FastAPI:
     app.include_router(license_router)
     app.include_router(capabilities_router)
     app.include_router(tenant_router)
+    app.include_router(maturity_router)  # قبل ``POST /agents/{id}/{step}``
     app.include_router(agents_router)
     app.include_router(audit_router)
     app.include_router(org_router)

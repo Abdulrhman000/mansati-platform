@@ -1,22 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mansati:contracts:maturity-scorecard:v1",
-  "x-version": "1.0.0",
+  "$id": "urn:mansati:contracts:maturity-scorecard:v2",
+  "x-version": "2.0.0",
   "title": "MaturityScorecard",
-  "description": "بطاقة أداء الوكيل ودرجة النضج (C24، D01 P-13). تُحسب حتمياً؛ الأوزان والعتبات بيانات قابلة للضبط. الدرجة وحدها لا تُرقّي: الترقية تتطلب أيضاً اعتماداً بشرياً صريحاً (A15).",
+  "description": "درجة نضج الوكيل من سجلاته (C24، D01 P-13). تُحسب حتمياً بسياسة معتمدة. الدرجة وحدها لا تُرقّي: الترقية تتطلب أيضاً اعتماداً بشرياً صريحاً (A15).",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "id",
     "tenant_id",
     "agent_id",
+    "card_no",
     "window_start",
     "window_end",
     "dimensions",
-    "weights_version",
+    "policy_version",
     "maturity_score",
     "eligible_level",
+    "missing",
+    "below_safety",
     "decision_record_id",
+    "input_hash",
+    "output_hash",
     "computed_at"
   ],
   "properties": {
@@ -35,14 +40,20 @@
       "format": "uuid",
       "x-sensitivity": "internal"
     },
+    "card_no": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "رقم الدرجة لهذا الوكيل؛ الأحدث أكبرها",
+      "x-sensitivity": "internal"
+    },
     "window_start": {
       "type": "string",
-      "format": "date-time",
+      "format": "date",
       "x-sensitivity": "internal"
     },
     "window_end": {
       "type": "string",
-      "format": "date-time",
+      "format": "date",
       "x-sensitivity": "internal"
     },
     "dimensions": {
@@ -55,62 +66,76 @@
         "efficiency",
         "stability"
       ],
+      "description": "الأبعاد الخمسة، كل منها 0 إلى 100 أو غير مقيس بسببه",
       "x-sensitivity": "internal",
-      "description": "الأبعاد الخمسة، كل منها 0–100",
       "properties": {
         "accuracy": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100,
-          "description": "الدقة: نسبة القبول من المراجعة البشرية"
+          "$ref": "#/$defs/dimension"
         },
         "compliance": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100,
-          "description": "الالتزام: عكس انتهاكات السياسة"
+          "$ref": "#/$defs/dimension"
         },
         "impact": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100,
-          "description": "الأثر: من C31"
+          "$ref": "#/$defs/dimension"
         },
         "efficiency": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100,
-          "description": "الكفاءة: التوكنز والزمن"
+          "$ref": "#/$defs/dimension"
         },
         "stability": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100,
-          "description": "الاستقرار: عكس الانحراف"
+          "$ref": "#/$defs/dimension"
         }
       }
     },
-    "weights_version": {
-      "type": "string",
-      "description": "إصدار إعداد الأوزان والعتبات المستخدم",
+    "policy_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "نسخة الأوزان والعتبات المعتمدة",
       "x-sensitivity": "internal"
     },
     "maturity_score": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100,
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(100\\.00|[0-9]{1,2}\\.[0-9]{2})$",
+      "description": "null ما دام بعد موزون غير مقيس",
       "x-sensitivity": "internal"
     },
     "eligible_level": {
-      "type": "string",
+      "type": [
+        "string",
+        "null"
+      ],
       "enum": [
         "L0",
         "L1",
         "L2",
         "L3",
-        "L4"
+        "L4",
+        null
       ],
       "description": "أعلى مستوى تسمح به الدرجة؛ ليس قرار ترقية",
+      "x-sensitivity": "internal"
+    },
+    "missing": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "accuracy",
+          "compliance",
+          "impact",
+          "efficiency",
+          "stability"
+        ]
+      },
+      "description": "الأبعاد الموزونة غير المقيسة",
+      "x-sensitivity": "internal"
+    },
+    "below_safety": {
+      "type": "boolean",
+      "description": "الدرجة تحت عتبة أمان المستوى الحالي: اقتراح للمشرف لا تنفيذ",
       "x-sensitivity": "internal"
     },
     "decision_record_id": {
@@ -119,10 +144,91 @@
       "description": "سجل القرار الحتمي (decision-record، S4)",
       "x-sensitivity": "internal"
     },
+    "input_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "x-sensitivity": "internal"
+    },
+    "output_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "x-sensitivity": "internal"
+    },
     "computed_at": {
       "type": "string",
       "format": "date-time",
       "x-sensitivity": "internal"
+    }
+  },
+  "$defs": {
+    "dimension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "weight",
+        "reason",
+        "record_ids"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "value": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(100\\.00|[0-9]{1,2}\\.[0-9]{2})$",
+          "x-sensitivity": "internal"
+        },
+        "weight": {
+          "type": "string",
+          "pattern": "^(100\\.00|[0-9]{1,2}\\.[0-9]{2})$",
+          "x-sensitivity": "internal"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "too_few_reviews",
+            "too_few_runs",
+            "not_linked",
+            null
+          ],
+          "x-sensitivity": "internal"
+        },
+        "record_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "السجلات التي حُسب منها الرقم",
+          "x-sensitivity": "internal"
+        }
+      }
     }
   }
 }

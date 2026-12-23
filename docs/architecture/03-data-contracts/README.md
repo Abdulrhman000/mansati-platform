@@ -146,6 +146,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.41.0 | `org.position_link_saved` و `org.position_link_decided` و `org.position_ending_saved` و `org.position_ending_decided` (T-202-cont) | MINOR: توسيع enum |
 | `agent-spec-draft` | 1.0.0 | عقد جديد: مواصفة وكيل من مسار تحويل معتمد، بمصدر كل حقل ونواقصه وقِدمها (T-204) | جديد |
 | `agent-team-plan` | 1.2.0 | `source` يقبل `agent_spec`، و `approved_handoff` في سبب الاستدعاء، و `spec` اختياري (T-204) | MINOR: حقل اختياري وتوسيع enum |
+| `audit-event` | 1.42.0 | `maturity.policy_saved` و `maturity.policy_approved` و `maturity.delegation_recorded` و `maturity.promotion_reviewed` و `maturity.notice_raised` و `maturity.notice_decided` و `maturity.write_rejected` (T-208) | MINOR: توسيع enum |
+| `maturity-scorecard` | 2.0.0 | بعد غير مقيس بسببه لا بصفر، وسجلات كل رقم، ونسخة السياسة، والبصمتان (T-208) | MAJOR: الأبعاد كائنات، و `weights_version` صار `policy_version` |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

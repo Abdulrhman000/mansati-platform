@@ -1028,3 +1028,29 @@ def without_spec_contracts(link_contracts: Path) -> Path:
     """العقود قبل ضم مقترح T-204، حتى بعد أن يضمه المعماري: يثبت الحجب."""
     _spec_change(link_contracts, add=False)
     return link_contracts
+
+
+# --- T-208: audit-event 1.42.0 و maturity-scorecard 2.0.0 ---
+MATURITY_PROPOSAL = ROOT / ".pr" / "phase-b-maturity-gate-contracts.md"
+
+
+def maturity_block(name: str) -> Any:
+    return _block(MATURITY_PROPOSAL, name)
+
+
+@pytest.fixture
+def maturity_contracts(spec_contracts: Path) -> Path:
+    """عقود المصنع والفرز ومعها أحداث بوابة النضج وبطاقتها."""
+    _audit_names(spec_contracts, maturity_block("audit-actions"), add=True)
+    card = json.dumps(maturity_block("maturity-scorecard"), ensure_ascii=False)
+    (spec_contracts / "maturity-scorecard.schema.json").write_text(card, encoding="utf-8")
+    _clear()
+    return spec_contracts
+
+
+@pytest.fixture
+def without_maturity_contracts(maturity_contracts: Path) -> Path:
+    """الأحداث قبل ضم مقترح T-208، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    _audit_names(maturity_contracts, maturity_block("audit-actions"), add=False)
+    _clear()
+    return maturity_contracts

@@ -52,6 +52,8 @@ from app.studio.api import grants_of
 NAMESPACE = UUID("5b7a2c1e-0f64-5c3b-9a4d-7e1f2d3c4b55")
 DECISIONS = ("accepted", "rejected", "deferred")
 PERSONAL_READ = "org.personal.read"
+AGENT_VIOLATIONS = ("skill_not_in_team", "outside_agent_lens")
+"""خروج عن فريق الوكيل أو عدسته: يُرفض، ويُحسب في التزامه (C24، T-208)."""
 
 
 def _utcnow() -> datetime:
@@ -159,6 +161,12 @@ class AdvisorService:
             with tenant_scope(conn, subject.tenant_id):
                 return self._run(conn, subject, skill_id, lens, framework_id, unit_id, agent_id,
                                  references, ip)  # fmt: skip
+        except AdvisorRejected as exc:
+            if agent_id is not None and exc.code in AGENT_VIOLATIONS:  # يبقى أثره بعد التراجع
+                with tenant_scope(conn, subject.tenant_id):
+                    record.add_run(conn, subject.tenant_id, agent_id, skill_id, [exc.code], [],
+                                   subject.user_id, self._clock(), refused=True)  # fmt: skip
+            raise
         except psycopg.errors.UniqueViolation as exc:
             raise AdvisorRejected("concurrent_run", "تشغيل آخر للمهارة نفسها جارٍ؛ أعد المحاولة"
                                   ) from exc  # fmt: skip
@@ -192,11 +200,15 @@ class AdvisorService:
         now = self._clock()
         shown = run.findings[: self.settings.max_findings]
         raised = [self._raise(conn, subject, skill_id, view, f, now) for f in shown]
+        refused = [c for c in run.citations if c["status"] == "refused"]
+        if agent_id is not None:
+            record.add_run(conn, subject.tenant_id, agent_id, skill_id,
+                           ["reference_refused"] if refused else [],
+                           [i for i, new in raised if new], subject.user_id, now)  # fmt: skip
         details = {"skill_id": skill_id, "lens": lens, "framework_id": str(framework_id),
                    "unit_id": _str(unit_id), "agent_id": _str(agent_id),
                    "steps": {s.id: s.status for s in run.steps},
-                   "references_refused": sorted(c["reference_id"] for c in run.citations
-                                                if c["status"] == "refused"),
+                   "references_refused": sorted(c["reference_id"] for c in refused),
                    "raised": sum(new for _, new in raised)}  # fmt: skip
         self._audit(conn, subject, ip, "advisor.skill_run", "skill", skill_id, details, now)
         return {

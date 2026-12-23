@@ -34,7 +34,7 @@ from app.shared.config import load_defaults
 
 URL_ENV = "MANSATI_OPA_URL"
 DECISION_PATH = "/v1/data/mansati/authz/result"
-QUERIES = frozenset({"authz", "capability", "quota", "attribution"})
+QUERIES = frozenset({"authz", "capability", "quota", "attribution", "promotion"})
 """حزم القرار: ``authorize()`` (authz)، و ``capability_check`` و ``quota_check`` (C15؛ T-018e)، ومنع
 ازدواج الوفر (C31؛ T-205)."""
 DATA_PATH = "/v1/data/mansati/tables"
