@@ -41,6 +41,9 @@ from app.zero_bureaucracy.api import effective_paths, frozen_baseline
 DIRECT, AVOIDANCE, CASCADE = "direct_saving", "cost_avoidance", "cascade"
 HOUR_COST, MEDIAN = "hour_cost", "regional_median"
 FIGURES = ("processing_minutes", "repetitions")
+"""ما يدخل حساب الوفر من خط الأساس."""
+LINKABLE = ("processing_minutes", "waiting_minutes", "repetitions")
+"""ما يُربط بدليل. زمن الانتظار يُعرض بدليله ولا يصير ساعات عمل موفرة (Q-339)."""
 SERIES = {"duration": "duration_series_id", "volume": "volume_series_id"}
 SERIES_AR = "سلسلة الزمن بالساعات والأقل فيها أفضل، وسلسلة المعاملات بالعدد"
 FIELDS = {

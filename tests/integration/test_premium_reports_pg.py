@@ -310,6 +310,17 @@ def test_the_portfolio_shows_paths_and_only_evidenced_figures(desk):
     assert proof(desk, PORTFOLIO)["figures"] == []
 
 
+def test_the_portfolio_shows_waiting_time_by_its_own_evidence(desk):
+    doc = desk.approved_output("PR-10", waiting_minutes=z.measured(35))
+    rank(desk)
+    item = desk.evidence()
+    desk.link(doc, links=[{"step_no": 1, "metric": "waiting_minutes", "evidence_item_id": item}])
+    [figure] = proof(desk, PORTFOLIO)["figures"]
+    assert (figure["key"], figure["value"], figure["unit_ar"]) == ("waiting_minutes", "35", "دقيقة")
+    assert figure["evidence_item_ids"] == [item]
+    assert "35 دقيقة [F-1]" in lines(report(desk, PORTFOLIO).content)
+
+
 def test_an_estimate_or_an_unranked_procedure_is_named_as_missing(desk):
     desk.approved_output("PR-11", waiting_minutes=z.stated(5))
     frozen(desk.http, desk.org, z.form("PR-12", steps=[t.counted(1)]))

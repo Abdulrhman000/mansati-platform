@@ -48,7 +48,11 @@ STATE_AR = {
     "lapsed": "قيد معتمد توقف احتسابه: دليله أو مصدره لم يعد يُحتسب",
     "partial": "قيد يتجاوز حدود المدة، ولا يُجزَّأ",
 }
-FIGURE_AR = {"processing_minutes": ("مدة المعالجة", "دقيقة"), "repetitions": ("التكرار", "مرة")}
+FIGURE_AR = {
+    "processing_minutes": ("مدة المعالجة", "دقيقة"),
+    "waiting_minutes": ("مدة الانتظار", "دقيقة"),
+    "repetitions": ("التكرار", "مرة"),
+}
 BASIS_AR = {
     "missing": ("not_recorded", "الرقم غير مسجل في خط الأساس"),
     "estimated": ("estimated", "الرقم تقدير وليس قياساً"),
@@ -295,7 +299,7 @@ def _measured_steps(
             rows.append((f"الخطوة {s.step_no}: {s.title_ar or 'بلا عنوان'}", *cells))
     if rows:
         head = (name, *(label for label, _ in FIGURE_AR.values()))
-        story.effect.append(Table(head, rows, (5, 3, 3)))
+        story.effect.append(Table(head, rows, (4, 2, 2, 2)))
 
 
 __all__ = ["ProcedureNotFound", "Sources", "certificate", "portfolio", "quarter"]

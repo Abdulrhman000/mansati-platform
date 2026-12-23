@@ -414,6 +414,18 @@ def test_a_series_fits_its_role_and_is_approved(world):
     assert world.link_series(str(uuid.uuid4()), "volume", status=422)["detail"]["field"]
 
 
+def test_waiting_time_is_linked_to_evidence_and_never_enters_a_saving(world):
+    entry, item = world.counted_saving(), world.evidence()
+    links = [{"step_no": 1, "metric": "waiting_minutes", "evidence_item_id": item}]
+    made = world.link(links=links)
+    [found] = [f for f in made["figures"] if f["metric"] == "waiting_minutes" and f["step_no"] == 1]
+    assert (found["evidence_item_id"], found["evidence_counts"]) == (item, True)
+    shown = ok(world.http.get(f"/measurement/entries/{entry['id']}"))
+    assert shown["counts"] and item not in shown["evidence_item_ids"]
+    doc = world.procedure("PR-19", waiting_minutes=z.stated(5))
+    assert world.link(doc, 409, links=links)["detail"]["code"] == "not_measured"
+
+
 def test_whoever_links_a_series_does_not_approve_it(world):
     both, series = two_roles(world.org), world.series("count", "higher_is_better", {FEB: "1"})
     _as(world.http, both)

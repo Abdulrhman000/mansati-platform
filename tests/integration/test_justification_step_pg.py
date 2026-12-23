@@ -108,6 +108,16 @@ def test_an_estimate_and_a_gap_are_named_and_never_shown(cards):
     assert ("estimated", "waiting_minutes") in lacking(card) and "35" not in card["why_ar"]
 
 
+def test_waiting_time_enters_the_card_once_its_evidence_is_linked(cards):
+    doc = cards.approved_output("PR-10", waiting_minutes=z.measured(35))
+    decision, item = decision_of(cards, doc), cards.evidence()
+    assert ("without_evidence", "waiting_minutes") in lacking(ok(get(cards, decision, **STAFF)))
+    cards.link(doc, links=[{"step_no": 1, "metric": "waiting_minutes", "evidence_item_id": item}])
+    card = ok(get(cards, decision, **STAFF))
+    assert [(n["key"], n["value"], n["evidence_item_ids"]) for n in card["numbers"]] == [
+        ("waiting_minutes", "35", [item])]  # fmt: skip
+
+
 def test_every_path_has_its_two_lines_in_the_three_registers(cards):
     doc = frozen(cards.http, cards.org, t.eight_paths("PR-88"))
     _as(cards.http, person(cards.org, Role.EVIDENCE_CONTRIBUTOR))

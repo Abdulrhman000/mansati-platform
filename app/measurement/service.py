@@ -57,7 +57,7 @@ from app.measurement.base import (
 )
 from app.measurement.record import Reference, RoiEntry
 from app.measurement.series import SeriesLinks
-from app.measurement.sources import CASCADE, DIRECT, FIGURES, HOUR_COST, MEDIAN, Built
+from app.measurement.sources import CASCADE, DIRECT, HOUR_COST, LINKABLE, MEDIAN, Built
 from app.organization.api import reach
 from app.policy.api import (
     Operation,
@@ -251,7 +251,7 @@ class LedgerService(SeriesLinks):
         counted = counted_items(conn, linked.values())
         figures = []
         for s in baseline["steps"]:
-            for metric in FIGURES:
+            for metric in LINKABLE:
                 found = linked.get((s["step_no"], metric))
                 figures.append({
                     "step_no": s["step_no"], "metric": metric, "value": s[metric]["value"],
@@ -597,8 +597,14 @@ def _parsed_links(
             raise RoiInvalid(at, "كائن فيه step_no و metric و evidence_item_id")
         base.only(item, "step_no", "metric", "evidence_item_id")
         no, metric = item.get("step_no"), item.get("metric")
-        if type(no) is not int or no not in steps or metric not in FIGURES or (no, metric) in found:
-            raise RoiInvalid(at, "خطوة من خط الأساس ومقياس زمن المعالجة أو التكرار، مرة واحدة")
+        if (
+            type(no) is not int
+            or no not in steps
+            or metric not in LINKABLE
+            or (no, metric) in found
+        ):
+            raise RoiInvalid(at, "خطوة من خط الأساس ومقياس زمن المعالجة أو الانتظار أو التكرار،"
+                             " مرة واحدة")  # fmt: skip
         if steps[no][metric]["basis"] != "measured":
             raise RoiConflict("not_measured", "الدليل للرقم المقيس وحده؛ التقدير لا يصير قياساً",
                               [f"step:{no}.{metric}"])  # fmt: skip
