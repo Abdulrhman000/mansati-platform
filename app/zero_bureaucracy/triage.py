@@ -78,7 +78,8 @@ def effective_paths(conn: Connection, procedure_id: UUID) -> list[dict[str, Any]
         return []
     return [
         {"decision_id": str(d.id), "step_no": d.step_no, "path": d.path,
-         "baseline_version": run.version, "decision_record_id": str(run.decision_record_id)}
+         "baseline_version": run.version, "decision_record_id": str(run.decision_record_id),
+         "decided_at": None if d.decided_at is None else d.decided_at.isoformat()}
         for d in store.decisions(conn, run.id) if d.status == "approved"
     ]  # fmt: skip
 
