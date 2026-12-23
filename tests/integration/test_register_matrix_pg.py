@@ -16,7 +16,8 @@ from psycopg.types.json import Jsonb
 from app.commercial.api import LicenseState
 from app.identity.api import TenantMarkets
 from app.policy.api import Grant, Role, Subject
-from app.register.api import MatrixService, tenant_matrix
+from app.register.api import MatrixService, choose, tenant_matrix
+from app.reports.premium.templates import templates
 from tests.evidence_helpers import person as licensed
 from tests.integration.test_drafting_pg import approved, body, drafting, owner, work, world  # noqa: F401
 from tests.integration.test_evidence_pg import run
@@ -184,6 +185,28 @@ def test_a_tenant_can_add_its_own_document_type(http, orgs, staff, register_cont
     _as(http, staff[1])
     ok(approve(http, draft))
     assert "council_memo" in in_force(database, orgs[0]).document_types
+
+
+def test_an_older_tenant_matrix_still_serves_the_new_report_types(
+    http, orgs, staff, register_contracts, database
+):
+    """مصفوفة جهة اعتُمدت قبل قوالب التقارير لا تذكر أنواعها: الأنواع من المنصة، والنصوص للجهة."""
+    new = {t.document_type for t in templates().values()}
+    _as(http, staff[0])
+    content = edited(read(http))
+    for code in new:
+        del content["document_types"][code]
+    draft = save(http, content)
+    _as(http, staff[1])
+    ok(approve(http, draft))
+    now = in_force(database, orgs[0])
+    assert now.source == "tenant" and new <= set(now.document_types)
+    for code in new:
+        fixed = now.document_types[code].situation
+        chosen = choose(code, audience_level="top_leadership", situation=fixed or "achievement",
+                        matrix=now)  # fmt: skip
+        assert chosen.matrix_source == "tenant", code
+        assert chosen.opening_ar.startswith("ابدأ بالقرار المطلوب"), code
 
 
 def test_without_a_market_no_text_is_accepted(http, orgs, staff, register_contracts, database):
