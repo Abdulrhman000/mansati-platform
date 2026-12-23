@@ -9,6 +9,8 @@
 - **الأثر المتتابع** قيد مستقل بثقته واعتماده هو، ولا يُجمع مع المقيس (DS-07.R007).
 - **الاعتماد** يعيد بناء المدخلات من مصادرها ويقارنها بالمحفوظ، ويعيد الحساب ويقارن البصمة، ثم يسأل
   قاعدة OPA عن الازدواج من جديد. أي فرق يرفض: يُسجل قيد جديد.
+- **الصافي** (``record_net``، T-205-cost): الوفر المعتمد ناقص تكلفة النماذج المربوطة، بسجل قرار،
+  حين تكتمل مدخلاته الثلاثة وحدها (``net.py``).
 - **بعد الاعتماد:** دليل لم يعد يُحتسب يوقف قيده من المجموع فوراً ويظهر سببه. و ``withdraw`` يسحبه.
 """
 
@@ -34,7 +36,7 @@ from app.engines.api import (
 )
 from app.evidence.api import counted_items
 from app.identity.api import local_day
-from app.measurement import base, sources, view
+from app.measurement import base, net, sources, view
 from app.measurement import record as store
 from app.measurement.base import (
     APPROVE,
@@ -55,7 +57,7 @@ from app.measurement.base import (
 )
 from app.measurement.record import Reference, RoiEntry
 from app.measurement.series import SeriesLinks
-from app.measurement.sources import CASCADE, FIGURES, HOUR_COST, MEDIAN, Built
+from app.measurement.sources import CASCADE, DIRECT, FIGURES, HOUR_COST, MEDIAN, Built
 from app.organization.api import reach
 from app.policy.api import (
     Operation,
@@ -71,6 +73,8 @@ from app.shared.config import Setting, load_defaults
 from app.shared.tenancy import Connection, tenant_scope
 
 _KEY, _CURRENCY = re.compile(r"[a-z][a-z0-9_]{1,59}\Z"), re.compile(r"[A-Z]{3}\Z")
+RATES = (net.LOCAL_COST, net.EXCHANGE)
+"""مراجع أدق من المال: ست خانات."""
 SHAPLEY = "attribution.shapley"
 REFUSALS = {
     "double_count": "وفر هذه العملية في هذه الفترة محتسب في قيد معتمد؛ لا يُحتسب مرتين",
@@ -135,11 +139,12 @@ class LedgerService(SeriesLinks):
 
     def _reference(self, subject: Subject, body: Mapping[str, Any]) -> Reference:
         base.only(body, "kind", "key", "name_ar", "value", "currency", "tolerance", "source_ar",
-                  "evidence_item_id", "effective_from")  # fmt: skip
+                  "evidence_item_id", "effective_from", "base_currency")  # fmt: skip
         kind = body.get("kind")
-        if kind not in (HOUR_COST, MEDIAN):
-            raise RoiInvalid("kind", "hour_cost أو regional_median")
-        key, tolerance = HOUR_COST, None
+        if kind not in (HOUR_COST, MEDIAN, *RATES):
+            raise RoiInvalid("kind", "hour_cost أو regional_median أو local_model_cost أو "
+                             "exchange_rate")  # fmt: skip
+        key, tolerance, currency = kind, None, body.get("currency")
         if kind == MEDIAN:
             key = base.text_field(body, "key", 60)
             if not _KEY.match(key) or key == HOUR_COST:
@@ -150,12 +155,21 @@ class LedgerService(SeriesLinks):
                 if tolerance >= 1:
                     raise RoiInvalid("tolerance", "نسبة أقل من 1، مثل 0.10")
         elif {"key", "tolerance"} & set(body):
-            raise RoiInvalid("key", "تكلفة الساعة بلا مفتاح ولا سماحية")
-        value, currency = base.decimal_field(body, "value", 2), body.get("currency")
+            raise RoiInvalid("key", "المفتاح والسماحية للوسيط الإقليمي وحده")
+        value = base.decimal_field(body, "value", 6 if kind in RATES else 2)
+        value = Decimal(f"{value:f}") if kind in RATES else value.quantize(Decimal("0.01"))
         if value == 0:
             raise RoiInvalid("value", "قيمة أكبر من صفر")
         if not isinstance(currency, str) or not _CURRENCY.match(currency):
             raise RoiInvalid("currency", "رمز عملة من ثلاثة حروف")
+        other = body.get("base_currency")
+        if kind == net.EXCHANGE:
+            if not isinstance(other, str) or not _CURRENCY.match(other) or other == currency:
+                raise RoiInvalid("base_currency", "عملة أخرى من ثلاثة حروف: وحدة منها بقيمة value "
+                                 "من currency")  # fmt: skip
+            key = net.pair(other, currency)
+        elif other is not None:
+            raise RoiInvalid("base_currency", "لسعر الصرف وحده")
         return Reference(
             uuid4(), kind, key, base.text_field(body, "name_ar", 200), value, currency, tolerance,
             base.text_field(body, "source_ar", 300), base.uuid_field(body, "evidence_item_id"),
@@ -343,6 +357,60 @@ class LedgerService(SeriesLinks):
             self._refused(conn, subject, ip, f"entry_{status}", ENTRY, entry_id, exc)
             raise
 
+    def record_net(
+        self, conn: Connection, subject: Subject, entry_id: UUID, ip: str | None = None
+    ) -> dict[str, Any]:
+        """يحسب صافي قيد معتمد بسجل قرار. بالمدخلات نفسها لا يُكتب شيء، وبغيرها صف أحدث."""
+        try:
+            with tenant_scope(conn, subject.tenant_id):
+                conn.execute(LOCK, (str(subject.tenant_id),))
+                e = store.entry(conn, entry_id)
+                require_units(conn, subject, MANAGE, () if e is None else e.unit_ids, entry_id)
+                require_wired((*base.EVENTS, net.RECORDED))
+                if e is None:
+                    raise RoiNotFound("لا قيد بهذا المعرّف")
+                if e.kind != DIRECT:
+                    raise RoiConflict("not_measured", "الصافي للوفر المباشر المقيس وحده")
+                g = net.gather(conn, e, not self._lost(conn, e) and e.status == "approved")
+                if g.missing:
+                    raise RoiConflict("net_incomplete", "لا صافي حتى تكتمل مدخلاته: "
+                                      + "؛ ".join(m["message_ar"] for m in g.missing),
+                                      [m["code"] for m in g.missing])  # fmt: skip
+                cited(conn, subject, g.evidence)
+                if self._net_saved(conn, subject, e, g) is None:
+                    made = self._run(conn, subject, net.ENGINE, g.inputs)
+                    out = made.output
+                    done = net.Net(Decimal(out["model_cost"]), Decimal(out["amount"]),
+                                   out["currency"], made.id)  # fmt: skip
+                    net.add(conn, subject.tenant_id, e.id, done, subject.user_id, self._clock())
+                    self._audit(conn, subject, ip, net.RECORDED, ENTRY, e.id,
+                                {"decision_record_id": str(made.id), "calls": out["calls"],
+                                 "evidence": len(out["evidence_item_ids"])})  # fmt: skip
+                return self._detail(conn, subject, e)
+        except REJECTIONS as exc:
+            self._refused(conn, subject, ip, "net_saving_record", ENTRY, entry_id, exc)
+            raise
+
+    def _net_saved(
+        self, conn: Connection, subject: Subject, e: RoiEntry, g: net.Gathered
+    ) -> tuple[net.Net, DecisionRecord] | None:
+        """آخر صافٍ محفوظ إن كانت مدخلاته هي مدخلات اليوم نفسها."""
+        found = net.latest(conn, e.id)
+        if found is None:
+            return None
+        system = Subject.for_system(subject.tenant_id, subject.license_state)
+        made = self.hub.get(conn, system, found.decision_record_id)
+        return (found, made) if self._as_saved(made, g.inputs) else None
+
+    def _net(self, conn: Connection, subject: Subject, e: RoiEntry, counts: bool) -> dict[str, Any]:
+        g = net.gather(conn, e, counts)
+        found = None if g.missing else self._net_saved(conn, subject, e, g)
+        if found is None and not g.missing:
+            g.lacks("not_computed")
+        if found is None:
+            return {**net.net_view(None, g.missing), "proof": None}
+        return {**net.net_view(found[0], []), "proof": view.proof(found[1])}
+
     def _unchanged(self, conn: Connection, subject: Subject, e: RoiEntry) -> None:
         """المدخلات من مصادرها الآن هي المحفوظة، والحساب يعيد البصمة، والعملية لم تُحتسب."""
         built = sources.build(conn, subject, e.kind, e.request, self._today(conn, subject))
@@ -397,7 +465,12 @@ class LedgerService(SeriesLinks):
             found = self._visible(conn, subject)
             if last < first:
                 raise RoiInvalid("to", "نهاية المدة قبل بدايتها")
-            return view.totals(found, first, last)
+            inside = [e for e, lost in found
+                      if e.kind == DIRECT and e.status == "approved" and not lost and e.currency
+                      and first <= e.from_date and e.to_date <= last]  # fmt: skip
+            nets = {e.id: self._net(conn, subject, e, True) for e in inside}
+            return {**view.totals(found, first, last, nets),
+                    "model_calls": net.calls_view(conn, first, last)}  # fmt: skip
 
     def entry(self, conn: Connection, subject: Subject, entry_id: UUID) -> dict[str, Any]:
         """بطاقة القيد ودرج إثباته: المدخلات بأدلتها، والمخرج، والبصمتان."""
@@ -433,16 +506,24 @@ class LedgerService(SeriesLinks):
                 if mine is None or (e.unit_ids and set(map(str, e.unit_ids)) <= mine)]  # fmt: skip
 
     def _detail(self, conn: Connection, subject: Subject, e: RoiEntry) -> dict[str, Any]:
-        source = None if e.source_entry_id is None else store.entry(conn, e.source_entry_id)
-        links = store.linked(conn, view.series_of([e, *([source] if source else [])]))
-        lost = view.lapsed(e, counted_items(conn, e.evidence_item_ids), links, source)
+        lost = self._lost(conn, e)
         made, shared = self._records(conn, subject, e)
         return {
             **view.card(e, lost), "proof": view.proof(made),
+            "net": None if e.kind != DIRECT
+            else self._net(conn, subject, e, e.status == "approved" and not lost),
+            "model_calls": None if e.kind != DIRECT
+            else net.calls_view(conn, e.from_date, e.to_date),
             "contributors": [] if shared is None else view.shares(e, shared),
             "attribution_proof": None if shared is None else view.proof(shared),
             "cascade_links": e.request.get("edges", []),
         }  # fmt: skip
+
+    @staticmethod
+    def _lost(conn: Connection, e: RoiEntry) -> list[str]:
+        source = None if e.source_entry_id is None else store.entry(conn, e.source_entry_id)
+        links = store.linked(conn, view.series_of([e, *([source] if source else [])]))
+        return view.lapsed(e, counted_items(conn, e.evidence_item_ids), links, source)
 
     # --- المحركات ---
 
@@ -476,12 +557,15 @@ class LedgerService(SeriesLinks):
                 None if shared is None else self.hub.get(conn, system, shared))  # fmt: skip
 
     def _reproduced(self, conn: Connection, subject: Subject, e: RoiEntry) -> dict[str, Any]:
-        """القيد وتوزيع حصصه معاً: ``attribution`` نتيجة إعادة حساب التوزيع، أو ``None``."""
+        """القيد وتوزيع حصصه وآخر صافٍ له: ``attribution`` و ``net`` بإعادة حسابهما، أو ``None``."""
         main = self._replayed(conn, subject, e.decision_record_id)
         shared = (None if e.attribution_record_id is None
                   else self._replayed(conn, subject, e.attribution_record_id))  # fmt: skip
-        whole = main["reproduced"] and (shared is None or shared["reproduced"])
-        return {"entry_id": str(e.id), **main, "reproduced": whole, "attribution": shared}
+        last = net.latest(conn, e.id)
+        after = None if last is None else self._replayed(conn, subject, last.decision_record_id)
+        whole = all(r is None or r["reproduced"] for r in (main, shared, after))
+        return {"entry_id": str(e.id), **main, "reproduced": whole, "attribution": shared,
+                "net": after}  # fmt: skip
 
     def _replayed(self, conn: Connection, subject: Subject, record_id: UUID) -> dict[str, Any]:
         system = Subject.for_system(subject.tenant_id, subject.license_state)

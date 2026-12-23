@@ -8,6 +8,8 @@
 - ``POST /measurement/entries/direct-saving`` و ``/cost-avoidance`` و ``/cascade``
   (``roi.entry.manage``): قيد معلق بسجل قراره.
 - ``POST /measurement/entries/{id}/approve`` و ``/reject`` و ``/withdraw`` (``roi.entry.approve``).
+- ``POST /measurement/entries/{id}/net-saving`` (``roi.entry.manage``): صافي وفر معتمد بعد تكلفة
+  النماذج المربوطة، حين تكتمل مدخلاته.
 - ``GET /measurement/entries`` و ``/entries/{id}`` (بدرج إثباته) و ``/entries/{id}/verification``
   (إعادة الحساب) و ``/measurement/summary?from=&to=`` (``roi.read``).
 
@@ -189,6 +191,13 @@ def withdraw(
     entry_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
 ) -> dict[str, Any]:
     return _call(request, "withdraw", conn, subject, entry_id, body, client_ip(request))
+
+
+@router.post("/entries/{entry_id}/net-saving")
+def net_saving(
+    entry_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    return _call(request, "record_net", conn, subject, entry_id, client_ip(request))
 
 
 @router.get("/summary")

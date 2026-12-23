@@ -3,15 +3,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from datetime import date
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from app.engines.api import DecisionRecord
+from app.measurement import net
 from app.measurement.record import Reference, RoiEntry
-from app.measurement.sources import AVOIDANCE, CASCADE, DIRECT, series_ids, unlinked
+from app.measurement.sources import (
+    AVOIDANCE,
+    CASCADE,
+    DIRECT,
+    HOUR_COST,
+    MEDIAN,
+    series_ids,
+    unlinked,
+)
 
 KIND_AR = {DIRECT: "وفر مباشر", AVOIDANCE: "تجنب تكلفة", CASCADE: "أثر متتابع"}
 LABEL_AR = {DIRECT: "مقيس", AVOIDANCE: "تقدير بوسيط إقليمي موثّق",
@@ -19,10 +28,15 @@ LABEL_AR = {DIRECT: "مقيس", AVOIDANCE: "تقدير بوسيط إقليمي �
 HOURS_AR = "مقيس، ساعات بلا مبلغ: لا تكلفة ساعة معتمدة"
 CONFIDENCE_AR = {"high": "ثقة عالية", "medium": "ثقة متوسطة", "low": "ثقة منخفضة"}
 GROSS_AR = "قبل خصم تكلفة تشغيل النماذج"
+"""وسم ``amount`` دائماً، ولو حُسب الصافي: الصافي رقم مستقل بوسمه."""
+UNIT_AR = {HOUR_COST: "لكل ساعة عمل", MEDIAN: "لكل مخرج",
+           net.LOCAL_COST: "لكل مليون توكن، المدخلة والمخرجة معاً"}  # fmt: skip
 
 
 def reference_view(r: Reference) -> dict[str, Any]:
+    other = r.key[:3].upper() if r.kind == net.EXCHANGE else None
     return {
+        "base_currency": other, "unit_ar": UNIT_AR.get(r.kind, f"{r.currency} لكل وحدة {other}"),
         "id": str(r.id), "kind": r.kind, "key": r.key, "name_ar": r.name_ar, "value": str(r.value),
         "currency": r.currency, "tolerance": None if r.tolerance is None else str(r.tolerance),
         "source_ar": r.source_ar, "evidence_item_id": str(r.evidence_item_id),
@@ -87,7 +101,10 @@ def proof(made: DecisionRecord) -> dict[str, Any]:
 
 
 def totals(
-    entries: Iterable[tuple[RoiEntry, list[str]]], first: date, last: date
+    entries: Iterable[tuple[RoiEntry, list[str]]],
+    first: date,
+    last: date,
+    nets: Mapping[UUID, dict[str, Any]],
 ) -> dict[str, Any]:
     """مجموع ما يُحتسب وحده، لكل عملة. المقيس وتجنب التكلفة والأثر المتتابع
     أرقام لا تُجمع في رقم واحد (Q-331). والساعات بلا مبلغ في ``hours_only``، لا في عملة.
@@ -110,7 +127,8 @@ def totals(
             counted.setdefault(e.currency, []).append(e)
     return {
         "from": first.isoformat(), "to": last.isoformat(), "gross_ar": GROSS_AR,
-        "currencies": [_currency(c, counted[c]) for c in sorted(counted)],
+        "currencies": [{**_currency(c, counted[c]), "net": net.total(counted[c], nets)}
+                       for c in sorted(counted)],
         "hours_only": {"basis": "measured", "label_ar": HOURS_AR, "hours_saved": _sum_hours(hours),
                        "entry_ids": [str(e.id) for e in hours]} if hours else None,
         "not_counted": left,
