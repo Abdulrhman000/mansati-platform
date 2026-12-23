@@ -21,6 +21,8 @@ export default defineConfig(({ mode }) => ({
     // أصل HTTPS ليقبل jsdom cookies ``__Host-`` كما في المتصفح.
     environmentOptions: { jsdom: { url: "https://mansati.localhost/" } },
     globals: true,
+    // حارس من التعليق لا مقياس أداء: أطول اختبار 1.8 ث وحده و 5.6 ث في المجموعة كاملة بالتغطية (Q-339).
+    testTimeout: 20_000,
     setupFiles: ["src/test/setup.ts"],
     restoreMocks: true,
     css: true,
