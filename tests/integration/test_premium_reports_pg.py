@@ -306,6 +306,20 @@ def test_a_quarter_ends_by_the_day_of_the_tenant(desk):
         assert refused(ask(desk, QUARTER, period=period), 422) == "invalid_period"
 
 
+def test_the_month_takes_only_what_falls_wholly_in_it(desk):
+    body = desk.ready()
+    first, second = (ok(desk.record({**body, "period": p})) for p in (FEB, MAR))
+    ok(desk.decide(first)), ok(desk.decide(second))
+    month = {"period": "2026-02", "situation": "achievement"}
+    shown = proof(desk, "monthly-leadership", **{**TOP, **month})
+    figures = by_key(shown)
+    assert figures["direct"]["value"] == "100.50" and figures["hours"]["value"] == "5"
+    assert [r["id"] for r in figures["direct"]["decision_records"]] == [first["decision_record_id"]]
+    assert "no_linked_calls" in codes(shown)
+    text = lines(report(desk, "monthly-leadership", **{**TOP, **month}).content)
+    assert "100.50 XTS [F-2]" in text
+
+
 # --- المحفظة ---
 
 
