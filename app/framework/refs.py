@@ -135,6 +135,27 @@ def places(conn: Connection, node_ids: Collection[UUID]) -> dict[UUID, Place]:
     return {i: Place(*rest) for i, *rest in record.places(conn, node_ids)}
 
 
+@dataclass(frozen=True)
+class PublishedFramework:
+    id: UUID
+    code: str
+    framework_type: str
+    name_ar: str
+    version_no: int
+
+
+def published_frameworks(conn: Connection) -> list[PublishedFramework]:
+    """الأطر التي لها نسخة منشورة، بآخرها، للتقارير (T-207). الصلاحية على المستدعي."""
+    out = []
+    for fw in record.frameworks(conn):
+        done = [v for v in record.versions(conn, fw.id) if v.status == "published"]
+        if done:
+            last = max(done, key=lambda v: v.version_no)
+            out.append(PublishedFramework(fw.id, fw.code, fw.framework_type, last.name_ar,
+                                          last.version_no))  # fmt: skip
+    return out
+
+
 def published(conn: Connection, framework_id: UUID) -> list[NodeRef]:
     """بنود آخر نسخة منشورة بترتيب الرمز. لا نسخة منشورة ← ``FrameworkNotFound``."""
     fw = record.framework(conn, framework_id)

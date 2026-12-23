@@ -157,6 +157,20 @@ def drafts(
     doc.opening([], (texts.MODEL_NOTICE, texts.EVIDENCE_NOTICE))
     titles = {n.code: n.title_ar for n in nodes}
     written = {s["node_code"] for s in sections}
+    write_sections(doc, titles, sections)
+    missing = [n for n in leaves(nodes) if n.code not in written]
+    if missing:
+        doc.heading(texts.NO_DRAFT)
+        doc.note(texts.NO_DRAFT_NOTE)
+        for node in missing:
+            doc.out.paragraph(*doc.record(f"{node.code} {node.title_ar}"))
+    return doc.closing()
+
+
+def write_sections(
+    doc: Page, titles: Mapping[str, str], sections: Sequence[Mapping[str, Any]]
+) -> None:
+    """نص المسودات كما اعتُمد، بترتيب بنودها. أرقامه يفحصها المدقق الرقمي في الملف الناتج."""
     for section in sorted(sections, key=lambda s: natural_key(s["node_code"])):
         code = section["node_code"]
         doc.heading(f"{code} {titles[code]}")
@@ -170,13 +184,6 @@ def drafts(
         if section["evidence_item_ids"]:
             refs = doc.refs(section["evidence_item_ids"])
             doc.out.paragraph(*doc.record(texts.CLAIM_EVIDENCE), *refs)
-    missing = [n for n in leaves(nodes) if n.code not in written]
-    if missing:
-        doc.heading(texts.NO_DRAFT)
-        doc.note(texts.NO_DRAFT_NOTE)
-        for node in missing:
-            doc.out.paragraph(*doc.record(f"{node.code} {node.title_ar}"))
-    return doc.closing()
 
 
 def leaves(nodes: Sequence[NodeRef]) -> list[NodeRef]:
