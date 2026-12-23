@@ -160,6 +160,8 @@ class Decision:
 # على الملف (``org.lesson.record``) ويعتمده المراجع (``org.lesson.approve``)؛ والملف القيادي بيانات
 # شخصية فتحريره واعتماده (``org.persona.manage`` و ``org.persona.approve``) لمن يملك
 # ``org.personal.read`` وحده. والمعتمد غير المحرر في الثلاثة، يفرضه السياق والقاعدة [افتراض].
+# T-202-cont: ربط المستخدم بوظيفته بيانات شخصية كذلك، فتسجيله (``org.position_link.manage``)
+# واعتماده (``org.position_link.approve``) لمدير النظام وحده بفصل المهام: مديران [افتراض].
 # الصياغة (C6، T-111؛ ADR-003 §4): مالك المعيار يطلب المسودة ويحررها (``draft.request``) ويقرؤها
 # ويعتمدها (``draft.approve``)، والمراجع يقرأ ويبت دون تعديل (``draft.review``)؛ وكلاهما بفصل
 # المهام.
@@ -236,6 +238,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "org.lexicon.manage",
             "org.persona.manage",
             "org.persona.approve",
+            "org.position_link.manage",
+            "org.position_link.approve",
             "framework.read",
             "framework.published.read",
             "framework.manage",
@@ -335,6 +339,7 @@ SEPARATION_OF_DUTIES = frozenset(
         "zb.baseline.freeze",
         "zb.decision.approve",
         "zb.ruleset.approve",
+        "org.position_link.approve",
         "roi.entry.approve",
         "roi.reference.approve",
     }
@@ -368,6 +373,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "org.lexicon.manage": _W, "org.lexicon.approve": _W,
     "org.lesson.record": _W, "org.lesson.approve": _W,
     "org.persona.manage": _W, "org.persona.approve": _W,
+    "org.position_link.manage": _W, "org.position_link.approve": _W,
     "framework.read": _R, "framework.published.read": _R,
     "framework.manage": _W, "framework.publish": _W,
     "framework.extract": Operation.TASK_START, "framework.clause_assess": _W,

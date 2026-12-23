@@ -7,6 +7,7 @@ from __future__ import annotations
 import itertools
 import json
 import uuid
+from datetime import timedelta
 
 import psycopg
 import pytest
@@ -22,6 +23,7 @@ from tests import zb_triage_samples as t
 from tests.integration.test_organization_api_pg import _as, post
 from tests.integration.test_organization_api_pg import http as org_http  # noqa: F401
 from tests.integration.test_organization_pg import T0
+from tests.integration.test_position_holders_pg import linked, positions, propose, user, verdict
 from tests.integration.test_zb_baseline_pg import (  # noqa: F401
     ROLES,
     SCOPES,
@@ -32,12 +34,21 @@ from tests.integration.test_zb_baseline_pg import (  # noqa: F401
     person,
     save,
     seeded,
-    wired,
 )
 from tests.integration.test_zb_baseline_pg import http as zb_http  # noqa: F401
-from tests.proposed_contracts import without_triage_contracts, zb_contracts  # noqa: F401
+from tests.proposed_contracts import (  # noqa: F401
+    link_contracts,
+    without_link_contracts,
+    without_triage_contracts,
+    zb_contracts,
+)
 
 NOTE = "موافقة مكتوبة رقم 7 لسنة 2025"
+
+
+@pytest.fixture
+def wired(link_contracts):  # noqa: F811
+    return link_contracts
 
 
 @pytest.fixture
@@ -109,6 +120,11 @@ def accountable(database, org, step_no):
     return str(found)
 
 
+def reviewer_user(database, org):
+    """مستخدم حقيقي في الجهة بدور المراجع."""
+    return Subject(user(database, org), org.id, frozenset({Grant(Role.REVIEWER)}))
+
+
 # --- المسارات الثمانية من طرف إلى طرف ---
 
 
@@ -173,8 +189,9 @@ def test_eliminate_and_merge_need_the_accountable(http, ready, database, path, f
     a, _, _ = ready
     doc, run = sop_run(http, a, **facts)
     assert run["steps"][0]["path"] == path
-    owner = accountable(database, a, 1)
-    _as(http, person(a, Role.REVIEWER))
+    owner, holder = accountable(database, a, 1), reviewer_user(database, a)
+    link = linked(http, a, owner, holder.user_id)["id"]
+    _as(http, holder)
     assert refused(decide(http, run, 1, note_ar=NOTE)) == "not_the_accountable"
     wrong = {"accountable_position_id": str(uuid.uuid4()), "note_ar": NOTE}
     assert refused(decide(http, run, 1, **wrong)) == "not_the_accountable"
@@ -183,8 +200,83 @@ def test_eliminate_and_merge_need_the_accountable(http, ready, database, path, f
         assert refused(response) == "reference_missing"
     assert effective(database, a, doc) == {}
     shown = ok(decide(http, run, 1, accountable_position_id=owner, note_ar=NOTE))
-    assert shown["steps"][0]["decision"]["accountable_position_id"] == owner
+    decision = shown["steps"][0]["decision"]
+    assert (decision["accountable_position_id"], decision["accountable_link_id"]) == (owner, link)
     assert effective(database, a, doc) == {1: path}
+    [event] = audits(database, a, "zb.decision_approved")
+    assert event["details"]["accountable_link_id"] == link
+
+
+def test_nobody_approves_in_the_name_of_the_accountable(http, ready, database):
+    """بلا ربط يثبت أنه صاحب A يوم القرار لا اعتماد: لا لمراجع آخر، ولا لربط معلق أو منتهٍ أو لاحق
+    أو على وظيفة أخرى. والرفض مفتوح لأي مراجع."""
+    a, _, _ = ready
+    doc, run = sop_run(http, a, pattern="WP-11")
+    owner, holder = accountable(database, a, 1), reviewer_user(database, a)
+    body = {"accountable_position_id": owner, "note_ar": NOTE}
+
+    def attempt(who):
+        _as(http, who)
+        response = decide(http, run, 1, **body)
+        return refused(response), response.json()["detail"]["message"]
+
+    code, message = attempt(holder)
+    assert code == "accountable_vacant" and "شاغرة" in message
+    today, day = T0.date(), timedelta(days=1)
+    other = next(p for p in positions(database, a) if p != owner)
+    linked(http, a, other, holder.user_id)
+    linked(http, a, owner, holder.user_id, ends=str(today - day))
+    linked(http, a, owner, holder.user_id, starts=str(today + day))
+    waiting = ok(propose(http, a, owner, holder.user_id, str(today), str(today)), 201)
+    assert attempt(holder)[0] == "accountable_vacant"
+    ok(verdict(http, a, waiting["id"]))
+    code, message = attempt(person(a, Role.REVIEWER))
+    assert code == "not_the_holder" and "لصاحب A نفسه" in message
+    assert effective(database, a, doc) == {}
+    _as(http, holder)
+    ok(decide(http, run, 1, **body))  # ربط يوم القرار وحده
+    assert effective(database, a, doc) == {1: "eliminate"}
+    failed = {e["details"]["code"] for e in audits(database, a, "zb.write_rejected")}
+    assert failed == {"accountable_vacant", "not_the_holder"}
+
+
+def test_the_holder_still_needs_the_role_and_another_person_to_triage(http, ready, database):
+    a, _, _ = ready
+    doc, run = sop_run(http, a, pattern="WP-11")
+    owner, holder = accountable(database, a, 1), reviewer_user(database, a)
+    linked(http, a, owner, holder.user_id)
+    body = {"accountable_position_id": owner, "note_ar": NOTE}
+    for role in (None, Role.SYSTEM_ADMIN, Role.CRITERION_OWNER, Role.EVIDENCE_CONTRIBUTOR):
+        grants = frozenset() if role is None else frozenset({Grant(role)})
+        _as(http, Subject(holder.user_id, a.id, grants))
+        assert decide(http, run, 1, **body).status_code == 403
+    _as(http, Subject(holder.user_id, a.id, frozenset({Grant(Role.EVIDENCE_CONTRIBUTOR)})))
+    steps = {"version": doc["version"], "steps": [{"step_no": 1, **t.facts(pattern="WP-11")}]}
+    mine = ok(http.post(f"/zb/procedures/{doc['id']}/triage", json=steps))
+    _as(http, holder)
+    assert decide(http, mine, 1, **body).status_code == 403  # فرز نفسه
+
+
+def test_the_database_refuses_an_approval_by_anyone_else(http, ready, database):
+    a, _, _ = ready
+    _, run = sop_run(http, a, pattern="WP-11")
+    owner, holder = accountable(database, a, 1), reviewer_user(database, a)
+    link = linked(http, a, owner, holder.user_id)["id"]
+    decision = run["steps"][0]["decision"]["id"]
+    other = next(p for p in positions(database, a) if p != owner)
+    good = {"by": holder.user_id, "at": T0, "position": owner, "link": link, "id": decision}
+    sql = (
+        "UPDATE zero_bureaucracy.triage_decisions SET status = 'approved', decided_by = %(by)s,"
+        " decided_at = %(at)s, accountable_position_id = %(position)s,"
+        " accountable_link_id = %(link)s, note_ar = 'مرجع' WHERE id = %(id)s"
+    )
+    with database.owner_conn() as conn:
+        for change in ({"by": uuid.uuid4()}, {"link": None}, {"position": other},
+                       {"at": T0.replace(year=2025)}):  # fmt: skip
+            with pytest.raises(psycopg.errors.CheckViolation), tenant_scope(conn, a.id):
+                conn.execute(sql, {**good, **change})
+        with tenant_scope(conn, a.id):
+            assert conn.execute(sql, good).rowcount == 1
 
 
 def test_without_a_current_accountable_nothing_is_eliminated(http, ready, database):
@@ -195,12 +287,14 @@ def test_without_a_current_accountable_nothing_is_eliminated(http, ready, databa
         assert refused(decide(http, run, no, note_ar=NOTE)) == "accountable_missing"
     ok(decide(http, run, 1, "reject", note_ar="لا صاحب A"))
     _, run = sop_run(http, a, pattern="WP-11")
-    body = {"accountable_position_id": accountable(database, a, 1), "note_ar": NOTE}
+    owner, holder = accountable(database, a, 1), reviewer_user(database, a)
+    linked(http, a, owner, holder.user_id)
+    body = {"accountable_position_id": owner, "note_ar": NOTE}
     rows = [list(r) for r in o.duty_rows()["خطوات الإجراءات"]]
     rows[1][2] = "اسم آخر للخطوة"
     _as(http, a.admin())
     assert post(http, o.org_xlsx({**o.full_rows(), "خطوات الإجراءات": rows})).status_code == 200
-    _as(http, person(a, Role.REVIEWER))
+    _as(http, holder)
     assert refused(decide(http, run, 1, **body)) == "accountable_missing"
 
 
@@ -470,6 +564,22 @@ def test_every_decision_and_refusal_is_audited_without_text(http, ready, databas
     assert {"operation": "decision_approve", "code": "accountable_missing", "errors": 0} in failed
     text = json.dumps([triaged, approved, rejected, ranked, failed], ensure_ascii=False)
     assert NOTE not in text and "سبب سري" not in text and t.REFERENCE not in text
+
+
+def test_before_the_link_contract_nothing_is_eliminated(
+    http, orgs, without_link_contracts, database  # noqa: F811
+):  # fmt: skip
+    """قبل ضم 1.41.0: لا ربط، فالحذف مرفوض، وبقية المسارات كما هي."""
+    a, _ = orgs
+    seeded(http, a)
+    rules(http, a)
+    doc = frozen(http, a, t.eight_paths())
+    other = triage(http, a, doc)
+    _, run = sop_run(http, a, pattern="WP-11")
+    body = {"accountable_position_id": accountable(database, a, 1), "note_ar": NOTE}
+    _as(http, person(a, Role.REVIEWER))
+    assert refused(decide(http, run, 1, **body)) == "accountable_vacant"
+    ok(decide(http, other, 3))
 
 
 def test_nothing_is_triaged_before_the_contract_and_the_baseline_works(
