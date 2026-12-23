@@ -298,6 +298,10 @@ def _attribution(doc: Mapping[str, Any]) -> dict[str, Any]:
         return {"allowed": False, "reason": "attribution_malformed", "operations": []}
     if taken:
         return {"allowed": False, "reason": "double_count", "operations": sorted(taken)}
+    gaps = [sum(s["shares"]) - s["saving"] for s in doc["claim"]["splits"]]
+    if any(g != 0 for g in gaps):
+        reason = "shares_exceed_saving" if max(gaps) > 0 else "shares_incomplete"
+        return {"allowed": False, "reason": reason, "operations": []}
     return {"allowed": True, "reason": "allowed", "operations": []}
 
 

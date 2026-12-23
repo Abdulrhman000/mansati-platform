@@ -282,7 +282,7 @@
       "zb.triage.run"
     ]
   },
-  "revision": "1.31.0",
+  "revision": "1.32.0",
   "separation_of_duties": [
     "draft.approve",
     "draft.review",
