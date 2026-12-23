@@ -15,12 +15,21 @@ import pytest
 from app.drafting.api import find_numbers, run_gates
 from app.engines.api import canonical_json
 from app.register.api import BUILT_FROM_RECORDS, load_matrix, path_labels
-from app.reports.premium import document, sources
+from app.reports.premium import document, readings, sources
+from app.reports.premium.check import ReportCheck
 from app.reports.premium.story import Story, at, plain
-from app.reports.premium.templates import REPORTS_DIR, SECTIONS, TemplateError, load, templates
+from app.reports.premium.templates import (
+    REGISTERS,
+    REPORTS_DIR,
+    SECTIONS,
+    TemplateError,
+    load,
+    templates,
+)
 from tests.unit.test_text_gate_tenant_market import Ledger, Markets
 
-IDS = ["return-certificate", "quarterly-saving-summary", "zb-portfolio"]
+IDS = ["return-certificate", "quarterly-saving-summary", "zb-portfolio", "monthly-leadership",
+       "early-warning", "submission-file"]  # fmt: skip
 
 
 def said(template):
@@ -55,15 +64,17 @@ def test_every_template_has_the_sections_and_registers_of_c27():
     assert list(templates()) == IDS
     for template in templates().values():
         assert tuple(s["id"] for s in template.sections) == SECTIONS
-        assert len({s["text_ar"] for s in template.summary.values()}) == 3
-        kind = load_matrix().document_types[template.document_type]
-        assert kind.internal and kind.audience is None and kind.situation
+        fixed = load_matrix().document_types[template.document_type].audience
+        assert set(template.summary) == (set(REGISTERS) if fixed is None else {fixed})
+        assert len({s["text_ar"] for s in template.summary.values()}) == len(template.summary)
 
 
 @pytest.mark.parametrize("market", ["ae", "sa"])
 def test_no_template_text_carries_a_number_or_an_unproved_promise(market):
     fixed = [*sources.STATE_AR.values(), sources.UNPROVED[1], document.DRAWER_NOTE,
-             document.NO_FIGURES, *(k[1] for k in sources.KINDS.values()),
+             document.NO_FIGURES, document.PROSE_FIGURES, readings.COUNT_BASIS,
+             readings.RATIO_BASIS, *readings.LACKS.values(),
+             *(k[1] for k in sources.KINDS.values()),
              *(v for _, v in sources.BASIS_AR.values())]  # fmt: skip
     for text in (*(t for x in templates().values() for t in said(x)), *fixed):
         assert find_numbers(text) == [], text
@@ -89,7 +100,7 @@ def test_a_changed_template_is_not_read_until_its_manifest_names_it(folder):
     [lambda r: r.update(extra=1), lambda r: r.pop("notes_ar"), lambda r: r.update(id="other"),
      lambda r: r.update(version=2), lambda r: r.update(format_version=2),
      lambda r: r["sections"].reverse(), lambda r: r["sections"].pop(),
-     lambda r: r["summary"].pop("department_head")],
+     lambda r: r["summary"].clear(), lambda r: r["summary"].update(customer={})],
 )  # fmt: skip
 def test_a_template_outside_the_form_is_refused(folder, change):
     rewrite(folder, change)
@@ -117,6 +128,26 @@ def test_a_total_is_the_sum_of_its_rounded_terms():
     figure = Story().figure("direct", "ادعاء", "مقيس", "XTS", 2, terms, ["a", "a"])
     assert (figure.label, figure.shown, figure.engines) == ("F-1", "0.26", ("e 1",))
     assert figure.evidence == ("a",) and len(figure.terms) == 2
+
+
+def test_a_ratio_is_shown_as_a_percentage_of_the_recorded_value():
+    proof = {"decision_record_id": str(uuid.uuid4()), "engine_id": "e", "engine_version": "1"}
+    term = [(proof, "output.coverage", Decimal("0.3755"))]
+    figure = Story().figure("coverage", "ادعاء", "نسبة أدلة", "%", 1, term, ["a"], factor=100)
+    record = {"output": {"coverage": "0.3755"}}
+    check = ReportCheck(uuid.uuid4(), Ledger(), set(), [figure], lambda _: record)
+    assert figure.shown == "37.6" and check._recorded(figure)
+    record["output"]["coverage"] = "0.40"
+    assert not check._recorded(figure)
+
+
+def test_a_summary_keeps_every_framework_and_only_the_total_of_a_saving():
+    story = Story()
+    proof = {"decision_record_id": str(uuid.uuid4()), "engine_id": "e", "engine_version": "1"}
+    for key, unit in (("covered", "بند"), ("covered", "بند"), ("direct", "XTS"), ("direct", "XTS")):
+        story.figure(key, "ادعاء", "أساس", unit, 0, [(proof, "output.x", Decimal(1))], ["a"])
+    shown = document.highlights(templates()["monthly-leadership"], story, "top_leadership")
+    assert [f.label for f in shown] == ["F-3", "F-1", "F-2"]
 
 
 @pytest.mark.parametrize(
@@ -152,5 +183,8 @@ def test_every_path_has_its_label():
 
 def test_a_document_built_from_records_is_known_to_the_matrix_and_never_drafted():
     reports = {t.document_type for t in templates().values()}
-    assert reports | {"justification_card"} == BUILT_FROM_RECORDS
+    # هذه الثلاثة من مصفوفة C26 الأصلية، وتُطلب لها مسودات بنود أيضاً
+    drafted = {"award_submission", "leadership_report", "early_warning_report"}
+    assert drafted <= reports and not drafted & BUILT_FROM_RECORDS
+    assert (reports - drafted) | {"justification_card"} == BUILT_FROM_RECORDS
     assert set(load_matrix().document_types) >= BUILT_FROM_RECORDS
