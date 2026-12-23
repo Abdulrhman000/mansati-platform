@@ -30,6 +30,8 @@ from app.engines.port import (
 )
 from app.engines.record import DecisionRecord, DecisionRecordNotFound
 from app.engines.sources import analytics_rows, coverage_inputs, org_graph, rubric_inputs
+from app.engines.triage import Facts
+from app.engines.triage_rules import PATHS, RuleSet
 from app.engines.trial import WeightedSum
 
 __all__ = [
@@ -47,12 +49,15 @@ __all__ = [
     "EngineSettings",
     "EngineVersionMismatch",
     "EvidenceIds",
+    "Facts",
     "Frozen",
     "InvalidEngineInput",
     "InvalidEngineOutput",
     "Key",
+    "PATHS",
     "RUN_JOB",
     "Replay",
+    "RuleSet",
     "RunPayload",
     "UnknownEngine",
     "V1_ENGINES",
