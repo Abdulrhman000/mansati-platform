@@ -992,3 +992,17 @@ value = 10
 unit = "samples"
 status = "تقدير"
 source = "DS-04.R004: عدد القيم المقيسة الذي يعطي وسيط الأقران ثقة متوسطة، ودونه منخفضة [تقدير]"
+
+# --- دفتر القياس والعائد (C31، T-205) ---
+
+[measurement.avoidance.default_tolerance]
+value = 0.10
+unit = "ratio"
+status = "تقدير"
+source = "02 C31 و DS-07.R006 (E-12): سماحية الوسيط الإقليمي ±10% افتراضياً، وتضبطها الجهة لكل وسيط [تقدير]"
+
+[measurement.ledger.max_limit]
+value = 200
+unit = "items"
+status = "تقدير"
+source = "T-205: سقف صفحة قائمة القيود، كقائمة الإجراءات [تقدير]"
