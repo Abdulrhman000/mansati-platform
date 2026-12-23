@@ -6,7 +6,8 @@ T-102، والسجل في T-110، وتسكين الوكلاء)، و ``unit_exist
 لمالك المؤشر في قرار التعارض (T-116-cont)، و ``stems`` و ``unit_ids`` لاقتراح بنود الممارسة ونطاق
 وحدتها في محرك الفجوات (T-108-cont2)، و ``sop_outlines`` لربط إجراءات محرك التصفير بأدلتها دون نسخها
 (T-201)، و ``step_accountable`` لصاحب A في حذف خطوة أو دمجها (T-202)، و ``holder_on`` لشاغل وظيفته
-المعتمد في يوم القرار (T-202-cont)."""
+المعتمد في يوم القرار (T-202-cont)، و ``position_place`` و ``unit_place`` لوظيفتي المشرف والتصعيد
+ووحدة الوكيل بأسمائها (T-204)."""
 
 from app.organization.facts import Claim, Source, number, reconcile, term_key
 from app.organization.graph import Graph, Issue, Link, Person, Position, Unit
@@ -15,14 +16,17 @@ from app.organization.knowledge_record import approved_synonyms
 from app.organization.reach import reach
 from app.organization.record import (
     OrgNotFound,
+    Place,
     SopOutline,
     current_graph,
     position_exists,
+    position_place,
     sop_outlines,
     step_accountable,
     unit_exists,
     unit_ids,
     unit_path,
+    unit_place,
     unit_status,
 )
 from app.organization.service import OrgImportInvalid, OrgService, OrgSettings, audit_wired
@@ -39,6 +43,7 @@ __all__ = [
     "OrgService",
     "OrgSettings",
     "Person",
+    "Place",
     "Position",
     "SopOutline",
     "Source",
@@ -49,6 +54,7 @@ __all__ = [
     "holder_on",
     "number",
     "position_exists",
+    "position_place",
     "reach",
     "reconcile",
     "sop_outlines",
@@ -58,5 +64,6 @@ __all__ = [
     "unit_exists",
     "unit_ids",
     "unit_path",
+    "unit_place",
     "unit_status",
 ]
