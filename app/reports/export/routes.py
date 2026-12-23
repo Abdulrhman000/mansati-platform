@@ -66,6 +66,16 @@ class AuditReport(_Body):
     findings: Annotated[list[Finding], Field(max_length=MAX_FINDINGS)]
 
 
+def file_response(file: ExportFile) -> Response:
+    headers = {
+        "Content-Disposition": f'attachment; filename="{file.name}"',
+        "X-Content-SHA256": file.sha256,
+        "X-Data-Classification": file.classification,
+        "Cache-Control": "no-store",
+    }
+    return Response(file.data, media_type=file.media_type, headers=headers)
+
+
 def _call(
     request: Request, name: str, conn: Any, subject: Any, framework_id: UUID, body: BaseModel
 ) -> Response:
@@ -86,13 +96,7 @@ def _call(
     except ExportInvalid as exc:
         invalid = {"code": exc.code, "message": exc.message}
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, invalid) from exc
-    headers = {
-        "Content-Disposition": f'attachment; filename="{file.name}"',
-        "X-Content-SHA256": file.sha256,
-        "X-Data-Classification": file.classification,
-        "Cache-Control": "no-store",
-    }
-    return Response(file.data, media_type=file.media_type, headers=headers)
+    return file_response(file)
 
 
 @router.post("/drafts")

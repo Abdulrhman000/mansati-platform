@@ -47,7 +47,7 @@ from app.framework.api import (
     version_name,
 )
 from app.gap_engine.api import GapConflict, GapNotFound, GapService, confirmed_places
-from app.identity.api import profile
+from app.identity.api import local_day, profile
 from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
 from app.reports.export import content, docx, xlsx
 from app.reports.export.check import FileCheck
@@ -118,7 +118,7 @@ class _Scope:
     registry: Registry
 
 
-def _format(asked: str, only: str) -> None:
+def only_format(asked: str, only: str) -> None:
     if asked == "pdf":
         raise ExportInvalid("pdf_unavailable", _PDF_AR.format(format=only.upper()))
     if asked != only:
@@ -141,7 +141,7 @@ class ExportService:
         self._ports.evidence.ensure_conflicts(conn, subject.tenant_id)
         with tenant_scope(conn, subject.tenant_id):
             scope = self._scope(conn, subject, framework_id, "المسودات المعتمدة")
-            _format(body["format"], "docx")
+            only_format(body["format"], "docx")
             sections = self._ports.drafts.export_sections(conn, subject, framework_id, ids)
             for s in sections:
                 require(subject, ACTION, self._resource(subject, s["criterion_key"]))
@@ -168,8 +168,10 @@ class ExportService:
             cited = [i for s in sections for i in (
                 *(m[2] for m in MARKER.finditer(s["text_ar"]) if m[1] == "EV"),
                 *s["evidence_item_ids"])]  # fmt: skip
-            annex = self._annex(conn, subject, cited, ip)
-            data, known = content.drafts(scope.header, scope.nodes, sections, annex)
+            annex = self.annex(conn, subject, cited, ip)
+            dated = [{**s, "approved_on": local_day(conn, subject.tenant_id, s["reviewed_at"])}
+                     for s in sections]  # fmt: skip
+            data, known = content.drafts(scope.header, scope.nodes, dated, annex)
             counts = {"drafts": len(sections), "evidence": len(annex)}
             return self._finish(conn, subject, framework_id, scope, "drafts", data, known, counts,
                                 ip)  # fmt: skip
@@ -182,7 +184,7 @@ class ExportService:
         evidence.ensure_conflicts(conn, subject.tenant_id)
         with tenant_scope(conn, subject.tenant_id):
             scope = self._scope(conn, subject, framework_id, "الفجوات والتغطية والأدلة")
-            _format(body["format"], "xlsx")
+            only_format(body["format"], "xlsx")
             try:
                 view = self._ports.gaps.latest(conn, subject, framework_id)
             except GapNotFound as exc:
@@ -227,7 +229,7 @@ class ExportService:
         self._ports.evidence.ensure_conflicts(conn, subject.tenant_id)
         with tenant_scope(conn, subject.tenant_id):
             scope = self._scope(conn, subject, framework_id, "تقرير تدقيق")
-            _format(body["format"], "docx")
+            only_format(body["format"], "docx")
             try:
                 clauses = clause_statuses(conn, subject, framework_id)["clauses"]
             except ClauseConflict as exc:
@@ -237,7 +239,7 @@ class ExportService:
             findings = [_finding(f, codes, body["report_date"]) for f in body["findings"]]
             self._gated(subject.tenant_id, findings)
             cited = [i for f in findings for i in f["evidence_item_ids"]]
-            annex = self._annex(conn, subject, cited, ip, framework=scope.nodes[0].framework_code)
+            annex = self.annex(conn, subject, cited, ip, framework=scope.nodes[0].framework_code)
             data, known = content.audit_report(scope.header, clauses, findings,
                                                body["report_date"].isoformat(), annex)  # fmt: skip
             counts = {"findings": len(findings), "evidence": len(annex)}
@@ -303,7 +305,7 @@ class ExportService:
             if len(out) >= page["total"] or not page["items"]:
                 return out  # fmt: skip
 
-    def _annex(
+    def annex(
         self, conn: Connection, subject: Subject, cited: Sequence[str], ip: str | None,
         framework: str | None = None,
     ) -> dict[str, content.Annexed]:  # fmt: skip

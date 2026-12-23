@@ -53,19 +53,24 @@ class Problem:
         return {"code": self.code, "message_ar": self.message_ar, "text": self.where[:200]}
 
 
-def _parse(archive: zipfile.ZipFile, name: str) -> Any:
+def parse_part(archive: zipfile.ZipFile, name: str) -> Any:
     parser = etree.XMLParser(resolve_entities=False, no_network=True)
     return etree.fromstring(archive.read(name), parser)
 
 
-def _paragraph(node: Any) -> list[tuple[str, bool]]:
-    """مقاطع الفقرة: (النص، أهو مرجع دليل بنمطه)."""
+def styled(node: Any) -> list[tuple[str, str | None]]:
+    """مقاطع الفقرة: (النص، نمط المقطع إن وُجد)."""
     out = []
     for run in node.iter(f"{{{W}}}r"):
         style = run.find(f"{{{W}}}rPr/{{{W}}}rStyle")
-        ref = style is not None and style.get(f"{{{W}}}val") == REF_STYLE
-        out.append(("".join(t.text or "" for t in run.iter(f"{{{W}}}t")), ref))
+        name = None if style is None else style.get(f"{{{W}}}val")
+        out.append(("".join(t.text or "" for t in run.iter(f"{{{W}}}t")), name))
     return out
+
+
+def _paragraph(node: Any) -> list[tuple[str, bool]]:
+    """(النص، أهو مرجع دليل بنمطه)."""
+    return [(text, style == REF_STYLE) for text, style in styled(node)]
 
 
 def _joined(node: Any) -> str:
@@ -92,16 +97,23 @@ class FileCheck:
         problems: list[Problem] = []
         free: list[str] = []
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            document = _parse(archive, "word/document.xml")
+            document = parse_part(archive, "word/document.xml")
             annex = docx_annex(document)
             for name in ("word/document.xml", "word/header1.xml", "word/footer1.xml"):
-                for node in _parse(archive, name).iter(f"{{{W}}}p"):
+                for node in parse_part(archive, name).iter(f"{{{W}}}p"):
+                    if (own := self._own(node)) is not None:
+                        problems += own
+                        continue
                     line, missing = self._line(node, annex)
                     problems += [Problem("unknown_evidence_ref", "مرجع دليل ليس في ملحق الملف", m)
                                  for m in missing]  # fmt: skip
                     if line not in self._known:
                         free.append(line)
         return problems + self._usable(annex.values()) + self._audit(free)
+
+    def _own(self, node: Any) -> list[Problem] | None:
+        """فقرة يفحصها ملف بقاعدته هو (أرقام محسوبة بحواشيها، T-207)، أو ``None``."""
+        return None
 
     @staticmethod
     def _line(node: Any, annex: dict[str, str]) -> tuple[str, list[str]]:
@@ -201,9 +213,9 @@ def read_xlsx(data: bytes) -> dict[str, list[list[ReadCell]]]:
     """أوراق الملف بصفوفها كما هي مخزنة."""
     out = {}
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        book = _parse(archive, "xl/workbook.xml")
+        book = parse_part(archive, "xl/workbook.xml")
         for number, sheet in enumerate(book.iter(f"{{{S}}}sheet"), 1):
-            root = _parse(archive, f"xl/worksheets/sheet{number}.xml")
+            root = parse_part(archive, f"xl/worksheets/sheet{number}.xml")
             out[sheet.get("name")] = [[_cell(c) for c in row.iter(f"{{{S}}}c")]
                                       for row in root.iter(f"{{{S}}}row")]  # fmt: skip
     return out

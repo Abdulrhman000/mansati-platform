@@ -222,3 +222,19 @@ def test_a_superseded_edition_warns_where_it_was_cited(
     assert cited["edition"] == "Second edition, 2022"  # الطبعة المذكورة لا تُبدَّل بصمت
     assert [w["code"] for w in cited["warnings"]] == ["edition_superseded"]
     assert UUID(stars["frameworks"][0]["framework_id"])
+
+
+def test_a_review_falls_on_the_day_of_the_tenant(database, http, org, reference_contracts):
+    """Q-334 البند 1: يوم التحقق وموعد المراجعة القادمة بتوقيت الجهة."""
+    _as(http, org.admin())
+    http.app.state.frameworks._clock = lambda: datetime(2027, 6, 30, 21, 30, tzinfo=UTC)
+    assert post(http, SAME).status_code == 201
+    assert racer(http)["last_verified_on"] == "2027-06-30"
+    with database.owner_conn() as conn:
+        conn.execute("UPDATE identity.tenants SET timezone = 'Asia/Riyadh' WHERE id = %s",
+                     (org.id,))  # fmt: skip
+    row = racer(http)
+    assert (row["last_verified_on"], row["next_review_on"]) == ("2027-07-01", "2028-01-01")
+    http.app.state.frameworks._clock = lambda: datetime(2027, 12, 31, 21, 30, tzinfo=UTC)
+    assert racer(http)["review_due"] is True
+    assert "kpi-racer" in http.get("/references").json()["review_due"]

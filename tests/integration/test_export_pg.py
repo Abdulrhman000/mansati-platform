@@ -484,3 +484,19 @@ def test_the_tenant_digits_setting_shapes_the_file(database, world):
         conn.execute("UPDATE identity.tenants SET digits = 'arabic_indic' WHERE id = %s",
                      (world["org"].id,))  # fmt: skip
     assert any("٨٥" in t and "[EV-" in t for t in lines(export(database, world).data))
+
+
+def test_the_approval_date_is_the_day_of_the_tenant(database, world):
+    """Q-334 البند 1: قارئ الملف يرى يوم جهته، لا يوم UTC."""
+    approved(database, world)
+    approved_draft(database, world)
+    with database.owner_conn() as conn:
+        conn.execute("SELECT set_config('app.tenant_id', %s, true)", (str(world["org"].id),))
+        conn.execute("ALTER TABLE drafting.drafts DISABLE TRIGGER USER")
+        conn.execute("UPDATE drafting.drafts SET reviewed_at = '2026-12-20T21:30:00Z'")
+        conn.execute("ALTER TABLE drafting.drafts ENABLE TRIGGER USER")
+    assert "اعتمده إنسان في 2026-12-20" in lines(export(database, world).data)
+    with database.owner_conn() as conn:
+        conn.execute("UPDATE identity.tenants SET timezone = 'Asia/Riyadh' WHERE id = %s",
+                     (world["org"].id,))  # fmt: skip
+    assert "اعتمده إنسان في 2026-12-21" in lines(export(database, world).data)

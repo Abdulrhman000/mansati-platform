@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 from app.drafting.api import MARKER
 from app.engines.api import natural_key
@@ -32,11 +32,27 @@ class Header:
     digits: str
     references: Sequence[Mapping[str, Any]] = ()
 
+    @property
+    def heading(self) -> str:
+        return f"{self.title}: {self.framework}"
+
     def rows(self) -> list[tuple[str, str]]:
         return [("الجهة", self.tenant), ("الإطار", self.framework), ("رمز الإطار", self.code),
                 ("نسخة الإطار", str(self.version_no)),
                 ("النطاق", texts.PARTIAL if self.partial else texts.WHOLE),
                 ("التصنيف", texts.CLASSIFICATION)]  # fmt: skip
+
+
+class Heading(Protocol):
+    """ما تحتاجه الصفحة من ترويسة أي ملف."""
+
+    @property
+    def heading(self) -> str: ...
+    @property
+    def digits(self) -> str: ...
+    @property
+    def references(self) -> Sequence[Mapping[str, Any]]: ...
+    def rows(self) -> list[tuple[str, str]]: ...
 
 
 @dataclass(frozen=True)
@@ -52,13 +68,13 @@ class Annexed:
 
 
 @dataclass
-class _Doc:
-    header: Header
+class Page:
+    header: Heading
     annex: Mapping[str, Annexed]
     known: set[str] = field(default_factory=set)
 
     def __post_init__(self) -> None:
-        self.out = Document(f"{self.header.title}: {self.header.framework}",
+        self.out = Document(self.header.heading,
                             texts.CLASSIFICATION, self.header.digits)  # fmt: skip
         self.labels = {i: f"EV-{n}" for n, i in enumerate(self.annex, 1)}
 
@@ -137,14 +153,14 @@ def drafts(
     annex: Mapping[str, Annexed],
 ) -> tuple[bytes, set[str]]:  # fmt: skip
     """المسودات المعتمدة بترتيب بنودها، ثم البنود بلا مسودة، ثم الملحق."""
-    doc = _Doc(header, annex)
+    doc = Page(header, annex)
     doc.opening([], (texts.MODEL_NOTICE, texts.EVIDENCE_NOTICE))
     titles = {n.code: n.title_ar for n in nodes}
     written = {s["node_code"] for s in sections}
     for section in sorted(sections, key=lambda s: natural_key(s["node_code"])):
         code = section["node_code"]
         doc.heading(f"{code} {titles[code]}")
-        doc.note(f"اعتمده إنسان في {section['reviewed_at'].date().isoformat()}")
+        doc.note(f"اعتمده إنسان في {section['approved_on'].isoformat()}")
         for line in section["text_ar"].splitlines():
             if not line.strip():
                 continue
@@ -173,7 +189,7 @@ def audit_report(
     report_date: str, annex: Mapping[str, Annexed],
 ) -> tuple[bytes, set[str]]:  # fmt: skip
     """تقرير تدقيق أيزو: الملاحظات بترتيب بنودها، بلا درجة (Q-308)."""
-    doc = _Doc(header, annex)
+    doc = Page(header, annex)
     doc.opening([("تاريخ التقرير", report_date)], (texts.REPORT_NOTE, texts.EVIDENCE_NOTICE))
     doc.heading("فئات الملاحظات")
     doc.out.table([[doc.record(a), doc.record(b)] for a, b in
