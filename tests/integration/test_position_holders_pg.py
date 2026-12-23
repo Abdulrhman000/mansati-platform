@@ -221,8 +221,8 @@ def test_the_account_and_the_unit_are_checked_again_at_approval(http, ready, dat
         conn.execute("UPDATE identity.users SET status = 'disabled' WHERE id = %s", (who,))
         unit = "(SELECT unit_id FROM organization.positions WHERE id = %s)"
         conn.execute(
-            "UPDATE organization.units SET status = 'inactive' WHERE id = " + unit,
-            (second,),  # noqa: S608
+            "UPDATE organization.units SET status = 'inactive' WHERE id = " + unit,  # noqa: S608
+            (second,),
         )
     assert refused(verdict(http, a, made["id"])) == "user_disabled"
     assert refused(propose(http, a, first, who)) == "user_disabled"
