@@ -274,7 +274,7 @@ def _previous(conn: Connection, evidence_ids: Collection[UUID]) -> UUID | None:
     row = conn.execute(
         "SELECT d.conflict_id FROM evidence.conflict_decisions d JOIN evidence.conflict_sources s"
         " ON s.conflict_id = d.conflict_id WHERE s.evidence_id = ANY(%s)"
-        " ORDER BY d.decided_at DESC, d.conflict_id LIMIT 1",
+        " ORDER BY d.decided_seq DESC LIMIT 1",
         (list(evidence_ids),),
     ).fetchone()
     return None if row is None else row[0]
@@ -364,7 +364,7 @@ def agreed_definitions(conn: Connection) -> dict[str, dict[str, Any]]:
     rows = conn.execute(
         "SELECT DISTINCT ON (adopted_evidence_id) adopted_evidence_id::text, definition"
         " FROM evidence.conflict_decisions WHERE outcome = 'merge'"
-        " ORDER BY adopted_evidence_id, decided_at DESC, conflict_id"
+        " ORDER BY adopted_evidence_id, decided_seq DESC"
     ).fetchall()  # fmt: skip
     return {r[0]: {**r[1], "has_owner": True} for r in rows}  # المالك إلزامي في قرار الدمج
 
