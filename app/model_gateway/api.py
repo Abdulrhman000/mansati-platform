@@ -32,7 +32,7 @@ from app.model_gateway.interface import (
     SovereignApprovalSource,
 )
 from app.model_gateway.routing import ChainEntry, RoutingConfig, RoutingConfigError
-from app.model_gateway.usage import LinkedCall, Unattributed, linked_calls, unattributed
+from app.model_gateway.usage import LinkedCall, Unattributed, linked_calls, model_ran, unattributed
 
 __all__ = [
     "PENDING_MESSAGE",
@@ -58,5 +58,6 @@ __all__ = [
     "Unattributed",
     "UsageSource",
     "linked_calls",
+    "model_ran",
     "unattributed",
 ]

@@ -1,5 +1,6 @@
 """محركات العائد ``roi.direct_saving`` و ``roi.hours_saved`` و ``roi.cost_avoidance``
-و ``roi.net_saving`` (C17 ← C31، T-205 و T-205-cost؛ DS-07.R003، DS-07.R006، T-200 ZB-6).
+و ``roi.net_saving`` و ``roi.net_without_model`` (C17 ← C31، T-205 و T-205-cost و T-207-cont؛
+DS-07.R003، DS-07.R006، T-200 ZB-6).
 
 - **الوفر المباشر:** (خط الأساس − الفعلي) × عدد المعاملات × تكلفة الساعة من لوائح الجهة. خط الأساس
   مجموع (دقائق المعالجة × التكرار) على خطوات الموظف. الناتج بإشارته: زمن زاد يعطي رقماً سالباً ولا
@@ -276,3 +277,37 @@ class NetSaving(Engine[NetInputs, NetOutput]):
         )  # fmt: skip
         return EngineResult(output, ("gross", "calls", *(("local_cost",) if local else ()),
                                      *(f"rate:{r.base}" for r in inputs.rates)))  # fmt: skip
+
+
+class StatedInputs(Frozen):
+    entry_id: Key
+    gross: Annotated[Decimal, Field(allow_inf_nan=False)]
+    currency: Currency
+    gross_record_id: UUID
+    evidence_item_ids: Cited
+    first: Key
+    last: Key
+    statement_id: UUID
+    """الإقرار المعتمد بأن الإجراء لا يستعمل نموذجاً."""
+    statement_evidence_ids: Cited
+
+
+class NetWithoutModel(Engine[StatedInputs, NetOutput]):
+    """الصافي لإجراء أُقر بدليل أنه لا يستعمل نموذجاً: هو الوفر المعتمد نفسه، وتكلفة النماذج صفر
+    بالإقرار لا بغياب الاستدعاءات (DS-07.R003، Q-339). محرك مستقل، فبصمات ``roi.net_saving`` باقية.
+    """
+
+    engine_id = "roi.net_without_model"
+    version = "1.0.0"
+    determinism = "exact"
+    inputs_model = StatedInputs
+    outputs_model = NetOutput
+
+    def compute(self, inputs: StatedInputs, seed: int | None) -> EngineResult[NetOutput]:
+        gross = money(inputs.gross)
+        output = NetOutput(
+            gross=gross, model_cost=money(ZERO), amount=gross, currency=inputs.currency, calls=0,
+            tokens=0,
+            evidence_item_ids=union([inputs.evidence_item_ids, inputs.statement_evidence_ids]),
+        )  # fmt: skip
+        return EngineResult(output, ("gross", "statement"))

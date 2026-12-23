@@ -1107,6 +1107,26 @@ def without_cost_contracts(roi_contracts: Path) -> Path:
     return roi_contracts
 
 
+# --- T-207-cont: إقرار «بلا نموذج» (audit-event 1.45.0) ---
+
+NO_MODEL_PROPOSAL = ROOT / ".pr" / "phase-b-premium-reports-2-contracts.md"
+
+
+@pytest.fixture
+def no_model_contracts(cost_contracts: Path) -> Path:
+    _audit_names(cost_contracts, _block(NO_MODEL_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    return cost_contracts
+
+
+@pytest.fixture
+def without_no_model_contracts(cost_contracts: Path) -> Path:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    _audit_names(cost_contracts, _block(NO_MODEL_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    return cost_contracts
+
+
 # --- T-206: مصفوفة السجل للجهة ---
 
 REGISTER_PROPOSAL = ROOT / ".pr" / "phase-b-writing-registers-contracts.md"

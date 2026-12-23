@@ -58,6 +58,7 @@ from app.measurement.base import (
 from app.measurement.record import Reference, RoiEntry
 from app.measurement.series import SeriesLinks
 from app.measurement.sources import CASCADE, DIRECT, HOUR_COST, LINKABLE, MEDIAN, Built
+from app.measurement.statements import NoModelStatements
 from app.organization.api import reach
 from app.policy.api import (
     Operation,
@@ -99,7 +100,7 @@ class RoiSettings:
                    int(s["measurement.ledger.max_limit"].value))  # fmt: skip
 
 
-class LedgerService(SeriesLinks):
+class LedgerService(SeriesLinks, NoModelStatements):
     def __init__(
         self, settings: RoiSettings, hub: EngineHub | None = None,
         clock: Callable[[], datetime] = base.utcnow,
@@ -378,10 +379,10 @@ class LedgerService(SeriesLinks):
                                       [m["code"] for m in g.missing])  # fmt: skip
                 cited(conn, subject, g.evidence)
                 if self._net_saved(conn, subject, e, g) is None:
-                    made = self._run(conn, subject, net.ENGINE, g.inputs)
+                    made = self._run(conn, subject, g.engine, g.inputs)
                     out = made.output
                     done = net.Net(Decimal(out["model_cost"]), Decimal(out["amount"]),
-                                   out["currency"], made.id)  # fmt: skip
+                                   out["currency"], made.id, g.statement_id)  # fmt: skip
                     net.add(conn, subject.tenant_id, e.id, done, subject.user_id, self._clock())
                     self._audit(conn, subject, ip, net.RECORDED, ENTRY, e.id,
                                 {"decision_record_id": str(made.id), "calls": out["calls"],
@@ -400,7 +401,8 @@ class LedgerService(SeriesLinks):
             return None
         system = Subject.for_system(subject.tenant_id, subject.license_state)
         made = self.hub.get(conn, system, found.decision_record_id)
-        return (found, made) if self._as_saved(made, g.inputs) else None
+        same = made.engine_id == g.engine and self._as_saved(made, g.inputs)
+        return (found, made) if same else None
 
     def _net(self, conn: Connection, subject: Subject, e: RoiEntry, counts: bool) -> dict[str, Any]:
         g = net.gather(conn, e, counts)

@@ -1,8 +1,10 @@
 """الوفر الصافي بعد خصم تكلفة تشغيل النماذج (C31، T-205-cost؛ DS-07.R003، Q-332).
 
 لا صافي إلا بثلاثة معاً: وفر مقيس محتسب بمبلغ، واستدعاءات مربوطة بالإجراء في فترته، ومراجع معتمدة
-لما يلزمها (تكلفة تشغيل النموذج المحلي، وسعر الصرف). وإلا يبقى الوفر «قبل خصم تكلفة تشغيل النماذج»
-بسبب كل ناقص. ما لا صلة له يُعدّ ولا يُوزَّع. والمراجع هي السارية يوم بدء الفترة، كتكلفة الساعة.
+لما يلزمها (تكلفة تشغيل النموذج المحلي، وسعر الصرف). أو بإقرار معتمد بدليل أن الإجراء لا يستعمل
+نموذجاً، ما دام لم يُشغَّل له نموذج قط (Q-339، ``statements.py``). وإلا يبقى الوفر «قبل خصم
+تكلفة تشغيل النماذج» بسبب كل ناقص. ما لا صلة له يُعدّ ولا يُوزَّع. والمراجع هي السارية يوم
+بدء الفترة، كتكلفة الساعة.
 """
 
 from __future__ import annotations
@@ -15,21 +17,26 @@ from typing import Any
 from uuid import UUID
 
 from app.evidence.api import counted_items
-from app.measurement import record
+from app.measurement import record, statements
 from app.measurement.record import Reference, RoiEntry
 from app.measurement.sources import DIRECT
-from app.model_gateway.api import LinkedCall, linked_calls, unattributed
+from app.model_gateway.api import LinkedCall, linked_calls, model_ran, unattributed
 from app.shared.tenancy import Connection
 
 LOCAL_COST, EXCHANGE = "local_model_cost", "exchange_rate"
-ENGINE = "roi.net_saving"
+ENGINE, STATED_ENGINE = "roi.net_saving", "roi.net_without_model"
 RECORDED = "roi.net_saving_recorded"
 """مقترح ``audit-event`` 1.43.0؛ حساب الصافي وحده ينتظره."""
 NET_AR = "صافٍ بعد خصم تكلفة تشغيل النماذج المربوطة"
+STATED_AR = "صافٍ بلا تكلفة نماذج، بإقرار معتمد أن الإجراء لا يستعمل نموذجاً"
+"""نص وسمه [يراجعه المالك]."""
 MISSING_AR = {
     "entry_not_counted": "القيد غير محتسب الآن",
     "no_amount": "الوفر ساعات بلا مبلغ",
-    "no_linked_calls": "لا استدعاء نموذج مربوطاً بهذا الإجراء في الفترة",
+    "no_linked_calls": "لا استدعاء نموذج مربوطاً بهذا الإجراء في الفترة، ولا إقرار معتمداً بأنه"
+    " لا يستعمل نموذجاً",
+    "statement_void": "سقط إقرار أن الإجراء لا يستعمل نموذجاً: شُغّل له نموذج",
+    "statement_lapsed": "دليل إقرار أن الإجراء لا يستعمل نموذجاً لم يعد يُحتسب",
     "usage_unknown": "استدعاء مربوط لم يُسجل استهلاكه من التوكنز",
     "price_unknown": "استدعاء مربوط بلا سعر مسجل",
     "price_unapproved": "سعر النموذج غير المحلي من إعداد التوجيه، بلا مرجع معتمد بدليل",
@@ -48,14 +55,18 @@ class Net:
     amount: Decimal
     currency: str
     decision_record_id: UUID
+    statement_id: UUID | None = None
+    """الإقرار الذي قام مقام الاستدعاءات."""
 
 
 @dataclass
 class Gathered:
     missing: list[dict[str, Any]] = field(default_factory=list)
     inputs: dict[str, Any] = field(default_factory=dict)
+    engine: str = ENGINE
+    statement_id: UUID | None = None
     evidence: set[UUID] = field(default_factory=set)
-    """أدلة المراجع وحدها؛ أدلة الوفر فُحصت مع القيد."""
+    """أدلة المراجع أو الإقرار وحدها؛ أدلة الوفر فُحصت مع القيد."""
 
     def lacks(self, code: str, items: list[str] | None = None) -> None:
         found = items or []
@@ -72,7 +83,7 @@ def gather(conn: Connection, e: RoiEntry, counts: bool) -> Gathered:
     assert e.procedure_id is not None  # noqa: S101 - وفر مباشر دائماً بإجرائه (0056)
     calls = linked_calls(conn, "procedure_id", e.procedure_id, e.from_date, e.to_date)
     if not calls:
-        g.lacks("no_linked_calls")
+        _stated(conn, e, e.procedure_id, g)
         return g
     if silent := [f"invocation:{c.id}" for c in calls if c.tokens is None]:
         g.lacks("usage_unknown", silent)
@@ -100,10 +111,7 @@ def gather(conn: Connection, e: RoiEntry, counts: bool) -> Gathered:
     if g.missing:
         return g
     g.inputs = {
-        "entry_id": str(e.id), "gross": e.amount, "currency": e.currency,
-        "gross_record_id": str(e.decision_record_id),
-        "evidence_item_ids": [str(i) for i in e.evidence_item_ids],
-        "first": e.from_date.isoformat(), "last": e.to_date.isoformat(),
+        **_gross(e),
         "calls": [{"id": str(c.id), "local": _local(c), "tokens": c.tokens,
                    "cost": None if _local(c) else c.cost,
                    "currency": None if _local(c) else c.currency} for c in calls],
@@ -111,6 +119,30 @@ def gather(conn: Connection, e: RoiEntry, counts: bool) -> Gathered:
         "rates": [{**_cited(r), "base": base} for base, r in references.items()],
     }  # fmt: skip
     return g
+
+
+def _gross(e: RoiEntry) -> dict[str, Any]:
+    return {
+        "entry_id": str(e.id), "gross": e.amount, "currency": e.currency,
+        "gross_record_id": str(e.decision_record_id),
+        "evidence_item_ids": [str(i) for i in e.evidence_item_ids],
+        "first": e.from_date.isoformat(), "last": e.to_date.isoformat(),
+    }  # fmt: skip
+
+
+def _stated(conn: Connection, e: RoiEntry, procedure_id: UUID, g: Gathered) -> None:
+    """لا استدعاء في الفترة. صمت السجل لا يكفي: يلزم إقرار معتمد قائم، بلا استدعاء في أي يوم."""
+    found = statements.approved(conn, procedure_id)
+    if found is None:
+        g.lacks("no_linked_calls")
+    elif model_ran(conn, procedure_id):
+        g.lacks("statement_void", [f"statement:{found.id}"])
+    elif not counted_items(conn, [found.evidence_item_id]):
+        g.lacks("statement_lapsed", [f"evidence:{found.evidence_item_id}"])
+    else:
+        g.engine, g.statement_id, g.evidence = STATED_ENGINE, found.id, {found.evidence_item_id}
+        g.inputs = {**_gross(e), "statement_id": str(found.id),
+                    "statement_evidence_ids": [str(found.evidence_item_id)]}  # fmt: skip
 
 
 def pair(base: str, currency: str) -> str:
@@ -138,8 +170,8 @@ def _cited(r: Reference) -> dict[str, Any]:
 
 def latest(conn: Connection, entry_id: UUID) -> Net | None:
     row = conn.execute(
-        "SELECT model_cost, amount, currency, decision_record_id FROM measurement.net_savings"
-        " WHERE entry_id = %s ORDER BY seq DESC LIMIT 1", (entry_id,)
+        "SELECT model_cost, amount, currency, decision_record_id, no_model_statement_id"
+        " FROM measurement.net_savings WHERE entry_id = %s ORDER BY seq DESC LIMIT 1", (entry_id,)
     ).fetchone()  # fmt: skip
     return None if row is None else Net(*row)
 
@@ -147,8 +179,19 @@ def latest(conn: Connection, entry_id: UUID) -> Net | None:
 def add(conn: Connection, tenant_id: UUID, entry_id: UUID, n: Net, by: UUID, now: datetime) -> None:
     conn.execute(
         "INSERT INTO measurement.net_savings (tenant_id, entry_id, model_cost, amount, currency,"
-        " decision_record_id, created_by, created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-        (tenant_id, entry_id, n.model_cost, n.amount, n.currency, n.decision_record_id, by, now),
+        " decision_record_id, no_model_statement_id, created_by, created_at)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        (
+            tenant_id,
+            entry_id,
+            n.model_cost,
+            n.amount,
+            n.currency,
+            n.decision_record_id,
+            n.statement_id,
+            by,
+            now,
+        ),
     )
 
 
@@ -161,7 +204,10 @@ def net_view(n: Net | None, missing: list[dict[str, Any]]) -> dict[str, Any]:
         "amount": None if n is None else str(n.amount),
         "model_cost": None if n is None else str(n.model_cost),
         "currency": None if n is None else n.currency,
-        "label_ar": None if n is None else NET_AR,
+        "label_ar": None if n is None else NET_AR if n.statement_id is None else STATED_AR,
+        "no_model_statement_id": None
+        if n is None or n.statement_id is None
+        else str(n.statement_id),
         "decision_record_id": None if n is None else str(n.decision_record_id),
         "missing": missing,
     }
@@ -186,4 +232,5 @@ def total(entries: list[RoiEntry], nets: Mapping[UUID, dict[str, Any]]) -> dict[
         return str(sum((Decimal(nets[e.id][name]) for e in mine), Decimal("0.00")))
 
     return {"amount": add_up("amount"), "model_cost": add_up("model_cost"),
-            "label_ar": NET_AR if ready else None, "missing": lacking}  # fmt: skip
+            "label_ar": "، و".join(dict.fromkeys(nets[e.id]["label_ar"] for e in mine))
+            if ready else None, "missing": lacking}  # fmt: skip

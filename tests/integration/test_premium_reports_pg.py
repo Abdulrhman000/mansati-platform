@@ -22,6 +22,7 @@ from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
 from app.evidence.api import LedgerLookup
 from app.gap_engine.api import GapService, GapSettings
 from app.identity.api import TenantMarkets
+from app.measurement.net import STATED_AR
 from app.reports.export.service import ExportService, Ports
 from app.reports.premium import document
 from app.reports.premium.service import ReportService
@@ -46,12 +47,14 @@ from tests.integration.test_measurement_pg import (  # noqa: F401
     zb_http,
 )
 from tests.integration.test_net_saving_pg import LOCAL, compute, linked
+from tests.integration.test_no_model_pg import MARCH, stated
 from tests.integration.test_organization_api_pg import _as
 from tests.integration.test_organization_pg import Gate
 from tests.integration.test_zb_baseline_pg import ROLES, SCOPES, audits, frozen, person
 from tests.integration.test_zb_triage_pg import ok, refused
 from tests.proposed_contracts import (  # noqa: F401
     cost_contracts,
+    no_model_contracts,
     roi_contracts,
     zb_contracts,
 )
@@ -164,7 +167,7 @@ def test_the_event_names_the_template_and_the_file_without_amounts(desk):
     [event] = audits(desk.db, desk.org, "export.generated")
     assert event["resource"] == {"type": "report", "id": entry["id"]}
     assert event["details"] == {
-        "kind": CERTIFICATE, "format": "docx", "template_version": 1,
+        "kind": CERTIFICATE, "format": "docx", "template_version": 2,
         "template_sha256": templates()[CERTIFICATE].sha256, "register": "executive_staff",
         "register_matrix_source": "platform", "register_matrix_version": 3,
         "sha256": file.headers["X-Content-SHA256"], "size_bytes": len(file.content),
@@ -188,6 +191,20 @@ def test_net_shows_beside_gross_only_once_the_ledger_has_it(desk):
     assert "بعد خصم" in figures["net"]["claim_ar"]
     text = lines(report(desk, CERTIFICATE, entry_id=entry["id"], **TOP).content)
     assert text.index("85.50 XTS [F-4]") > text.index("100.50 XTS [F-2]")
+
+
+def test_a_net_by_statement_says_so_and_shows_no_model_cost(desk, no_model_contracts):
+    entry = desk.counted_saving()
+    stated(desk)
+    ok(compute(desk, entry))
+    figures = by_key(proof(desk, CERTIFICATE, entry_id=entry["id"]))
+    assert "model_cost" not in figures and figures["net"]["value"] == "100.50"
+    assert STATED_AR in figures["net"]["claim_ar"]
+    assert figures["net"]["engines"][0].startswith("roi.net_without_model ")
+    report(desk, CERTIFICATE, entry_id=entry["id"])
+    linked(desk, started_at=MARCH)
+    shown = proof(desk, CERTIFICATE, entry_id=entry["id"])
+    assert "net" not in by_key(shown) and codes(shown) == ["statement_void"]
 
 
 def test_only_a_counted_entry_gets_a_certificate(desk):

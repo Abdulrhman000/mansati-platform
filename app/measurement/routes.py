@@ -206,3 +206,41 @@ def summary(
     first: Annotated[date, Query(alias="from")], last: Annotated[date, Query(alias="to")],
 ) -> dict[str, Any]:  # fmt: skip
     return _call(request, "summary", conn, subject, first, last)
+
+
+@router.get("/procedures/{procedure_id}/no-model-statements")
+def no_model(
+    procedure_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    return _call(request, "no_model", conn, subject, procedure_id)
+
+
+@router.post("/procedures/{procedure_id}/no-model-statements")
+def state_no_model(
+    procedure_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "state_no_model", conn, subject, procedure_id, body, client_ip(request))
+
+
+@router.post("/no-model-statements/{statement_id}/approve")
+def approve_no_model(
+    statement_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "decide_no_model", conn, subject, statement_id, body, "approved",
+                 client_ip(request))  # fmt: skip
+
+
+@router.post("/no-model-statements/{statement_id}/reject")
+def reject_no_model(
+    statement_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "decide_no_model", conn, subject, statement_id, body, "rejected",
+                 client_ip(request))  # fmt: skip
+
+
+@router.post("/no-model-statements/{statement_id}/withdraw")
+def withdraw_no_model(
+    statement_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "decide_no_model", conn, subject, statement_id, body, "withdrawn",
+                 client_ip(request))  # fmt: skip

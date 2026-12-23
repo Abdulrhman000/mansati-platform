@@ -4,13 +4,13 @@
   "templates": [
     {
       "id": "return-certificate",
-      "version": 1,
-      "sha256": "50bf2b7a403739f8fa9f08a1c2a224ce238a70b96038dd585f557dd2aa069673"
+      "version": 2,
+      "sha256": "948feddb73b02587d173e87524dccd9390b4d2e7d37e8436ac1029e2c6c288ca"
     },
     {
       "id": "quarterly-saving-summary",
       "version": 2,
-      "sha256": "eda05bf4a1902feeaf1aed29be57c073fe077be6049a53e25b7ea6cf0dbd8e8b"
+      "sha256": "145619ed9097b835409c5e704536f2eca65ecaa3a092d61684264cd88505e677"
     },
     {
       "id": "zb-portfolio",
@@ -20,7 +20,7 @@
     {
       "id": "monthly-leadership",
       "version": 1,
-      "sha256": "46234fb7be3eb6b811b7be9ab8c4712d09f3935221ac8354327144b5e08dc2f5"
+      "sha256": "6abe0eeeb0cbedb8a9d50a82b60db7d20aa4a75568da14ce6ecc728f1eaaf8dc"
     },
     {
       "id": "early-warning",

@@ -191,15 +191,19 @@ def _saving(story: Story, entries: Sequence[Entry], name: str) -> None:
                     _evidence(mine)))  # fmt: skip
             if kind == "direct_saving" and all(e["net"]["amount"] is not None for e in mine):
                 nets = [e["net"] for e in mine]
-                proof = [i for n in nets for i in n["proof"]["output"]["evidence_item_ids"]]
-                for name_key, claim, field in (
-                    ("model_cost", "تكلفة تشغيل النماذج المربوطة", "model_cost"),
-                    ("net", "صافٍ بعد خصم تكلفة تشغيل النماذج المربوطة", "amount"),
+                label = "، و".join(dict.fromkeys(n["label_ar"] for n in nets))
+                spent = [n for n in nets if n["no_model_statement_id"] is None]
+                # الإقرار ليس قياساً لتكلفة، فلا تُعرض له تكلفة نماذج بصفر
+                for name_key, claim, field, of in (
+                    ("model_cost", "تكلفة تشغيل النماذج المربوطة", "model_cost", spent),
+                    ("net", label, "amount", nets),
                 ):
-                    story.effect.append(story.figure(
-                        name_key, f"{name}: {claim}", MEASURED, currency, 2,
-                        [(n["proof"], f"output.{field}", Decimal(n[field])) for n in nets],
-                        proof))  # fmt: skip
+                    if of:
+                        story.effect.append(story.figure(
+                            name_key, f"{name}: {claim}", MEASURED, currency, 2,
+                            [(n["proof"], f"output.{field}", Decimal(n[field])) for n in of],
+                            [i for n in of for i in n["proof"]["output"]["evidence_item_ids"]],
+                        ))  # fmt: skip
 
 
 def _net_missing(
