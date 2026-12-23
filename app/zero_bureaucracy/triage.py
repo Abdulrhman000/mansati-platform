@@ -5,8 +5,8 @@
 - **الفرز** (``triage``): آخر خط أساس مجمّد، وما سجله المحلل عن كل خطوة، عبر ``triage.ladder``.
   النتيجة سجل قرار، ومسار مقترح لكل خطوة حُسم مسارها. ما نقصه مدخل يظهر بنقصه ولا يصير قراراً.
 - **القرار** (``decide``): لا يسري مسار قبل أن يعتمده غير من فرز. الحذف والدمج يلزمهما صاحب A الحالي
-  لخطوة الدليل ومرجع موافقته المكتوبة. لا ربط بين المستخدم والوظيفة في المنصة، فالمعتمِد يسجل
-  الموافقة ولا يُستنتج أنه صاحبها [افتراض].
+  لخطوة الدليل بنفسه: ربط معتمد بين حسابه والوظيفة يغطي يوم القرار (T-202-cont)، ومعه مرجع
+  موافقته المكتوبة. وظيفة شاغرة أو حساب آخر ← رفض. لا تفويض في المنصة، فلا ينوب عنه أحد.
 - **إعادة الفرز** تحل محل ما قبلها: اعتمادات الفرز السابق لا تسري بعدها [افتراض].
 - **الترتيب** (``rank``): الإجراءات كلها عبر ``triage.mcda``، بمنحة المستأجر. إجراء لم يُفرز، أو فُرز
   بقواعد أو بخط أساس أقدم من الحالي، يظهر غير مرتب.
@@ -34,7 +34,7 @@ from app.engines.api import (
     RuleSet,
     v1_hub,
 )
-from app.organization.api import SopOutline, step_accountable
+from app.organization.api import SopOutline, day_of, holder_on, step_accountable
 from app.policy.api import Resource, Subject, require
 from app.shared.tenancy import Connection, tenant_scope
 from app.zero_bureaucracy import record
@@ -242,19 +242,21 @@ class TriageService(Audited):
                 decision, run = found
                 self._decidable(conn, subject, decision, run, body)
                 note = self._note(body)
-                position = None
+                position, link, now = None, None, self._clock()
                 if approve and decision.path in NEEDS_ACCOUNTABLE:
                     position = _accountable(conn, subject, decision, run, sop, body)
+                    link = _held_by(conn, subject, position, now)
                     _cited(conn, run, note)
                 elif not approve and note is None:
                     raise self._invalid("note_ar", "required", "سبب الرفض إلزامي")
                 store.decide(conn, decision.id, "approved" if approve else "rejected",
-                             subject.user_id, self._clock(), position, note)  # fmt: skip
+                             subject.user_id, now, position, link, note)  # fmt: skip
                 self._audit(
                     conn, subject, ip, APPROVED if approve else REFUSED, run.procedure_id,
                     {"decision_id": str(decision.id), "step_no": decision.step_no,
                      "path": decision.path, "decision_record_id": str(run.decision_record_id),
-                     "accountable_position_id": text_or_none(position)},
+                     "accountable_position_id": text_or_none(position),
+                     "accountable_link_id": text_or_none(link)},
                 )  # fmt: skip
                 return self._view(conn, subject, run.procedure_id)
         except REJECTIONS as exc:
@@ -405,6 +407,18 @@ def _accountable(
     return held
 
 
+def _held_by(conn: Connection, subject: Subject, position_id: UUID, now: datetime) -> UUID:
+    """الربط المعتمد الذي يثبت أن المعتمِد هو صاحب A يوم القرار."""
+    held = holder_on(conn, position_id, day_of(now))
+    if held is None:
+        raise ZbConflict("accountable_vacant", "وظيفة صاحب A لهذه الخطوة شاغرة يوم القرار: لا "
+                         "مستخدم مربوط بها ربطاً معتمداً؛ سجّل الربط واعتمده أولاً")  # fmt: skip
+    if held.user_id != subject.user_id:
+        raise ZbConflict("not_the_holder", "اعتماد الحذف أو الدمج لصاحب A نفسه، وحسابك غير مربوط "
+                         "بوظيفته يوم القرار؛ لا تُسجل موافقة باسم غير صاحبها")  # fmt: skip
+    return held.id
+
+
 def _cited(conn: Connection, run: Run, note: str | None) -> None:
     """مرجع موافقة صاحب A، بطول المرجع الأدنى في نسخة القواعد نفسها."""
     rules = next(r for r in store.rulesets(conn) if r.id == run.ruleset_id)
@@ -467,7 +481,8 @@ def _decision_view(d: Decision) -> dict[str, Any]:
     return {
         "id": str(d.id), "path": d.path, "status": d.status,
         "decided_at": None if d.decided_at is None else d.decided_at.isoformat(),
-        "accountable_position_id": text_or_none(d.accountable_position_id), "note_ar": d.note_ar,
+        "accountable_position_id": text_or_none(d.accountable_position_id),
+        "accountable_link_id": text_or_none(d.accountable_link_id), "note_ar": d.note_ar,
     }  # fmt: skip
 
 

@@ -55,6 +55,8 @@ class Decision:
     decided_at: datetime | None
     accountable_position_id: UUID | None
     note_ar: str | None
+    accountable_link_id: UUID | None
+    """الربط الذي أثبت أن المعتمِد صاحب A؛ بلا قيمة لما اعتُمد قبل T-202-cont."""
 
 
 _RULES = (
@@ -70,7 +72,7 @@ _RUN = (
 )
 _DECISION = (
     "SELECT id, run_id, step_no, path, status, decided_by, decided_at, accountable_position_id,"
-    " note_ar FROM zero_bureaucracy.triage_decisions"
+    " note_ar, accountable_link_id FROM zero_bureaucracy.triage_decisions"
 )
 
 
@@ -155,12 +157,13 @@ def decision(conn: Connection, decision_id: UUID) -> tuple[Decision, Run] | None
 
 def decide(
     conn: Connection, decision_id: UUID, status: str, user_id: UUID, now: datetime,
-    position_id: UUID | None, note_ar: str | None,
+    position_id: UUID | None, link_id: UUID | None, note_ar: str | None,
 ) -> None:  # fmt: skip
     conn.execute(
         "UPDATE zero_bureaucracy.triage_decisions SET status = %s, decided_by = %s,"
-        " decided_at = %s, accountable_position_id = %s, note_ar = %s WHERE id = %s",
-        (status, user_id, now, position_id, note_ar, decision_id),
+        " decided_at = %s, accountable_position_id = %s, accountable_link_id = %s, note_ar = %s"
+        " WHERE id = %s",
+        (status, user_id, now, position_id, link_id, note_ar, decision_id),
     )
 
 

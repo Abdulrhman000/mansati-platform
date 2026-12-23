@@ -188,3 +188,31 @@ BEGIN
 END
 $$;
 GRANT UPDATE (ends_on) ON organization.position_holders TO mansati_app;
+
+-- اعتماد الحذف أو الدمج لصاحب A نفسه: ربط معتمد بين المعتمِد والوظيفة يغطي يوم القرار (UTC). تكرار لما
+-- يفرضه الكود، ويبقى ولو كُتب من غير الخدمة. ما اعتُمد قبل هذه الهجرة يبقى بلا ربط ظاهراً (NULL).
+ALTER TABLE zero_bureaucracy.triage_decisions
+    ADD COLUMN accountable_link_id uuid,
+    ADD FOREIGN KEY (tenant_id, accountable_link_id)
+        REFERENCES organization.position_holders (tenant_id, id),
+    ADD CHECK (accountable_link_id IS NULL OR accountable_position_id IS NOT NULL);
+GRANT UPDATE (accountable_link_id) ON zero_bureaucracy.triage_decisions TO mansati_app;
+
+CREATE FUNCTION zero_bureaucracy.accountable_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM organization.position_holders h
+                    WHERE h.tenant_id = NEW.tenant_id AND h.id = NEW.accountable_link_id
+                      AND h.status = 'approved' AND h.position_id = NEW.accountable_position_id
+                      AND h.user_id = NEW.decided_by
+                      AND (NEW.decided_at AT TIME ZONE 'UTC')::date
+                          BETWEEN h.starts_on AND coalesce(h.ends_on, 'infinity')) THEN
+        RAISE EXCEPTION 'eliminate and merge are approved by the holder of A on the day'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER accountable_guard BEFORE UPDATE ON zero_bureaucracy.triage_decisions
+    FOR EACH ROW WHEN (NEW.status = 'approved' AND NEW.path IN ('eliminate', 'merge'))
+    EXECUTE FUNCTION zero_bureaucracy.accountable_guard();
