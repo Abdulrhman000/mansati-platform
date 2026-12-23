@@ -7,6 +7,7 @@ from app.engines.graph import RANK
 from app.engines.hub import DECISION_AUDIT_ACTION, EngineHub, EngineVersionMismatch, Replay
 from app.engines.jobs import JOB_TYPE as RUN_JOB
 from app.engines.jobs import RunPayload, register_source
+from app.engines.maturity import Policy as MaturityPolicy
 from app.engines.numbers import (
     Amount,
     EvidenceIds,
@@ -56,6 +57,7 @@ __all__ = [
     "InvalidEngineInput",
     "InvalidEngineOutput",
     "Key",
+    "MaturityPolicy",
     "PATHS",
     "RANK",
     "RUN_JOB",
