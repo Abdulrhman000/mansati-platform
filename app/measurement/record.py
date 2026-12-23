@@ -43,14 +43,15 @@ class RoiEntry:
     unit_ids: tuple[UUID, ...]
     procedure_id: UUID | None
     baseline_version: int | None
-    reference_id: UUID
+    reference_id: UUID | None
     from_date: date
     to_date: date
-    amount: Decimal
+    amount: Decimal | None
+    """``None`` لوفر بالساعات وحدها، قبل تكلفة الساعة."""
     low: Decimal | None
     high: Decimal | None
     hours_saved: Decimal | None
-    currency: str
+    currency: str | None
     evidence_item_ids: tuple[UUID, ...]
     decision_record_id: UUID
     status: str
@@ -60,6 +61,9 @@ class RoiEntry:
     note_ar: str | None
     withdrawn_at: datetime | None
     withdrawn_note_ar: str | None
+    confidence: str | None = None
+    source_entry_id: UUID | None = None
+    attribution_record_id: UUID | None = None
 
 
 _REFERENCE = (
@@ -70,8 +74,8 @@ _REFERENCE = (
 _ENTRY = (
     "SELECT id, kind, request, unit_ids, procedure_id, baseline_version, reference_id, from_date,"
     " to_date, amount, low, high, hours_saved, currency, evidence_item_ids, decision_record_id,"
-    " status, created_by, created_at, decided_at, note_ar, withdrawn_at, withdrawn_note_ar"
-    " FROM measurement.roi_entries"
+    " status, created_by, created_at, decided_at, note_ar, withdrawn_at, withdrawn_note_ar,"
+    " confidence, source_entry_id, attribution_record_id FROM measurement.roi_entries"
 )
 
 
@@ -141,6 +145,15 @@ def figure_links(conn: Connection, procedure_id: UUID, version: int) -> dict[tup
     return {(r[0], r[1]): r[2] for r in rows.fetchall()}
 
 
+def linked(conn: Connection, series: Collection[UUID]) -> set[tuple[UUID, UUID, str]]:
+    """(الإجراء، السلسلة، الدور) للربط المعتمد الآن من ``series``."""
+    rows = conn.execute(
+        "SELECT procedure_id, series_id, role FROM measurement.series_links"
+        " WHERE status = 'approved' AND series_id = ANY(%s)", (list(series),)
+    )  # fmt: skip
+    return {(r[0], r[1], r[2]) for r in rows.fetchall()}
+
+
 # --- القيود ---
 
 
@@ -166,12 +179,13 @@ def insert_entry(
     conn.execute(
         "INSERT INTO measurement.roi_entries (tenant_id, id, kind, request, unit_ids, procedure_id,"
         " baseline_version, reference_id, from_date, to_date, amount, low, high, hours_saved,"
-        " currency, evidence_item_ids, decision_record_id, created_by, created_at)"
-        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        " currency, evidence_item_ids, decision_record_id, created_by, created_at,"
+        " confidence, source_entry_id, attribution_record_id)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
         (tenant_id, e.id, e.kind, Jsonb(dict(e.request)), list(e.unit_ids), e.procedure_id,
          e.baseline_version, e.reference_id, e.from_date, e.to_date, e.amount, e.low, e.high,
          e.hours_saved, e.currency, list(e.evidence_item_ids), e.decision_record_id, e.created_by,
-         e.created_at),
+         e.created_at, e.confidence, e.source_entry_id, e.attribution_record_id),
     )  # fmt: skip
     for c in claims:
         conn.execute(

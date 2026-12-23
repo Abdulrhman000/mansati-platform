@@ -15,6 +15,7 @@ from app.evidence.measured import (
     KpiPoint,
     counted_items,
     kpi_point,
+    kpi_series,
     require_readable,
 )
 from app.evidence.model import (
@@ -55,6 +56,7 @@ __all__ = [
     "holds_frequency",
     "install_carry",
     "kpi_point",
+    "kpi_series",
     "mask_personal",
     "methodologies",
     "period_bounds",

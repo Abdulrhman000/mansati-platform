@@ -25,6 +25,11 @@ LINKED, RECORDED = "roi.evidence_linked", "roi.entry_recorded"
 APPROVED, REJECTED, WITHDRAWN = (
     "roi.entry_approved", "roi.entry_rejected", "roi.entry_withdrawn")  # fmt: skip
 REFUSED = "roi.write_rejected"
+SERIES_LINKED = "roi.series_linked"
+SERIES_DECIDED = {"approved": "roi.series_approved", "rejected": "roi.series_rejected",
+                  "withdrawn": "roi.series_withdrawn"}  # fmt: skip
+SERIES_EVENTS = (SERIES_LINKED, *SERIES_DECIDED.values())
+"""مقترح ``audit-event`` 1.40.0 (T-205-cont)؛ ربط السلاسل وحده ينتظره."""
 EVENTS = (REF_SAVED, REF_APPROVED, REF_REJECTED, LINKED, RECORDED, APPROVED, REJECTED, WITHDRAWN,
           REFUSED)  # fmt: skip
 LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('measurement.ledger:' || %s, 0))"
@@ -54,9 +59,9 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-def require_wired() -> None:
-    """لا قراءة ولا كتابة قبل ضم أحداث التدقيق المقترحة (``audit-event`` 1.39.0)."""
-    if not set(EVENTS) <= set(load_schema("audit-event")["properties"]["action"]["enum"]):
+def require_wired(events: tuple[str, ...] = EVENTS) -> None:
+    """لا قراءة ولا كتابة قبل ضم أحداث التدقيق ``events`` إلى العقد."""
+    if not set(events) <= set(load_schema("audit-event")["properties"]["action"]["enum"]):
         raise RoiConflict("contract_pending", "دفتر القياس بانتظار ضم العقد المقترح")
 
 
