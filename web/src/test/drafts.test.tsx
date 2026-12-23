@@ -224,6 +224,22 @@ describe("المسودة", () => {
     expect(api.find(PATCH)[0]?.body).toEqual({ text_ar: "نص جديد", summary_ar: "ملخص المسودة", revision: 3 });
   });
 
+  it("مسودة لم يُكتب نصها تقول لماذا، ولا تنسبها إلى بوابة النص", async () => {
+    const reason = "تعذرت صياغة هذه المسودة وتوقفت مهمتها. اطلب مسودة جديدة.";
+    mockApi({
+      ...OWNER,
+      [TRACE]: ok(draft({
+        status: "gate_failed", text_ar: null, summary_ar: null, sentences: [], reasoning_steps: [],
+        gate_findings: [{ rule_id: "TG-041", severity: "block", message_ar: reason, alternative_ar: null }],
+      })),
+    });
+    renderAt(at);
+    expect(await screen.findByRole("region", { name: "لماذا لم تُكتب" })).toHaveTextContent(reason);
+    expect(screen.getByText("لم يُكتب نصها")).toBeInTheDocument();
+    expect(screen.queryByText("أوقفتها بوابة النص")).toBeNull();
+    expect(screen.queryByText(/الصياغة جارية/)).toBeNull();
+  });
+
   it("الصياغة الجارية تتحدث وحدها، وتعذر النموذج يُقال بموعد المحاولة", async () => {
     const working = draft({ status: "generating", text_ar: null, summary_ar: null, sentences: [], reasoning_steps: [] });
     const api = mockApi({

@@ -54,10 +54,12 @@ GAP_REASONS = {
 }
 YES, NO = "نعم", "لا"
 COVERED, UNCOVERED, UNMEASURED = "مغطى", "غير مغطى", "غير مقاس"
+FROM_CHILDREN = "محسوب من بنوده"
+"""بند بلا متطلبات تخصه، ونتيجته من بنوده الفرعية."""
 BASES = {
-    "weighted": "أوزان منشورة",
+    "weighted": "أوزان الإطار",
     "count": "حصة عدد المتطلبات",
-    "unweighted": "بلا نسبة: لا أوزان منشورة",
+    "unweighted": "بلا نسبة: لا أوزان في الإطار",
 }
 NOT_A_RATIO = "لا نسبة"
 NO_EVIDENCE = "لا دليل معتمداً"

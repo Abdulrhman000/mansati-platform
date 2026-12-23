@@ -288,7 +288,7 @@ def gap(number, type_="missing_evidence", code="1.2", subject=None):
             "decision_record_id": str(UUID(int=6))}  # fmt: skip
 
 
-def workbook(digits_="western", places=None):
+def workbook(digits_="western", places=None, shown=None):
     nodes = [node("1"), node("1.1", "1"), node("1.2", "1", "=HYPERLINK(1)")]
     header = content.Header("الفجوات", "جهة", "إطار", "FW-1", 3, True, digits_, [CITE])
     listed = [{"evidence": {"id": FILE, "subcriterion_id": str(nodes[1].id), "title_ar": "تقرير",
@@ -299,7 +299,7 @@ def workbook(digits_="western", places=None):
     places = [gap(1), gap(2), gap(3, "undocumented_practice", None, "sop:S-1")] if (
         places is None) else places  # fmt: skip
     weights = {"1.1": {**CITE, "page": 12}}
-    return content.gaps(header, nodes, view(), places, listed, {KPI: [FILE]}, weights)
+    return content.gaps(header, nodes, shown or view(), places, listed, {KPI: [FILE]}, weights)
 
 
 def test_sheets_are_right_to_left_with_formula_totals():
@@ -329,6 +329,16 @@ def test_coverage_shows_a_number_only_with_its_evidence():
     assert rows["1.2"][3].text == texts.NO_EVIDENCE and rows["1"][3].text == texts.NOT_A_RATIO
     assert rows["1"][2].text == texts.UNMEASURED
     assert "الصفحة 12" in rows["1.1"][-1].text
+
+
+def test_a_parent_with_a_number_is_not_called_unmeasured():
+    """T-118: بند محسوب من بنوده كان «غير مقاس» وبجانبه نسبة، وأساسه «أوزان منشورة» ولو بلا مصدر."""
+    shown = view()
+    shown["coverage"]["criteria"][0].update(coverage="0.2500", basis="weighted")
+    data, _ = workbook(shown=shown)
+    row = {r[0].text: r for r in read_xlsx(data)[texts.SHEET_COVERAGE]}["1"]
+    assert row[2].text == "محسوب من بنوده" and Decimal(row[3].raw) == Decimal("0.25")
+    assert row[4].text == "أوزان الإطار"
 
 
 def test_no_gaps_count_as_zero():

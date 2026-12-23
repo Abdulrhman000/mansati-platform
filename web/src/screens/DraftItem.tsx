@@ -148,7 +148,7 @@ function Problems({ view }: { view: DraftTrace }) {
       ) : null}
       {blocking.length ? (
         <section aria-labelledby="blocking-title" className="panel">
-          <h2 id="blocking-title">ما يمنع عرضها للاعتماد</h2>
+          <h2 id="blocking-title">{view.draft.text_ar ? "ما يمنع عرضها للاعتماد" : "لماذا لم تُكتب"}</h2>
           {list(blocking)}
         </section>
       ) : null}
@@ -405,7 +405,7 @@ export function DraftItem({ id, info }: { id: string; info: SessionInfo }) {
                 </div>
                 <div>
                   <dt>الحالة</dt>
-                  <dd>{labelOf(DRAFT_STATUS, draft.status)}</dd>
+                  <dd>{draft.status === "gate_failed" && !draft.text_ar ? "لم يُكتب نصها" : labelOf(DRAFT_STATUS, draft.status)}</dd>
                 </div>
                 <div>
                   <dt>طبيعة النص</dt>
