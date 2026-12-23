@@ -7,11 +7,13 @@ from app.zero_bureaucracy.base import ProcedureNotFound, ZbConflict, ZbInvalid
 from app.zero_bureaucracy.card import StepProposal, read_step_proposal
 from app.zero_bureaucracy.handoff import Handoff, handoff, read_handoff
 from app.zero_bureaucracy.hooks import on_path_change
+from app.zero_bureaucracy.report import ApprovedWork, approved_work
 from app.zero_bureaucracy.service import BaselineService, ZbSettings
 from app.zero_bureaucracy.triage import TriageService, effective_paths
 from app.zero_bureaucracy.view import frozen_baseline
 
 __all__ = [
+    "ApprovedWork",
     "BaselineService",
     "Handoff",
     "ProcedureNotFound",
@@ -20,6 +22,7 @@ __all__ = [
     "ZbConflict",
     "ZbInvalid",
     "ZbSettings",
+    "approved_work",
     "effective_paths",
     "frozen_baseline",
     "handoff",
