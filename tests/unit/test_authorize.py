@@ -53,6 +53,8 @@ EXPECTED = {
         "framework.reference_verify", "framework.reference_approve",
         "studio.read", "studio.design", "studio.approve", "studio.supervise", "library.search",
         "zb.procedure.read", "zb.procedure.manage", "zb.triage.run", "zb.ruleset.manage",
+        "agent.performance.read", "agent.score", "agent.supervise", "agent.promotion.request",
+        "agent.promotion.approve", "maturity.policy.manage",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -64,13 +66,14 @@ EXPECTED = {
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
         "library.search", "zb.procedure.read", "zb.procedure.manage", "zb.triage.run",
         "zb.ruleset.manage", "roi.read", "roi.entry.manage", "roi.reference.manage",
+        "agent.score", "agent.supervise", "agent.promotion.request", "maturity.delegation.record",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",
                                 "org.lesson.record", "advisor.proposal.read",
                                 "framework.published.read", "zb.procedure.read",
                                 "zb.procedure.manage", "zb.triage.run", "roi.read",
-                                "roi.entry.manage"},
+                                "roi.entry.manage", "agent.supervise"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "evidence.conflict.resolve", "draft.read", "draft.review", "audit.read", "org.read",
@@ -80,6 +83,7 @@ EXPECTED = {
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
         "library.search", "zb.procedure.read", "zb.baseline.freeze", "zb.decision.approve",
         "zb.ruleset.approve", "roi.read", "roi.entry.approve", "roi.reference.approve",
+        "agent.performance.read", "agent.score", "agent.supervise", "maturity.policy.approve",
     },
 }  # fmt: skip
 

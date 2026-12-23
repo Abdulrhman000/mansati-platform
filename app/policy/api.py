@@ -21,6 +21,7 @@ from app.policy.capability.catalog import CatalogInvalid, TierCatalog
 from app.policy.capability.entitlement import Decision as CapabilityDecision
 from app.policy.capability.entitlement import ThresholdRule
 from app.policy.capability.service import CapabilityRefused, CapabilityService
+from app.policy.promotion import promotion_check
 
 __all__ = [
     "TENANT_SCOPE",
@@ -42,6 +43,7 @@ __all__ = [
     "Split",
     "Subject",
     "attribution_check",
+    "promotion_check",
     "authorize",
     "denial_detail",
     "require",

@@ -203,6 +203,12 @@ class Decision:
 # ``roi.reference.manage`` (تكلفة الساعة والوسيط الإقليمي، للمستأجر كله) لمالك المعيار. والاعتماد
 # كله للمراجع غير من سجل: ``roi.entry.approve`` و ``roi.reference.approve``. مدير النظام لا يقرأ
 # الأدلة فلا يملك منها شيئاً، ولا فاعل النظام [افتراض، سؤال في وصف PR].
+# بوابة النضج (C24، T-208؛ DS-09.R013): ``agent.performance.read`` (بطاقة كل وكيل) لمدير النظام
+# والمراجع، ومشرف الوكيل يقرأ بطاقته ويوافق ويقرر اقتراحاته بـ ``agent.supervise`` التي تقصرها
+# الخدمة عليه. ``agent.score`` لهما ولمالك المعيار، و ``agent.promotion.request`` للمدير والمالك، و
+# ``agent.promotion.approve`` (الإدارة) للمدير. و ``maturity.delegation.record`` لمالك المعيار، فهو
+# يقرأ دليله والمدير لا يقرؤه. السياسة يحررها المدير ويعتمدها المراجع.
+# والشروط مجتمعة في ``promotion.rego``. لا شيء منها لفاعل النظام [افتراض].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -225,6 +231,12 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "agent.manage",
             "agent.suspend",
             "agent.supervisor.assign",
+            "agent.performance.read",
+            "agent.score",
+            "agent.supervise",
+            "agent.promotion.request",
+            "agent.promotion.approve",
+            "maturity.policy.manage",
             "event.stream.read",
             "event.stream.manage",
             "audit.read",
@@ -268,12 +280,14 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"library.search", "framework.published.read"}
         | {"zb.procedure.read", "zb.procedure.manage", "zb.triage.run", "zb.ruleset.manage"}
         | {"roi.read", "roi.entry.manage", "roi.reference.manage"}
+        | {"agent.supervise", "agent.score", "agent.promotion.request"}
+        | {"maturity.delegation.record"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
         | {"gap.read", "studio.supervise", "org.lesson.record", "advisor.proposal.read"}
         | {"framework.published.read", "zb.procedure.read", "zb.procedure.manage"}
-        | {"zb.triage.run", "roi.read", "roi.entry.manage"}
+        | {"zb.triage.run", "roi.read", "roi.entry.manage", "agent.supervise"}
     ),
     Role.REVIEWER: frozenset(
         {
@@ -307,6 +321,10 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "roi.read",
             "roi.entry.approve",
             "roi.reference.approve",
+            "agent.performance.read",
+            "agent.score",
+            "agent.supervise",
+            "maturity.policy.approve",
         }
     ),
 }
@@ -342,6 +360,9 @@ SEPARATION_OF_DUTIES = frozenset(
         "org.position_link.approve",
         "roi.entry.approve",
         "roi.reference.approve",
+        "agent.supervise",
+        "agent.promotion.approve",
+        "maturity.policy.approve",
     }
 )
 
@@ -355,7 +376,10 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "license.manage": Operation.LICENSE_RENEW,
     "capability.read": _R, "capability.manage": _W,
     "agent.read": _R, "agent.register": _W, "agent.manage": _W, "agent.suspend": _W,
-    "agent.supervisor.assign": _W,
+    "agent.supervisor.assign": _W, "agent.performance.read": _R, "agent.supervise": _W,
+    "agent.score": Operation.TASK_START, "agent.promotion.request": _W,
+    "agent.promotion.approve": _W, "maturity.policy.manage": _W, "maturity.policy.approve": _W,
+    "maturity.delegation.record": _W,
     "event.stream.read": _R, "event.stream.manage": _W,
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,
     "evidence.link": _W, "evidence.submit": _W, "evidence.approve": _W, "evidence.reject": _W,
