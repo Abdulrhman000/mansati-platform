@@ -855,3 +855,49 @@ def without_critic_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-201: procedure 1.0.0 و audit-event 1.36.0 ---
+ZB_PROPOSAL = ROOT / ".pr" / "phase-b-zb-baseline-contracts.md"
+
+
+def _zb_change(folder: Path, *, add: bool) -> None:
+    text = ZB_PROPOSAL.read_text(encoding="utf-8")
+
+    def block(name: str) -> Any:
+        return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
+
+    names = block("audit-actions")
+
+    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+        enum = schema["properties"]["action"]["enum"]
+        enum[:] = [v for v in enum if v not in names] + (names if add else [])
+
+    target = folder / "procedure.schema.json"
+    if not add:
+        target.unlink(missing_ok=True)
+    elif not target.exists():
+        target.write_text(json.dumps(block("procedure"), ensure_ascii=False), encoding="utf-8")
+    _edit(folder, "audit-event", audit)
+
+
+@pytest.fixture
+def zb_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح T-201؛ بلا أثر على ما ضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _zb_change(folder, add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_zb_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _zb_change(folder, add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
