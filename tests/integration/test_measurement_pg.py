@@ -287,7 +287,9 @@ def test_every_baseline_figure_needs_approved_evidence(world):
     waiting = world.evidence(approve=False)
     assert world.link(status=409, evidence=waiting)["detail"]["code"] == "evidence_not_approved"
     linked = world.link()
-    assert [f["evidence_counts"] for f in linked["figures"]] == [True, True, False, False]
+    counts = {(f["step_no"], f["metric"]): f["evidence_counts"] for f in linked["figures"]}
+    assert counts == {(n, m): n == 1 and m in FIGURES  # زمن الانتظار يُعرض، ولا يلزم الوفر
+                      for n in (1, 2) for m in (*FIGURES, "waiting_minutes")}  # fmt: skip
     ok(world.record(body))
 
 
