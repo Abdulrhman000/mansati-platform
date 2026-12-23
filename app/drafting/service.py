@@ -45,7 +45,13 @@ from app.framework.api import FrameworkNotFound, NodeRef, locate, published
 from app.model_gateway.api import PENDING_MESSAGE
 from app.organization.api import current_graph
 from app.policy.api import Subject, authorize, require
-from app.register.api import RegisterChoice, RegisterUnresolved, audience_of, choose
+from app.register.api import (
+    RegisterChoice,
+    RegisterUnresolved,
+    audience_of,
+    choose,
+    tenant_matrix,
+)
 from app.shared.contracts import validate
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -107,6 +113,7 @@ class DraftingService(Listing, Generation):
             self._audit(conn, tenant, user(subject, ip), "draft.requested", draft_id,
                         {"node_code": node.code, "register": choice.register,
                          "situation": choice.situation,
+                         "register_matrix_source": choice.matrix_source,
                          "register_matrix_version": choice.matrix_version})  # fmt: skip
             enqueue_job(conn, tenant, JOB_TYPE, DraftPayload(draft_id=draft_id), now=now)
             view = self._view(conn, subject, record.get(conn, draft_id))
@@ -299,7 +306,7 @@ class DraftingService(Listing, Generation):
             if body.get("reader_code"):
                 level = audience_of(current_graph(conn, tenant), body["reader_code"])
             return choose(body["document_type"], audience_level=level,
-                          situation=body.get("situation"))  # fmt: skip
+                          situation=body.get("situation"), matrix=tenant_matrix(conn))  # fmt: skip
         except RegisterUnresolved as exc:
             raise DraftInvalid(exc.reason, str(exc)) from exc
 

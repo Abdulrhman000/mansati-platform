@@ -55,6 +55,7 @@ EXPECTED = {
         "zb.procedure.read", "zb.procedure.manage", "zb.triage.run", "zb.ruleset.manage",
         "agent.performance.read", "agent.score", "agent.supervise", "agent.promotion.request",
         "agent.promotion.approve", "maturity.policy.manage",
+        "register.matrix.read", "register.matrix.manage",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -67,6 +68,7 @@ EXPECTED = {
         "library.search", "zb.procedure.read", "zb.procedure.manage", "zb.triage.run",
         "zb.ruleset.manage", "roi.read", "roi.entry.manage", "roi.reference.manage",
         "agent.score", "agent.supervise", "agent.promotion.request", "maturity.delegation.record",
+        "register.matrix.read",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",
@@ -84,6 +86,7 @@ EXPECTED = {
         "library.search", "zb.procedure.read", "zb.baseline.freeze", "zb.decision.approve",
         "zb.ruleset.approve", "roi.read", "roi.entry.approve", "roi.reference.approve",
         "agent.performance.read", "agent.score", "agent.supervise", "maturity.policy.approve",
+        "register.matrix.read", "register.matrix.approve",
     },
 }  # fmt: skip
 
