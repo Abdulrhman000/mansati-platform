@@ -82,6 +82,9 @@ class CallContext:
     capability: str | None = None
     actor: Actor = SYSTEM_ACTOR
     heartbeat: Callable[[], object] | None = field(default=None, compare=False)
+    agent_id: UUID | None = None
+    """الوكيل أو الإجراء الذي يُستدعى النموذج لأجله، حين يعرفه المستدعي وحده (Q-332)."""
+    procedure_id: UUID | None = None
 
 
 AttemptOutcome = Literal[

@@ -196,6 +196,15 @@ def test_confidential_never_reaches_hosted_public(classification):
     assert [a.outcome for a in result.attempts] == ["blocked_by_classification", "success"]
 
 
+def test_the_link_is_what_the_caller_knows_on_every_record():
+    """T-205-cost: يُكتب على النجاح والمنع معاً، ومن لا يعرف لا يُخمَّن له."""
+    h, links = Harness(), {"agent_id": uuid.uuid4(), "procedure_id": uuid.uuid4()}
+    h.generate("confidential", **links)
+    assert [(r.agent_id, r.procedure_id) for r in h.log.records] == [tuple(links.values())] * 2
+    h.generate(department_id=uuid.uuid4())
+    assert (h.log.records[-1].agent_id, h.log.records[-1].procedure_id) == (None, None)
+
+
 def test_reason_names_certification_only_when_it_is_the_last_block():
     g2 = Attempt("local", "m1", "blocked_by_g2")
     hosted = Attempt("pub", "p1", "blocked_by_classification")

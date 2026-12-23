@@ -32,6 +32,7 @@ from app.model_gateway.interface import (
     SovereignApprovalSource,
 )
 from app.model_gateway.routing import ChainEntry, RoutingConfig, RoutingConfigError
+from app.model_gateway.usage import LinkedCall, Unattributed, linked_calls, unattributed
 
 __all__ = [
     "PENDING_MESSAGE",
@@ -46,6 +47,7 @@ __all__ = [
     "GuardrailRefused",
     "InvalidRequest",
     "LicenseStates",
+    "LinkedCall",
     "ModelGateway",
     "RoutingBlocked",
     "RoutingConfig",
@@ -53,5 +55,8 @@ __all__ = [
     "SovereignApprovalSource",
     "TokenBudgetSource",
     "TokenCapReached",
+    "Unattributed",
     "UsageSource",
+    "linked_calls",
+    "unattributed",
 ]
