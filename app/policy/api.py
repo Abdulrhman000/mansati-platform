@@ -1,6 +1,7 @@
 """الواجهة العامة لسياق policy: نقطة القرار ``authorize`` (S10) وأنواعها، وخدمة القدرات (C15، S1):
 ``capability_check`` و ``quota_check`` والعتبة وسقوف التوكنز من الرخصة وكتالوج الباقات الموقع."""
 
+from app.policy.attribution import Attribution, Operation, attribution_check
 from app.policy.authorize import (
     TENANT_SCOPE,
     Decision,
@@ -23,6 +24,7 @@ from app.policy.capability.service import CapabilityRefused, CapabilityService
 
 __all__ = [
     "TENANT_SCOPE",
+    "Attribution",
     "CapabilityDecision",
     "CapabilityRefused",
     "CapabilityService",
@@ -31,12 +33,14 @@ __all__ = [
     "TierCatalog",
     "Decision",
     "Grant",
+    "Operation",
     "PermissionDenied",
     "Resource",
     "Role",
     "Scope",
     "ScopeKind",
     "Subject",
+    "attribution_check",
     "authorize",
     "denial_detail",
     "require",

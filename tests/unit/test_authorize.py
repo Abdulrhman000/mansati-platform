@@ -62,13 +62,14 @@ EXPECTED = {
         "studio.read", "studio.design", "studio.supervise",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
         "library.search", "zb.procedure.read", "zb.procedure.manage", "zb.triage.run",
-        "zb.ruleset.manage",
+        "zb.ruleset.manage", "roi.read", "roi.entry.manage", "roi.reference.manage",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",
                                 "org.lesson.record", "advisor.proposal.read",
                                 "framework.published.read", "zb.procedure.read",
-                                "zb.procedure.manage", "zb.triage.run"},
+                                "zb.procedure.manage", "zb.triage.run", "roi.read",
+                                "roi.entry.manage"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "evidence.conflict.resolve", "draft.read", "draft.review", "audit.read", "org.read",
@@ -77,7 +78,7 @@ EXPECTED = {
         "org.lexicon.approve", "org.lesson.approve",
         "advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create",
         "library.search", "zb.procedure.read", "zb.baseline.freeze", "zb.decision.approve",
-        "zb.ruleset.approve",
+        "zb.ruleset.approve", "roi.read", "roi.entry.approve", "roi.reference.approve",
     },
 }  # fmt: skip
 
