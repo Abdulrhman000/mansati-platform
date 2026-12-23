@@ -67,6 +67,13 @@ def insert(conn: Connection, tenant_id: UUID, b: Build) -> None:
     )  # fmt: skip
 
 
+def link_spec(conn: Connection, tenant_id: UUID, build_id: UUID, decision_id: UUID) -> None:
+    conn.execute(
+        "INSERT INTO studio.agent_specs (tenant_id, build_id, decision_id) VALUES (%s, %s, %s)",
+        (tenant_id, build_id, decision_id),
+    )
+
+
 def load(conn: Connection, build_id: UUID, *, for_update: bool = False) -> Build:
     query = _ONE + (" FOR UPDATE" if for_update else "")
     row = conn.execute(query, (build_id,)).fetchone()

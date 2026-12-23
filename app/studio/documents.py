@@ -18,6 +18,7 @@ from app.studio.dryrun import DECISIONS, RECOMMENDED
 from app.studio.record import Approval, Build
 
 PLAN = "agent-team-plan"
+SPEC = "agent-spec-draft"
 CHARTER = "agent-charter"
 ACTIONS = frozenset({
     "studio.build_created", "studio.build_updated", "studio.proposal_queued",
@@ -41,6 +42,17 @@ def wired() -> bool:
         return False
     enum = load_schema("audit-event")["properties"]["action"]["enum"]
     return set(enum) >= ACTIONS
+
+
+def spec_wired() -> bool:
+    """عقد المواصفة ومصدرها في عقد الخطة (مقترحا T-204: ``agent-spec-draft`` و ``agent-team-plan``
+    1.2.0)."""
+    try:
+        load_schema(SPEC)
+    except UnknownContractError:
+        return False
+    properties = load_schema(PLAN)["properties"]
+    return "agent_spec" in properties["source"]["enum"] and "spec" in properties
 
 
 def _member_fields() -> dict[str, Any]:
@@ -136,7 +148,7 @@ def stages(b: Build, approvals: Sequence[Approval]) -> list[dict[str, str]]:
     return out
 
 
-def _stamp(moment: datetime | None) -> str | None:
+def stamp(moment: datetime | None) -> str | None:
     if moment is None:
         return None
     return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")
@@ -146,7 +158,10 @@ def _text(value: UUID | None) -> str | None:
     return None if value is None else str(value)
 
 
-def view(tenant_id: UUID, b: Build, approvals: Sequence[Approval]) -> dict[str, Any]:
+def view(
+    tenant_id: UUID, b: Build, approvals: Sequence[Approval],
+    spec: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:  # fmt: skip
     agents = b.agent_ids or {}
     document = {
         "id": str(b.id), "tenant_id": str(tenant_id), "source": b.source, "status": b.status,
@@ -156,13 +171,16 @@ def view(tenant_id: UUID, b: Build, approvals: Sequence[Approval]) -> dict[str, 
         "deferred": b.body["deferred"], "dry_run": b.body["dry_run"],
         "proposal": b.proposal, "stages": stages(b, approvals),
         "approvals": [{"kind": a.kind, "decision": a.decision, "reason": a.reason,
-                       "decided_by": str(a.decided_by), "decided_at": _stamp(a.decided_at)}
+                       "decided_by": str(a.decided_by), "decided_at": stamp(a.decided_at)}
                       for a in approvals],
-        "created_by": str(b.created_by), "created_at": _stamp(b.created_at),
-        "updated_at": _stamp(b.updated_at), "submitted_by": _text(b.submitted_by),
-        "submitted_at": _stamp(b.submitted_at), "deployed_by": _text(b.deployed_by),
-        "deployed_at": _stamp(b.deployed_at),
+        "created_by": str(b.created_by), "created_at": stamp(b.created_at),
+        "updated_at": stamp(b.updated_at), "submitted_by": _text(b.submitted_by),
+        "submitted_at": stamp(b.submitted_at), "deployed_by": _text(b.deployed_by),
+        "deployed_at": stamp(b.deployed_at),
     }  # fmt: skip
+    if spec is not None:
+        document["spec"] = dict(spec)
+        validate(SPEC, document["spec"])
     validate(CHARTER, document["charter"])
     validate(PLAN, document)
     return document

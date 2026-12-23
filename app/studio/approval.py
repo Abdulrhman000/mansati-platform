@@ -32,6 +32,7 @@ class ApprovalSteps(StudioBase):
                                      cases=b.body["dry_run"]["unresolved"])  # fmt: skip
             if b.body["charter"]["blueprint_version"] != self._blueprint(b.domain).version:
                 raise StudioRejected("blueprint_changed", "تغير قالب المجال؛ أعد التشغيل الجاف")
+            self._spec_ready(conn, subject.tenant_id, b)
             revision = b.revision + 1
             sealed = replace(
                 b, status="submitted", revision=revision, submitted_by=subject.user_id,
@@ -90,6 +91,7 @@ class ApprovalSteps(StudioBase):
                 expected = documents.seal(b.id, b.revision, b.body, _known(b.submitted_by))
                 if b.seal != expected:
                     raise StudioRejected("seal_mismatch", "الخطة لا تطابق ختمها")
+                self._spec_ready(conn, subject.tenant_id, b)
                 agents = self._deploy_team(conn, subject, b, ip)
                 now = self._clock()
                 done = replace(b, status="deployed", deployed_by=subject.user_id, deployed_at=now,
@@ -133,6 +135,8 @@ class ApprovalSteps(StudioBase):
         if any(a.kind == kind and a.decided_by == subject.user_id
                for a in record.approvals(conn, b)):  # fmt: skip
             raise StudioRejected("already_decided", "سُجل قرارك على هذه المراجعة")
+        if decision == "approved":
+            self._spec_ready(conn, subject.tenant_id, b)
         now = self._clock()
         record.approve(conn, subject.tenant_id, b, kind, decision, reason, subject.user_id, now)
         if decision == "rejected":

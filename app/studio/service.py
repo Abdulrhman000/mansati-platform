@@ -22,6 +22,7 @@ from uuid import UUID, uuid4
 
 from app.agents.api import AgentNotFound, AgentRegistry, AgentRejected, Team, autonomy_names
 from app.audit.api import Actor, append
+from app.engines.api import EngineHub, v1_hub
 from app.framework.api import (
     FrameworkNotFound,
     Grant,
@@ -42,6 +43,9 @@ from app.studio.blueprints import Blueprint, classify, load
 from app.studio.jobs import ProposePayload
 from app.studio.proposal import Gate, Heartbeat, Proposer, gateway_ready, overlay, parse
 from app.studio.record import Build
+from app.studio.spec import SOURCE as SPEC_SOURCE
+from app.studio.spec import missing as unfilled
+from app.studio.spec_steps import SpecSteps
 
 ADVISOR_DOMAIN = "excellence"
 EDITABLE = ("draft", "tested", "rejected")
@@ -52,17 +56,18 @@ class ProposalPending(Exception):  # noqa: N818 - اسم الحالة
     """كل محول متعذر الآن (A8): الطابور يعيد المهمة."""
 
 
-class StudioService(ApprovalSteps):
+class StudioService(ApprovalSteps, SpecSteps):
     def __init__(
         self, registry: AgentRegistry, settings: StudioSettings, *,
         gaps: GapService | None = None, org: OrgService | None = None,
         blueprints: Mapping[str, Blueprint] | None = None, queue: Enqueue | None = None,
         proposer: Proposer | None = None, gate: Gate | None = None,
-        clock: Callable[[], datetime] = utcnow,
+        clock: Callable[[], datetime] = utcnow, hub: EngineHub | None = None,
     ) -> None:  # fmt: skip
         self.registry, self.settings = registry, settings
         self.gaps, self.org, self.queue = gaps, org, queue
         self.proposer, self.gate, self._clock = proposer, gate, clock
+        self.hub = hub or v1_hub(clock=clock)
         self.blueprints = dict(blueprints if blueprints is not None else load())
 
     # --- القراءة ---
@@ -215,6 +220,7 @@ class StudioService(ApprovalSteps):
         answers: Mapping[str, str] | None = None, decisions: Mapping[str, str] | None = None,
         subtasks: Sequence[str] | None = None, members: Sequence[Mapping[str, Any]] = (),
         adopt_recommended: bool = False, ip: str | None = None,
+        spec: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:  # fmt: skip
         """تعديل بشري: إجابات (أو اعتماد الموصى به لما لم يُجب عنه بضغطة)، وقرارات
         حالات كشفها التشغيل الجاف، ومهام، وحقول أعضاء (``skills`` و ``supervisor_user_id``
@@ -222,7 +228,8 @@ class StudioService(ApprovalSteps):
         self._design(subject)
         with tenant_scope(conn, subject.tenant_id):
             b = self._editable(conn, build_id)
-            blueprint, body = self._blueprint(b.domain), dict(b.body)
+            blueprint, body = self._respec(conn, subject, b, spec, members)
+            b = replace(b, domain=blueprint.id)
             for key, value in (answers or {}).items():
                 question = blueprint.question(key)
                 if question is None or question.option(value) is None:
@@ -243,6 +250,8 @@ class StudioService(ApprovalSteps):
             details: dict[str, object] = {"answers": sorted(answers),
                                           "decisions": sorted(decisions or {}),
                                           "members": [m["key"] for m in members]}  # fmt: skip
+            if b.source == SPEC_SOURCE:
+                details |= {"spec_fields": sorted(spec or {}), **_spec_trace(changed)}
             return self._save(conn, subject, changed, "studio.build_updated", details, ip)
 
     # --- الفحوص والتشغيل الجاف ---
@@ -254,6 +263,7 @@ class StudioService(ApprovalSteps):
         self._design(subject)
         with tenant_scope(conn, subject.tenant_id):
             b = self._editable(conn, build_id)
+            self._spec_ready(conn, subject.tenant_id, b)
         blueprint = self._blueprint(b.domain)
         missing = [q.id for q in blueprint.domain.questions
                    if q.option(b.body["answers"].get(q.id, "")) is None]  # fmt: skip
@@ -296,6 +306,8 @@ class StudioService(ApprovalSteps):
             raise StudioRejected("unavailable", "طابور المقترحات غير مهيأ", "unavailable")
         with tenant_scope(conn, subject.tenant_id):
             b, now = self._editable(conn, build_id), self._clock()
+            if b.source == SPEC_SOURCE:
+                raise StudioRejected("spec_recorded_only", "مواصفة من مسار معتمد لا يكتبها نموذج")
             payload = ProposePayload(build_id=b.id, proposal_id=uuid4(),
                                      requested_by=subject.user_id, ip=ip)  # fmt: skip
             self.queue(conn, subject.tenant_id, payload, now)
@@ -390,7 +402,7 @@ class StudioService(ApprovalSteps):
 
     def _create(
         self, conn: Connection, subject: Subject, source: str, blueprint: Blueprint,
-        body: Mapping[str, Any], subtasks: Sequence[str] | None, supervisor_id: UUID,
+        body: Mapping[str, Any], subtasks: Sequence[str] | None, supervisor_id: UUID | None,
         ip: str | None,
     ) -> dict[str, Any]:  # fmt: skip
         now = self._clock()
@@ -398,15 +410,20 @@ class StudioService(ApprovalSteps):
         full = {**body, "reference_offers": offers, "answers": {}, "decisions": {},
                 "overlay": None, "dry_run": None, "open_cases": [],
                 "subtasks": None if subtasks is None else list(subtasks),
-                "members": [{**m, "supervisor_user_id": str(supervisor_id)}
+                "members": [m if supervisor_id is None
+                            else {**m, "supervisor_user_id": str(supervisor_id)}
                             for m in body["members"]]}  # fmt: skip
         b = Build(uuid4(), source, blueprint.id, "draft", full, None, (subject.user_id,), 0, None,
                   subject.user_id, now, now)  # fmt: skip
         b = self._draft(b, full, blueprint, subject)
         with tenant_scope(conn, subject.tenant_id):
             record.insert(conn, subject.tenant_id, b)
-            details = {"source": source, "domain": blueprint.id, "members": len(b.body["members"]),
-                       "deferred": len(b.body["deferred"])}  # fmt: skip
+            details: dict[str, object] = {
+                "source": source, "domain": blueprint.id, "members": len(b.body["members"]),
+                "deferred": len(b.body["deferred"])}  # fmt: skip
+            if source == SPEC_SOURCE:
+                record.link_spec(conn, subject.tenant_id, b.id, UUID(b.body["spec"]["decision_id"]))
+                details |= _spec_trace(b)
             self._audit(conn, subject, ip, "studio.build_created", b.id, details)
             return self._view(conn, subject, b)
 
@@ -527,6 +544,13 @@ def _specialists(blueprint: Blueprint) -> list[dict[str, Any]]:
     fields = ("key", "name_ar", "goal_ar", "skills", "references")
     return [{k: m[k] for k in fields}
             for m in (plan.specialist_member(team, s) for s in team.specialists)]  # fmt: skip
+
+
+def _spec_trace(b: Build) -> dict[str, object]:
+    """ما يربط حدث التدقيق بمصدر المسودة: معرّفات وأسماء حقول، بلا محتوى ولا اسم."""
+    held = b.body["spec"]
+    keys = ("decision_id", "decision_record_id", "procedure_id", "baseline_version", "step_no")
+    return {**{k: held[k] for k in keys}, "missing": unfilled(held["fields"])}
 
 
 def _awaits(b: Build, proposal_id: UUID) -> bool:
