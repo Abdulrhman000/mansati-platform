@@ -13,6 +13,7 @@ T-115: ``/advisor`` (الصندوق والعدستان والمهارات؛ ال
 T-113: ``/frameworks/{id}/exports`` (ملفات DOCX و XLSX).
 T-201: ``/zb/procedures`` (حصر الإجراءات وخط الأساس المجمّد؛ مثل ``/org``).
 T-202: الفرز وقواعده وقراراته وترتيب الإجراءات تحت ``/zb``.
+T-205: دفتر القياس والعائد تحت ``/measurement``.
 T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ الصياغة نفسها مهمة في العامل).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
@@ -66,6 +67,8 @@ from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
 from app.identity.tenant_routes import router as tenant_router
 from app.integration.api import ConnectorError, FileImport, FileStore, ImportLimits
+from app.measurement.api import LedgerService, RoiSettings
+from app.measurement.routes import router as measurement_router
 from app.organization.api import OrgService, OrgSettings
 from app.organization.knowledge_routes import router as knowledge_router
 from app.organization.reconciliation_routes import router as reconciliation_router
@@ -119,6 +122,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                                                      ZbSettings.from_defaults())  # fmt: skip
     if getattr(app.state, "zb_triage", None) is None:
         app.state.zb_triage = TriageService(ZbSettings.from_defaults().max_reported_errors)
+    if getattr(app.state, "measurement", None) is None:
+        app.state.measurement = LedgerService(RoiSettings.from_defaults())
     if getattr(app.state, "library", None) is None:
         app.state.library = LibraryService(LibrarySettings.from_defaults(),
                                            os.environ.get("MANSATI_ENVIRONMENT", ""))  # fmt: skip
@@ -235,4 +240,5 @@ def create_app() -> FastAPI:
     app.include_router(reconciliation_router)
     app.include_router(knowledge_router)
     app.include_router(zb_router)
+    app.include_router(measurement_router)
     return app

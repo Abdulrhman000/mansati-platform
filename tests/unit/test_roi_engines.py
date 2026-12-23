@@ -1,0 +1,120 @@
+"""محركا العائد (C17 ← C31، T-205؛ DS-07.R003، DS-07.R006): الأرقام محسوبة باليد، والبصمة ثابتة، ولا
+قيمة افتراضية لتكلفة ولا لوسيط، وإعدادات الدفتر بمصدرها."""
+
+from __future__ import annotations
+
+import copy
+import uuid
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.engines.roi import AvoidanceInputs, CostAvoidance, DirectInputs, DirectSaving, money
+from app.measurement.api import RoiSettings
+from app.policy import authorize as az
+from app.policy.api import Operation, Subject, attribution_check
+from app.shared.config import load_defaults
+from tests.policy_reference import ReferenceEngine
+
+E = [str(uuid.UUID(int=n)) for n in range(6)]
+DIRECT = {
+    "procedure_id": "p1", "baseline_version": 1, "period": "2026-02", "outputs": ["d1"],
+    "steps": [{"step_no": 1, "minutes": "90", "repetitions": "2", "evidence_item_ids": [E[1]]},
+              {"step_no": 2, "minutes": "60", "repetitions": "1", "evidence_item_ids": [E[2]]}],
+    "actual_hours": {"value": "2.5", "evidence_item_ids": [E[3]]},
+    "volume": {"value": "10", "evidence_item_ids": [E[4]]},
+    "hour_cost": {"reference_id": "r1", "value": "20.10", "currency": "XTS",
+                  "evidence_item_ids": [E[5]]},
+}  # fmt: skip
+AVOIDED = {
+    "reference_id": "r1", "reference_key": "study", "median": "1000.05", "tolerance": "0.10",
+    "currency": "XTS", "median_evidence_ids": [E[1]], "output_evidence_ids": [E[2]],
+}  # fmt: skip
+
+
+def direct(**changes):
+    inputs = DirectInputs.model_validate({**copy.deepcopy(DIRECT), **changes})
+    return DirectSaving().compute(inputs, None).output
+
+
+def test_direct_saving_is_baseline_minus_actual_times_volume_times_cost():
+    out = direct()  # (90×2 + 60) / 60 = 4 ساعات؛ (4 − 2.5) × 10 = 15؛ 15 × 20.10
+    assert (out.baseline_hours, out.hours_saved, out.amount) == ("4.0000", "15.0000", "301.50")
+    assert Decimal(out.reduction) == Decimal("0.375") and out.currency == "XTS"
+    assert list(map(str, out.evidence_item_ids)) == E[1:]
+
+
+def test_a_longer_time_is_a_negative_saving_not_zero():
+    out = direct(actual_hours={"value": "5", "evidence_item_ids": [E[3]]})
+    assert (out.hours_saved, out.amount) == ("-10.0000", "-201.00")
+
+
+def test_a_zero_baseline_has_no_reduction_ratio():
+    zero = {"step_no": 1, "minutes": "0", "repetitions": "1", "evidence_item_ids": [E[1]]}
+    out = direct(steps=[zero], actual_hours={"value": "0", "evidence_item_ids": [E[3]]})
+    assert out.reduction is None and out.amount == "0.00"
+
+
+def test_step_order_does_not_change_the_result():
+    assert direct(steps=DIRECT["steps"][::-1]) == direct()
+
+
+def test_avoidance_is_the_median_with_its_tolerance():
+    out = CostAvoidance().compute(AvoidanceInputs.model_validate(AVOIDED), None).output
+    assert (out.amount, out.low, out.high) == ("1000.05", "900.05", "1100.06")
+    assert list(map(str, out.evidence_item_ids)) == E[1:3]
+
+
+@pytest.mark.parametrize(
+    ("model", "body", "field", "value"),
+    [
+        (DirectInputs, DIRECT, "hour_cost", None),
+        (DirectInputs, DIRECT, "hour_cost", {**DIRECT["hour_cost"], "value": "0"}),
+        (DirectInputs, DIRECT, "volume", {"value": "10", "evidence_item_ids": []}),
+        (DirectInputs, DIRECT, "outputs", []),
+        (AvoidanceInputs, AVOIDED, "median", "0"),
+        (AvoidanceInputs, AVOIDED, "tolerance", "1"),
+        (AvoidanceInputs, AVOIDED, "median_evidence_ids", []),
+    ],
+)  # fmt: skip
+def test_no_figure_without_its_source(model, body, field, value):
+    model.model_validate(body)
+    with pytest.raises(ValueError):
+        model.model_validate({**body, field: value})
+
+
+def test_money_rounds_half_up_without_a_negative_zero():
+    assert (money(Decimal("0.005")), money(Decimal("-0.001"))) == ("0.01", "0.00")
+
+
+def test_only_the_tolerance_has_a_default_and_it_is_an_estimate():
+    settings = {k: v for k, v in load_defaults().items() if k.startswith("measurement.")}
+    assert set(settings) == {"measurement.avoidance.default_tolerance",
+                             "measurement.ledger.max_limit"}  # fmt: skip
+    assert {s.status for s in settings.values()} == {"تقدير"}
+    assert RoiSettings.from_defaults().default_tolerance == Decimal("0.1")
+    with pytest.raises(ValueError, match="measurement"):
+        RoiSettings(Decimal(1), 10)
+
+
+class Broken(ReferenceEngine):
+    def __init__(self, answer):
+        self.answer = answer
+
+    def decide(self, document, query="authz"):
+        return {**self.answer, "revision": self.revision}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [{}, {"allowed": True, "reason": "allowed"},
+     {"allowed": True, "reason": "double_count", "operations": []},
+     {"allowed": False, "reason": "other", "operations": []}],
+)  # fmt: skip
+def test_an_unreadable_verdict_is_a_refusal(monkeypatch, answer):
+    monkeypatch.setattr(az, "_current_engine", lambda: Broken(answer))
+    subject = Subject(uuid.uuid4(), uuid.uuid4(), frozenset())
+    day = date(2026, 2, 1)
+    verdict = attribution_check(subject, "e", [Operation("a:1", day, day)], [])
+    assert (verdict.allowed, verdict.reason) == (False, "policy_error")

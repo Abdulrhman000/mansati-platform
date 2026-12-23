@@ -20,6 +20,7 @@ from app.engines.graph_chain import GraphCapabilityGap, GraphValueChain
 from app.engines.hub import EngineHub
 from app.engines.mcda import TriageMcda
 from app.engines.port import Engine, EngineSettings
+from app.engines.roi import CostAvoidance, DirectSaving
 from app.engines.rubric import MaturityRubric
 from app.engines.triage import TriageLadder
 
@@ -34,6 +35,8 @@ V1_ENGINES: tuple[type[Engine[Any, Any]], ...] = (
     AnalyticsQuery,
     TriageLadder,
     TriageMcda,
+    DirectSaving,
+    CostAvoidance,
 )
 
 

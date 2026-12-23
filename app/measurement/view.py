@@ -1,0 +1,108 @@
+"""عرض الدفتر (C31، T-205): بطاقة القيد، والمجموع المعتمد. **قاعدة العرض:** كل مبلغ بأساسه ووسمه؛
+المقيس وحده ``measured``، والتقدير يبقى تقديراً ولو اعتُمد (B-05)."""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Iterable
+from datetime import date
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from app.engines.api import DecisionRecord
+from app.measurement.record import Reference, RoiEntry
+from app.measurement.sources import AVOIDANCE, DIRECT
+
+KIND_AR = {DIRECT: "وفر مباشر", AVOIDANCE: "تجنب تكلفة"}
+LABEL_AR = {DIRECT: "مقيس", AVOIDANCE: "تقدير بوسيط إقليمي موثّق"}
+GROSS_AR = "قبل خصم تكلفة تشغيل النماذج"
+
+
+def reference_view(r: Reference) -> dict[str, Any]:
+    return {
+        "id": str(r.id), "kind": r.kind, "key": r.key, "name_ar": r.name_ar, "value": str(r.value),
+        "currency": r.currency, "tolerance": None if r.tolerance is None else str(r.tolerance),
+        "source_ar": r.source_ar, "evidence_item_id": str(r.evidence_item_id),
+        "effective_from": r.effective_from.isoformat(), "status": r.status,
+        "created_at": r.created_at.isoformat(),
+        "decided_at": None if r.decided_at is None else r.decided_at.isoformat(),
+        "note_ar": r.note_ar,
+    }  # fmt: skip
+
+
+def lapsed(entry: RoiEntry, counted: Collection[UUID]) -> list[str]:
+    """ما أوقف احتساب قيد معتمد بعد اعتماده: دليل لم يعد يُحتسب."""
+    return [f"evidence:{i}" for i in entry.evidence_item_ids if i not in counted]
+
+
+def card(e: RoiEntry, lost: list[str]) -> dict[str, Any]:
+    return {
+        "id": str(e.id), "kind": e.kind, "kind_ar": KIND_AR[e.kind],
+        "basis": "measured" if e.kind == DIRECT else "estimated", "label_ar": LABEL_AR[e.kind],
+        "amount": str(e.amount), "currency": e.currency, "low": _text(e.low), "high": _text(e.high),
+        "hours_saved": _text(e.hours_saved),
+        "from": e.from_date.isoformat(), "to": e.to_date.isoformat(), "status": e.status,
+        "counts": e.status == "approved" and not lost, "lapsed": lost,
+        "procedure_id": _text(e.procedure_id), "baseline_version": e.baseline_version,
+        "reference_id": str(e.reference_id),
+        "evidence_item_ids": [str(i) for i in e.evidence_item_ids],
+        "decision_record_id": str(e.decision_record_id),
+        "created_at": e.created_at.isoformat(),
+        "decided_at": None if e.decided_at is None else e.decided_at.isoformat(),
+        "note_ar": e.note_ar,
+        "withdrawn_at": None if e.withdrawn_at is None else e.withdrawn_at.isoformat(),
+        "withdrawn_note_ar": e.withdrawn_note_ar, "gross_ar": GROSS_AR,
+    }  # fmt: skip
+
+
+def proof(made: DecisionRecord) -> dict[str, Any]:
+    """درج الإثبات: المحرك وإصداره ومدخلاته بأدلتها ومخرجه وبصمتاه."""
+    return {"decision_record_id": str(made.id), **made.explain()}
+
+
+def totals(
+    entries: Iterable[tuple[RoiEntry, list[str]]], first: date, last: date
+) -> dict[str, Any]:
+    """مجموع ما يُحتسب وحده، لكل عملة. المقيس والتقدير رقمان لا يُجمعان في رقم
+    واحد (Q-331). قيد يتجاوز حدّي المدة لا يُجزَّأ:
+    يُعدّ في ``partial`` ولا يُجمع."""
+    counted: dict[str, list[RoiEntry]] = {}
+    left = {"pending": 0, "lapsed": 0, "partial": 0}
+    for e, lost in entries:
+        if e.status not in ("pending", "approved") or e.to_date < first or e.from_date > last:
+            continue
+        if e.status == "pending":
+            left["pending"] += 1
+        elif lost:
+            left["lapsed"] += 1
+        elif e.from_date < first or e.to_date > last:
+            left["partial"] += 1
+        else:
+            counted.setdefault(e.currency, []).append(e)
+    return {
+        "from": first.isoformat(), "to": last.isoformat(), "gross_ar": GROSS_AR,
+        "currencies": [_currency(c, counted[c]) for c in sorted(counted)], "not_counted": left,
+    }  # fmt: skip
+
+
+def _currency(currency: str, entries: list[RoiEntry]) -> dict[str, Any]:
+    found: dict[str, Any] = {"currency": currency}
+    for kind in (DIRECT, AVOIDANCE):
+        mine = [e for e in entries if e.kind == kind]
+        found[kind] = {
+            "basis": "measured" if kind == DIRECT else "estimated", "label_ar": LABEL_AR[kind],
+            "amount": str(sum((e.amount for e in mine), Decimal("0.00"))),
+            "entry_ids": [str(e.id) for e in mine],
+        }  # fmt: skip
+        if kind == DIRECT:
+            hours = sum((e.hours_saved or Decimal(0) for e in mine), Decimal("0.0000"))
+            found[kind]["hours_saved"] = str(hours)
+        if kind == AVOIDANCE:
+            for bound in ("low", "high"):
+                values = (getattr(e, bound) or Decimal(0) for e in mine)
+                found[kind][bound] = str(sum(values, Decimal("0.00")))
+    return found
+
+
+def _text(value: object) -> str | None:
+    return None if value is None else str(value)

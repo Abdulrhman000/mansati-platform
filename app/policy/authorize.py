@@ -196,6 +196,11 @@ class Decision:
 # الفرز (T-202؛ C25 الخطوتان 2 و 3): ``zb.triage.run`` لمن يحصر، و ``zb.decision.approve`` للمراجع
 # غير من فرز. وقواعد الفرز للمستأجر كله: ``zb.ruleset.manage`` لمدير النظام ومالك المعيار، و
 # ``zb.ruleset.approve`` للمراجع غير من حررها. والقراءة كلها بـ ``zb.procedure.read``.
+# دفتر القياس والعائد (C31، T-205؛ DS-07.R006 إلى DS-07.R008): ``roi.read`` لمن يقرأ الأدلة، و
+# ``roi.entry.manage`` (ربط أرقام خط الأساس بأدلتها، وتسجيل القيود) لمالك المعيار والمساهم، و
+# ``roi.reference.manage`` (تكلفة الساعة والوسيط الإقليمي، للمستأجر كله) لمالك المعيار. والاعتماد
+# كله للمراجع غير من سجل: ``roi.entry.approve`` و ``roi.reference.approve``. مدير النظام لا يقرأ
+# الأدلة فلا يملك منها شيئاً، ولا فاعل النظام [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -258,12 +263,13 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"advisor.proposal.read", "advisor.proposal.decide", "advisor.run", "export.create"}
         | {"library.search", "framework.published.read"}
         | {"zb.procedure.read", "zb.procedure.manage", "zb.triage.run", "zb.ruleset.manage"}
+        | {"roi.read", "roi.entry.manage", "roi.reference.manage"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
         | {"gap.read", "studio.supervise", "org.lesson.record", "advisor.proposal.read"}
         | {"framework.published.read", "zb.procedure.read", "zb.procedure.manage"}
-        | {"zb.triage.run"}
+        | {"zb.triage.run", "roi.read", "roi.entry.manage"}
     ),
     Role.REVIEWER: frozenset(
         {
@@ -294,6 +300,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "zb.baseline.freeze",
             "zb.decision.approve",
             "zb.ruleset.approve",
+            "roi.read",
+            "roi.entry.approve",
+            "roi.reference.approve",
         }
     ),
 }
@@ -326,6 +335,8 @@ SEPARATION_OF_DUTIES = frozenset(
         "zb.baseline.freeze",
         "zb.decision.approve",
         "zb.ruleset.approve",
+        "roi.entry.approve",
+        "roi.reference.approve",
     }
 )
 
@@ -366,6 +377,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "zb.procedure.read": _R, "zb.procedure.manage": _W, "zb.baseline.freeze": _W,
     "zb.triage.run": Operation.TASK_START, "zb.decision.approve": _W,
     "zb.ruleset.manage": _W, "zb.ruleset.approve": _W,
+    "roi.read": _R, "roi.entry.manage": Operation.TASK_START, "roi.entry.approve": _W,
+    "roi.reference.manage": _W, "roi.reference.approve": _W,
     "job.run.read": _R, "job.run.export": Operation.EXPORT,
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,

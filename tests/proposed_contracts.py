@@ -935,3 +935,23 @@ def without_zb_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-205: audit-event 1.39.0 ---
+ROI_PROPOSAL = ROOT / ".pr" / "phase-b-measurement-ledger-contracts.md"
+
+
+@pytest.fixture
+def roi_contracts(zb_contracts: Path) -> Path:
+    """عقود T-201 و T-202 ومعها أحداث الدفتر المقترحة؛ بلا أثر على ما ضمه المعماري."""
+    _audit_names(zb_contracts, _block(ROI_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    return zb_contracts
+
+
+@pytest.fixture
+def without_roi_contracts(zb_contracts: Path) -> Path:
+    """العقود قبل ضم مقترح T-205، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    _audit_names(zb_contracts, _block(ROI_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    return zb_contracts

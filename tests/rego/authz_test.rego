@@ -501,3 +501,24 @@ test_triage_is_decided_by_another_person if {
 		decide(sys_req(action, "active")).allowed == false
 	}
 }
+
+# دفتر القياس والعائد (C31، T-205؛ الحزمة 1.31.0): الاعتماد لمراجع غير من سجل، ومدير النظام خارجه.
+test_the_ledger_is_approved_by_another_person if {
+	every role in ["criterion_owner", "evidence_contributor"] {
+		decide(zb_at("roi.entry.manage", role, ["u1", "s1"])).allowed == true
+		decide(zb_at("roi.entry.manage", role, ["u2", "s1"])).code == "no_grant"
+		decide(zb_at("roi.entry.approve", role, ["u1", "s1"])).code == "no_grant"
+	}
+	decide(zb_at("roi.entry.manage", "reviewer", ["u1", "s1"])).code == "no_grant"
+	decide(zb_at("roi.reference.manage", "evidence_contributor", ["u1", "s1"])).code == "no_grant"
+	every action in ["roi.entry.approve", "roi.reference.approve"] {
+		taken := zb_at(action, "reviewer", ["u1", "s1"])
+		decide(taken).allowed == true
+		own := json.patch(taken, [{"op": "add", "path": "/context/submitted_by", "value": taken.subject.user_id}])
+		decide(own).code == "separation_of_duties"
+	}
+	every action in ["roi.read", "roi.entry.manage", "roi.entry.approve", "roi.reference.manage", "roi.reference.approve"] {
+		decide(req(action, [admin], "active", null)).allowed == false
+		decide(sys_req(action, "active")).allowed == false
+	}
+}

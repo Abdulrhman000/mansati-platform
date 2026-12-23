@@ -188,6 +188,8 @@ class ReferenceEngine:
             return {**_EMPTY, **_capability(document), "revision": self.revision}
         if query == "quota":
             return {**_EMPTY, **_quota(document), "revision": self.revision}
+        if query == "attribution":
+            return {**_attribution(document), "revision": self.revision}
         return {**self._decision(document), "revision": self.revision}
 
     def _decision(self, doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -285,6 +287,18 @@ def _capability(doc: Mapping[str, Any]) -> dict[str, Any]:
                 or signal["cmp"] != crossed[rule["direction"]]):  # fmt: skip
             return {"allowed": False, "reason": "threshold_not_crossed"}
     return {"allowed": True, "reason": "allowed", "limit": cap["monthly_token_cap"]}
+
+
+def _attribution(doc: Mapping[str, Any]) -> dict[str, Any]:
+    """مرآة ``attribution.rego`` (T-205)."""
+    claimed, counted = doc["claim"]["operations"], doc["counted"]
+    taken = {c["key"] for c in claimed for k in counted
+             if k["key"] == c["key"] and k["from"] <= c["to"] and c["from"] <= k["to"]}  # fmt: skip
+    if not claimed or any(not o["key"] or o["from"] > o["to"] for o in [*claimed, *counted]):
+        return {"allowed": False, "reason": "attribution_malformed", "operations": []}
+    if taken:
+        return {"allowed": False, "reason": "double_count", "operations": sorted(taken)}
+    return {"allowed": True, "reason": "allowed", "operations": []}
 
 
 def _quota(doc: Mapping[str, Any]) -> dict[str, Any]:
