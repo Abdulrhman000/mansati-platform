@@ -823,7 +823,8 @@ def test_every_write_is_audited_without_amounts_or_text(world, database):
     ok(world.decide(entry, "withdraw", note_ar="سبب سري"))
     world.decide(entry)
     names = ("series_linked", "series_approved", "reference_saved", "reference_approved",
-             "evidence_linked", "entry_recorded", "entry_approved", "entry_withdrawn", "write_rejected")  # fmt: skip
+             "evidence_linked", "entry_recorded", "entry_approved", "entry_withdrawn",
+             "write_rejected")  # fmt: skip
     found = {n: audits(database, world.org, f"roi.{n}") for n in names}
     assert all(found.values()), found
     assert found["entry_approved"][0]["details"] == {
