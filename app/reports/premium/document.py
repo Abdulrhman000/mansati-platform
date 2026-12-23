@@ -9,16 +9,21 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.reports.export import texts
-from app.reports.export.content import Annexed, Page
+from app.reports.export.content import Annexed, Page, write_sections
 from app.reports.export.docx import NOTE_STYLE, Inline, Ref, Text
 from app.reports.premium.check import DRAWER_HEAD
 from app.reports.premium.story import Cell, Figure, Story, Table
 from app.reports.premium.templates import Template
 
 SUMMARY, KEY_FIGURES, DRAWER = "الملخص التنفيذي", "أبرز الأرقام", "درج الإثبات"
+PROSE = "نص الملف المعتمد"
+PROSE_FIGURES = "أرقام النص المعتمد يلي كل رقم منها مرجع دليله، ولا رقم محسوباً غيرها."
 NO_FIGURES = "لا رقم بدليل معتمد يُعرض هنا."
 DRAWER_NOTE = "الادعاء، ثم رقمه، ثم المحرك الذي حسبه، ثم سجل قراره، ثم أدلته في ملحق الأدلة."
-_FIELDS = {"direct", "hours", "net", "avoidance", "cascade"}
+_FIELDS = {"direct", "hours", "net", "avoidance", "cascade", "covered", "coverage",
+           "last_value"}  # fmt: skip
+_EACH = {"covered", "coverage", "last_value"}
+"""مفاتيح لا مجموع لها: لكل إطار أو مؤشر رقمه."""
 
 
 @dataclass(frozen=True)
@@ -49,12 +54,13 @@ def recommendations(template: Template, story: Story) -> list[str]:
 
 
 def highlights(template: Template, story: Story, register: str) -> list[Figure]:
-    """أرقام الملخص بترتيب القالب للسجل: الأول من كل مفتاح ووحدة، وهو المجموع حيث يوجد مجموع."""
-    out: dict[tuple[str, str], Figure] = {}
+    """أرقام الملخص بترتيب القالب للسجل: الأول من كل مفتاح ووحدة، وهو المجموع حيث يوجد مجموع، وما لا
+    مجموع له كله."""
+    out: dict[tuple[str, str, str], Figure] = {}
     for key in template.summary[register]["figures"]:
         for f in story.figures:
             if f.key == key:
-                out.setdefault((key, f.unit_ar), f)
+                out.setdefault((key, f.unit_ar, f.label if key in _EACH else ""), f)
     return list(out.values())
 
 
@@ -70,13 +76,19 @@ def build(
     for f in chosen:
         page.out.paragraph(*page.record(f"{f.claim_ar} ({f.basis_ar})"), style="Heading2")
         page.out.paragraph(*_figure(f))
+    without = NO_FIGURES if story.prose is None else PROSE_FIGURES
     if not chosen:
-        page.note(NO_FIGURES)
+        page.note(without)
     whole = [f for f in story.figures if f.key in _FIELDS]
     if whole:
         page.heading(KEY_FIGURES)
         rows = [(f.claim_ar, f, f.basis_ar) for f in whole]
         _table(page, Table(("البيان", "الرقم", "أساسه"), rows, (5, 3, 2)))
+    if story.prose is not None:
+        page.heading(PROSE)
+        page.note(texts.MODEL_NOTICE)
+        page.note(texts.EVIDENCE_NOTICE)
+        write_sections(page, story.prose.titles, story.prose.sections)
     for section in template.sections:
         page.heading(section["title_ar"])
         _section(page, header, story, section)
@@ -87,7 +99,7 @@ def build(
                                          "الدليل")]  # fmt: skip
         page.out.table([head, *(_drawer(page, f) for f in story.figures)], (7, 20, 16, 17, 25, 15))
     else:
-        page.note(NO_FIGURES)
+        page.note(without)
     return page.closing()
 
 
@@ -103,7 +115,7 @@ def _section(page: Page, header: ReportHeader, story: Story, section: Mapping[st
     elif kind == "evidence":
         filled = bool(story.figures)
     elif kind == "recommendation":
-        body = [*recommendations(header.template, story)]
+        body = [*story.awaiting, *recommendations(header.template, story)]
     else:
         body = [*story.effect]
     page.note(section["intro_ar"] if body or filled else section["empty_ar"])

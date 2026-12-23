@@ -9,13 +9,28 @@
     },
     {
       "id": "quarterly-saving-summary",
-      "version": 1,
-      "sha256": "209bb7bac8104b29d3525e0c1b6b6416607071275ce29212ef3d5a74fcea5c45"
+      "version": 2,
+      "sha256": "eda05bf4a1902feeaf1aed29be57c073fe077be6049a53e25b7ea6cf0dbd8e8b"
     },
     {
       "id": "zb-portfolio",
       "version": 1,
       "sha256": "cebda1a3fd39703c1e85d80638ce0cca8b7cf39c493d24a0da429faeecd45dfa"
+    },
+    {
+      "id": "monthly-leadership",
+      "version": 1,
+      "sha256": "46234fb7be3eb6b811b7be9ab8c4712d09f3935221ac8354327144b5e08dc2f5"
+    },
+    {
+      "id": "early-warning",
+      "version": 1,
+      "sha256": "46cb7acb79f8197e2e9161a4b15f5679b193c16c3639abf29e944303c2b3d94b"
+    },
+    {
+      "id": "submission-file",
+      "version": 1,
+      "sha256": "68feb1bb80a0ac2bb0dd04f0896d8e365002a0994937b97b8e6713b45922561c"
     }
   ]
 }
