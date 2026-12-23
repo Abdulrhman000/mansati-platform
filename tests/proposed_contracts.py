@@ -861,31 +861,64 @@ def without_critic_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 ZB_PROPOSAL = ROOT / ".pr" / "phase-b-zb-baseline-contracts.md"
 
 
-def _zb_change(folder: Path, *, add: bool) -> None:
-    text = ZB_PROPOSAL.read_text(encoding="utf-8")
+TRIAGE_PROPOSAL = ROOT / ".pr" / "phase-b-zb-triage-contracts.md"
 
-    def block(name: str) -> Any:
-        return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
 
-    names = block("audit-actions")
+def _block(path: Path, name: str) -> Any:
+    text = path.read_text(encoding="utf-8")
+    return json.loads(text.split(f"```json {name}\n", 1)[1].split("\n```", 1)[0])
 
-    def audit(schema: dict) -> None:  # type: ignore[type-arg]
+
+def _audit_names(folder: Path, names: list[str], *, add: bool) -> None:
+    def change(schema: dict) -> None:  # type: ignore[type-arg]
         enum = schema["properties"]["action"]["enum"]
         enum[:] = [v for v in enum if v not in names] + (names if add else [])
 
+    _edit(folder, "audit-event", change)
+
+
+def _zb_change(folder: Path, *, add: bool) -> None:
     target = folder / "procedure.schema.json"
     if not add:
         target.unlink(missing_ok=True)
     elif not target.exists():
-        target.write_text(json.dumps(block("procedure"), ensure_ascii=False), encoding="utf-8")
-    _edit(folder, "audit-event", audit)
+        proposed = json.dumps(_block(ZB_PROPOSAL, "procedure"), ensure_ascii=False)
+        target.write_text(proposed, encoding="utf-8")
+    _audit_names(folder, _block(ZB_PROPOSAL, "audit-actions"), add=add)
+
+
+# --- T-202: procedure 1.1.0 و audit-event 1.38.0 ---
+def _triage_change(folder: Path, *, add: bool) -> None:
+    fields = _block(TRIAGE_PROPOSAL, "procedure-step")
+
+    def step(schema: dict) -> None:  # type: ignore[type-arg]
+        properties = schema["$defs"]["step"]["properties"]
+        for name in fields:
+            properties.pop(name, None)
+        properties.update(fields if add else {})
+
+    _edit(folder, "procedure", step)
+    _audit_names(folder, _block(TRIAGE_PROPOSAL, "audit-actions"), add=add)
 
 
 @pytest.fixture
 def zb_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """العقود بمقترح T-201؛ بلا أثر على ما ضمه المعماري."""
+    """العقود بمقترحي T-201 و T-202؛ بلا أثر على ما ضمه المعماري."""
     folder = _contracts_copy(tmp_path, monkeypatch)
     _zb_change(folder, add=True)
+    _triage_change(folder, add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_triage_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """عقود T-201 قبل ضم مقترح T-202، حتى بعد أن يضمه المعماري."""
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _zb_change(folder, add=True)
+    _triage_change(folder, add=False)
     _clear()
     yield folder
     monkeypatch.undo()
@@ -894,8 +927,9 @@ def zb_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pa
 
 @pytest.fixture
 def without_zb_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """العقود قبل ضم المقترح، حتى بعد أن يضمه المعماري: يثبت الحجب."""
+    """العقود قبل ضم المقترحين، حتى بعد أن يضمهما المعماري: يثبت الحجب."""
     folder = _contracts_copy(tmp_path, monkeypatch)
+    _triage_change(folder, add=False)
     _zb_change(folder, add=False)
     _clear()
     yield folder

@@ -91,14 +91,14 @@ def content(conn: Connection, version_id: UUID) -> tuple[tuple[Step, ...], Figur
     for no, *values in rows.fetchall():
         figures.setdefault(no, {})[values[0]] = Figure(*values)
     steps = conn.execute(
-        "SELECT step_no, title_ar, step_type, documents, approvals, data_fields"
-        " FROM zero_bureaucracy.procedure_steps WHERE version_id = %s ORDER BY step_no",
+        "SELECT step_no, title_ar, step_type, documents, approvals, data_fields,"
+        " performer FROM zero_bureaucracy.procedure_steps WHERE version_id = %s ORDER BY step_no",
         (version_id,),
     ).fetchall()
     return tuple(
         Step(no, title, kind, _tuple(documents), _tuple(approvals), _tuple(fields),
-             figures.get(no, {}))
-        for no, title, kind, documents, approvals, fields in steps
+             figures.get(no, {}), performer)
+        for no, title, kind, documents, approvals, fields, performer in steps
     ), figures.get(0, {}).get(VOLUME)  # fmt: skip
 
 
@@ -176,9 +176,9 @@ def save_draft(
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO zero_bureaucracy.procedure_steps (tenant_id, version_id, step_no,"
-            " title_ar, step_type, documents, approvals, data_fields)"
-            " VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-            [(tenant_id, version_id, s.step_no, s.title_ar, s.step_type,
+            " title_ar, step_type, performer, documents, approvals, data_fields)"
+            " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            [(tenant_id, version_id, s.step_no, s.title_ar, s.step_type, s.performer,
               *(None if v is None else Jsonb(list(v))
                 for v in (s.documents, s.approvals, s.data_fields)))
              for s in draft.steps],

@@ -27,7 +27,7 @@
 
 **السبب:** شكل `GET /zb/procedures/{id}` (بلا قائمة `versions` التي تُضاف إلى الاستجابة)، وما يقرؤه T-202 من `frozen_baseline`. يثبت في العقد نفسه أن الرقم لا يخرج بلا أساس، وأن التقدير لا يُعرض مقيساً ولا بثقة عالية، وأن الناقص بلا قيمة.
 
-**التوافق:** عقد جديد، لا أثر على غيره. يزيد عدد العقود واحداً، فيلزم تحديث `test_twenty_eight_contracts_are_discovered` ونقل مثالي `tests/fixtures/proposed_contracts/procedure-*.json` إلى `tests/fixtures/contracts/procedure/` عند الضم.
+**التوافق:** عقد جديد، لا أثر على غيره. يزيد عدد العقود واحداً، فيلزم تحديث `test_twenty_eight_contracts_are_discovered` ومثالان في `tests/fixtures/contracts/procedure/` (`valid` و `invalid`)، وقد أُضيفا عند الضم. (تصحيح T-202: كان هذا السطر يسمي ملفي مثال لم يوجدا قط.)
 
 ```json procedure
 {
