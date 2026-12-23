@@ -97,8 +97,9 @@ openssl genpkey -algorithm ed25519 -out <مجلد خارج المستودع>/aud
 openssl pkey -in <المجلد>/audit-export.pem -pubout -out <المجلد>/audit-export-public.pem
 ```
 
-ضع مسار الأول في `AUDIT_EXPORT_SIGNER_FILE` داخل `.env`، ثم `docker compose up -d api`. يصل إلى `api`
-وحده سراً في `/run/secrets/audit_export_key`، ويقرؤه مستخدم الحاوية 10001، فعلى مضيف Linux اجعل الملف
+ضع مسار الأول في `AUDIT_EXPORT_SIGNER_FILE` داخل `.env`، ثم
+`docker compose up -d --force-recreate --no-deps api`: بدون `--force-recreate` لا يلاحظ Compose تغيّر مسار
+السر، فيبقى التصدير 503. يصل إلى `api` وحده سراً في `/run/secrets/audit_export_key`، ويقرؤه مستخدم الحاوية 10001، فعلى مضيف Linux اجعل الملف
 مقروءاً له وحده. سلّم الملف الثاني لمن يتحقق من التصدير. والخاص لا يُودَع ولا يُرسل، واحتفظ بالعام القديم
 بعد كل استبدال، فهو ما يثبت به ما صُدّر قبله.
 
