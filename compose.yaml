@@ -1,5 +1,18 @@
 # Docker Compose للتطوير والنشر المحلي الصغير (C0، T-002).
-# التشغيل: انسخ .env.example إلى .env وغيّر القيم الوهمية، ثم: docker compose up -d --build
+#
+# أول تشغيل، بهذا الترتيب. api لا يقلع بلا رخصة مثبتة، فالأمر up قبلها يتركه يعيد الإقلاع بلا توقف:
+# 1. انسخ .env.example إلى .env وغيّر القيم الوهمية، وأنشئ ملف المفاتيح ووقّع كتالوج الباقات بالأمرين
+#    المذكورين فيه، ثم: docker compose build
+# 2. التهيئة (تشغّل postgres و migrate أولاً، وتطبع معرّف المستأجر ورابط دعوة المدير):
+#    docker compose --profile bootstrap run --rm bootstrap --tenant-slug ... --tenant-name ... --market ae --admin-email ... --admin-name ...
+# 3. معرّف التثبيت:
+#    docker compose --profile bootstrap run --rm --entrypoint python bootstrap -m app.commercial.licensing info
+# 4. أصدر الرخصة للمعرّفين كما في app/commercial/licensing/README.md، وضع مفتاحها العام في .env، ثم ثبّتها:
+#    docker compose --profile bootstrap run --rm -v <مسار الرخصة>:/license.jwt:ro --entrypoint python bootstrap -m app.commercial.licensing install /license.jwt --tenant-id ...
+# 5. docker compose up -d
+# بعد ذلك يكفي: docker compose up -d --build
+#
+# تصدير سجل التدقيق يحتاج مفتاحاً يولّده المشغّل خارج المستودع (O-13): app/audit/README.md.
 #
 # الشبكات:
 # - backend: داخلية (internal) بلا خروج إلى الإنترنت. api و worker و postgres و opa عليها وحدها.
@@ -130,9 +143,12 @@ services:
       # مخزن الملفات المستوردة (C19، T-016) الذي يقوم عليه /org (C2، Q-239): مجلد مسمّى مركّب في
       # مسار ثابت داخل الصورة، والجذر للقراءة فقط. المحتوى مشفر بمفتاح المستأجر (app/integration/store.py).
       MANSATI_FILES_DIR: /srv/files
+      # مفتاح توقيع تصدير التدقيق (O-13، T-020): سر لـ api وحده. بلا مفتاح يحمل السر ملفاً نائباً ليس
+      # مفتاحاً، فتقلع الخدمات كلها ويرد التصدير 503 (export_key_missing).
+      MANSATI_AUDIT_EXPORT_KEY_FILE: /run/secrets/audit_export_key
     volumes:
       - files:/srv/files
-    secrets: [local_master]
+    secrets: [local_master, audit_export_key]
     read_only: true
     cap_drop: [ALL]
     networks: [backend]
@@ -243,3 +259,5 @@ volumes:
 secrets:
   local_master:
     file: ${LOCAL_MASTER_FILE:?}
+  audit_export_key:
+    file: ${AUDIT_EXPORT_SIGNER_FILE:-./docker/audit-export-key.absent}

@@ -88,7 +88,24 @@ hash = sha256( prev_hash_ascii || canonical_json(الحدث دون hash) )   →
 **التصدير الموقع:** البيان JWS بـ Ed25519 بنوع `mansati-audit-export+jwt` (لا يُقبل مكان رخصة أو كتالوج)،
 يحمل النطاق والعدد وأول `hash` وآخره و `prev_hash` قبل النطاق ورأس السلسلة `head` وقت التصدير وبصمة
 SHA-256 للأسطر ووقت التصدير. المفتاح الخاص ملف PEM في `MANSATI_AUDIT_EXPORT_KEY_FILE`؛ غيابه ← 503
-`export_key_missing`. التحقق دون اتصال:
+`export_key_missing`.
+
+**إعداد المفتاح في Compose (O-13):** يولّده المشغّل مرة لكل تثبيت، خارج المستودع:
+
+```
+openssl genpkey -algorithm ed25519 -out <مجلد خارج المستودع>/audit-export.pem
+openssl pkey -in <المجلد>/audit-export.pem -pubout -out <المجلد>/audit-export-public.pem
+```
+
+ضع مسار الأول في `AUDIT_EXPORT_SIGNER_FILE` داخل `.env`، ثم `docker compose up -d api`. يصل إلى `api`
+وحده سراً في `/run/secrets/audit_export_key`، ويقرؤه مستخدم الحاوية 10001، فعلى مضيف Linux اجعل الملف
+مقروءاً له وحده. سلّم الملف الثاني لمن يتحقق من التصدير. والخاص لا يُودَع ولا يُرسل، واحتفظ بالعام القديم
+بعد كل استبدال، فهو ما يثبت به ما صُدّر قبله.
+
+بلا المتغير يشير السر إلى `docker/audit-export-key.absent`، وهو ملف نصي ليس مفتاحاً: Compose يقبله
+فتقلع الخدمات كلها، و `ExportSigner` يرفضه فيبقى التصدير 503.
+
+التحقق دون اتصال:
 
 ```
 python -m app.audit.export audit-1-500.jsonl export-public-key.pem

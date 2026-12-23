@@ -158,7 +158,8 @@ def test_no_literal_secrets_in_compose():
     for name, service in SERVICES.items():
         for key, value in (service.get("environment") or {}).items():
             if SECRET_NAME.search(key):
-                assert VAR_REF.fullmatch(str(value)), f"{name}.{key}"
+                mounted = [f"/run/secrets/{secret}" for secret in service.get("secrets", [])]
+                assert VAR_REF.fullmatch(str(value)) or value in mounted, f"{name}.{key}"
 
 
 def test_every_compose_variable_is_documented_in_env_example():
@@ -213,9 +214,38 @@ def test_bootstrap_runs_only_on_demand_after_migrate_without_admin_password():
     assert bootstrap["restart"] == "no"
     assert bootstrap["entrypoint"] == ["python", "-m", "app.identity.bootstrap"]
     assert bootstrap["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
-    # مخزن الملفات لـ api وحده (Q-239): التهيئة لا تستورد ملفات.
+    # مخزن الملفات (Q-239) ومفتاح توقيع التصدير (T-118) لـ api وحده.
     assert set(bootstrap["environment"]) == set(SERVICES["api"]["environment"]) - {
-        "MANSATI_FILES_DIR"}  # fmt: skip
+        "MANSATI_FILES_DIR", "MANSATI_AUDIT_EXPORT_KEY_FILE"}  # fmt: skip
+
+
+def test_audit_export_key_is_a_secret_of_api_alone_and_optional():
+    """T-118 (O-13، Q-201): بلا مفتاح يشير السر إلى ملف قائم ليس مفتاحاً، فتقلع الخدمات ويرد
+    التصدير 503."""
+    from app.audit.export import KEY_FILE_ENV, ExportKeyMissing, ExportSigner
+
+    for name, service in SERVICES.items():
+        assert ("audit_export_key" in service.get("secrets", [])) == (name == "api"), name
+        assert (KEY_FILE_ENV in (service.get("environment") or {})) == (name == "api"), name
+    assert SERVICES["api"]["environment"][KEY_FILE_ENV] == "/run/secrets/audit_export_key"
+    source = COMPOSE["secrets"]["audit_export_key"]["file"]
+    default = re.fullmatch(r"\$\{AUDIT_EXPORT_SIGNER_FILE:-(.+)\}", source)
+    assert default and _env_example()["AUDIT_EXPORT_SIGNER_FILE"][0] == default[1]
+    placeholder = ROOT / default[1]
+    assert placeholder.is_file() and "PRIVATE KEY" not in placeholder.read_text(encoding="utf-8")
+    with pytest.raises(ExportKeyMissing):
+        ExportSigner.from_env({KEY_FILE_ENV: str(placeholder)})
+
+
+def test_the_header_gives_the_first_start_order():
+    """T-118: up قبل الرخصة يترك api يعيد الإقلاع؛ الترتيب والإحالة في رأس الملف."""
+    text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    header = text[: text.index("\nname: ")]
+    steps = ["docker compose build", "run --rm bootstrap", "licensing info", "licensing install"]
+    places = [header.index(step) for step in steps]
+    places.append(header.index("# 5. docker compose up -d"))
+    assert places == sorted(places)
+    assert "app/commercial/licensing/README.md" in header
 
 
 def test_backend_subnet_matches_the_trusted_proxies():

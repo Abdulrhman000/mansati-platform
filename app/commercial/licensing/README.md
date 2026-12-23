@@ -44,6 +44,8 @@
 4. ضع السطر المطبوع `MANSATI_LICENSE_DEV_PUBLIC_KEY=...` في البيئة (`LICENSE_DEV_PUBLIC_KEY` في `.env` لـ Compose).
 5. `python -m app.commercial.licensing install .local/dev.jwt --tenant-id <المستأجر>`، ثم شغّل `api`.
 
+**في Compose** لا يقلع `api` قبل الخطوة 5، فتُنفَّذ الخطوات بخدمة `bootstrap` قبل `docker compose up -d`. الأوامر بترتيبها في رأس `compose.yaml`.
+
 أداة التطوير لا تحفظ المفتاح الخاص، وترفض العمل خارج `development` و `test`، ورخصتها موسومة `development` فيرفضها الإنتاج ولو بمفتاح موثوق.
 
 ## الإنتاج
