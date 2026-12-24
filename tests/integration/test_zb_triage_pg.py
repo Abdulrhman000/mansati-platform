@@ -634,8 +634,12 @@ def test_pending_paths_wait_with_what_stops_their_approval(http, ready, database
         k: s["decision"]["path"] for k, s in pending.items()}  # fmt: skip
     for item in items:  # بلا دليل إجراء لا صاحب A، فالحذف والدمج ممنوعان الآن
         removes = item["path"] in ("eliminate", "merge")
-        assert (item["approval_blocked_ar"] is not None) == removes == item["reference_needed"]
-    done = next(i for i in items if not i["reference_needed"])
+        assert (
+            (item["approval_blocked_ar"] is not None)
+            == removes
+            == (item["reference_chars"] is not None)
+        )
+    done = next(i for i in items if i["reference_chars"] is None)
     _as(http, reviewer)
     ok(http.post(f"/zb/decisions/{done['id']}/approve", json={"path": done["path"]}))
     found, _ = ids(waiting(database, service, reviewer, "decisions"))
@@ -647,15 +651,15 @@ def test_the_holder_gets_the_position_to_send(http, ready, database):
     service, holder = http.app.state.zb_triage, reviewer_user(database, a)
     sop_run(http, a, pattern="WP-11")
     [items, _] = waiting(database, service, holder, "decisions")
-    [item] = [i for i in items if i["reference_needed"]]
+    [item] = [i for i in items if i["reference_chars"]]
     owner = accountable(database, a, 1)
     assert item["accountable_position_id"] == owner and "شاغرة" in item["approval_blocked_ar"]
     linked(http, a, owner, holder.user_id)
     [items, _] = waiting(database, service, holder, "decisions")
-    [item] = [i for i in items if i["reference_needed"]]
+    [item] = [i for i in items if i["reference_chars"]]
     assert item["approval_blocked_ar"] is None
     [items, _] = waiting(database, service, person(a, Role.REVIEWER), "decisions")
-    assert next(i for i in items if i["reference_needed"])["approval_blocked_ar"]
+    assert next(i for i in items if i["reference_chars"])["approval_blocked_ar"]
     _as(http, holder)
     body = {"path": item["path"], "note_ar": NOTE, "accountable_position_id": owner}
     ok(http.post(f"/zb/decisions/{item['id']}/approve", json=body))

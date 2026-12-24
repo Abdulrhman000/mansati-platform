@@ -304,17 +304,20 @@ class TriageService(Audited):
     ) -> dict[str, Any]:  # fmt: skip
         """``approval_blocked_ar``: ما يمنع الفاعل من اعتماد الحذف أو الدمج الآن، وله الرفض."""
         step = next(s["title_ar"] for s in baseline["steps"] if s["step_no"] == d.step_no)
-        position, blocked = None, None
+        position, blocked, least = None, None, None
         if d.path in NEEDS_ACCOUNTABLE:
             try:
                 position = _accountable_of(conn, subject, d, run, sop)
                 _held_by(conn, subject, position, self._clock())
             except ZbConflict as exc:
                 blocked = exc.message
+            least = _reference_chars(conn, run)
+            if least is None and blocked is None:
+                blocked = "طول مرجع الموافقة غير محدد في قواعد الفرز"
         return {"id": str(d.id), "since": run.run_at.isoformat(), "path": d.path,
                 "title_ar": f"{baseline['title_ar']}، الخطوة {d.step_no}: {step}",
                 "accountable_position_id": text_or_none(position),
-                "reference_needed": d.path in NEEDS_ACCOUNTABLE,
+                "reference_chars": None if least is None else int(Decimal(least)),
                 "approval_blocked_ar": blocked}  # fmt: skip
 
     @staticmethod
@@ -516,10 +519,14 @@ def _held_by(conn: Connection, subject: Subject, position_id: UUID, now: datetim
 
 def _cited(conn: Connection, run: Run, note: str | None) -> None:
     """مرجع موافقة صاحب A، بطول المرجع الأدنى في نسخة القواعد نفسها."""
-    rules = next(r for r in store.rulesets(conn) if r.id == run.ruleset_id)
-    least = rules.content["thresholds"]["reference_chars"]["value"]
+    least = _reference_chars(conn, run)
     if note is None or least is None or len(note) < Decimal(least):
         raise ZbConflict("reference_missing", "مرجع موافقة صاحب A المكتوبة إلزامي (note_ar)")
+
+
+def _reference_chars(conn: Connection, run: Run) -> Any:
+    rules = next(r for r in store.rulesets(conn) if r.id == run.ruleset_id)
+    return rules.content["thresholds"]["reference_chars"]["value"]
 
 
 def _alternatives(conn: Connection, rules: StoredRules) -> list[dict[str, Any]]:
