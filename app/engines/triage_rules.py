@@ -5,7 +5,8 @@
 ``estimated`` ([تقدير])، أو ``calibrated`` (عايرته الجهة)، أو ``unset`` بلا قيمة. قاعدة تحتاج قيمة
 ``unset`` لا تحكم: تعطي حالة ناقصة، لا نتيجة.
 
-النسخة الأولى ``config/zero_bureaucracy/ruleset-v1.json`` من ``zeroing-tool-extraction.md``.
+``config/zero_bureaucracy/ruleset-v1.json`` من ``zeroing-tool-extraction.md``، و ``ruleset-v2.json``
+من ملف الأداة نفسه بالمستورد (T-203). النسخة لا تتغير بعد نشرها: سجل الفرز يُعاد من مدخلاته.
 """
 
 from __future__ import annotations

@@ -140,6 +140,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/zb/procedures/{procedure_id}",
         "/zb/procedures/{procedure_id}/freeze",
         "/zb/procedures/{procedure_id}/triage",
+        "/zb/import-tool",
         "/zb/rulesets",
         "/zb/rulesets/approve",
         "/agents/{agent_id}/performance",

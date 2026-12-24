@@ -42,6 +42,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [agent-team-plan.schema.json](agent-team-plan.schema.json) | خطة الفرقة: الأعضاء وسبب الاستدعاء والتشغيل الجاف والختم والقرارات | Agent Studio |
 | [agent-spec-draft.schema.json](agent-spec-draft.schema.json) | مواصفة وكيل من مسار تحويل معتمد: كل حقل بمصدره أو كاتبه أو ناقص | Agent Studio |
 | [justification-card.schema.json](justification-card.schema.json) | بطاقة تبرير القرار: لماذا، وكيف يخدمك، وأرقامها بأدلتها، وما ينقصها | C26، C27 |
+| [zb-ruleset.schema.json](zb-ruleset.schema.json) | نسخة قواعد الفرز لجهة: كل قيمة بأساسها ومصدرها، وحساب ملف الأداة إن استُوردت منه | Zero-Bureaucracy Engine (C25) |
 | [proposal.schema.json](proposal.schema.json) | مقترح الاستشاري بسجل قراره وأدلته وقراراته البشرية | Advisor (C23) |
 | [audit-event.schema.json](audit-event.schema.json) | حدث تدقيق | Audit & Governance |
 | [domain-event.schema.json](domain-event.schema.json) | غلاف حدث نطاق (Outbox) | Audit & Governance (C18) |
@@ -156,6 +157,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `justification-card` | 1.0.0 | عقد جديد: بطاقة تبرير القرار، وكل رقم فيها بدليل، والناقص بسببه (T-207، Q-338 البند 3) | جديد |
 | `audit-event` | 1.44.1 | حذف تكرار `export.generated` من enum (T-207) | PATCH: لا قيمة تُقبل أو تُرفض بخلاف ما قبله |
 | `audit-event` | 1.45.0 | `roi.no_model_stated` و `roi.no_model_approved` و `roi.no_model_rejected` و `roi.no_model_withdrawn` (T-207-cont) | MINOR: توسيع enum |
+| `zb-ruleset` | 1.0.0 | عقد جديد: نسخة قواعد الفرز وحساب استيرادها (T-203، Q-342) | جديد |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

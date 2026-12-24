@@ -1,0 +1,468 @@
+{
+  "version": 1,
+  "status": "draft",
+  "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "content": {
+    "path_order": [
+      "eliminate",
+      "merge",
+      "simplify",
+      "replace",
+      "zero_input",
+      "proactive",
+      "automate_deterministic",
+      "agentic_handoff"
+    ],
+    "waste_source_ar": "[تقدير] تصنيف كل نمط على TIMWOODS (zeroing-references-brief.md B3) من تعريف النوعين؛ لا جدول له في المستودع",
+    "dictionary_source_ar": "ملف الأداة، 48_Pattern_Library العمودان A و B: أولوية كل عبارة رقم سطرها، وأول تطابق يفوز",
+    "thresholds": {
+      "waiting_days": {
+        "value": "5",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B143 (PAT_T3B)"
+      },
+      "hours_per_day": {
+        "value": "8",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B34 (C_HoursDay)"
+      },
+      "simplify_complexity": {
+        "value": "60",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B92 (TR_SimplifyComplexity)"
+      },
+      "auto_readiness": {
+        "value": "4",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B93 (TR_AutoReady)"
+      },
+      "auto_maturity_max": {
+        "value": "4",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B94 (TR_AutoMaturity)"
+      },
+      "readiness_dimensions": {
+        "value": "4",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B144 (EX_MinDims)"
+      },
+      "unused_automation_maturity_max": {
+        "value": "3",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 44_Procedure_Registry!AB6"
+      },
+      "agent_volume": {
+        "value": "5000",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B89 (AG_MinVolume)"
+      },
+      "agent_data_readiness": {
+        "value": "4",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 51_Agentic_Candidacy!F6"
+      },
+      "reference_chars": {
+        "value": "15",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B147 (HC_MinRef)"
+      },
+      "minutes_per_step": {
+        "value": "15",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B129 (CV_MinPerStep)"
+      },
+      "minutes_per_visit": {
+        "value": "45",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B130 (CV_MinPerVisit)"
+      },
+      "minutes_per_document": {
+        "value": "20",
+        "basis": "sourced",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B131 (CV_MinPerDoc)"
+      }
+    },
+    "patterns": [
+      {
+        "code": "WP-01",
+        "name_ar": "مستند تملكه الحكومة أصلاً",
+        "waste": "overprocessing",
+        "threshold": {
+          "value": "1",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D6"
+        },
+        "drives": "zero_input",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-02",
+        "name_ar": "موافقة بلا قرار",
+        "waste": "overprocessing",
+        "threshold": {
+          "value": "1",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D7"
+        },
+        "drives": "eliminate",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-03",
+        "name_ar": "فجوة الانتظار",
+        "waste": "waiting",
+        "threshold": {
+          "value": "0.2",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D8"
+        },
+        "drives": null,
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6: لا يختار علاجاً، فهو مؤشر فقط (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-04",
+        "name_ar": "تعدد نقاط التواصل",
+        "waste": "motion",
+        "threshold": {
+          "value": "2",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D9"
+        },
+        "drives": "merge",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-05",
+        "name_ar": "أتمتة ممكنة غير مستغلة",
+        "waste": "skills",
+        "threshold": {
+          "value": "4",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D10"
+        },
+        "drives": null,
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6: لا يختار علاجاً، فهو مؤشر فقط (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-06",
+        "name_ar": "الاستثناء المتضخم",
+        "waste": "defects",
+        "threshold": {
+          "value": "0.15",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D11"
+        },
+        "drives": null,
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6: لا يختار علاجاً، فهو مؤشر فقط (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-07",
+        "name_ar": "إعادة إدخال البيانات",
+        "waste": "overprocessing",
+        "threshold": {
+          "value": "1",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D12"
+        },
+        "drives": "zero_input",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-08",
+        "name_ar": "تشتت الجهات",
+        "waste": "transport",
+        "threshold": {
+          "value": "3",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D13"
+        },
+        "drives": "zero_input",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-09",
+        "name_ar": "تسليم داخلي",
+        "waste": "transport",
+        "threshold": {
+          "value": "1",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D14"
+        },
+        "drives": "eliminate",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-10",
+        "name_ar": "تدقيق متكرر",
+        "waste": "overprocessing",
+        "threshold": {
+          "value": "2",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D15"
+        },
+        "drives": "merge",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-11",
+        "name_ar": "إبلاغ يدوي",
+        "waste": "overproduction",
+        "threshold": {
+          "value": "1",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D16"
+        },
+        "drives": "eliminate",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-12",
+        "name_ar": "حضور خارج القناة",
+        "waste": "motion",
+        "threshold": {
+          "value": "1",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D17"
+        },
+        "drives": "eliminate",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-13",
+        "name_ar": "المتعامل ناقل للبيانات",
+        "waste": "overprocessing",
+        "threshold": {
+          "value": "1",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D18"
+        },
+        "drives": "zero_input",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      },
+      {
+        "code": "WP-14",
+        "name_ar": "تأكيد زائد",
+        "waste": "overprocessing",
+        "threshold": {
+          "value": "1",
+          "basis": "sourced",
+          "source_ar": "ملف الأداة، 48_Pattern_Library!D19"
+        },
+        "drives": "simplify",
+        "source_ar": "ملف الأداة، 50_Treatment_Engine!G6 (T-200 §2 و §4)"
+      }
+    ],
+    "dictionary": [
+      {
+        "phrase": "إبلاغ",
+        "pattern": "WP-11",
+        "priority": 25
+      },
+      {
+        "phrase": "إحالة",
+        "pattern": "WP-09",
+        "priority": 32
+      }
+    ],
+    "complexity": [
+      {
+        "field": "back_approvals",
+        "offset": "0",
+        "multiplier": "7",
+        "cap": "20",
+        "source_ar": "ملف الأداة، 47_Digital_Complexity!K6"
+      },
+      {
+        "field": "data_rerequests",
+        "offset": "0",
+        "multiplier": "7",
+        "cap": "15",
+        "source_ar": "ملف الأداة، 47_Digital_Complexity!K6"
+      },
+      {
+        "field": "fields",
+        "offset": "0",
+        "multiplier": "0.5",
+        "cap": "20",
+        "source_ar": "ملف الأداة، 47_Digital_Complexity!K6"
+      },
+      {
+        "field": "manual_interventions",
+        "offset": "0",
+        "multiplier": "5",
+        "cap": "15",
+        "source_ar": "ملف الأداة، 47_Digital_Complexity!K6"
+      },
+      {
+        "field": "screens",
+        "offset": "0",
+        "multiplier": "4",
+        "cap": "20",
+        "source_ar": "ملف الأداة، 47_Digital_Complexity!K6"
+      },
+      {
+        "field": "systems",
+        "offset": "1",
+        "multiplier": "5",
+        "cap": "10",
+        "source_ar": "ملف الأداة، 47_Digital_Complexity!K6"
+      }
+    ],
+    "ranking": [
+      {
+        "key": "complexity",
+        "name_ar": "التعقيد الإجرائي",
+        "weight": "20",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B123 (PP_W_Complexity)؛ المقسوم عدد الأنماط المفعّلة لا 8 (T-200 §2)",
+        "measures": [
+          {
+            "key": "pattern_share",
+            "weight": "1",
+            "scale": "direct",
+            "direction": "higher_is_better"
+          }
+        ]
+      },
+      {
+        "key": "digital_readiness",
+        "name_ar": "الجاهزية الرقمية",
+        "weight": null,
+        "source_ar": "لا وزن له في وثائق المستودع لهذا الترتيب؛ تحدده الجهة. البعد من DS-04.R004",
+        "measures": []
+      },
+      {
+        "key": "regulatory_dependency",
+        "name_ar": "الاعتمادية التنظيمية",
+        "weight": null,
+        "source_ar": "لا وزن له في وثائق المستودع لهذا الترتيب؛ تحدده الجهة. البعد من C25 الخطوة 3",
+        "measures": []
+      },
+      {
+        "key": "risk",
+        "name_ar": "المخاطر",
+        "weight": null,
+        "source_ar": "لا وزن له في وثائق المستودع لهذا الترتيب؛ تحدده الجهة. البعد من C25 الخطوة 3",
+        "measures": []
+      },
+      {
+        "key": "value",
+        "name_ar": "القيمة العامة",
+        "weight": "25",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B124 (PP_W_Value)، وعدساتها B102 (PV_W_Customer) و B103 (PV_W_Gov) و B134 (CV_W_Aggregate) و B135 (CV_W_Individual)",
+        "measures": [
+          {
+            "key": "customer_minutes",
+            "weight": "20",
+            "scale": "percentile",
+            "direction": "higher_is_better"
+          },
+          {
+            "key": "customer_minutes_yearly",
+            "weight": "20",
+            "scale": "percentile",
+            "direction": "higher_is_better"
+          },
+          {
+            "key": "processing_minutes",
+            "weight": "35",
+            "scale": "percentile",
+            "direction": "higher_is_better"
+          }
+        ]
+      },
+      {
+        "key": "volume",
+        "name_ar": "الحجم السنوي",
+        "weight": "25",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B122 (PP_W_Volume)",
+        "measures": [
+          {
+            "key": "annual_volume",
+            "weight": "1",
+            "scale": "percentile",
+            "direction": "higher_is_better"
+          }
+        ]
+      },
+      {
+        "key": "waste",
+        "name_ar": "أنماط الهدر",
+        "weight": "30",
+        "source_ar": "ملف الأداة، 01B_Settings_Engine!B121 (PP_W_Waste)",
+        "measures": [
+          {
+            "key": "fired_patterns",
+            "weight": "1",
+            "scale": "percentile",
+            "direction": "higher_is_better"
+          }
+        ]
+      }
+    ],
+    "ranking_minimum": {
+      "value": "3",
+      "basis": "sourced",
+      "source_ar": "ملف الأداة، 19_Exec_Dashboard!A55"
+    }
+  },
+  "versions": [
+    {
+      "version": 1,
+      "status": "draft",
+      "approved_at": null
+    }
+  ],
+  "import": {
+    "import_no": 1,
+    "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "file_id": "11111111-1111-4111-8111-111111111111",
+    "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "imported_at": "2026-01-05T08:00:00+00:00",
+    "edited_after": false,
+    "tool_version": "2.0",
+    "notice_ar": "قيم الملف غير معايرة",
+    "compared_to": "platform",
+    "changes": [
+      {
+        "field": "patterns.WP-09.threshold.value",
+        "before": "1",
+        "after": "2"
+      }
+    ],
+    "items": [
+      {
+        "area": "patterns",
+        "sheet": "48_Pattern_Library",
+        "cell": "D14",
+        "label": "WP-09",
+        "value": "1",
+        "status": "imported",
+        "target": "patterns.WP-09.threshold",
+        "reason": null,
+        "ksa": false
+      },
+      {
+        "area": "settings",
+        "sheet": "01B_Settings_Engine",
+        "cell": "B39",
+        "label": "C_Currency",
+        "value": "ريال سعودي",
+        "status": "not_imported",
+        "target": null,
+        "reason": "currency",
+        "ksa": true
+      }
+    ],
+    "sheets": [
+      {
+        "sheet": "14_Payment_Sadad",
+        "reason": "register",
+        "ksa": true
+      }
+    ],
+    "reasons": {
+      "currency": "عملة نسخة السعودية",
+      "register": "سجل إدخال"
+    }
+  }
+}

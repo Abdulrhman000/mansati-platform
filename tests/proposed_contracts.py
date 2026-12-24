@@ -1195,3 +1195,39 @@ def without_premium_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-203: عقد نسخة القواعد ---
+
+RULESET_PROPOSAL = ROOT / ".pr" / "phase-b-zb-importer-contracts.md"
+
+
+def ruleset_block(name: str) -> Any:
+    return _block(RULESET_PROPOSAL, name)
+
+
+@pytest.fixture
+def ruleset_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود ومعها ``zb-ruleset`` 1.0.0. تعمل فوق نسخة تجهيز آخر إن وُجدت."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    body = json.dumps(ruleset_block("zb-ruleset"), ensure_ascii=False)
+    (folder / "zb-ruleset.schema.json").write_text(body, encoding="utf-8")
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_ruleset_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    (folder / "zb-ruleset.schema.json").unlink(missing_ok=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

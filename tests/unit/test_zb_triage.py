@@ -65,7 +65,8 @@ def test_the_platform_ruleset_states_the_source_of_every_value():
     assert all(("[تقدير]" in v.source_ar) == (v.basis == "estimated") for v in values)
     unset = {c.key for c in rules.ranking if c.weight is None}
     assert unset == {"digital_readiness", "risk", "regulatory_dependency"}
-    assert "[تقدير]" in rules.waste_source_ar and "[تقدير]" in rules.dictionary_source_ar
+    assert "[تقدير]" in rules.waste_source_ar
+    assert "48_Pattern_Library" in rules.dictionary_source_ar
 
 
 @pytest.mark.parametrize(

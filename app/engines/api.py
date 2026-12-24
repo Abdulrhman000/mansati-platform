@@ -34,7 +34,7 @@ from app.engines.record import DecisionRecord, DecisionRecordNotFound
 from app.engines.roi import money
 from app.engines.sources import analytics_rows, coverage_inputs, org_graph, rubric_inputs
 from app.engines.triage import Facts
-from app.engines.triage_rules import PATHS, RuleSet
+from app.engines.triage_rules import PATHS, PATTERNS, STEP_PATTERNS, RuleSet
 from app.engines.trial import WeightedSum
 
 __all__ = [
@@ -59,11 +59,13 @@ __all__ = [
     "Key",
     "MaturityPolicy",
     "PATHS",
+    "PATTERNS",
     "RANK",
     "RUN_JOB",
     "Replay",
     "RuleSet",
     "RunPayload",
+    "STEP_PATTERNS",
     "UnknownEngine",
     "V1_ENGINES",
     "Weight",

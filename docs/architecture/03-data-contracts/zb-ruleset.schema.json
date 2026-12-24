@@ -1,0 +1,750 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:zb-ruleset:v1",
+  "x-version": "1.0.0",
+  "title": "ZbRuleset",
+  "description": "نسخة قواعد الفرز لجهة (C25، T-200): كل قيمة بأساسها ومصدرها. المسودة لا تسري قبل اعتماد إنسان لم يحررها. import حساب ملف الأداة الذي أنتجها، إن استُوردت (T-203).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "status",
+    "content_sha256",
+    "content",
+    "versions"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "approved"
+      ],
+      "x-sensitivity": "internal"
+    },
+    "content_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "x-sensitivity": "internal"
+    },
+    "content": {
+      "$ref": "#/$defs/content",
+      "x-sensitivity": "internal"
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "status",
+          "approved_at"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "approved"
+            ]
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "minItems": 1,
+      "x-sensitivity": "internal"
+    },
+    "import": {
+      "$ref": "#/$defs/import",
+      "x-sensitivity": "internal"
+    }
+  },
+  "$defs": {
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "basis",
+        "source_ar"
+      ],
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{1,20}(\\.\\d{1,30})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "basis": {
+          "enum": [
+            "sourced",
+            "estimated",
+            "calibrated",
+            "unset"
+          ]
+        },
+        "source_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "description": "قيمة بأساسها ومصدرها؛ unset بلا قيمة، وغيرها بقيمة",
+      "oneOf": [
+        {
+          "properties": {
+            "basis": {
+              "const": "unset"
+            },
+            "value": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "basis": {
+              "not": {
+                "const": "unset"
+              }
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path_order",
+        "waste_source_ar",
+        "dictionary_source_ar",
+        "thresholds",
+        "patterns",
+        "dictionary",
+        "complexity",
+        "ranking",
+        "ranking_minimum"
+      ],
+      "properties": {
+        "path_order": {
+          "const": [
+            "eliminate",
+            "merge",
+            "simplify",
+            "replace",
+            "zero_input",
+            "proactive",
+            "automate_deterministic",
+            "agentic_handoff"
+          ],
+          "description": "ثابت (T-200 §4)"
+        },
+        "waste_source_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "dictionary_source_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "thresholds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "waiting_days",
+            "hours_per_day",
+            "simplify_complexity",
+            "auto_readiness",
+            "auto_maturity_max",
+            "readiness_dimensions",
+            "unused_automation_maturity_max",
+            "agent_volume",
+            "agent_data_readiness",
+            "reference_chars",
+            "minutes_per_step",
+            "minutes_per_visit",
+            "minutes_per_document"
+          ],
+          "properties": {
+            "waiting_days": {
+              "$ref": "#/$defs/value"
+            },
+            "hours_per_day": {
+              "$ref": "#/$defs/value"
+            },
+            "simplify_complexity": {
+              "$ref": "#/$defs/value"
+            },
+            "auto_readiness": {
+              "$ref": "#/$defs/value"
+            },
+            "auto_maturity_max": {
+              "$ref": "#/$defs/value"
+            },
+            "readiness_dimensions": {
+              "$ref": "#/$defs/value"
+            },
+            "unused_automation_maturity_max": {
+              "$ref": "#/$defs/value"
+            },
+            "agent_volume": {
+              "$ref": "#/$defs/value"
+            },
+            "agent_data_readiness": {
+              "$ref": "#/$defs/value"
+            },
+            "reference_chars": {
+              "$ref": "#/$defs/value"
+            },
+            "minutes_per_step": {
+              "$ref": "#/$defs/value"
+            },
+            "minutes_per_visit": {
+              "$ref": "#/$defs/value"
+            },
+            "minutes_per_document": {
+              "$ref": "#/$defs/value"
+            }
+          }
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "name_ar",
+              "waste",
+              "threshold",
+              "drives",
+              "source_ar"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "WP-01",
+                  "WP-02",
+                  "WP-03",
+                  "WP-04",
+                  "WP-05",
+                  "WP-06",
+                  "WP-07",
+                  "WP-08",
+                  "WP-09",
+                  "WP-10",
+                  "WP-11",
+                  "WP-12",
+                  "WP-13",
+                  "WP-14"
+                ]
+              },
+              "name_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "waste": {
+                "enum": [
+                  "transport",
+                  "inventory",
+                  "motion",
+                  "waiting",
+                  "overproduction",
+                  "overprocessing",
+                  "defects",
+                  "skills"
+                ]
+              },
+              "threshold": {
+                "$ref": "#/$defs/value"
+              },
+              "drives": {
+                "enum": [
+                  "eliminate",
+                  "merge",
+                  "simplify",
+                  "zero_input",
+                  null
+                ]
+              },
+              "source_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 14
+        },
+        "dictionary": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "phrase",
+              "pattern",
+              "priority"
+            ],
+            "properties": {
+              "phrase": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "pattern": {
+                "enum": [
+                  "WP-09",
+                  "WP-10",
+                  "WP-11",
+                  "WP-12",
+                  "WP-13",
+                  "WP-14"
+                ]
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              }
+            }
+          },
+          "maxItems": 500,
+          "description": "الأصغر أولوية يفوز؛ لا أولوية مكررة"
+        },
+        "complexity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "offset",
+              "multiplier",
+              "cap",
+              "source_ar"
+            ],
+            "properties": {
+              "field": {
+                "enum": [
+                  "screens",
+                  "fields",
+                  "back_approvals",
+                  "manual_interventions",
+                  "data_rerequests",
+                  "systems"
+                ]
+              },
+              "offset": {
+                "type": "string",
+                "pattern": "^\\d{1,20}(\\.\\d{1,30})?$"
+              },
+              "multiplier": {
+                "type": "string",
+                "pattern": "^\\d{1,20}(\\.\\d{1,30})?$"
+              },
+              "cap": {
+                "type": "string",
+                "pattern": "^\\d{1,20}(\\.\\d{1,30})?$"
+              },
+              "source_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "ranking": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "name_ar",
+              "weight",
+              "source_ar",
+              "measures"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "weight": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{1,20}(\\.\\d{1,30})?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "measures": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "weight",
+                    "scale",
+                    "direction"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "weight": {
+                      "type": "string",
+                      "pattern": "^\\d{1,20}(\\.\\d{1,30})?$"
+                    },
+                    "scale": {
+                      "enum": [
+                        "percentile",
+                        "direct"
+                      ]
+                    },
+                    "direction": {
+                      "enum": [
+                        "higher_is_better",
+                        "lower_is_better"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "ranking_minimum": {
+          "$ref": "#/$defs/value"
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "area",
+        "sheet",
+        "cell",
+        "label",
+        "value",
+        "status",
+        "target",
+        "reason",
+        "ksa"
+      ],
+      "properties": {
+        "area": {
+          "enum": [
+            "patterns",
+            "dictionary",
+            "human_act",
+            "settings",
+            "formulas",
+            "lists",
+            "criteria"
+          ]
+        },
+        "sheet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "cell": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "imported",
+            "matched",
+            "not_imported"
+          ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ksa": {
+          "type": "boolean",
+          "description": "يذكر جهة أو نظاماً أو عملة سعودية"
+        }
+      },
+      "description": "عنصر في الملف: مستورد بموضعه، أو غيره بسببه",
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "const": "imported"
+            },
+            "target": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "enum": [
+                "matched",
+                "not_imported"
+              ]
+            },
+            "target": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "import": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "import_no",
+        "content_sha256",
+        "file_id",
+        "file_sha256",
+        "imported_at",
+        "edited_after",
+        "tool_version",
+        "notice_ar",
+        "compared_to",
+        "changes",
+        "items",
+        "sheets",
+        "reasons"
+      ],
+      "properties": {
+        "import_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "file_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "imported_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "edited_after": {
+          "type": "boolean",
+          "description": "المسودة عُدّلت بعد هذا الاستيراد"
+        },
+        "tool_version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notice_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "compared_to": {
+          "enum": [
+            "platform",
+            "latest"
+          ]
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "before",
+              "after"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "before": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 2000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "after": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 2000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "minItems": 1
+        },
+        "sheets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sheet",
+              "reason",
+              "ksa"
+            ],
+            "properties": {
+              "sheet": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "ksa": {
+                "type": "boolean"
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "reasons": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      }
+    }
+  }
+}

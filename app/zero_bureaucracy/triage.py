@@ -60,8 +60,10 @@ from app.zero_bureaucracy.triage_record import Decision, Run, StoredRules
 from app.zero_bureaucracy.view import frozen_baseline, text_or_none
 
 PLATFORM_RULES = (
-    Path(__file__).resolve().parents[2] / "config" / "zero_bureaucracy" / "ruleset-v1.json"
+    Path(__file__).resolve().parents[2] / "config" / "zero_bureaucracy" / "ruleset-v2.json"
 )
+"""نسخة المنصة الحالية، من ملف المالك (T-203). ``ruleset-v1.json`` باقية كما هي: من حفظها قبل v2
+يحمل محتواها في نسخته، وسجلات فرزه تُعاد منه."""
 RUN, DECIDE = "zb.triage.run", "zb.decision.approve"
 RULES_MANAGE, RULES_APPROVE = "zb.ruleset.manage", "zb.ruleset.approve"
 RULES_SAVED, RULES_APPROVED = "zb.ruleset_saved", "zb.ruleset_approved"
@@ -102,7 +104,7 @@ class TriageService(Audited):
         with tenant_scope(conn, subject.tenant_id):
             require(subject, READ, Resource(RESOURCE, subject.tenant_id))
             require_wired(*EVENTS)
-            return _rules_view(store.rulesets(conn), version)
+            return rules_view(store.rulesets(conn), version)
 
     def save_rules(
         self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
@@ -115,19 +117,15 @@ class TriageService(Audited):
                 require_wired(*EVENTS)
                 given = body.get("content")
                 if given is None:
-                    given = json.loads(PLATFORM_RULES.read_text(encoding="utf-8"))
+                    given = platform_rules()
                 content = self._parsed(RuleSet, given, "content").model_dump(mode="json")
-                history = store.rulesets(conn)
-                latest = history[-1] if history else None
-                if body.get("base_sha256") != (None if latest is None else latest.content_sha256):
-                    raise ZbConflict("draft_changed", "تغيّرت القواعد بعد قراءتك، أو لم تُرسل بصمة "
-                                     "ما قرأته (base_sha256)")  # fmt: skip
+                latest = base_rules(conn, body.get("base_sha256"))
                 sha256 = json_digest(content)
                 number = store.save_rules(conn, subject.tenant_id, subject.user_id, self._clock(),
                                           latest, content, sha256)  # fmt: skip
                 self._audit(conn, subject, ip, RULES_SAVED, None,
                             {"version": number, "content_sha256": sha256})  # fmt: skip
-                return _rules_view(store.rulesets(conn), number)
+                return rules_view(store.rulesets(conn), number)
         except REJECTIONS as exc:
             self._rejected(conn, subject, ip, "ruleset_save", None, exc)
             raise
@@ -154,7 +152,7 @@ class TriageService(Audited):
                 self._audit(conn, subject, ip, RULES_APPROVED, None,
                             {"version": latest.version,
                              "content_sha256": latest.content_sha256})  # fmt: skip
-                return _rules_view(store.rulesets(conn), latest.version)
+                return rules_view(store.rulesets(conn), latest.version)
         except REJECTIONS as exc:
             self._rejected(conn, subject, ip, "ruleset_approve", None, exc)
             raise
@@ -367,7 +365,7 @@ class TriageService(Audited):
         try:
             return model.model_validate(value)
         except ValidationError as exc:
-            raise ZbInvalid(_places(exc, at), self._limit) from None
+            raise ZbInvalid(places(exc, at), self._limit) from None
 
     def _note(self, body: Mapping[str, Any]) -> str | None:
         note = body.get("note_ar")
@@ -381,7 +379,22 @@ class TriageService(Audited):
         return ZbInvalid([{"field": field, "code": code, "message": message}], self._limit)
 
 
-def _places(exc: ValidationError, at: str) -> list[dict[str, Any]]:
+def platform_rules() -> dict[str, Any]:
+    loaded: dict[str, Any] = json.loads(PLATFORM_RULES.read_text(encoding="utf-8"))
+    return loaded
+
+
+def base_rules(conn: Connection, base_sha256: Any) -> StoredRules | None:
+    """آخر نسخة قواعد، بشرط أن تكون التي قرأها الكاتب. ``conn`` داخل ``tenant_scope`` وبقفله."""
+    history = store.rulesets(conn)
+    latest = history[-1] if history else None
+    if base_sha256 != (None if latest is None else latest.content_sha256):
+        raise ZbConflict("draft_changed", "تغيّرت القواعد بعد قراءتك، أو لم تُرسل بصمة ما قرأته "
+                         "(base_sha256)")  # fmt: skip
+    return latest
+
+
+def places(exc: ValidationError, at: str) -> list[dict[str, Any]]:
     return [{"field": ".".join((at, *map(str, e["loc"]))), "code": e["type"],
              "message": "قيمة غير صالحة لهذا الحقل"} for e in exc.errors()]  # fmt: skip
 
@@ -489,7 +502,7 @@ def _decision_view(d: Decision) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def _rules_view(history: list[StoredRules], version: int | None) -> dict[str, Any]:
+def rules_view(history: list[StoredRules], version: int | None) -> dict[str, Any]:
     chosen = [r for r in history if version in (None, r.version)]
     if not chosen:
         raise ProcedureNotFound("لا نسخة قواعد بهذا الرقم")

@@ -111,6 +111,34 @@ def approve_rules(conn: Connection, ruleset_id: UUID, user_id: UUID, now: dateti
     )  # fmt: skip
 
 
+def insert_import(
+    conn: Connection, tenant_id: UUID, user_id: UUID, now: datetime, version: int, sha256: str,
+    file_id: UUID, file_sha256: str, report: Mapping[str, Any],
+) -> None:  # fmt: skip
+    """استيراد ملف الأداة إلى المسودة ``version``. الرقم متسلسل تحت قفل المستأجر."""
+    conn.execute(
+        "INSERT INTO zero_bureaucracy.ruleset_imports (tenant_id, import_no, ruleset_id,"
+        " content_sha256, file_id, file_sha256, report, imported_by, imported_at)"
+        " SELECT %s, (SELECT coalesce(max(import_no), 0) + 1 FROM"
+        " zero_bureaucracy.ruleset_imports), r.id, %s, %s, %s, %s, %s, %s"
+        " FROM zero_bureaucracy.rulesets r WHERE r.version = %s",
+        (tenant_id, sha256, file_id, file_sha256, Jsonb(dict(report)), user_id, now, version),
+    )
+
+
+def latest_import(conn: Connection, version: int) -> dict[str, Any] | None:
+    row = conn.execute(
+        "SELECT i.import_no, i.content_sha256, i.file_id, i.file_sha256, i.imported_at, i.report"
+        " FROM zero_bureaucracy.ruleset_imports i"
+        " JOIN zero_bureaucracy.rulesets r ON r.id = i.ruleset_id"
+        " WHERE r.version = %s ORDER BY i.import_no DESC LIMIT 1", (version,)
+    ).fetchone()  # fmt: skip
+    if row is None:
+        return None
+    return {"import_no": row[0], "content_sha256": row[1], "file_id": str(row[2]),
+            "file_sha256": row[3], "imported_at": row[4].isoformat(), **row[5]}  # fmt: skip
+
+
 def latest_runs(conn: Connection, procedure_id: UUID | None = None) -> dict[UUID, Run]:
     """آخر فرز لكل إجراء."""
     rows = conn.execute(
