@@ -161,8 +161,9 @@ def _sum_hours(entries: list[RoiEntry]) -> str:
 
 
 def shares(e: RoiEntry, made: DecisionRecord) -> list[dict[str, Any]]:
-    names = {c["key"]: c["name_ar"].strip() for c in e.request["contributors"]}
-    return [{"key": s["player"], "name_ar": names[s["player"]], "share": s["share"],
+    given = {c["key"]: c for c in e.request["contributors"]}
+    return [{"key": s["player"], "name_ar": given[s["player"]]["name_ar"].strip(),
+             "agent_id": given[s["player"]].get("agent_id"), "share": s["share"],
              "hours": s["hours"], "amount": s["amount"]}
             for s in made.output["shares"]]  # fmt: skip
 
