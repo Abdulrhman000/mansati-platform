@@ -233,6 +233,46 @@ dl.facts dd {
   color: #6b3d00;
   border-color: #6b3d00;
 }
+/* غرفة القيادة: بطاقات، وخريطة بصناديق متداخلة. */
+.cards.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0 1rem;
+}
+.figure {
+  font-size: 1.5rem;
+  margin: 0;
+}
+.units {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); /* claims-check: allow (عرض CSS، لا ادعاء) */
+  gap: 0.75rem;
+}
+.unit {
+  border: 1px solid var(--border);
+  border-inline-start-width: 6px;
+  border-radius: 4px;
+  padding: 0.5rem;
+}
+.unit.high {
+  border-inline-start-color: var(--error-fg);
+}
+.unit.medium {
+  border-inline-start-color: #6b3d00;
+}
+.unit.none {
+  border-inline-start-color: var(--accent);
+}
+.unit.unknown {
+  border-style: dashed;
+}
+.choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
 .scroll {
   overflow-x: auto;
 }

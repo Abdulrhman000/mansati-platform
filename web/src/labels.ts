@@ -134,6 +134,48 @@ export const GAP_TYPES: Labels = {
   risk_above_threshold: "خطر فوق الحد",
 };
 
+/** أساس الرقم في غرفة القيادة: التقدير لا يظهر مقيساً. */
+export const BASES: Labels = { measured: "مقيس", estimated: "تقدير", count: "عدد", ratio: "نسبة" };
+export const NOT_COUNTED: Labels = {
+  pending: "قيود تنتظر الاعتماد، لا تُحتسب",
+  lapsed: "قيود معتمدة توقف احتسابها",
+  partial: "قيود تتجاوز حدّي المدة، لا تُجزّأ",
+};
+
+/** أرقام بطاقة الوكيل (``GET /agents/{id}/performance``) ولماذا لا يظهر رقم. */
+export const AGENT_FIGURES: Labels = {
+  runs: "التشغيلات",
+  runs_with_violations: "تشغيلات بمخالفة",
+  proposals: "المقترحات",
+  reviewed: "مقترحات راجعها إنسان",
+  accepted: "مقترحات قُبلت",
+  service_level: "مستوى الخدمة",
+  tokens: "التوكنز",
+  impact: "الوفر المقيس بالساعات",
+};
+export const AGENT_REASONS: Labels = {
+  no_records: "لا سجلات في الفترة",
+  no_time_records: "لا سجلات زمن تنفيذ",
+  not_linked: "لا سجل مربوطاً بالوكيل",
+  usage_unknown: "الاستدعاءات لم تُبلغ استهلاكها",
+  not_permitted: "قيد خارج ما تقرؤه، فلا يُعرض مجموع ناقص",
+};
+/** أرقام دراسات البحث والتطوير لكل وكيل (``GET /rnd/agents/{id}/figures``). */
+export const STUDY_FIGURES: Labels = {
+  found: "إشارات رُصدت",
+  proposed: "مقترحات بناء",
+  implemented: "مقترحات نُفّذت",
+  proven: "أثر ثبت بالقياس",
+};
+export const STAGE_STATES: Labels = { done: "تمت", current: "جارية", pending: "لم تبدأ", rejected: "رُفضت" };
+export const RECORD_KINDS: Labels = {
+  unit: "وحدة",
+  sop: "إجراء",
+  mandate: "اختصاص",
+  depends_on: "تعتمد على",
+  provides_to: "تقدم إلى",
+};
+
 /** سبب النوع حين تكشفه أكثر من قاعدة (``gap.reason``). */
 export const GAP_REASONS: Labels = {
   requirements: "البند استوفى بعض متطلبات أدلته لا كلها.",
