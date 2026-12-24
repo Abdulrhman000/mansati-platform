@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from app.maturity.record import Notice, Request, Review
+from app.maturity.record import Delegation, Notice, Request, Review
 
 REFUSALS = {
     "not_one_step": "الترقية مستوى واحد فوق المستوى الحالي",
@@ -24,18 +24,42 @@ _NOTICES = {
     "path_replaced": "أُعيد فرز الإجراء، فلم يعد المسار الذي بُني عليه الوكيل سارياً",
     "baseline_superseded": "جُمّد خط أساس أحدث للإجراء بعد المسار الذي بُني عليه الوكيل",
 }
+_LAPSES = {
+    "delegation_expired": "انتهت مدة التفويض المكتوب لمستوى الوكيل",
+    "delegation_withdrawn": "سُحب التفويض المكتوب لمستوى الوكيل",
+    "delegation_evidence_lapsed": "لم يعد دليل التفويض المكتوب لمستوى الوكيل محتسباً",
+    "delegation_not_started": "لم تبدأ مدة التفويض المكتوب لمستوى الوكيل",
+    "delegation_absent": "لا تفويض مكتوباً مسجلاً لمستوى الوكيل",
+}
 _PROPOSALS = {"demote": "يُقترح تخفيضه مستوى واحداً", "suspend": "يُقترح إيقافه"}
 
 
 def notice_view(n: Notice) -> dict[str, Any]:
     cause = _NOTICES.get(n.detail_code, "زال المسار المعتمد الذي بُني عليه الوكيل")
+    proposal = _PROPOSALS[n.proposal]
+    if n.detail_code in _LAPSES:
+        cause = _LAPSES[n.detail_code]
+        proposal = "يُقترح تخفيضه إلى أعلى مستوى لا يلزمه هذا التفويض"
     return {
         "id": str(n.id), "agent_id": str(n.agent_id), "cause": n.cause,
         "cause_ref": str(n.cause_ref), "code": n.detail_code, "proposal": n.proposal,
         "from_level": n.from_level, "status": n.status, "raised_at": n.raised_at.isoformat(),
-        "text_ar": f"{cause}. {_PROPOSALS[n.proposal]}، والقرار للمشرف؛ لم يتغير الوكيل.",
+        "text_ar": f"{cause}. {proposal}، والقرار للمشرف؛ لم يتغير الوكيل.",
         "decided_by": None if n.decided_by is None else str(n.decided_by),
         "reason_ar": n.reason_ar,
+    }  # fmt: skip
+
+
+def delegation_view(d: Delegation, state: str) -> dict[str, Any]:
+    return {
+        "id": str(d.id), "agent_id": str(d.agent_id), "level": d.level,
+        "operations_ar": d.operations_ar, "reference_ar": d.reference_ar,
+        "evidence_item_id": str(d.evidence_item_id),
+        "starts_on": d.starts_on.isoformat(), "ends_on": d.ends_on.isoformat(),
+        "state": state, "state_ar": _LAPSES.get(state, "سارٍ"),
+        "withdrawn_at": None if d.withdrawn_at is None else d.withdrawn_at.isoformat(),
+        "withdrawn_by": None if d.withdrawn_by is None else str(d.withdrawn_by),
+        "withdrawn_reason_ar": d.withdrawn_reason_ar,
     }  # fmt: skip
 
 
