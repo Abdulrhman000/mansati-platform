@@ -30,11 +30,14 @@ CONFIDENCE_AR = {"high": "ثقة عالية", "medium": "ثقة متوسطة", "
 GROSS_AR = "قبل خصم تكلفة تشغيل النماذج"
 """وسم ``amount`` دائماً، ولو حُسب الصافي: الصافي رقم مستقل بوسمه."""
 UNIT_AR = {HOUR_COST: "لكل ساعة عمل", MEDIAN: "لكل مخرج",
-           net.LOCAL_COST: "لكل مليون توكن، المدخلة والمخرجة معاً"}  # fmt: skip
+           net.LOCAL_COST: "لكل مليون توكن، المدخلة والمخرجة معاً",
+           net.PRICE: "لكل مليون توكن، بسعر للمدخلة وسعر للمخرجة"}  # fmt: skip
 
 
 def reference_view(r: Reference) -> dict[str, Any]:
     other = r.key[:3].upper() if r.kind == net.EXCHANGE else None
+    adapter, _, model = r.key.partition("/")
+    priced = {"adapter": adapter, "model": model, "output_value": str(r.output_value)}
     return {
         "base_currency": other, "unit_ar": UNIT_AR.get(r.kind, f"{r.currency} لكل وحدة {other}"),
         "id": str(r.id), "kind": r.kind, "key": r.key, "name_ar": r.name_ar, "value": str(r.value),
@@ -43,7 +46,7 @@ def reference_view(r: Reference) -> dict[str, Any]:
         "effective_from": r.effective_from.isoformat(), "status": r.status,
         "created_at": r.created_at.isoformat(),
         "decided_at": None if r.decided_at is None else r.decided_at.isoformat(),
-        "note_ar": r.note_ar,
+        "note_ar": r.note_ar, **(priced if r.kind == net.PRICE else {}),
     }  # fmt: skip
 
 

@@ -31,6 +31,10 @@ class LinkedCall:
     """المدخلة والمخرجة معاً؛ ``None`` إن لم يُبلغ المحول أحدهما، فلا يُكمَّل بصفر."""
     cost: Decimal | None
     currency: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    model: str
+    """``المحول/النموذج``: مفتاح سعره المعتمد في دفتر القياس."""
 
 
 @dataclass(frozen=True)
@@ -46,7 +50,8 @@ def linked_calls(
     last: date,
 ) -> list[LinkedCall]:  # fmt: skip
     rows = conn.execute(
-        "SELECT id, adapter_class, input_tokens::bigint + output_tokens, cost, currency" + _PERIOD
+        "SELECT id, adapter_class, input_tokens::bigint + output_tokens, cost, currency,"
+        " input_tokens, output_tokens, adapter_name || '/' || model" + _PERIOD
         + (" AND agent_id = %(value)s" if field == "agent_id" else " AND procedure_id = %(value)s")
         + " ORDER BY id",
         {"first": first, "last": last, "value": value},

@@ -18,8 +18,10 @@ from app.engines.roi import (
     HoursInputs,
     HoursSaved,
     NetInputs,
+    NetPriced,
     NetSaving,
     NetWithoutModel,
+    PricedInputs,
     StatedInputs,
     money,
 )
@@ -205,3 +207,37 @@ def test_a_stated_net_is_the_saving_itself_with_the_evidence_of_the_statement():
     for bare in ({"statement_evidence_ids": []}, {"calls": []}, {"statement_id": None}):
         with pytest.raises(ValueError):  # noqa: PT011 - أي نقص يرفضه النموذج
             StatedInputs.model_validate({**STATED, **bare})
+
+
+# --- الصافي بسعر نموذج معتمد (T-205-link) ---
+
+PRICE = {"reference_id": "r3", "model": "pub/m-1", "value": "3", "output_value": "15",
+         "currency": "USD", "evidence_item_ids": [E[2]]}  # fmt: skip
+PRICED = {**NET, "prices": [PRICE], "calls": [
+    {"id": E[4], "model": None, "input_tokens": 1000, "output_tokens": 2000},
+    {"id": E[3], "model": "pub/m-1", "input_tokens": 100_000, "output_tokens": 20_000}],
+}  # fmt: skip
+
+
+def priced(**changes):
+    inputs = PricedInputs.model_validate({**copy.deepcopy(PRICED), **changes})
+    return NetPriced().compute(inputs, None).output
+
+
+def test_each_direction_is_priced_by_its_approved_value():
+    out = priced()  # (3000×0.5 + 100000×3 + 20000×15) ÷ 1,000,000 × 3.6725 = 2.20900875
+    assert (out.model_cost, out.amount, out.calls, out.tokens) == ("2.21", "98.29", 2, 123_000)
+    assert list(map(str, out.evidence_item_ids)) == [E[1], E[2], E[5]]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"prices": []}, {"prices": [PRICE, {**PRICE, "model": "pub/m-2"}]},
+     {"prices": [{**PRICE, "model": "pub/m-2"}]}, {"prices": [{**PRICE, "output_value": "0"}]},
+     {"prices": [{**PRICE, "evidence_item_ids": []}]}, {"prices": [PRICE, PRICE]},
+     {"local_cost": None}, {"calls": [PRICED["calls"][1]]}, {"rates": []}, {"calls": []},
+     {"calls": [PRICED["calls"][0], {**PRICED["calls"][1], "output_tokens": None}]}],
+)  # fmt: skip
+def test_a_price_without_its_model_or_evidence_is_refused(changes):
+    with pytest.raises(ValueError):  # noqa: PT011 - أي نقص يرفضه النموذج
+        priced(**changes)

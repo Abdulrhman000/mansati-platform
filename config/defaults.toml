@@ -476,6 +476,12 @@ unit = "bytes"
 status = "تقدير"
 source = "C31 (T-205-cost) و 02 C17 §ميزانية الأداء: نحو 200 بايت لكل استدعاء نموذج مربوط بالإجراء في الفترة؛ ما فوقها يُرفض قبل الحساب [تقدير]"
 
+[engines.roi.net_priced.max_input_bytes]
+value = 8388608
+unit = "bytes"
+status = "تقدير"
+source = "C31 (T-205-link) و 02 C17 §ميزانية الأداء: كحد roi.net_saving نفسه، نحو 200 بايت لكل استدعاء مربوط [تقدير]"
+
 # --- محرك الفجوات (C5، T-108؛ DS-03.R026) ---
 
 [gap_engine.candidates.max_nodes]

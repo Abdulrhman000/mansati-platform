@@ -33,6 +33,8 @@ class Reference:
     created_at: datetime
     decided_at: datetime | None
     note_ar: str | None
+    output_value: Decimal | None = None
+    """سعر مليون توكن مخرجة؛ لسعر النموذج وحده."""
 
 
 @dataclass(frozen=True)
@@ -68,8 +70,8 @@ class RoiEntry:
 
 _REFERENCE = (
     "SELECT id, kind, key, name_ar, value, currency, tolerance, source_ar, evidence_item_id,"
-    " effective_from, status, created_by, created_at, decided_at, note_ar"
-    " FROM measurement.reference_values"
+    " effective_from, status, created_by, created_at, decided_at, note_ar,"
+    " output_value FROM measurement.reference_values"
 )
 _ENTRY = (
     "SELECT id, kind, request, unit_ids, procedure_id, baseline_version, reference_id, from_date,"
@@ -105,10 +107,10 @@ def effective(conn: Connection, kind: str, key: str, on: date) -> Reference | No
 def insert_reference(conn: Connection, tenant_id: UUID, r: Reference) -> None:
     conn.execute(
         "INSERT INTO measurement.reference_values (tenant_id, id, kind, key, name_ar, value,"
-        " currency, tolerance, source_ar, evidence_item_id, effective_from, created_by, created_at)"
-        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        " currency, tolerance, source_ar, evidence_item_id, effective_from, created_by, created_at,"
+        " output_value) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
         (tenant_id, r.id, r.kind, r.key, r.name_ar, r.value, r.currency, r.tolerance, r.source_ar,
-         r.evidence_item_id, r.effective_from, r.created_by, r.created_at),
+         r.evidence_item_id, r.effective_from, r.created_by, r.created_at, r.output_value),
     )  # fmt: skip
 
 
