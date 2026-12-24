@@ -21,12 +21,14 @@ from app.framework.refs import (
     Place,
     PublishedFramework,
     Requirement,
+    VersionChange,
     criterion_key,
     governing,
     locate,
     places,
     published,
     published_frameworks,
+    version_change,
     version_name,
 )
 from app.framework.registry import (
@@ -110,6 +112,7 @@ __all__ = [
     "PublishedFramework",
     "Requirement",
     "Rubric",
+    "VersionChange",
     "apply_caps",
     "audit_wired",
     "band_for",
@@ -125,5 +128,6 @@ __all__ = [
     "published",
     "published_frameworks",
     "valid_packs",
+    "version_change",
     "version_name",
 ]

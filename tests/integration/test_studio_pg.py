@@ -38,6 +38,7 @@ from app.studio.api import (
     StudioRejected,
     StudioService,
     StudioSettings,
+    agent_scopes,
     enqueue,
 )
 from tests.capability_helpers import licence_status, tier_entitlement
@@ -221,6 +222,11 @@ def test_institutional_advisor_from_gaps_and_the_org_graph(
         stored = studio.registry.list_agents(conn, org.admin())
     assert str(unit[0]) in {a.to_contract()["placement"]["organization_unit_id"]
                             for a in stored if a.to_contract()["placement"]}  # fmt: skip
+    with database.app_scope(org.id) as conn:  # نطاق كل وكيل لفروق الأطر (T-209)
+        scopes = agent_scopes(conn)
+    keys = {m["key"]: m["criterion_codes"] for m in done["members"]}
+    assert {(s.build_id, s.framework_id) for s in scopes.values()} == {(build, fid)}
+    assert sorted(map(list, (s.criteria for s in scopes.values()))) == sorted(keys.values())
 
 
 def test_a_partial_reader_cannot_build_the_advisor(database, world, tmp_path, proposed_studio):

@@ -8,6 +8,7 @@ from app.engines.hub import DECISION_AUDIT_ACTION, EngineHub, EngineVersionMisma
 from app.engines.jobs import JOB_TYPE as RUN_JOB
 from app.engines.jobs import RunPayload, register_source
 from app.engines.maturity import Policy as MaturityPolicy
+from app.engines.net_impact import COMPONENTS as IMPACT_COMPONENTS
 from app.engines.numbers import (
     Amount,
     EvidenceIds,
@@ -31,6 +32,7 @@ from app.engines.port import (
     canonical_json,
 )
 from app.engines.record import DecisionRecord, DecisionRecordNotFound
+from app.engines.rnd import RndPolicy
 from app.engines.roi import money
 from app.engines.sources import analytics_rows, coverage_inputs, org_graph, rubric_inputs
 from app.engines.triage import Facts
@@ -54,6 +56,7 @@ __all__ = [
     "EvidenceIds",
     "Facts",
     "Frozen",
+    "IMPACT_COMPONENTS",
     "InvalidEngineInput",
     "InvalidEngineOutput",
     "Key",
@@ -62,6 +65,7 @@ __all__ = [
     "PATTERNS",
     "RANK",
     "RUN_JOB",
+    "RndPolicy",
     "Replay",
     "RuleSet",
     "RunPayload",

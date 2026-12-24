@@ -85,7 +85,8 @@ def test_one_subscriber_list_serves_the_worker_and_the_operator_tool():
     events.define(PUBLISHED_EVENT, FrameworkPublished)
     events.define(RUN_COMPLETED_EVENT, GapRunCompleted)
     subscribers.install(events)
-    assert [s.name for s in events.subscribers()] == ["advisor.gap_radar",
-                                                      "gap_engine.framework_baseline"]  # fmt: skip
+    assert [s.name for s in events.subscribers()] == [
+        "advisor.gap_radar", "gap_engine.framework_baseline", "maturity.framework_signal",
+    ]  # fmt: skip
     with pytest.raises(ValueError, match="مسجل مسبقاً"):
         subscribers.install(events)

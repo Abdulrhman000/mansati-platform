@@ -213,6 +213,11 @@ class Decision:
 # مصفوفة السجل للجهة (C26، T-206؛ DS-05.R006): ``register.matrix.manage`` لمدير النظام، و
 # ``register.matrix.approve`` للمراجع غير من حررها، والقراءة لهما ولمالك المعيار الذي يطلب المسودات.
 # كلها بنطاق المستأجر، ولا شيء منها لفاعل النظام [افتراض].
+# البحث والتطوير (C24، T-209؛ DS-09.R007، DS-09.R010): عتبات الإشارات يحررها مدير النظام
+# (``rnd.policy.manage``) ويعتمدها المراجع غير من حررها (``rnd.policy.approve``)، ويقرؤها من يقرأ
+# أداء الوكلاء. و ``rnd.scan.run`` و ``rnd.study.read`` لمالك المعيار والمراجع، و
+# ``rnd.study.assess`` (أرقام الأثر الصافي بأدلتها) لمالك المعيار، فالمدير لا يقرأ الأدلة. لا شيء
+# منها لفاعل النظام [افتراض].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -242,6 +247,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "agent.promotion.approve",
             "maturity.delegation.withdraw",
             "maturity.policy.manage",
+            "rnd.policy.manage",
             "register.matrix.read",
             "register.matrix.manage",
             "event.stream.read",
@@ -289,6 +295,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"roi.read", "roi.entry.manage", "roi.reference.manage"}
         | {"agent.supervise", "agent.score", "agent.promotion.request"}
         | {"maturity.delegation.record", "maturity.delegation.withdraw", "register.matrix.read"}
+        | {"rnd.scan.run", "rnd.study.read", "rnd.study.assess"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
@@ -332,6 +339,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "agent.score",
             "agent.supervise",
             "maturity.policy.approve",
+            "rnd.policy.approve",
+            "rnd.scan.run",
+            "rnd.study.read",
             "register.matrix.read",
             "register.matrix.approve",
         }
@@ -372,6 +382,7 @@ SEPARATION_OF_DUTIES = frozenset(
         "agent.supervise",
         "agent.promotion.approve",
         "maturity.policy.approve",
+        "rnd.policy.approve",
         "register.matrix.approve",
     }
 )
@@ -390,6 +401,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "agent.score": Operation.TASK_START, "agent.promotion.request": _W,
     "agent.promotion.approve": _W, "maturity.policy.manage": _W, "maturity.policy.approve": _W,
     "maturity.delegation.record": _W, "maturity.delegation.withdraw": _W,
+    "rnd.policy.manage": _W, "rnd.policy.approve": _W, "rnd.scan.run": Operation.TASK_START,
+    "rnd.study.read": _R, "rnd.study.assess": _W,
     "register.matrix.read": _R, "register.matrix.manage": _W, "register.matrix.approve": _W,
     "event.stream.read": _R, "event.stream.manage": _W,
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,

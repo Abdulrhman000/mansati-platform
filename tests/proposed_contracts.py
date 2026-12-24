@@ -1068,6 +1068,26 @@ def without_withdrawal_contract(maturity_contracts: Path) -> Path:
     return maturity_contracts
 
 
+# --- T-209: audit-event 1.47.0 ---
+RND_PROPOSAL = ROOT / ".pr" / "phase-b-rnd-signals-contracts.md"
+
+
+@pytest.fixture
+def rnd_contracts(maturity_contracts: Path) -> Path:
+    """عقود بوابة النضج ومعها أحداث البحث والتطوير."""
+    _audit_names(maturity_contracts, _block(RND_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    return maturity_contracts
+
+
+@pytest.fixture
+def without_rnd_contracts(maturity_contracts: Path) -> Path:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    _audit_names(maturity_contracts, _block(RND_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    return maturity_contracts
+
+
 # --- T-205-cost: model-invocation 1.5.0 و audit-event 1.43.0 ---
 COST_PROPOSAL = ROOT / ".pr" / "phase-b-model-cost-contracts.md"
 

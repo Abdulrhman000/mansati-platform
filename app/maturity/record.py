@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
@@ -94,29 +94,35 @@ class Notice:
     reason_ar: str | None
 
 
-def policies(conn: Connection) -> list[StoredPolicy]:
+PolicyTable = Literal["maturity.policies", "maturity.rnd_policies"]
+POLICIES: PolicyTable = "maturity.policies"
+RND_POLICIES: PolicyTable = "maturity.rnd_policies"
+"""جدولان بالبنية والحراسة نفسها: أوزان النضج، وعتبات البحث والتطوير (0069)."""
+
+
+def policies(conn: Connection, table: PolicyTable = POLICIES) -> list[StoredPolicy]:
     rows = conn.execute(
-        "SELECT version, status, content, content_sha256, editors, approved_at"
-        " FROM maturity.policies ORDER BY version"
+        "SELECT version, status, content, content_sha256, editors, approved_at"  # noqa: S608
+        f" FROM {table} ORDER BY version"
     ).fetchall()
     return [StoredPolicy(r[0], r[1], r[2], r[3], tuple(r[4]), r[5]) for r in rows]
 
 
 def save_policy(
     conn: Connection, tenant_id: UUID, user_id: UUID, now: datetime, latest: StoredPolicy | None,
-    content: Mapping[str, Any], sha256: str,
+    content: Mapping[str, Any], sha256: str, table: PolicyTable = POLICIES,
 ) -> int:  # fmt: skip
     """يستبدل المسودة، أو يفتح نسخة تالية للمعتمدة. يعيد رقم النسخة."""
     if latest is None or latest.status == "approved":
         number = 1 if latest is None else latest.version + 1
         conn.execute(
-            "INSERT INTO maturity.policies (tenant_id, version, content, content_sha256, editors,"
+            f"INSERT INTO {table} (tenant_id, version, content, content_sha256, editors,"  # noqa: S608
             " updated_at) VALUES (%s,%s,%s,%s,%s,%s)",
             (tenant_id, number, Jsonb(dict(content)), sha256, [user_id], now),
         )
         return number
     conn.execute(
-        "UPDATE maturity.policies SET content = %s, content_sha256 = %s, editors = %s,"
+        f"UPDATE {table} SET content = %s, content_sha256 = %s, editors = %s,"  # noqa: S608
         " updated_at = %s WHERE version = %s",
         (Jsonb(dict(content)), sha256, list(dict.fromkeys((*latest.editors, user_id))), now,
          latest.version),
@@ -124,9 +130,11 @@ def save_policy(
     return latest.version
 
 
-def approve_policy(conn: Connection, version: int, user_id: UUID, now: datetime) -> None:
+def approve_policy(
+    conn: Connection, version: int, user_id: UUID, now: datetime, table: PolicyTable = POLICIES
+) -> None:
     conn.execute(
-        "UPDATE maturity.policies SET status = 'approved', approved_by = %s, approved_at = %s"
+        f"UPDATE {table} SET status = 'approved', approved_by = %s, approved_at = %s"  # noqa: S608
         " WHERE version = %s",
         (user_id, now, version),
     )

@@ -17,7 +17,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from app.framework import record
-from app.framework.model import TENANT_WEIGHTED_TYPE, WeightSource
+from app.framework.model import TENANT_WEIGHTED_TYPE, Draft, WeightSource, diff
 from app.framework.record import FrameworkNotFound, Stored
 from app.framework.registry import default_registry
 from app.shared.tenancy import Connection
@@ -154,6 +154,45 @@ def published_frameworks(conn: Connection) -> list[PublishedFramework]:
             out.append(PublishedFramework(fw.id, fw.code, fw.framework_type, last.name_ar,
                                           last.version_no))  # fmt: skip
     return out
+
+
+@dataclass(frozen=True)
+class VersionChange:
+    """فرق نسخة منشورة عن المنشورة قبلها، بمعيار كل بند متغير. بلا نصوص."""
+
+    framework_id: UUID
+    framework_code: str
+    from_version: int
+    to_version: int
+    to_version_id: UUID
+    version_ids: frozenset[UUID]
+    """نسخ الإطار المنشورة كلها."""
+    by_criterion: Mapping[str, tuple[str, ...]]
+
+
+def version_change(
+    conn: Connection, framework_id: UUID, version_no: int | None = None
+) -> VersionChange | None:
+    """فرق ``version_no`` (أو آخر نسخة منشورة) عما قبلها، للبحث والتطوير (T-209). ``None``: لا نسخة
+    قبلها. البند المنقول من معيار إلى آخر يُحسب في المعيارين. الصلاحية على المستدعي."""
+    fw = record.framework(conn, framework_id)
+    done = [v for v in record.versions(conn, framework_id) if v.status == "published"
+            and (version_no is None or v.version_no <= version_no)]  # fmt: skip
+    if len(done) < 2 or version_no not in (None, done[-1].version_no):
+        return None
+    trees = [{s.node.code: s for s in record.nodes(conn, v.id)} for v in done[-2:]]
+    old, new = (Draft(v.name_ar, tuple(s.node for s in tree.values()), v.name_en, v.rubric)
+                for v, tree in zip(done[-2:], trees, strict=True))  # fmt: skip
+    found = diff(old, new)
+    codes = {n["code"] for part in ("added", "removed", "changed") for n in found[part]}
+    grouped: dict[str, set[str]] = {}
+    for code in codes:
+        for tree in trees:
+            if code in tree:
+                grouped.setdefault(criterion_code(tree, code), set()).add(code)
+    return VersionChange(fw.id, fw.code, done[-2].version_no, done[-1].version_no, done[-1].id,
+                         frozenset(v.id for v in done),
+                         {k: tuple(sorted(v)) for k, v in sorted(grouped.items())})  # fmt: skip
 
 
 def published(conn: Connection, framework_id: UUID) -> list[NodeRef]:

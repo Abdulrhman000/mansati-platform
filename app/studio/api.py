@@ -4,7 +4,7 @@ from app.studio.base import StudioRejected, StudioSettings
 from app.studio.blueprints import BlueprintInvalid
 from app.studio.jobs import JOB_TYPE, configure, enqueue
 from app.studio.library import LibraryAnswer, LibraryPassage, LibraryPort, open_library
-from app.studio.links import AgentProcedures, procedure_of
+from app.studio.links import AgentProcedures, AgentScope, agent_scopes, procedure_of
 from app.studio.proposal import GatewayProposer, gateway_ready, text_gate
 from app.studio.record import BuildNotFound, Origin, origins
 from app.studio.service import ProposalPending, StudioService, grants_of
@@ -12,6 +12,7 @@ from app.studio.service import ProposalPending, StudioService, grants_of
 __all__ = [
     "JOB_TYPE",
     "AgentProcedures",
+    "AgentScope",
     "BlueprintInvalid",
     "BuildNotFound",
     "GatewayProposer",
@@ -23,6 +24,7 @@ __all__ = [
     "StudioRejected",
     "StudioService",
     "StudioSettings",
+    "agent_scopes",
     "configure",
     "enqueue",
     "gateway_ready",

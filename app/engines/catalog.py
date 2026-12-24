@@ -1,9 +1,9 @@
 """محركات V1.0 الحتمية المسجلة في المركز (C17، T-107؛ DS-10.R028، DS-01.R009، DS-10.R004).
 
 كل محرك هنا خلف المنفذ S4 نفسه (``Engine``): مدخلات بنموذج، وبصمتان، وسجل قرار، وإعادة إنتاج (A2).
-الجدول في 02 C17؛ ما لم يُبنَ بعد له مهمته (``schedule.cpsat`` و ``drift.detect``
-و ``fsm.sla`` و ``risk.*`` و ``text.bidi_sanitize``
-و ``provenance.numeric_match``). ``trial.weighted_sum`` للاختبار وحده ولا يُسجَّل هنا.
+الجدول في 02 C17؛ ما لم يُبنَ بعد له مهمته (``schedule.cpsat`` و ``fsm.sla`` و ``risk.*`` و
+``text.bidi_sanitize`` و ``provenance.numeric_match``). ``trial.weighted_sum`` للاختبار وحده ولا
+يُسجَّل هنا.
 """
 
 from __future__ import annotations
@@ -20,7 +20,9 @@ from app.engines.graph_chain import GraphCapabilityGap, GraphValueChain
 from app.engines.hub import EngineHub
 from app.engines.maturity import MaturityScore
 from app.engines.mcda import TriageMcda
+from app.engines.net_impact import NetInstitutional
 from app.engines.port import Engine, EngineSettings
+from app.engines.rnd import DriftDetect, FrameworkChange, GraphBottleneck, PeerCompare
 from app.engines.roi import (
     CostAvoidance,
     DirectSaving,
@@ -52,6 +54,11 @@ V1_ENGINES: tuple[type[Engine[Any, Any]], ...] = (
     NetPriced,
     AttributionShapley,
     MaturityScore,
+    DriftDetect,
+    FrameworkChange,
+    GraphBottleneck,
+    PeerCompare,
+    NetInstitutional,
 )
 
 

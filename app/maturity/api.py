@@ -5,7 +5,8 @@ from app.evidence.api import EvidenceNotFound
 from app.maturity.base import MaturityConflict, MaturityInvalid, MaturityNotFound
 from app.maturity.gate import MaturityService
 from app.maturity.jobs import configure as configure_jobs
-from app.maturity.policy import PolicyService
+from app.maturity.policy import PolicyService, RndPolicyService
+from app.maturity.rnd import RndService
 
 __all__ = [
     "AgentNotFound",
@@ -15,5 +16,7 @@ __all__ = [
     "MaturityNotFound",
     "MaturityService",
     "PolicyService",
+    "RndPolicyService",
+    "RndService",
     "configure_jobs",
 ]

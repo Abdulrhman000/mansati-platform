@@ -161,6 +161,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `zb-ruleset` | 1.0.0 | عقد جديد: نسخة قواعد الفرز وحساب استيرادها (T-203، Q-342) | جديد |
 | `audit-event` | 1.46.0 | `maturity.delegation_withdrawn`: سحب تفويض L3 أو L4 بسبب مكتوب (T-208-cont) | MINOR: توسيع enum |
 | `roi-entry` | 1.0.0 | عقد جديد: قيد الدفتر كما تعيده الواجهة (T-207-cont) | جديد |
+| `audit-event` | 1.47.0 | `rnd.policy_saved` و `rnd.policy_approved` و `rnd.scan_run` و `rnd.study_opened` و `rnd.study_assessed`: إشارات البحث والتطوير ودراساتها (T-209) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

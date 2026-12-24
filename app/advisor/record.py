@@ -241,6 +241,21 @@ def presence(conn: Connection, subject_ids: Sequence[UUID]) -> dict[UUID, bool]:
     return {r[0]: r[1] for r in rows}
 
 
+MISSING_DATA = ("missing_evidence", "incomplete_results_period", "kpi_without_baseline")
+"""رموز الفجوات التي معناها بيان غائب عند وحدته (إشارة الاختناق، T-209)."""
+
+
+def missing_data(conn: Connection) -> dict[UUID, list[UUID]]:
+    """الوحدة ← مقترحات فجوات بياناتها التي ما زالت ظاهرة في آخر تشغيل. فجوة بلا وحدة لا تدخل."""
+    rows = conn.execute(
+        "SELECT p.unit_id, array_agg(p.id ORDER BY p.id) FROM advisor.radar_state s"
+        " JOIN advisor.proposals p ON p.tenant_id = s.tenant_id AND p.id = s.proposal_id"
+        " WHERE s.present AND p.unit_id IS NOT NULL AND p.code = ANY(%s) GROUP BY p.unit_id",
+        (list(MISSING_DATA),),
+    ).fetchall()
+    return {r[0]: list(r[1]) for r in rows}
+
+
 # --- تشغيل الوكيل (بطاقة الأداء C24، T-208؛ الهجرة 0061) ---
 
 
