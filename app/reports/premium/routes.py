@@ -6,7 +6,9 @@
 
 شهادة العائد بـ ``entry_id``، والملخص الربعي بـ ``period`` (``2026-Q1``)، وتقرير القيادة بـ
 ``period`` (``2026-03``) و ``situation``، وملف الترشح بـ ``framework_id`` ومعه ``draft_ids``
-اختياراً. والمحفظة والإنذار المبكر بلا معرّف. والمتلقي ``reader_code`` أو ``audience_level``.
+اختياراً. وحزمة أدلة التميز بـ
+``framework_id`` و ``from_month`` و ``to_month``. والمحفظة والإنذار المبكر بلا معرّف.
+والمتلقي ``reader_code`` أو ``audience_level``.
 الأخطاء كواجهة التصدير.
 """
 
@@ -56,6 +58,12 @@ class Submission(Recipient):
     draft_ids: Annotated[list[UUID], Field(min_length=1, max_length=MAX_DRAFTS)] | None = None
 
 
+class Pack(Recipient):
+    framework_id: UUID
+    from_month: Code
+    to_month: Code
+
+
 def _call(request: Request, name: str, *args: Any) -> Any:
     service = getattr(request.app.state, "reports", None)
     if service is None:
@@ -102,5 +110,6 @@ def _add(template_id: str, model: type[Recipient]) -> None:
 
 for _id, _model in (("return-certificate", Certificate), ("quarterly-saving-summary", Quarter),
                     ("zb-portfolio", Recipient), ("monthly-leadership", Monthly),
-                    ("early-warning", Recipient), ("submission-file", Submission)):  # fmt: skip
+                    ("early-warning", Recipient), ("submission-file", Submission),
+                    ("excellence-evidence-pack", Pack)):  # fmt: skip
     _add(_id, _model)

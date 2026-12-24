@@ -12,7 +12,7 @@ from app.reports.export import texts
 from app.reports.export.content import Annexed, Page, write_sections
 from app.reports.export.docx import NOTE_STYLE, Inline, Ref, Text
 from app.reports.premium.check import DRAWER_HEAD
-from app.reports.premium.story import CardLink, Cell, Figure, Story, Table
+from app.reports.premium.story import CardLink, Cell, Figure, Refs, Story, Table
 from app.reports.premium.templates import Template
 
 SUMMARY, KEY_FIGURES, DRAWER = "الملخص التنفيذي", "أبرز الأرقام", "درج الإثبات"
@@ -122,7 +122,7 @@ def _section(page: Page, header: ReportHeader, story: Story, section: Mapping[st
         body = [Table(("البند", "سبب غيابه"), [(m.about_ar, m.reason_ar) for m in story.missing],
                       (5, 5))] if story.missing else []  # fmt: skip
     elif kind == "evidence":
-        filled = bool(story.figures)
+        body, filled = [*story.evidence], bool(story.figures)
     elif kind == "recommendation":
         body = [*story.awaiting, *recommendations(header.template, story)]
     else:
@@ -170,6 +170,8 @@ def _figure(f: Figure) -> list[Inline]:
 
 
 def _cell(page: Page, cell: Cell) -> list[Inline]:
+    if isinstance(cell, Refs):
+        return page.refs(cell.ids)
     return _figure(cell) if isinstance(cell, Figure) else page.record(cell)
 
 

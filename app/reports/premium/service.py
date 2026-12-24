@@ -31,7 +31,7 @@ from app.reports.export.service import (
     cited_in,
     only_format,
 )
-from app.reports.premium import document, justify, readings, sources
+from app.reports.premium import document, justify, pack, readings, sources
 from app.reports.premium.check import ReportCheck
 from app.reports.premium.sources import Sources
 from app.reports.premium.story import Story
@@ -87,20 +87,16 @@ class ReportService:
         with tenant_scope(conn, subject.tenant_id):
             template, choice, story = self._gathered(conn, subject, template_id, body)
             only_format(body["format"], "docx")
-            cited = [i for f in story.figures for i in f.evidence]
             prose = story.prose
-            cited += cited_in(prose.sections if prose else [])
-            cited += [
-                i for c in story.cards if c.card for i in c.card["sources"]["evidence_item_ids"]
-            ]
+            cited = [*story.cited(), *cited_in(prose.sections if prose else [])]
             annex = self._exports.annex(conn, subject, cited, ip)
             tenant = profile(conn, subject.tenant_id)
             matrix = tenant_matrix(conn)
             reader = (f"{matrix.audiences[choice.register].label_ar} "
                       f"({matrix.situations[choice.situation]})")  # fmt: skip
+            references = prose.references if prose else story.references
             header = document.ReportHeader(template, tenant.name, tenant.digits, reader,
-                                           story.details,
-                                           prose.references if prose else ())  # fmt: skip
+                                           story.details, references)  # fmt: skip
             data, known = document.build(header, story, choice.register, annex)
             system = Subject.for_system(subject.tenant_id, subject.license_state)
 
@@ -149,6 +145,10 @@ class ReportService:
             case "submission-file":
                 return readings.submission(self._exports, conn, subject, body["framework_id"],
                                            body["draft_ids"], template.document_type)  # fmt: skip
+            case "excellence-evidence-pack":
+                months = body["from_month"], body["to_month"]
+                return pack.pack(src, self._exports, conn, subject, body["framework_id"], months,
+                                 now)  # fmt: skip
             case _:
                 return sources.portfolio(src, conn, subject)
 

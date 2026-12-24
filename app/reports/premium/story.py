@@ -58,7 +58,14 @@ class Missing:
     reason_ar: str
 
 
-Cell = str | Figure | None
+@dataclass(frozen=True)
+class Refs:
+    """أدلة معتمدة تُعرض مراجعها في الملحق."""
+
+    ids: tuple[str, ...]
+
+
+Cell = str | Figure | Refs | None
 
 
 @dataclass(frozen=True)
@@ -115,6 +122,9 @@ class Story:
     missing: list[Missing] = field(default_factory=list)
     awaiting: list[Table] = field(default_factory=list)
     """مقترحات مفتوحة تنتظر قرار إنسان، بإجراءاتها كما في الصندوق."""
+    evidence: list[Table] = field(default_factory=list)
+    """جداول قسم الدليل."""
+    references: Sequence[Mapping[str, Any]] = ()
     prose: Prose | None = None
     proposals: list[Proposal] = field(default_factory=list)
     cards: list[CardLink] = field(default_factory=list)
@@ -135,6 +145,14 @@ class Story:
         )  # fmt: skip
         self.figures.append(made)
         return made
+
+    def cited(self) -> list[str]:
+        """أدلة الأرقام، ثم الجداول، ثم البطاقات المضمومة."""
+        rows = [row for table in self.evidence for row in table.rows]
+        return [*(i for f in self.figures for i in f.evidence),
+                *(i for row in rows for c in row if isinstance(c, Refs) for i in c.ids),
+                *(i for c in self.cards if c.card
+                  for i in c.card["sources"]["evidence_item_ids"])]  # fmt: skip
 
     def lacks(self, code: str, about_ar: str, reason_ar: str) -> None:
         self.missing.append(Missing(code, about_ar, reason_ar))

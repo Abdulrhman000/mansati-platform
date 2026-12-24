@@ -81,10 +81,10 @@ def certificate(src: Sources, conn: Connection, subject: Subject, entry_id: UUID
     story = Story(subject_id=entry_id)
     story.details = [
         ("القيد", e["id"]), ("نوع القيد", e["kind_ar"]),
-        ("الإجراء", _procedure(conn, subject, e)), ("المدة", _span(e)),
+        ("الإجراء", procedure_of(conn, subject, e)), ("المدة", _span(e)),
         ("يوم الاعتماد", day_of(conn, subject, e["decided_at"])), ("أساس الرقم", e["label_ar"]),
     ]  # fmt: skip
-    _saving(story, [e], _name(conn, subject, e))
+    saving(story, [e], _name(conn, subject, e))
     _net_missing(story, conn, subject, [e])
     return story
 
@@ -100,23 +100,33 @@ def closed_period(
 ) -> Story:
     """وفر مدة انتهت بتوقيت الجهة: ما احتُسب فيها كاملاً، وما لم يُحتسب بسببه."""
     first, last = period_bounds(period[1])
+    story, _ = closed(src, conn, subject, first, last, period[0], now)
+    story.details.append(period)
+    return story
+
+
+def closed(
+    src: Sources, conn: Connection, subject: Subject, first: date, last: date, label: str,
+    now: datetime,
+) -> tuple[Story, list[dict[str, Any]]]:  # fmt: skip
+    """ما احتُسب كاملاً بين اليومين، وقيوده بدرج إثباتها."""
     if last >= local_day(conn, subject.tenant_id, now):
-        raise ExportRefused("period_open", f"{period[0]} لم ينتهِ بتوقيت الجهة")
+        raise ExportRefused("period_open", f"{label}: لم تنتهِ المدة بتوقيت الجهة")
     totals = src.ledger.summary(conn, subject, first, last)
     ids = [i for c in totals["currencies"] for k in KINDS for i in c[k]["entry_ids"]]
     ids += (totals["hours_only"] or {"entry_ids": []})["entry_ids"]
     entries = _details(src, conn, subject, ids)
     story = Story()
-    story.details = [("المدة", f"{first.isoformat()} إلى {last.isoformat()}"), period]
+    story.details = [("المدة", f"{first.isoformat()} إلى {last.isoformat()}")]
     if entries:
-        rows = [(e["kind_ar"], _procedure(conn, subject, e), _span(e)) for e in entries]
+        rows = [(e["kind_ar"], procedure_of(conn, subject, e), _span(e)) for e in entries]
         story.context.append(Table(("نوع القيد", "الإجراء", "المدة"), rows, (3, 4, 3)))
-    _saving(story, entries, f"مجموع قيود {period[0]}")
+    saving(story, entries, f"مجموع قيود {label}")
     for e in _cards(src, conn, subject):
         if (state := _uncounted(e, first, last)) is not None:
             story.lacks(state, _name(conn, subject, e), STATE_AR[state])
     _net_missing(story, conn, subject, entries)
-    return story
+    return story, entries
 
 
 def portfolio(src: Sources, conn: Connection, subject: Subject) -> Story:
@@ -141,7 +151,7 @@ def portfolio(src: Sources, conn: Connection, subject: Subject) -> Story:
         )
         reason = "درجة محسوبة من مدخلات فرز لا يلزمها دليل معتمد، فيظهر الترتيب بلا رقم"
         story.lacks("score_without_evidence", "درجة ترتيب الإجراءات", reason)
-    _saving(story, entries, "مجموع القيود المحتسبة للإجراءات")
+    saving(story, entries, "مجموع القيود المحتسبة للإجراءات")
     for code in [*(c for c in order if c in work), *sorted(waiting & set(work))]:
         w = work[code]
         name = f"{code} {w.title_ar or ''}".strip()
@@ -163,7 +173,7 @@ def portfolio(src: Sources, conn: Connection, subject: Subject) -> Story:
         elif w.steps:
             story.lacks("no_counted_saving", name, "لا وفر محتسباً في الدفتر لهذا الإجراء")
     for name, mine in savings:
-        _saving(story, mine, name)
+        saving(story, mine, name)
     _net_missing(story, conn, subject, entries)
     return story
 
@@ -171,7 +181,7 @@ def portfolio(src: Sources, conn: Connection, subject: Subject) -> Story:
 # --- الدفتر ---
 
 
-def _saving(story: Story, entries: Sequence[Entry], name: str) -> None:
+def saving(story: Story, entries: Sequence[Entry], name: str) -> None:
     """رقم لكل نوع وعملة، ورقم واحد للساعات. قائمة بلا قيد لا تعطي صفراً."""
     timed = [e for e in entries if e["kind"] == "direct_saving"]
     if timed:
@@ -253,7 +263,7 @@ def _evidence(entries: Sequence[Entry]) -> list[str]:
     return [i for e in entries for i in e["evidence_item_ids"]]
 
 
-def _procedure(conn: Connection, subject: Subject, e: Entry) -> str:
+def procedure_of(conn: Connection, subject: Subject, e: Entry) -> str:
     if e["procedure_id"] is None:
         return "لا إجراء"
     found = frozen_baseline(conn, subject.tenant_id, UUID(e["procedure_id"]))
@@ -261,7 +271,7 @@ def _procedure(conn: Connection, subject: Subject, e: Entry) -> str:
 
 
 def _name(conn: Connection, subject: Subject, e: Entry) -> str:
-    where = "" if e["procedure_id"] is None else f"، {_procedure(conn, subject, e).strip()}"
+    where = "" if e["procedure_id"] is None else f"، {procedure_of(conn, subject, e).strip()}"
     return f"{e['kind_ar']}{where}، {_span(e)}"
 
 

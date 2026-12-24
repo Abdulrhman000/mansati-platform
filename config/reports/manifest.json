@@ -31,6 +31,11 @@
       "id": "submission-file",
       "version": 1,
       "sha256": "68feb1bb80a0ac2bb0dd04f0896d8e365002a0994937b97b8e6713b45922561c"
+    },
+    {
+      "id": "excellence-evidence-pack",
+      "version": 1,
+      "sha256": "16495599ee7ff4dca8512fcae3a13ccd367c8607a54d1392cf8c468a198a7b0a"
     }
   ]
 }

@@ -45,6 +45,7 @@ from tests.integration.test_premium_reports_pg import (
     TOP,
     by_key,
     codes,
+    drawer_holds,
     reporter,
 )
 from tests.integration.test_sourced_weights_pg import blank, iso
@@ -240,6 +241,7 @@ def test_a_warning_shows_its_recorded_values_and_target(database, desk, warned):
     assert "2025" in figures["last_value"]["claim_ar"] and shown["situation"] == "early_warning"
     assert shown["summary_figures"] == ["F-2"] and codes(shown) == []
     text = file(desk, WARNING, **STAFF)
+    assert drawer_holds(shown, text) == 3
     assert "85 % [F-2]" in text and any("مؤشر بلغ مستهدفه" in x for x in text)
     assert any("وليس فجوة" in x for x in text)
 
@@ -335,6 +337,7 @@ def test_the_file_carries_approved_prose_marked_and_annexed(database, filed):
     assert set(codes(shown)) == {"no_draft"} and shown["register"] == "top_leadership"
     response = ok(submit(filed))
     text = lines(response.content)
+    assert drawer_holds(shown, text) == 0  # أرقام النص المعتمد يليها مرجع دليلها
     assert texts.MODEL_NOTICE in text and document.PROSE in text
     assert any("85" in x and "[EV-" in x for x in text) and str(item) in text
     assert document.PROSE_FIGURES in text and document.NO_FIGURES not in text

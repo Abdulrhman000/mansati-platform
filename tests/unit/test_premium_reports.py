@@ -15,7 +15,7 @@ import pytest
 from app.drafting.api import find_numbers, run_gates
 from app.engines.api import canonical_json
 from app.register.api import BUILT_FROM_RECORDS, load_matrix, path_labels
-from app.reports.premium import document, justify, readings, sources
+from app.reports.premium import document, justify, pack, readings, sources
 from app.reports.premium.check import ReportCheck
 from app.reports.premium.story import Story, at, plain
 from app.reports.premium.templates import (
@@ -29,7 +29,7 @@ from app.reports.premium.templates import (
 from tests.unit.test_text_gate_tenant_market import Ledger, Markets
 
 IDS = ["return-certificate", "quarterly-saving-summary", "zb-portfolio", "monthly-leadership",
-       "early-warning", "submission-file"]  # fmt: skip
+       "early-warning", "submission-file", "excellence-evidence-pack"]  # fmt: skip
 
 
 def said(template):
@@ -73,7 +73,7 @@ def test_every_template_has_the_sections_and_registers_of_c27():
 def test_no_template_text_carries_a_number_or_an_unproved_promise(market):
     fixed = [*sources.STATE_AR.values(), sources.UNPROVED[1], document.DRAWER_NOTE,
              document.NO_FIGURES, document.PROSE_FIGURES, readings.COUNT_BASIS,
-             readings.RATIO_BASIS, *readings.LACKS.values(),
+             readings.RATIO_BASIS, *readings.LACKS.values(), *pack.LACKS.values(), pack.OWN_WEIGHT,
              *justify.BARRED.values(), document.CARDS_NOTE, document.NO_CARDS,
              *(k[1] for k in sources.KINDS.values()),
              *(v for _, v in sources.BASIS_AR.values())]  # fmt: skip

@@ -119,6 +119,16 @@ def codes(shown):
     return [m["code"] for m in shown["missing"]]
 
 
+def drawer_holds(shown, text):
+    """A1: حواشي الملف هي أرقام الدرج نفسها، ولكل رقم سجل قرار ودليل ومحرك."""
+    noted = {n for x in text for n in re.findall(r"\[(F-[0-9]+)\]", x)}
+    assert noted == {f["ref"] for f in shown["figures"]}
+    for figure in shown["figures"]:
+        assert figure["evidence_item_ids"] and figure["decision_records"] and figure["engines"]
+        assert {r["id"] for r in figure["decision_records"]} <= set(" ".join(text).split())
+    return len(shown["figures"])
+
+
 def rank(world):
     _as(world.http, person(world.org, OWNER))
     return ok(world.http.post("/zb/portfolio"))
@@ -134,6 +144,22 @@ def tampered(data, old, new):
                 part = part.replace(old.encode(), new.encode(), 1)
             dst.writestr(name, part)
     return out.getvalue()
+
+
+# --- A1 على كل القوالب ---
+
+
+def test_every_computed_number_of_the_ledger_templates_has_its_evidence(desk):
+    entry = desk.counted_saving()
+    linked(desk)
+    desk.reference(**LOCAL)
+    ok(compute(desk, entry))
+    rank(desk)
+    month = {"period": "2026-02", "situation": "achievement", **TOP}
+    for template, body in ((CERTIFICATE, {"entry_id": entry["id"]}), (QUARTER, Q1),
+                           (PORTFOLIO, {}), ("monthly-leadership", month)):  # fmt: skip
+        shown = proof(desk, template, **body)
+        assert drawer_holds(shown, lines(report(desk, template, **body).content)) >= 4, template
 
 
 # --- الشهادة ودرج الإثبات ---
