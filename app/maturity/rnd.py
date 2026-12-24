@@ -6,8 +6,8 @@ DS-09.R010).
 - ``assess`` (``rnd.study.assess``): أرقام المعادلة بأدلتها، ثم الحكم. ما اجتاز ينتظر المصنع،
   وما سقط لا يصل إلى القيادة، وسببه محفوظ بسجله وفي التدقيق.
 
-**لا تكرار:** دراسة قائمة واحدة لكل موضوع. وما سقط لا يُفتح من جديد ما دامت الإشارة قائمة
-بالقيمة نفسها: يُفتح إن زادت، أو إن زالت الإشارة ثم عادت.
+**لا تكرار:** دراسة قائمة واحدة لكل موضوع. وما سقط أو أُغلق بسبب لا يُفتح من جديد ما دامت
+الإشارة قائمة بالقيمة نفسها: يُفتح إن زادت، أو إن زالت الإشارة ثم عادت.
 **ولا نموذج هنا:** لا بوابة نماذج تُستدعى ولا نص يُولَّد.
 """
 
@@ -64,7 +64,7 @@ from app.shared.tenancy import Connection, tenant_scope
 
 NET, REACH = "roi.net_institutional", "graph.dependency"
 Trigger = Literal["user", "schedule", "event"]
-STATUSES = ("open", "passed", "dropped")
+STATUSES = ("open", "passed", "dropped", "closed")
 
 
 def _policy(conn: Connection) -> StoredPolicy:
@@ -122,17 +122,20 @@ class RndService(Audited):
         short = list(rnd_signals.bottlenecks(conn, tenant, content))
         gone = rnd_record.present_keys(conn, "bottleneck") - {c.key for c in short}
         rnd_record.mark(conn, "bottleneck", gone, present=False)  # اكتمل البيان
+        seen: set[UUID] = set()
         counts = self._observe(conn, subject, ip, policy, [
             *rnd_signals.performance(conn, tenant, content, today), *short,
             *rnd_signals.latest_changes(conn, content),
-        ], trigger, beat)  # fmt: skip
+        ], trigger, beat, seen)  # fmt: skip
         details = {"policy_version": policy.version, "triggered_by": trigger, "signals": counts}
+        rnd_record.add_scan(conn, tenant, policy.version, trigger, counts, seen, self._clock())
         self._audit(conn, subject, ip, RND_SCANNED, ("rnd_study", None), details)
         return details
 
     def _observe(
         self, conn: Connection, subject: Subject, ip: str | None, policy: StoredPolicy,
         found: Iterable[Candidate], trigger: Trigger, beat: Callable[[], object],
+        seen: set[UUID] | None = None,
     ) -> dict[str, dict[str, int]]:  # fmt: skip
         """يحسب كل مرشح بمحركه، ويفتح دراسة لما تجاوز. العدد لكل إشارة: ما قيس، وما لم تكف سجلاته،
         وما تجاوز، وما فُتح."""
@@ -151,12 +154,14 @@ class RndService(Audited):
                 count["not_measured"] += 1
                 continue
             count["measured"] += 1
+            if seen is not None and c.agent_id is not None:
+                seen.add(c.agent_id)
             if not out.exceeded:
                 rnd_record.mark(conn, c.signal, [c.key], present=False)
                 continue
             count["exceeded"] += 1
             last = rnd_record.latest(conn, c.signal, c.key)
-            if last is not None and (last.status != "dropped" or (
+            if last is not None and (last.status not in ("dropped", "closed") or (
                 last.present and Decimal(out.value) <= last.value
             )):  # fmt: skip
                 rnd_record.mark(conn, c.signal, [c.key], present=True)
@@ -199,7 +204,7 @@ class RndService(Audited):
         self, conn: Connection, subject: Subject, status: str | None = None,
         agent_id: UUID | None = None,
     ) -> dict[str, Any]:  # fmt: skip
-        """ما في نطاق القارئ. الساقط لا يظهر إلا بـ ``status=dropped``، بسببه."""
+        """ما في نطاق القارئ. الساقط والمغلق لا يظهران إلا بـ ``status``، بسببهما."""
         if status is not None:
             choice({"status": status}, "status", *STATUSES)
         with tenant_scope(conn, subject.tenant_id):
@@ -334,6 +339,9 @@ class RndService(Audited):
         if s is None:
             raise MaturityNotFound("لا دراسة بهذا المعرّف")
         return s
+
+    def _record(self, conn: Connection, subject: Subject, record_id: UUID) -> DecisionRecord:
+        return self.hub.get(conn, _system(subject), record_id)
 
     def _view(self, conn: Connection, subject: Subject, s: Study) -> dict[str, Any]:
         system = _system(subject)

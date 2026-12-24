@@ -7,6 +7,7 @@ from app.maturity.gate import MaturityService
 from app.maturity.jobs import configure as configure_jobs
 from app.maturity.policy import PolicyService, RndPolicyService
 from app.maturity.rnd import RndService
+from app.maturity.rnd_factory import RndFactory
 
 __all__ = [
     "AgentNotFound",
@@ -16,6 +17,7 @@ __all__ = [
     "MaturityNotFound",
     "MaturityService",
     "PolicyService",
+    "RndFactory",
     "RndPolicyService",
     "RndService",
     "configure_jobs",
