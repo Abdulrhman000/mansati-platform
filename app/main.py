@@ -93,7 +93,13 @@ from app.shared.db import DbSettings
 from app.studio.api import StudioService, StudioSettings
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
-from app.zero_bureaucracy.api import BaselineService, TriageService, ZbSettings, on_path_change
+from app.zero_bureaucracy.api import (
+    BaselineService,
+    ToolImportService,
+    TriageService,
+    ZbSettings,
+    on_path_change,
+)
 from app.zero_bureaucracy.routes import router as zb_router
 
 TELEMETRY_OFF: TelemetryConfig = {
@@ -132,6 +138,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                                                      ZbSettings.from_defaults())  # fmt: skip
     if getattr(app.state, "zb_triage", None) is None:
         app.state.zb_triage = TriageService(ZbSettings.from_defaults().max_reported_errors)
+    if getattr(app.state, "zb_tool", None) is None and app.state.org is not None:
+        limit = ZbSettings.from_defaults().max_reported_errors
+        app.state.zb_tool = ToolImportService(app.state.org.files, limit)
     if getattr(app.state, "measurement", None) is None:
         app.state.measurement = LedgerService(RoiSettings.from_defaults())
     if getattr(app.state, "maturity", None) is None:

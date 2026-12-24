@@ -13,6 +13,8 @@
 
 - ``GET`` و ``POST /zb/rulesets`` (``zb.ruleset.manage``)، و ``POST /zb/rulesets/approve``
   (``zb.ruleset.approve``): نسخ القواعد واعتمادها.
+- ``POST /zb/import-tool`` (``zb.ruleset.manage``): بايتات ملف الأداة كما في استيراد الإجراءات، و
+  ``base_sha256`` بصمة آخر نسخة قواعد. ينتج مسودة بحساب ما في الملف، و ``GET`` يعيده لنسخة (T-203).
 - ``POST /zb/procedures/{id}/triage`` (``zb.triage.run``) و ``GET`` لآخر فرز.
 - ``POST /zb/decisions/{id}/approve`` و ``.../reject`` (``zb.decision.approve``): بيد غير من فرز.
 - ``POST`` و ``GET /zb/portfolio``: ترتيب الإجراءات بمنحة المستأجر.
@@ -158,6 +160,23 @@ def approve_ruleset(
     request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
 ) -> dict[str, Any]:
     return _triage(request, "approve_rules", conn, subject, body, client_ip(request))
+
+
+@router.post("/import-tool")
+def import_tool(
+    request: Request, subject: SubjectDep, conn: ConnDep, data: Octets, file_name: FileName,
+    base_sha256: Annotated[str | None, Query(pattern="^[0-9a-f]{64}$")] = None,
+) -> dict[str, Any]:  # fmt: skip
+    return _call(request, "import_tool", conn, subject, data, unquote(file_name), base_sha256,
+                 client_ip(request), service_name="zb_tool")  # fmt: skip
+
+
+@router.get("/import-tool")
+def import_tool_report(
+    request: Request, subject: SubjectDep, conn: ConnDep,
+    version: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
+) -> dict[str, Any]:  # fmt: skip
+    return _call(request, "report", conn, subject, version, service_name="zb_tool")
 
 
 @router.post("/portfolio")
