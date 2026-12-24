@@ -5,8 +5,10 @@ import { AREAS } from "./areas";
 import { ErrorAlert, Status } from "./components/ui";
 import { navigate, usePathname } from "./nav";
 import type { SessionInfo } from "./api/identity";
+import { Approvals } from "./screens/Approvals";
 import { Audit } from "./screens/Audit";
 import { Capabilities } from "./screens/Capabilities";
+import { Cockpit } from "./screens/Cockpit";
 import { Drafts } from "./screens/Drafts";
 import { Enrolment } from "./screens/Enrolment";
 import { Evidence } from "./screens/Evidence";
@@ -40,6 +42,8 @@ const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
   "/reports": Drafts,
   "/premium-reports": Reports,
   "/audit": Audit,
+  "/cockpit": Cockpit,
+  "/approvals": Approvals,
   "/zero-bureaucracy": ZeroBureaucracy,
   "/capabilities": Capabilities,
 };

@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from app.agents.api import AgentRegistry, AgentRejected, LoaderSettings, SkillCatalog
 from app.audit.jobs import REGISTRY
+from app.cockpit.api import CockpitService, Ports
 from app.gap_engine.api import GapConflict
 from app.identity import routes
 from app.main import create_app
@@ -857,3 +858,31 @@ def test_a_framework_change_is_the_one_signal_with_a_deterministic_change(
     tested = run(database, studio.test, owner, uuid.UUID(draft["id"]))
     past = {c["id"] for c in tested["dry_run"]["cases"] if c["source"] == "historical"}
     assert past == {"history_changed", *(f"criterion_{x}" for x in copy["criterion_codes"])}
+
+
+# --- صندوق الاعتماد (T-211) ---
+
+
+def waiting(database, c, who):
+    groups = run(database, CockpitService(Ports(studio=c.studio)).inbox, who)["groups"]
+    return next(g for g in groups if g["kind"] == "agent_build")
+
+
+def test_the_inbox_offers_a_build_to_the_supervisor_then_to_management(
+    database, cast, proposed_studio
+):
+    build = dry_tested(database, cast)
+    assert waiting(database, cast, cast.supervisor)["total"] == 0  # لم يُقدَّم بعد
+    run(database, cast.studio.submit, cast.designer, build)
+    [item] = waiting(database, cast, cast.supervisor)["items"]
+    assert (item["id"], item["role"]) == (str(build), "supervisor")
+    assert waiting(database, cast, cast.admin)["total"] == 0  # بعد المشرف
+    run(database, cast.studio.supervise, cast.supervisor, build, "approved")
+    assert waiting(database, cast, cast.supervisor)["total"] == 0
+    [item] = waiting(database, cast, cast.admin)["items"]
+    assert (item["id"], item["role"]) == (str(build), "management")
+    editor = subject(cast.org, cast.designer.user_id, Role.SYSTEM_ADMIN)
+    assert (waiting(database, cast, editor)["items"], waiting(database, cast, editor)["own"]) == (
+        [], 1)  # fmt: skip
+    run(database, cast.studio.approve, cast.admin, build, "approved")
+    assert waiting(database, cast, cast.admin)["total"] == 0  # ينتظر النشر لا الاعتماد

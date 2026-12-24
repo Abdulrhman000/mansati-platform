@@ -10,6 +10,7 @@ import uuid
 
 import pytest
 
+from app.cockpit.api import CockpitService, Ports
 from app.policy.api import Role
 from tests.evidence_helpers import KEY, OTHER_KEY, person
 from tests.integration.test_drafting_pg import (  # noqa: F401
@@ -139,3 +140,20 @@ def test_a_reader_whose_grant_only_reads_is_told_so(
     seen = run(database, service.get, reviewer(world), draft_id(view))
     assert seen["decision"] == {"can_decide": False, "reason": "no_grant"}
     assert seen["authors"][0]["name"] is None  # معرّف بلا مستخدم في الجدول
+
+
+# --- صندوق الاعتماد (T-211) ---
+
+
+@pytest.mark.parametrize(("role", "scope"), list(itertools.product([None, *Role], SCOPES)))
+def test_the_inbox_offers_the_waiting_drafts_of_the_scope(
+    database, world, http, three, role, scope
+):
+    cockpit = CockpitService(Ports(drafting=http.app.state.drafting))
+    groups = run(database, cockpit.inbox, person(world["org"], role, SCOPES[scope]))["groups"]
+    found = next(g for g in groups if g["kind"] == "draft")
+    expected = {"tenant": three[1:], "criterion": three[1:2], "other_criterion": three[2:],
+                "department": []}[scope]  # fmt: skip
+    if role not in (Role.CRITERION_OWNER, Role.REVIEWER):
+        expected = []
+    assert {i["id"] for i in found["items"]} == {str(i) for i in expected}

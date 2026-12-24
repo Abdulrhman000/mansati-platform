@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import timedelta
 from decimal import Decimal
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -52,13 +53,25 @@ from app.maturity.record import Delegation, Notice, Request, Review
 from app.maturity.schedules import ensure_schedules
 from app.maturity.service import DELEGATED_LEVELS, DROP, LAPSED, LEVELS, days_of, delegation_state
 from app.maturity.view import REFUSALS, notice_view, request_view
-from app.policy.api import Resource, Subject, authorize, promotion_check, require
+from app.policy.api import (
+    Awaiting,
+    Deciding,
+    Resource,
+    Subject,
+    authorize,
+    promotion_check,
+    require,
+)
 from app.shared.tenancy import Connection, tenant_scope
 from app.studio.api import origins
 from app.zero_bureaucracy.api import ZbConflict, handoff
 
 REPLACED = "handoff_ineffective"
 _CAUSE_REF = {DROP: "scorecard_id", LAPSED: "delegation_id"}
+
+
+def _waiting(agent: AgentDefinition, found: dict[str, Any]) -> dict[str, Any]:
+    return {**found, "title_ar": f"{agent.code} {agent.name_ar}", "agent_id": str(agent.id)}
 
 
 class MaturityService(DelegationService):
@@ -235,6 +248,36 @@ class MaturityService(DelegationService):
                 "promotion_requests": [{**self._request(conn, r), "for_me": r.agent_id in mine}
                                        for r in record.requests(conn) if r.agent_id in agents],
             }  # fmt: skip
+
+    def awaiting(self, conn: Connection, subject: Subject) -> dict[str, Awaiting]:
+        """ما يقرره الفاعل وحده من ``inbox`` (صندوق الاعتماد، T-211): اقتراحات وكلائه، وطلبات ترقية
+        ينقصها قراره هو مشرفاً أو إدارة، ولم يقدّمها ولم يسبق له قرار فيها."""
+        notices, promotions = Awaiting(), Awaiting()
+        with tenant_scope(conn, subject.tenant_id):
+            require_wired()
+            agents = {a.id: a for a in list_agents(conn)}
+            roles = {k: Deciding(subject, k) for k in (SUPERVISE, APPROVE)}
+            for n in record.open_notices(record.notices(conn)):
+                a = agents[n.agent_id]
+                if a.supervisor_user_id == subject.user_id:
+                    place = partial(agent_resource, conn, subject, a)
+                    shown = notice_view(n)
+                    notices.add(roles[SUPERVISE].verdict(a.id, place), partial(_waiting, a, {
+                        "id": shown["id"], "since": shown["raised_at"],
+                        "text_ar": shown["text_ar"]}))  # fmt: skip
+            for r in record.requests(conn):
+                a = agents[r.agent_id]
+                mine = a.supervisor_user_id == subject.user_id
+                kind, action = ("supervisor", SUPERVISE) if mine else ("management", APPROVE)
+                past = record.reviews(conn, r.id)
+                if any(kind == d.kind or d.decided_by == subject.user_id for d in past):
+                    continue
+                place = partial(agent_resource, conn, subject, a)
+                promotions.add(
+                    roles[action].verdict(a.id, place, [r.requested_by]), partial(_waiting, a, {
+                        "id": str(r.id), "since": r.requested_at.isoformat(), "role": kind,
+                        "text_ar": f"{r.from_level} إلى {r.to_level}: {r.reason_ar}"}))  # fmt: skip
+        return {"notices": notices, "promotions": promotions}
 
     def decide_notice(
         self, conn: Connection, subject: Subject, notice_id: UUID, body: Mapping[str, Any],

@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Set
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -39,6 +40,8 @@ from app.evidence.record import Item
 from app.framework.api import FrameworkNotFound, published
 from app.organization.api import reach
 from app.policy.api import (
+    Awaiting,
+    Deciding,
     PermissionDenied,
     Subject,
     authorize,
@@ -88,6 +91,37 @@ class Reads(Conflicts):
             ]
             self._personal_audit(conn, subject, ip, entries)
         return {"total": len(visible), "limit": size, "offset": offset, "items": entries}
+
+    def awaiting(self, conn: Connection, subject: Subject) -> Awaiting:
+        """الأدلة المرسلة التي يبت فيها الفاعل ويقرؤها (صندوق الاعتماد، T-211)."""
+        out, deciding = Awaiting(), Deciding(subject, "evidence.approve")
+        with tenant_scope(conn, subject.tenant_id):
+            rows = record.items(conn, "status = 'submitted'")
+            groups = {(it.criterion_key, it.unit_id) for it in rows}
+            read = self._allowed(conn, subject, "evidence.read", groups)
+            for it in rows:
+                group = (it.criterion_key, it.unit_id)
+                if group not in read:
+                    continue
+                origin = None if it.linked_from_id is None else record.item(conn, it.linked_from_id)
+                out.add(
+                    deciding.verdict(
+                        group,
+                        partial(self._resource, conn, subject, *group),
+                        {it.submitted_by, None if origin is None else origin.submitted_by},
+                    ),
+                    partial(self._waiting_item, conn, subject, it),
+                )
+        return out
+
+    @staticmethod
+    def _waiting_item(conn: Connection, subject: Subject, it: Item) -> dict[str, Any]:
+        return {
+            "id": str(it.id),
+            "title_ar": record.title(conn, subject.tenant_id, it)[0],
+            "since": it.created_at.isoformat(),
+            "criterion_key": it.criterion_key,
+        }
 
     def get(
         self, conn: Connection, subject: Subject, item_id: UUID, ip: str | None = None

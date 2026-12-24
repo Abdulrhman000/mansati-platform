@@ -13,7 +13,7 @@ export const AREAS: Area[] = [
   { path: "/evidence", title: "الأدلة والمؤشرات", component: "C4" },
   { path: "/gaps", title: "الفجوات والجاهزية", component: "C5" },
   { path: "/studio", title: "الاستوديو", component: "C22" },
-  { path: "/approvals", title: "صندوق المقترحات والاعتماد", component: "C23/C24" },
+  { path: "/approvals", title: "صندوق الاعتماد", component: "C30" },
   { path: "/zero-bureaucracy", title: "تصفير البيروقراطية", component: "C25" },
   { path: "/reports", title: "المسودات والتقارير", component: "C6/C27" },
   { path: "/premium-reports", title: "التقارير المميزة", component: "C27" },

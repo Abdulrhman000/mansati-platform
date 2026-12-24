@@ -78,6 +78,17 @@ class Replay:
 
 
 @dataclass(frozen=True)
+class Simulation:
+    """حساب بلا سجل: مدخله فرضي، فلا يُستشهد به ولا يُحفظ."""
+
+    engine_id: str
+    engine_version: str
+    input_hash: str
+    output_hash: str
+    output: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class _Computed:
     inputs: dict[str, Any]
     input_hash: str
@@ -144,6 +155,16 @@ class EngineHub:
         if decision_audit_wired():
             self._audit(conn, record)
         return record
+
+    def simulate(self, subject: Subject, engine_id: str, inputs: Mapping[str, Any]) -> Simulation:
+        """المحرك نفسه بحدوده نفسها على مدخل فرضي (C30، T-211): بلا اتصال بقاعدة، فلا سجل قرار ولا
+        تدقيق ولا كتابة. للمحرك الحتمي التام وحده."""
+        require(subject, "engine.run", Resource("decision_record", subject.tenant_id))
+        engine = self.engine(engine_id)
+        if engine.determinism != "exact":
+            raise EngineError(f"المحاكاة لمحرك حتمي تام، وليس {engine_id}")
+        made = self._compute(engine, inputs, None)
+        return Simulation(engine_id, engine.version, made.input_hash, made.output_hash, made.output)
 
     def get(self, conn: Connection, subject: Subject, record_id: UUID) -> DecisionRecord:
         require(subject, "decision_record.read",

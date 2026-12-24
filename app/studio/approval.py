@@ -7,16 +7,32 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from functools import partial
 from typing import Any
 from uuid import UUID
 
 from app.agents.api import AgentRejected
 from app.organization.api import unit_path
-from app.policy.api import Resource, Subject, require
+from app.policy.api import (
+    Awaiting,
+    Deciding,
+    PermissionDenied,
+    Resource,
+    Subject,
+    Verdict,
+    require,
+)
 from app.shared.tenancy import Connection, tenant_scope
 from app.studio import documents, record
 from app.studio.base import StudioBase, StudioRejected, with_editor
 from app.studio.record import Build
+
+
+def _waiting_item(b: Build, role: str) -> dict[str, Any]:
+    report = b.body["dry_run"]
+    return {"id": str(b.id), "title_ar": b.body["charter"]["goal_ar"], "role": role,
+            "since": documents.stamp(b.submitted_at or b.updated_at),
+            "within_targets": bool(report["within_targets"])}  # fmt: skip
 
 
 class ApprovalSteps(StudioBase):
@@ -74,6 +90,40 @@ class ApprovalSteps(StudioBase):
                                          "نسب التقرير خارج الهدف؛ اكتب سبب الاعتماد",
                                          "invalid")  # fmt: skip
             return self._decide(conn, subject, b, "management", decision, reason, ip)
+
+    def awaiting(self, conn: Connection, subject: Subject) -> Awaiting:
+        """الفرق المقدمة التي ينقصها قرار الفاعل (صندوق الاعتماد، T-211): مشرفاً لم يوافق بعد، أو
+        إدارةً بعد كل المشرفين. ``own``: حررها أو أشرف عليها أو قدّم دراستها، فيقررها غيره."""
+        out = Awaiting()
+        with tenant_scope(conn, subject.tenant_id):
+            self._contracts()
+            for b in record.submitted(conn):
+                waiting = self._waiting(conn, b)
+                if not waiting and self._managed(conn, b):
+                    continue  # تنتظر النشر لا الاعتماد
+                role = "supervisor" if subject.user_id in waiting else "management"
+                if role == "management" and waiting:
+                    continue
+                verdict = self._verdict(conn, subject, b, role)
+                out.add(verdict, partial(_waiting_item, b, role))
+        return out
+
+    def _verdict(self, conn: Connection, subject: Subject, b: Build, role: str) -> Verdict:
+        people = record.study_people(conn, subject.tenant_id, b.id)
+        if role == "management":
+            place = partial(self._resource, subject, b.id)
+            found = Deciding(subject, "studio.approve").verdict(b.id, place, people)
+            return "own" if found == "yes" and subject.user_id in {*b.editors, *b.supervisors} \
+                else found  # fmt: skip
+        try:
+            self._supervises(conn, subject, b)
+        except PermissionDenied:
+            return "no"
+        try:
+            self._supervises(conn, subject, b, people)
+        except PermissionDenied:
+            return "own"
+        return "yes"
 
     def deploy(
         self, conn: Connection, subject: Subject, build_id: UUID, ip: str | None = None

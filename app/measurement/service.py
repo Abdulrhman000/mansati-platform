@@ -22,6 +22,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -63,11 +64,14 @@ from app.measurement.sources import CASCADE, DIRECT, HOUR_COST, LINKABLE, MEDIAN
 from app.measurement.statements import NoModelStatements
 from app.organization.api import reach
 from app.policy.api import (
+    Awaiting,
+    Deciding,
     Operation,
     PermissionDenied,
     Resource,
     Split,
     Subject,
+    Verdict,
     attribution_check,
     authorize,
     require,
@@ -477,6 +481,39 @@ class LedgerService(SeriesLinks, NoModelStatements):
             return {"total": len(chosen), "limit": size, "offset": offset,
                     "items": [view.card(e, lost)
                               for e, lost in chosen[offset : offset + size]]}  # fmt: skip
+
+    def awaiting(self, conn: Connection, subject: Subject) -> dict[str, Awaiting]:
+        """القيود والمراجع المعلقة التي يعتمدها الفاعل أو يرفضها (صندوق الاعتماد، T-211)."""
+        entries, references = Awaiting(), Awaiting()
+        with tenant_scope(conn, subject.tenant_id):
+            require_wired()
+            seen: dict[tuple[frozenset[UUID], bool], Verdict] = {}  # قرار واحد لكل وحدات وكاتب
+            for e in store.entries(conn):
+                if e.status == "pending":
+                    key = (frozenset(e.unit_ids), e.created_by == subject.user_id)
+                    if key not in seen:
+                        seen[key] = self._verdict(conn, subject, e)
+                    entries.add(seen[key], partial(view.entry_waiting, e))
+            deciding = Deciding(subject, REF_APPROVE)
+            place = partial(Resource, REFERENCE, subject.tenant_id)
+            for r in store.references(conn):
+                if r.status == "pending":
+                    references.add(deciding.verdict(REFERENCE, place, [r.created_by]),
+                                   partial(view.reference_waiting, r))  # fmt: skip
+        return {"entries": entries, "references": references}
+
+    @staticmethod
+    def _verdict(conn: Connection, subject: Subject, e: RoiEntry) -> Verdict:
+        try:
+            require_units(conn, subject, READ, e.unit_ids)
+            require_units(conn, subject, APPROVE, e.unit_ids)
+        except PermissionDenied:
+            return "no"
+        try:
+            require_units(conn, subject, APPROVE, e.unit_ids, author=e.created_by)
+        except PermissionDenied:
+            return "own"
+        return "yes"
 
     def summary(
         self, conn: Connection, subject: Subject, first: date, last: date

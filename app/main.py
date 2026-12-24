@@ -14,6 +14,7 @@ T-113: ``/frameworks/{id}/exports`` (ملفات DOCX و XLSX).
 T-201: ``/zb/procedures`` (حصر الإجراءات وخط الأساس المجمّد؛ مثل ``/org``).
 T-202: الفرز وقواعده وقراراته وترتيب الإجراءات تحت ``/zb``.
 T-205: دفتر القياس والعائد تحت ``/measurement``.
+T-211: غرفة القيادة تحت ``/cockpit``، قراءة من خدمات السياقات كلها.
 T-208: بطاقة أداء الوكيل ودرجة نضجه وبوابة ترقيته.
 T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ الصياغة نفسها مهمة في العامل).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
@@ -42,6 +43,9 @@ from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
 from app.agents.routes import router as agents_router
 from app.audit.routes import router as audit_router
 from app.audit.siem.routes import router as siem_router
+from app.cockpit.api import CockpitService
+from app.cockpit.api import Ports as CockpitPorts
+from app.cockpit.routes import router as cockpit_router
 from app.commercial.licensing.routes import router as license_router
 from app.commercial.licensing.service import LicenseService
 from app.drafting.base import DraftSettings, Ports
@@ -191,6 +195,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 Sources(app.state.measurement, app.state.zb_triage, app.state.gaps,
                         app.state.advisor), app.state.cards,
             )  # fmt: skip
+    if getattr(app.state, "cockpit", None) is None:
+        found = {name: getattr(app.state, name, None)
+                 for name in ("gaps", "agents", "evidence", "advisor", "maturity", "studio",
+                              "drafting")}  # fmt: skip
+        app.state.cockpit = CockpitService(CockpitPorts(ledger=app.state.measurement, **found))
     writer = _decision_writer(app)
     try:
         yield
@@ -263,6 +272,7 @@ def create_app() -> FastAPI:
     app.include_router(license_router)
     app.include_router(capabilities_router)
     app.include_router(tenant_router)
+    app.include_router(cockpit_router)
     app.include_router(maturity_router)  # قبل ``POST /agents/{id}/{step}``
     app.include_router(agents_router)
     app.include_router(audit_router)

@@ -21,11 +21,15 @@ from app.policy.capability.catalog import CatalogInvalid, TierCatalog
 from app.policy.capability.entitlement import Decision as CapabilityDecision
 from app.policy.capability.entitlement import ThresholdRule
 from app.policy.capability.service import CapabilityRefused, CapabilityService
+from app.policy.deciding import Awaiting, Deciding, Verdict
 from app.policy.promotion import promotion_check
 
 __all__ = [
     "TENANT_SCOPE",
     "Attribution",
+    "Awaiting",
+    "Deciding",
+    "Verdict",
     "CapabilityDecision",
     "CapabilityRefused",
     "CapabilityService",
