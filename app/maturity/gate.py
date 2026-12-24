@@ -63,10 +63,11 @@ from app.policy.api import (
     require,
 )
 from app.shared.tenancy import Connection, tenant_scope
-from app.studio.api import origins
+from app.studio.api import origins, replacement
 from app.zero_bureaucracy.api import ZbConflict, handoff
 
 REPLACED = "handoff_ineffective"
+SUCCEEDED = "agent_replaced"
 _CAUSE_REF = {DROP: "scorecard_id", LAPSED: "delegation_id"}
 
 
@@ -229,6 +230,15 @@ class MaturityService(DelegationService):
             except ZbConflict as exc:
                 self._raise(conn, subject, None, agent, REPLACED, origin.decision_id, exc.code)
 
+    def agent_replaced(self, conn: Connection, subject: Subject, build_id: UUID) -> None:
+        """خطاف C22 (Q-347 البند 2): نُشر بديل لوكيل قائم، فيُقترح على مشرف القائم إيقافه."""
+        found = replacement(conn, build_id) if wired() else None
+        if found is None:
+            return
+        agent = load_agent(conn, found.agent_id)
+        if agent.status == "deployed":
+            self._raise(conn, subject, None, agent, SUCCEEDED, build_id, "replacement_deployed")
+
     def inbox(self, conn: Connection, subject: Subject) -> dict[str, Any]:
         """المفتوح مما ينتظر المستخدم: وكلاؤه إن كان مشرفاً، والكل لمن يقرأ أداء الوكلاء."""
         with tenant_scope(conn, subject.tenant_id):
@@ -300,7 +310,7 @@ class MaturityService(DelegationService):
                     raise MaturityConflict("already_decided", "حُسم هذا الاقتراح من قبل")
                 kept = None
                 if status == "accepted":
-                    self._acceptable(agent, notice)
+                    self._acceptable(conn, agent, notice)
                 elif notice.cause == LAPSED:
                     kept = self._kept(conn, subject, agent)
                 record.decide_notice(conn, notice.id, status, agent.version, subject.user_id,
@@ -324,9 +334,14 @@ class MaturityService(DelegationService):
             raise
 
     @staticmethod
-    def _acceptable(agent: AgentDefinition, notice: Notice) -> None:
+    def _acceptable(conn: Connection, agent: AgentDefinition, notice: Notice) -> None:
         if agent.status != "deployed":
             raise MaturityConflict("not_deployed", "الوكيل ليس منشوراً؛ لا حاجة لهذا الاقتراح")
+        if notice.cause == SUCCEEDED:
+            new = replacement(conn, notice.cause_ref)
+            if new is None or not any(load_agent(conn, i).status == "deployed" for i in new.by):
+                raise MaturityConflict("replacement_not_deployed", "لم يعد الوكيل البديل منشوراً؛ "
+                                       "إيقاف هذا الوكيل الآن يترك عمله بلا منفذ")  # fmt: skip
         same = agent.maturity_level == notice.from_level
         if notice.cause == LAPSED:  # من L4، وقد سبقه تخفيض آخر إلى L3
             same = agent.maturity_level in DELEGATED_LEVELS

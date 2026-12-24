@@ -95,7 +95,7 @@ from app.reports.premium.routes import router as reports_router
 from app.reports.premium.service import ReportService
 from app.reports.premium.sources import Sources
 from app.shared.db import DbSettings
-from app.studio.api import StudioService, StudioSettings
+from app.studio.api import StudioService, StudioSettings, on_deployed
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
 from app.zero_bureaucracy.api import (
@@ -154,6 +154,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "maturity", None) is None:
         app.state.maturity, app.state.maturity_policy = MaturityService(), PolicyService()
     on_path_change("maturity", app.state.maturity.path_changed)  # مسار زال: تنبيه المشرف (Q-335)
+    on_deployed("maturity", app.state.maturity.agent_replaced)  # نُشر بديل: اقتراح (Q-347)
     if getattr(app.state, "register", None) is None:
         app.state.register = MatrixService(_Markets(app))
     if getattr(app.state, "library", None) is None:

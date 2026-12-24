@@ -226,6 +226,25 @@ class StudyBuild:
     deployed_at: datetime | None
 
 
+@dataclass(frozen=True)
+class Replacement:
+    """وكيل قائم بُني له بديل من دراسة، ومعرّفات ما نُشر بديلاً عنه."""
+
+    agent_id: UUID
+    by: tuple[UUID, ...]
+
+
+def replacement(conn: Connection, build_id: UUID) -> Replacement | None:
+    """``None``: مسودة لم تُنشر، أو ليست من دراسة على وكيل. ``conn`` داخل ``tenant_scope``."""
+    row = conn.execute(
+        "SELECT body #>> '{study,from_agent_id}', agent_ids FROM studio.builds"
+        " WHERE id = %s AND status = 'deployed' AND source = 'rnd_study'", (build_id,)
+    ).fetchone()  # fmt: skip
+    if row is None or row[0] is None:
+        return None
+    return Replacement(UUID(row[0]), tuple(UUID(i) for i in row[1].values()))
+
+
 def study_builds(conn: Connection, study_ids: Collection[UUID]) -> dict[UUID, StudyBuild]:
     """مسودة كل دراسة طُلب بناؤها (C24، T-209-cont). ``conn`` داخل ``tenant_scope``."""
     rows = conn.execute(
