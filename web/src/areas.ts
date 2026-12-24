@@ -18,6 +18,7 @@ export const AREAS: Area[] = [
   { path: "/reports", title: "المسودات والتقارير", component: "C6/C27" },
   { path: "/premium-reports", title: "التقارير المميزة", component: "C27" },
   { path: "/cockpit", title: "غرفة القيادة", component: "C30" },
+  { path: "/rnd", title: "البحث والتطوير", component: "C24" },
   { path: "/capabilities", title: "القدرات والباقات", component: "C15" },
   { path: "/audit", title: "سجل التدقيق", component: "C10" },
 ];
