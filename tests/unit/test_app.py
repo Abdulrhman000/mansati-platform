@@ -9,6 +9,11 @@ def test_app_routes_are_only_the_reviewed_ones():
     paths = set(app.openapi()["paths"])
     assert paths == {
         "/auth/login",
+        "/cockpit/cards",
+        "/cockpit/inbox",
+        "/cockpit/map",
+        "/cockpit/what-if/readiness",
+        "/cockpit/what-if/units/{unit_id}",
         "/auth/mfa/reenroll/begin",
         "/auth/mfa/reenroll",
         "/auth/mfa/verify",
