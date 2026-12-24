@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import datetime
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -31,7 +32,7 @@ from app.framework.registry import (
     entity_document,
 )
 from app.identity.api import entity_jurisdiction, local_day
-from app.policy.api import Resource, Subject, require
+from app.policy.api import Awaiting, Deciding, Resource, Subject, require
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -92,6 +93,29 @@ def one(conn: Connection, subject: Subject, reference_id: str, now: datetime) ->
                              (reference_id,)).fetchall()  # fmt: skip
         today = local_day(conn, subject.tenant_id, now)
     return row.document(today) | {"reviews": [_document(r) for r in found]}
+
+
+def awaiting(conn: Connection, subject: Subject) -> Awaiting:
+    """الطبعات الجديدة التي يبت فيها الفاعل ولم يسجلها (صندوق الاعتماد، T-211-cont)."""
+    out, deciding = Awaiting(), Deciding(subject, APPROVE)
+    with tenant_scope(conn, subject.tenant_id):
+        registry = effective(conn)
+        rows = conn.execute(_REVIEWS + " WHERE r.outcome = 'new_edition' AND d.review_id IS NULL")
+        for r in rows.fetchall():
+            verdict = deciding.verdict(r[1], partial(_resource, subject, r[1]))
+            mine = verdict == "yes" and r[6] == subject.user_id
+            out.add("own" if mine else verdict, partial(_waiting, _document(r), registry))
+    return out
+
+
+def _waiting(r: Mapping[str, Any], registry: Registry) -> dict[str, Any]:
+    row = _row(registry, r["reference_id"])
+    held = row.edition or "لم تُثبَّت"
+    return {"id": r["id"], "reference_id": r["reference_id"], "title_ar": row.title_ar,
+            "text_ar": f"الطبعة السارية: {held}. الطبعة المسجلة: {r['edition']}.",
+            "since": r["reviewed_at"], "source_url": r["source_url"],
+            "approval_blocked_ar": None if row.edition == r["base_edition"]
+            else "تغيرت الطبعة السارية بعد التسجيل، فهذه تُرفض ويُسجَّل تحقق جديد"}  # fmt: skip
 
 
 def review(

@@ -18,12 +18,14 @@ from fastapi.testclient import TestClient
 from app.audit.api import Actor, append, check_chain
 from app.audit.jobs import JobSettings, JobWorker, Registry
 from app.audit.siem import check, delivery
+from app.audit.siem.awaiting import SiemApprovals
 from app.audit.siem.delivery import Exporter
 from app.audit.siem.settings import SiemSettings
 from app.commercial.licensing.state import LicenseState
 from app.identity import web
 from app.main import create_app
 from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_audit_api_pg import States
 from tests.integration.test_auth_pg import _org
 from tests.licensing_helpers import StaticLicence
@@ -678,3 +680,28 @@ def test_an_unconfigured_worker_retries_and_the_step_configures_it(bench, databa
                                      entitlement={"deployment_mode": "air_gapped"})  # fmt: skip
     of = delivery.deployment_from(Licence())
     assert of(bench.org.id) == "air_gapped" and of(uuid.uuid4()) is None
+
+
+# --- صندوق الاعتماد (T-211-cont) ---
+
+
+def test_who_approves_a_destination_sees_where_the_whole_log_goes(bench, authority):
+    service, both = SiemApprovals(), Subject(
+        uuid.uuid4(), bench.org.id, frozenset({Grant(Role.SYSTEM_ADMIN), Grant(Role.REVIEWER)}),
+        LicenseState.ACTIVE)  # fmt: skip
+    db, seen = bench.database, lambda who: waiting(bench.database, service, who)
+    draft = bench.call(both, "PUT", "/destination", json=bench.body()).json()["draft"]
+    assert ids(seen(both)) == (set(), 1) and seen(bench.admin) == ([], 0)
+    assert seen(Bench(db, bench.receiver, authority, "siem-b").reviewer) == ([], 0)
+    [[item], _] = seen(bench.reviewer)
+    assert item["destination"] == draft and item["current"] is None
+    assert (draft["host"], draft["port"]) == (HOST, 6514) and draft["trust_anchors"]
+    assert "PRIVATE KEY" not in str(item) and "BEGIN" not in str(item)
+    assert bench.approve(item["destination"]).status_code == 200
+    assert seen(bench.reviewer) == ([], 0)
+    changed = bench.call(
+        bench.admin, "PUT", "/destination", json=bench.body(port=6515, base_version=1)
+    )
+    assert changed.status_code == 200
+    [[item], _] = seen(bench.reviewer)
+    assert (item["current"]["port"], item["destination"]["port"]) == (6514, 6515)

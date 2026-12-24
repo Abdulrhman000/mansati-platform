@@ -77,6 +77,11 @@ def approved(conn: Connection, tenant_id: UUID, kind: str) -> list[Version]:
     return _read(conn, tenant_id, where, {"kind": kind})
 
 
+def pending(conn: Connection, tenant_id: UUID) -> list[Version]:
+    """المعلق من الأنواع الثلاثة، الأقدم أولاً."""
+    return _read(conn, tenant_id, "status = 'pending' ORDER BY created_at, id", {})
+
+
 def one(conn: Connection, tenant_id: UUID, kind: str, version_id: UUID) -> Version | None:
     where = "kind = %(kind)s AND id = %(id)s"
     return next(iter(_read(conn, tenant_id, where, {"kind": kind, "id": version_id})), None)

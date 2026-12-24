@@ -14,10 +14,12 @@ import pytest
 from app.commercial.api import LicenseState
 from app.organization.api import approved_synonyms
 from app.organization.facts import fold
-from app.policy.api import Role
+from app.organization.knowledge import KnowledgeService, KnowledgeSettings
+from app.policy.api import Grant, Role, Subject
 from app.shared.contracts import validate
 from tests import org_samples as o
 from tests.evidence_helpers import audits, person, proposed_evidence_audit  # noqa: F401
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_evidence_api_pg import _as, setup  # noqa: F401 - مثبّت
 from tests.integration.test_fact_reconciliation_pg import check, claim, decide, upload
 from tests.integration.test_organization_api_pg import post
@@ -413,3 +415,45 @@ def test_everything_waits_for_the_contracts(setup, without_knowledge_contracts):
         for r in (call(world, who, "GET", path), call(world, who, "POST", path, body)):
             assert r.status_code == 409 and r.json()["detail"]["code"] == "contract_pending"
     assert check(world).status_code == 200  # المطابقة تعمل بقاموس فارغ
+
+
+# --- صندوق الاعتماد (T-211-cont) ---
+
+
+class Inbox:
+    """خدمة المعرفة كما يبنيها ``main``."""
+
+    def __init__(self, world):
+        self.world, self.org = world, world["org"]
+        self.service = KnowledgeService(
+            world["http"].app.state.evidence, KnowledgeSettings.from_defaults())  # fmt: skip
+
+    def __call__(self, who, kind):
+        who = person(self.org, who) if isinstance(who, Role) else who
+        return waiting(self.world["database"], self.service, who, kind)
+
+
+def test_pending_knowledge_waits_for_who_may_approve_it(world):
+    inbox = Inbox(world)
+    both = Subject(uuid.uuid4(), world["org"].id, frozenset(map(Grant, (ADMIN, OWNER, REVIEWER))),
+                   LicenseState.ACTIVE)  # fmt: skip
+    term = saved(world, both, "lexicon", TERM)
+    lesson = saved(world, both, "lessons", LESSON)
+    assert ids(inbox(both, "lexicon")) == (set(), 1) == ids(inbox(both, "lesson"))
+    [[item], own] = inbox(REVIEWER, "lexicon")
+    assert (item["id"], item["title_ar"], own) == (term["id"], TERM["term_ar"], 0)
+    assert "المتعاملون" in item["text_ar"]
+    [[item], _] = inbox(REVIEWER, "lesson")
+    assert item["id"] == lesson["id"] and LESSON["reasons_ar"] in item["text_ar"]
+    assert inbox(CONTRIBUTOR, "lexicon") == ([], 0)
+    decided(world, REVIEWER, "lexicon", term["id"])
+    decided(world, REVIEWER, "lessons", lesson["id"], "reject", reason_ar="بلا مصدر")
+    assert inbox(REVIEWER, "lexicon") == ([], 0) == inbox(REVIEWER, "lesson")
+
+
+def test_a_leader_profile_waits_without_its_content_or_owner(world):
+    who = next(iter(world["people"].values()))
+    made = saved(world, ADMIN, "personas", PERSONA, who)
+    [[item], _] = Inbox(world)(ADMIN, "persona")
+    assert set(item) == {"id", "since", "title_ar"} and item["id"] == made["id"]
+    assert PERSONA["delivery_ar"] not in str(item) and who not in str(item)

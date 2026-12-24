@@ -16,6 +16,7 @@ from app.identity import routes
 from app.main import create_app
 from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
 from tests import framework_samples as f
+from tests.inbox_helpers import waiting
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_framework_pg import FakeExtractor, docx, drain, service
 from tests.integration.test_organization_api_pg import Licensing
@@ -361,3 +362,17 @@ def test_service_missing_is_503(http, orgs):
     http.app.state.frameworks = None
     response = http.get("/frameworks")
     assert response.status_code == 503 and response.json()["detail"] == "خدمة الأطر غير مهيأة"
+
+
+# --- صندوق الاعتماد (T-211-cont) ---
+
+
+def test_a_draft_waits_for_its_publisher_once_nothing_blocks_it(http, orgs, database):
+    a, b = orgs
+    made = seeded(http, a)
+    service, publisher = http.app.state.frameworks, f.publisher(a)
+    assert waiting(database, service, a.admin(), "drafts") == ([], 1)  # من حرره لا ينشره
+    [[item], _] = waiting(database, service, publisher, "drafts")
+    assert (item["framework_id"], item["version_no"]) == (made["fid"], 2)
+    assert waiting(database, service, f.publisher(b), "drafts") == ([], 0)
+    assert waiting(database, service, subject(a, Role.REVIEWER), "drafts") == ([], 0)

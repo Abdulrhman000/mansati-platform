@@ -21,6 +21,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from fractions import Fraction
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -45,7 +46,15 @@ from app.organization.service import (
     mask_personal,
 )
 from app.organization.similarity import Match, SimilaritySettings, Text, comparable, compare
-from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
+from app.policy.api import (
+    Awaiting,
+    Deciding,
+    PermissionDenied,
+    Resource,
+    Subject,
+    authorize,
+    require,
+)
 from app.shared.config import Setting, load_defaults
 from app.shared.contracts import list_contracts, validate
 from app.shared.tenancy import Connection, tenant_scope
@@ -354,6 +363,24 @@ class KnowledgeService:
         path = None if v.unit_id is None else unit_path(conn, v.unit_id)
         require(subject, action, _resource(subject, v.kind, path, v.id))
 
+    # --- صندوق الاعتماد (T-211-cont) ---
+
+    def awaiting(self, conn: Connection, subject: Subject) -> dict[str, Awaiting]:
+        """النسخ المعلقة التي يبت فيها الفاعل، لكل نوع. الملف القيادي بلا محتواه ولا صاحبه: بيانات
+        شخصية تُقرأ من مسارها فيُدقَّق كشفها."""
+        out = {kind: Awaiting() for kind in KINDS}
+        deciding = {kind: Deciding(subject, rules.approve) for kind, rules in KINDS.items()}
+        with tenant_scope(conn, subject.tenant_id):
+            for v in store.pending(conn, subject.tenant_id):
+                path = None if v.unit_id is None else unit_path(conn, v.unit_id)
+                verdict = deciding[v.kind].verdict(
+                    v.unit_id, partial(_resource, subject, v.kind, path)
+                )
+                if verdict == "yes" and v.created_by == subject.user_id:  # كما في ``_decide``
+                    verdict = "own"
+                out[v.kind].add(verdict, partial(_waiting, v))
+        return out
+
     # --- التدقيق ---
 
     def _rejected(
@@ -406,6 +433,22 @@ def _resource(
 ) -> Resource:
     row_id = None if row is None else str(row)
     return Resource(f"org_{kind}", subject.tenant_id, row_id, unit_path=path)
+
+
+def _waiting(v: Version) -> dict[str, Any]:
+    c, item = v.content, {"id": str(v.id), "since": v.created_at.isoformat()}
+    if v.kind == "persona":
+        return {**item, "title_ar": f"تفضيلات ملف قيادي، النسخة {v.version}"}
+    if v.kind == "lexicon":
+        names = "، ".join(c["synonyms_ar"]) or "لا مرادفات"
+        return {**item, "title_ar": c["term_ar"],
+                "text_ar": f"{c['definition_ar']} المرادفات: {names}."}  # fmt: skip
+    cited = c["source_evidence_item_id"]
+    advice = f" المقترح: {c['recommendation_ar']}." if c["recommendation_ar"] else ""
+    return {**item, "title_ar": c["title_ar"],
+            "evidence_item_ids": [] if cited is None else [cited],
+            "text_ar": f"{c['description_ar']} الأسباب: {c['reasons_ar']}.{advice}"
+            f" المصدر: {c['source_ar']}."}  # fmt: skip
 
 
 def _found(v: Version | None) -> Version:

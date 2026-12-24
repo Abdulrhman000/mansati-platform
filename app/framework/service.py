@@ -38,6 +38,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
@@ -74,7 +75,7 @@ from app.framework.rubric import Rubric
 from app.framework.xlsx import WEIGHT_SOURCE, node_of, parse, read_row
 from app.identity.api import entity_jurisdiction
 from app.integration.api import FileImport, FileRejected, read_tables, read_text
-from app.policy.api import Resource, Subject, authorize, require
+from app.policy.api import Awaiting, Deciding, Resource, Subject, authorize, require
 from app.shared.config import Setting, load_defaults
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
@@ -628,6 +629,25 @@ class FrameworkService:
                           actor=Actor(type="user", id=str(subject.user_id)), now=now)  # fmt: skip
             published = record.version(conn, framework_id, version_no)
         return published.summary()
+
+    def awaiting(self, conn: Connection, subject: Subject) -> dict[str, Awaiting]:
+        """الطبعات التي تنتظر قراراً، والمسودات الجاهزة للنشر (صندوق الاعتماد، T-211-cont). مسودة لم
+        تكتمل لا تنتظر الناشر بل محررها، فلا تُعرض."""
+        out, deciding = Awaiting(), Deciding(subject, "framework.publish")
+        with tenant_scope(conn, subject.tenant_id):
+            registry = self.registry(conn)
+            for fw in record.frameworks(conn):
+                ver = record.draft_of(conn, fw.id, lock=False)
+                verdict = deciding.verdict(fw.id, partial(self._resource, subject, fw.id))
+                if ver is None or verdict == "no":
+                    continue
+                if self._publish_issues(fw, ver, record.nodes(conn, ver.id), registry):
+                    continue
+                item = {"id": str(ver.id), "title_ar": f"{ver.name_ar}، النسخة {ver.version_no}",
+                        "since": ver.created_at.isoformat(), "framework_id": str(fw.id),
+                        "version_no": ver.version_no}  # fmt: skip
+                out.add("own" if subject.user_id in ver.editors else "yes", partial(dict, item))
+        return {"reviews": reviews.awaiting(conn, subject), "drafts": out}
 
     # --- الحزم المرجعية (T-105) ---
 

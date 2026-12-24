@@ -18,8 +18,10 @@ from app.commercial.api import LicenseState
 from app.identity import users
 from app.organization import holders_record
 from app.organization.holders import HolderService
+from app.organization.knowledge import KnowledgeSettings
 from app.policy.api import Grant, Role, Scope, ScopeKind, Subject
 from app.shared.tenancy import tenant_scope
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_organization_api_pg import _as
 from tests.integration.test_organization_api_pg import http as org_http  # noqa: F401
 from tests.integration.test_organization_pg import T0
@@ -449,3 +451,28 @@ def test_the_department_scope_never_links(http, orgs, link_contracts, database):
     )
     first, who = positions(database, a)[0], user(database, a)
     assert propose(http, a, first, who, by=keeper).status_code == 403
+
+
+# --- صندوق الاعتماد (T-211-cont) ---
+
+
+def test_links_and_endings_wait_for_a_third_person_without_naming_the_user(ready, http, database):
+    org, places, who = ready
+    service = HolderService(KnowledgeSettings.from_defaults())
+    admin, other = person(org, Role.SYSTEM_ADMIN), person(org, Role.SYSTEM_ADMIN)
+    link = ok(propose(http, org, places[0], who, by=admin), 201)
+    holder = Subject(who, org.id, frozenset({Grant(Role.SYSTEM_ADMIN)}))
+    assert ids(waiting(database, service, admin, "links")) == (set(), 1)
+    assert ids(waiting(database, service, holder, "links")) == (set(), 1)  # يخص وظيفته
+    assert waiting(database, service, person(org, Role.REVIEWER), "links") == ([], 0)
+    [[item], _] = waiting(database, service, other, "links")
+    assert (item["id"], item["position_id"]) == (link["id"], places[0])
+    assert NAME not in str(item) and str(who) not in str(item)
+    assert waiting(database, service, other, "endings") == ([], 0)
+    ok(verdict(http, org, link["id"], by=other))
+    assert waiting(database, service, other, "links") == ([], 0)
+    ending = ok(end(http, org, link["id"], "2026-06-30", by=admin), 201)
+    [[item], _] = waiting(database, service, other, "endings")
+    assert item["link_id"] == link["id"] and "2026-06-30" in item["text_ar"]
+    ok(verdict(http, org, item["id"], by=other, kind="endings"))
+    assert waiting(database, service, other, "endings") == ([], 0) and ending
