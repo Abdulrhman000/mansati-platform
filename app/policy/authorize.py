@@ -207,7 +207,8 @@ class Decision:
 # والمراجع، ومشرف الوكيل يقرأ بطاقته ويوافق ويقرر اقتراحاته بـ ``agent.supervise`` التي تقصرها
 # الخدمة عليه. ``agent.score`` لهما ولمالك المعيار، و ``agent.promotion.request`` للمدير والمالك، و
 # ``agent.promotion.approve`` (الإدارة) للمدير. و ``maturity.delegation.record`` لمالك المعيار، فهو
-# يقرأ دليله والمدير لا يقرؤه. السياسة يحررها المدير ويعتمدها المراجع.
+# يقرأ دليله والمدير لا يقرؤه. و ``maturity.delegation.withdraw`` لهما: السحب يقلّص الصلاحية ولا
+# يلزمه الدليل (T-208-cont) [افتراض]. السياسة يحررها المدير ويعتمدها المراجع.
 # والشروط مجتمعة في ``promotion.rego``. لا شيء منها لفاعل النظام [افتراض].
 # مصفوفة السجل للجهة (C26، T-206؛ DS-05.R006): ``register.matrix.manage`` لمدير النظام، و
 # ``register.matrix.approve`` للمراجع غير من حررها، والقراءة لهما ولمالك المعيار الذي يطلب المسودات.
@@ -239,6 +240,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "agent.supervise",
             "agent.promotion.request",
             "agent.promotion.approve",
+            "maturity.delegation.withdraw",
             "maturity.policy.manage",
             "register.matrix.read",
             "register.matrix.manage",
@@ -286,7 +288,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"zb.procedure.read", "zb.procedure.manage", "zb.triage.run", "zb.ruleset.manage"}
         | {"roi.read", "roi.entry.manage", "roi.reference.manage"}
         | {"agent.supervise", "agent.score", "agent.promotion.request"}
-        | {"maturity.delegation.record", "register.matrix.read"}
+        | {"maturity.delegation.record", "maturity.delegation.withdraw", "register.matrix.read"}
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
@@ -387,7 +389,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "agent.supervisor.assign": _W, "agent.performance.read": _R, "agent.supervise": _W,
     "agent.score": Operation.TASK_START, "agent.promotion.request": _W,
     "agent.promotion.approve": _W, "maturity.policy.manage": _W, "maturity.policy.approve": _W,
-    "maturity.delegation.record": _W,
+    "maturity.delegation.record": _W, "maturity.delegation.withdraw": _W,
     "register.matrix.read": _R, "register.matrix.manage": _W, "register.matrix.approve": _W,
     "event.stream.read": _R, "event.stream.manage": _W,
     "criterion.read": _R, "evidence.read": _R, "draft.read": _R,

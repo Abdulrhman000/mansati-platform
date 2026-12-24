@@ -19,15 +19,19 @@ from app.shared.tenancy import Connection, tenant_scope
 READ, SUPERVISE, SCORE = "agent.performance.read", "agent.supervise", "agent.score"
 REQUEST, APPROVE = "agent.promotion.request", "agent.promotion.approve"
 POLICY_MANAGE, POLICY_APPROVE = "maturity.policy.manage", "maturity.policy.approve"
-DELEGATE = "maturity.delegation.record"
+DELEGATE, WITHDRAW = "maturity.delegation.record", "maturity.delegation.withdraw"
 POLICY_SAVED, POLICY_APPROVED = "maturity.policy_saved", "maturity.policy_approved"
 DELEGATED, REVIEWED = "maturity.delegation_recorded", "maturity.promotion_reviewed"
 RAISED, DECIDED = "maturity.notice_raised", "maturity.notice_decided"
 REFUSED = "maturity.write_rejected"
+WITHDRAWN = "maturity.delegation_withdrawn"
+"""مقترح ``audit-event`` 1.46.0؛ السحب وحده ينتظره (T-208-cont)."""
 EVENTS = (POLICY_SAVED, POLICY_APPROVED, DELEGATED, REVIEWED, RAISED, DECIDED, REFUSED)
 """مقترح ``audit-event`` 1.42.0. بقية الأحداث (``agent.maturity_scored`` وما بعده) في العقد."""
 LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('maturity.gate:' || %s, 0))"
 Outcome = Literal["success", "failure"]
+SCHEDULED = Actor(type="system", id="maturity.schedule")
+"""فاعل مهمتي الجدول (``jobs.py``)."""
 
 
 class MaturityNotFound(LookupError):  # noqa: N818 - اسم الحالة
@@ -54,12 +58,12 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-def wired() -> bool:
-    return set(EVENTS) <= set(load_schema("audit-event")["properties"]["action"]["enum"])
+def wired(*more: str) -> bool:
+    return {*EVENTS, *more} <= set(load_schema("audit-event")["properties"]["action"]["enum"])
 
 
-def require_wired() -> None:
-    if not wired():
+def require_wired(*more: str) -> None:
+    if not wired(*more):
         raise MaturityConflict("contract_pending", "بوابة النضج بانتظار ضم العقد المقترح")
 
 
@@ -98,8 +102,9 @@ class Audited:
         resource: tuple[str, UUID | str | None], details: Mapping[str, object],
         outcome: Outcome = "success",
     ) -> None:  # fmt: skip
+        actor = SCHEDULED if subject.system else Actor("user", str(subject.user_id), ip=ip)
         append(conn, tenant_id=subject.tenant_id, action=action, details=details, outcome=outcome,
-               actor=Actor(type="user", id=str(subject.user_id), ip=ip), resource_type=resource[0],
+               actor=actor, resource_type=resource[0],
                resource_id=None if resource[1] is None else str(resource[1]),
                now=self._clock())  # fmt: skip
 

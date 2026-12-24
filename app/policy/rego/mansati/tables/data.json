@@ -114,6 +114,7 @@
     "library.search": "read",
     "license.manage": "license_renew",
     "maturity.delegation.record": "write",
+    "maturity.delegation.withdraw": "write",
     "maturity.policy.approve": "write",
     "maturity.policy.manage": "write",
     "model.generate": "task_start",
@@ -186,6 +187,7 @@
       "gap.run",
       "library.search",
       "maturity.delegation.record",
+      "maturity.delegation.withdraw",
       "org.lesson.record",
       "org.read",
       "register.matrix.read",
@@ -284,6 +286,7 @@
       "framework.reference_verify",
       "library.search",
       "license.manage",
+      "maturity.delegation.withdraw",
       "maturity.policy.manage",
       "org.import",
       "org.lexicon.manage",
@@ -317,7 +320,7 @@
       "zb.triage.run"
     ]
   },
-  "revision": "1.35.0",
+  "revision": "1.36.0",
   "separation_of_duties": [
     "agent.promotion.approve",
     "agent.supervise",

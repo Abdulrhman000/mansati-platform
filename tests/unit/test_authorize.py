@@ -54,7 +54,7 @@ EXPECTED = {
         "studio.read", "studio.design", "studio.approve", "studio.supervise", "library.search",
         "zb.procedure.read", "zb.procedure.manage", "zb.triage.run", "zb.ruleset.manage",
         "agent.performance.read", "agent.score", "agent.supervise", "agent.promotion.request",
-        "agent.promotion.approve", "maturity.policy.manage",
+        "agent.promotion.approve", "maturity.policy.manage", "maturity.delegation.withdraw",
         "register.matrix.read", "register.matrix.manage",
     },
     Role.CRITERION_OWNER: {
@@ -68,7 +68,7 @@ EXPECTED = {
         "library.search", "zb.procedure.read", "zb.procedure.manage", "zb.triage.run",
         "zb.ruleset.manage", "roi.read", "roi.entry.manage", "roi.reference.manage",
         "agent.score", "agent.supervise", "agent.promotion.request", "maturity.delegation.record",
-        "register.matrix.read",
+        "maturity.delegation.withdraw", "register.matrix.read",
     },
     Role.EVIDENCE_CONTRIBUTOR: {"criterion.read", "evidence.read", "evidence.submit", "org.read",
                                 "framework.read", "gap.read", "studio.supervise",

@@ -30,6 +30,7 @@ __all__ = [
     "check_chain",
     "define_event",
     "enqueue_job",
+    "ensure_schedule",
     "permanent_failure",
     "publish_event",
     "register_job",
@@ -109,6 +110,23 @@ def enqueue_job(
 
     return enqueue(conn, REGISTRY, JobSettings.from_defaults(), tenant_id, job_type, payload,
                    now=now, run_at=run_at).job_id  # fmt: skip
+
+
+def ensure_schedule(
+    conn: Connection, tenant_id: UUID, job_type: str, payload: BaseModel, *, now: datetime,
+    cron: str | None = None, interval_seconds: int | None = None,
+) -> UUID | None:  # fmt: skip
+    """جدول دائم للمستأجر باسم نوع المهمة، يُنشأ مرة في معاملة المستدعي؛ ``None`` إن وُجد من
+    قبل، ولو عُطّل أو عُدّل موعده. المستدعي يقفل ما يمنع إنشاءين معاً."""
+    from app.audit.jobs import REGISTRY, create_schedule
+
+    found = conn.execute("SELECT 1 FROM audit.job_schedules WHERE tenant_id = %s AND name = %s",
+                         (tenant_id, job_type)).fetchone()  # fmt: skip
+    if found is not None:
+        return None
+    return create_schedule(conn, REGISTRY, tenant_id, name=job_type, job_type=job_type,
+                           payload=payload, cron=cron, interval_seconds=interval_seconds,
+                           now=now)  # fmt: skip
 
 
 def permanent_failure(message: str) -> Exception:
