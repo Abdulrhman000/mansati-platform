@@ -9,6 +9,8 @@ import json
 import re
 from dataclasses import replace
 from functools import lru_cache
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 import pytest
 
@@ -207,6 +209,28 @@ def test_an_entity_file_calibrates_and_keeps_what_it_does_not_say():
     }
 
 
+def test_a_removed_pattern_returns_and_a_second_name_hides_nothing():
+    base = platform_rules()
+    base["patterns"] = base["patterns"][:3]
+    alias = "<definedName name=\"AAA\">'01B_Settings_Engine'!$B$89</definedName><definedName "
+    data = f.edited(
+        (S, "B89", "9000"), rename={"<definedNames><definedName ": "<definedNames>" + alias}
+    )
+    made = read(data, base, platform_rules())
+    assert made.problems == []
+    assert [p["code"] for p in made.content["patterns"]] == list(PATTERNS)
+    assert made.content["thresholds"]["agent_volume"]["value"] == "9000"
+
+
+def test_a_setting_name_moved_to_another_column_or_cell_is_refused():
+    with ZipFile(f.SOURCE) as file:
+        book = file.read("xl/workbook.xml").decode()
+    [old] = re.findall(r'name="AG_MinVolume"[^>]*>[^<]*', book)
+    for cell in ("$C$89", "$B$34"):  # عمود آخر، وخلية إعداد آخر
+        data = f.edited(rename={old: old.replace("$B$89", cell)})
+        assert "missing_setting" in {p["code"] for p in read(data).problems}
+
+
 def test_logic_numbers_come_from_the_formulas():
     k6 = next(x for x in (_formula("47_Digital_Complexity", "K6"),))
     data = f.edited(
@@ -240,9 +264,6 @@ def test_unknown_content_is_listed_not_dropped():
 
 
 def _formula(sheet, ref):
-    from xml.etree import ElementTree as ET
-    from zipfile import ZipFile
-
     with ZipFile(f.SOURCE) as file:
         root = ET.fromstring(file.read(f.paths()[sheet]))  # noqa: S314 - ملف المستودع
     return next(c for c in root.iter(f"{f.M}c") if c.get("r") == ref).find(f"{f.M}f").text

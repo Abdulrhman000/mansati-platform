@@ -103,7 +103,8 @@ class _Reader:
         self.out = ToolRead()
         self.ksa = re.compile(self.map["ksa_pattern"])
         self.names: dict[tuple[str, str], str] = {}
-        for name, (sheet, ref) in sorted(book.names.items()):
+        known = self.map["settings"]  # اسم ثانٍ للخلية نفسها لا يحجب اسم الإعداد المعروف
+        for name, (sheet, ref) in sorted(book.names.items(), key=lambda n: (n[0] not in known, n)):
             self.names.setdefault((sheet, ref.split(":")[0]), name)
         self.found: dict[str, tuple[Decimal, str]] = {}
         """قيم الإعدادات التي تدخل القواعد: الاسم، وقيمته، وموضعه."""
@@ -208,7 +209,15 @@ class _Reader:
     # --- ورقة الأنماط ---
 
     def _patterns(self) -> None:
-        sheet, kept = PATTERN_SHEET, {p["code"]: p for p in self.content["patterns"]}
+        """نمط أزالته الجهة من نسختها يعود من نسخة المنصة، لأن الملف يذكره؛ ويظهر في الفرق."""
+        sheet, kept = (
+            PATTERN_SHEET,
+            {
+                p["code"]: copy.deepcopy(p)
+                for p in (*(self.platform or {}).get("patterns", ()), *self.content["patterns"])
+            },
+        )
+        self.content["patterns"] = list(kept.values())
         seen = []
         for r in self.rows(sheet):
             if not 5 < r < self.title(DICTIONARY_TITLE):
@@ -273,7 +282,9 @@ class _Reader:
     def _settings(self) -> None:
         sheet, known = SETTINGS_SHEET, self.map["settings"]
         for name in known:
-            if self.book.names.get(name, ("",))[0] != sheet:
+            at, ref = self.book.names.get(name, ("", ""))
+            first = ref.split(":")[0]
+            if at != sheet or first[0] != "B" or self.names[at, first] != name:
                 self.problem(sheet, None, "missing_setting", f"الإعداد {name} غير موجود")
         for r in self.rows(sheet):
             cell, name = self.cell(sheet, f"B{r}"), self.names.get((sheet, f"B{r}"))
