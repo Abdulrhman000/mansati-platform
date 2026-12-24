@@ -52,6 +52,10 @@ function readDetail(data: unknown): [string | null, string | null] {
     const [line, text] = [`السطر ${String(r.line)}`, String(r.message)];
     return text.includes(line) ? text : `${line}: ${text}`; // رسائل الهيكل تحمل الورقة والسطر
   });
+  // وأخطاء ملف الأداة بورقتها وخليتها.
+  for (const r of rows as { line?: unknown; sheet?: unknown; cell?: unknown; message?: unknown }[])
+    if (typeof r.sheet === "string" && typeof r.line !== "number")
+      lines.push(`${r.sheet}${typeof r.cell === "string" ? `!${r.cell}` : ""}: ${String(r.message)}`);
   // بنود خالفت شرط التصدير، برمز بندها حين يُذكر.
   for (const i of Array.isArray(items) ? (items as Record<string, unknown>[]) : []) {
     if (typeof i.message_ar !== "string") continue;

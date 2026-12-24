@@ -95,6 +95,7 @@ from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
 from app.zero_bureaucracy.api import (
     BaselineService,
+    RulesReviewService,
     ToolImportService,
     TriageService,
     ZbSettings,
@@ -138,6 +139,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                                                      ZbSettings.from_defaults())  # fmt: skip
     if getattr(app.state, "zb_triage", None) is None:
         app.state.zb_triage = TriageService(ZbSettings.from_defaults().max_reported_errors)
+    if getattr(app.state, "zb_rules", None) is None:
+        app.state.zb_rules = RulesReviewService(ZbSettings.from_defaults().max_reported_errors)
     if getattr(app.state, "zb_tool", None) is None and app.state.org is not None:
         limit = ZbSettings.from_defaults().max_reported_errors
         app.state.zb_tool = ToolImportService(app.state.org.files, limit)
