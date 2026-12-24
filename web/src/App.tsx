@@ -15,6 +15,7 @@ import { Gaps } from "./screens/Gaps";
 import { Library } from "./screens/Library";
 import { Login } from "./screens/Login";
 import { Password } from "./screens/Password";
+import { Reports } from "./screens/Reports";
 import { Home, NotFound, Placeholder, Shell } from "./screens/Shell";
 import { Structure } from "./screens/Structure";
 import { SsoCallback } from "./screens/SsoCallback";
@@ -37,6 +38,7 @@ const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
   "/evidence": Evidence,
   "/gaps": Gaps,
   "/reports": Drafts,
+  "/premium-reports": Reports,
   "/audit": Audit,
   "/zero-bureaucracy": ZeroBureaucracy,
   "/capabilities": Capabilities,

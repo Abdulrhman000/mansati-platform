@@ -1263,3 +1263,32 @@ def without_ruleset_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-207-cont: عقد قيد الدفتر ---
+
+ROI_ENTRY_PROPOSAL = ROOT / ".pr" / "phase-b-premium-reports-3-contracts.md"
+ROI_ENTRY = PROPOSED / "roi-entry"
+ROI_ENTRY_APPLIED = ROOT / "tests" / "fixtures" / "contracts" / "roi-entry"
+
+
+def roi_entry_examples(kind: str) -> list[Path]:
+    """أمثلة المقترح من مكانها، أو مما نقله المعماري عند الضم."""
+    folder = ROI_ENTRY if ROI_ENTRY.exists() else ROI_ENTRY_APPLIED
+    return sorted((folder / kind).glob("*.json"))
+
+
+@pytest.fixture
+def roi_entry_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """العقود بمقترح ``roi-entry``. تعمل فوق نسخة تجهيز آخر إن وُجدت."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    target = folder / "roi-entry.schema.json"
+    if not target.exists():
+        body = _block(ROI_ENTRY_PROPOSAL, "roi-entry")
+        target.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

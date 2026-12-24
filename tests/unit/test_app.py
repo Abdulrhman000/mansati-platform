@@ -104,6 +104,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/reports/early-warning/proof",
         "/reports/submission-file",
         "/reports/submission-file/proof",
+        "/reports/excellence-evidence-pack",
+        "/reports/excellence-evidence-pack/proof",
         "/reports/zb-portfolio",
         "/reports/zb-portfolio/proof",
         "/studio/reference",

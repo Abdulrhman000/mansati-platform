@@ -1,0 +1,107 @@
+{
+  "id": "00000001-0000-4000-8000-000000000001",
+  "kind": "direct_saving",
+  "kind_ar": "وفر مباشر",
+  "basis": "measured",
+  "label_ar": "مقيس",
+  "amount": "100.50",
+  "currency": "XTS",
+  "low": null,
+  "high": null,
+  "hours_saved": "5.0000",
+  "confidence": null,
+  "from": "2026-02-01",
+  "to": "2026-02-28",
+  "status": "approved",
+  "counts": true,
+  "lapsed": [],
+  "procedure_id": "00000002-0000-4000-8000-000000000002",
+  "baseline_version": 1,
+  "reference_id": "00000003-0000-4000-8000-000000000003",
+  "source_entry_id": null,
+  "evidence_item_ids": [
+    "00000004-0000-4000-8000-000000000004",
+    "00000005-0000-4000-8000-000000000005"
+  ],
+  "decision_record_id": "00000006-0000-4000-8000-000000000006",
+  "attribution_record_id": "00000008-0000-4000-8000-000000000008",
+  "created_at": "2026-03-02T09:00:00+00:00",
+  "decided_at": "2026-03-03T09:00:00+00:00",
+  "note_ar": null,
+  "withdrawn_at": null,
+  "withdrawn_note_ar": null,
+  "gross_ar": "قبل خصم تكلفة تشغيل النماذج",
+  "proof": {
+    "decision_record_id": "00000006-0000-4000-8000-000000000006",
+    "engine_id": "roi.direct_saving",
+    "engine_version": "1.0.0",
+    "inputs": {
+      "procedure_id": "00000002-0000-4000-8000-000000000002"
+    },
+    "rationale_keys": [
+      "volume"
+    ],
+    "output": {
+      "amount": "100.50",
+      "currency": "XTS"
+    },
+    "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "output_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "net": {
+    "amount": null,
+    "model_cost": null,
+    "currency": null,
+    "label_ar": null,
+    "no_model_statement_id": null,
+    "decision_record_id": null,
+    "missing": [
+      {
+        "code": "no_linked_calls",
+        "message_ar": "لا استدعاء نموذج مربوطاً بهذا الإجراء في الفترة",
+        "items": [],
+        "count": 0
+      }
+    ],
+    "proof": null
+  },
+  "model_calls": {
+    "unlinked": 0,
+    "agent_only": 0
+  },
+  "contributors": [
+    {
+      "key": "form",
+      "name_ar": "نموذج موحد",
+      "agent_id": null,
+      "share": 6000,
+      "hours": "3.0000",
+      "amount": "60.30"
+    },
+    {
+      "key": "agent",
+      "name_ar": "وكيل الفرز",
+      "agent_id": "00000007-0000-4000-8000-000000000007",
+      "share": 4000,
+      "hours": "2.0000",
+      "amount": "40.20"
+    }
+  ],
+  "attribution_proof": {
+    "decision_record_id": "00000008-0000-4000-8000-000000000008",
+    "engine_id": "attribution.shapley",
+    "engine_version": "1.0.0",
+    "inputs": {
+      "procedure_id": "00000002-0000-4000-8000-000000000002"
+    },
+    "rationale_keys": [
+      "volume"
+    ],
+    "output": {
+      "shares": []
+    },
+    "input_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "output_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "cascade_links": []
+}

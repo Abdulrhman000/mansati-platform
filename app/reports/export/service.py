@@ -200,7 +200,7 @@ class ExportService:
                     " ربط ممارسة) بعد آخر حساب لها؛ أعد الحساب ثم صدّر",
                 )
             keys = {n.criterion_key for n in scope.nodes}
-            items = [i for i in self._counted(conn, subject, framework_id, ip)
+            items = [i for i in self.counted(conn, subject, framework_id, ip)
                      if i["criterion_key"] in keys]  # fmt: skip
             series = {UUID(i["evidence"]["kpi_series_id"]): i["evidence"]["id"] for i in items
                       if i["evidence"]["kpi_series_id"]}  # fmt: skip
@@ -288,9 +288,10 @@ class ExportService:
         )  # fmt: skip
         return Scope(nodes, not whole.allowed, header, registry)
 
-    def _counted(
-        self, conn: Connection, subject: Subject, framework_id: UUID, ip: str | None
+    def counted(
+        self, conn: Connection, subject: Subject, framework_id: UUID, ip: str | None = None
     ) -> list[dict[str, Any]]:
+        """أدلة الإطار المحتسبة الآن في نطاق القارئ. ``conn`` داخل ``tenant_scope``."""
         evidence = self._ports.evidence
         size = evidence.settings.max_limit
         out: list[dict[str, Any]] = []

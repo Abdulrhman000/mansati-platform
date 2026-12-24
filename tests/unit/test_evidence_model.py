@@ -27,7 +27,9 @@ def test_period_bounds(period, first, last):
     assert model.period_bounds(period) == (first, last)
 
 
-@pytest.mark.parametrize("bad", ["25", "2025-Q5", "2025-13", "2025-00", "٢٠٢٥", "2025-H3"])
+@pytest.mark.parametrize(
+    "bad", ["25", "2025-Q5", "2025-13", "2025-00", "0000", "0000-01", "٢٠٢٥", "2025-H3"]
+)
 def test_bad_periods_are_refused(bad):
     with pytest.raises(model.EvidenceInvalid):
         model.period_bounds(bad)

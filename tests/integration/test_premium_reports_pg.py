@@ -23,6 +23,7 @@ from app.evidence.api import LedgerLookup
 from app.gap_engine.api import GapService, GapSettings
 from app.identity.api import TenantMarkets
 from app.measurement.net import STATED_AR
+from app.register.cards import CardService
 from app.reports.export.service import ExportService, Ports
 from app.reports.premium import document
 from app.reports.premium.service import ReportService
@@ -83,6 +84,7 @@ def reporter(database, svc, advisor, gaps, *, ledger=None, triage=None, drafting
     exports = ExportService(Ports(drafting, svc, gaps, lookup, TenantMarkets(database.app)),
                             clock=lambda: now)  # fmt: skip
     return ReportService(exports, svc, lookup, Sources(ledger, triage, gaps, advisor),
+                         CardService(lookup, TenantMarkets(database.app), advisor),
                          clock=lambda: now)  # fmt: skip
 
 
@@ -117,6 +119,16 @@ def codes(shown):
     return [m["code"] for m in shown["missing"]]
 
 
+def drawer_holds(shown, text):
+    """A1: حواشي الملف هي أرقام الدرج نفسها، ولكل رقم سجل قرار ودليل ومحرك."""
+    noted = {n for x in text for n in re.findall(r"\[(F-[0-9]+)\]", x)}
+    assert noted == {f["ref"] for f in shown["figures"]}
+    for figure in shown["figures"]:
+        assert figure["evidence_item_ids"] and figure["decision_records"] and figure["engines"]
+        assert {r["id"] for r in figure["decision_records"]} <= set(" ".join(text).split())
+    return len(shown["figures"])
+
+
 def rank(world):
     _as(world.http, person(world.org, OWNER))
     return ok(world.http.post("/zb/portfolio"))
@@ -132,6 +144,22 @@ def tampered(data, old, new):
                 part = part.replace(old.encode(), new.encode(), 1)
             dst.writestr(name, part)
     return out.getvalue()
+
+
+# --- A1 على كل القوالب ---
+
+
+def test_every_computed_number_of_the_ledger_templates_has_its_evidence(desk):
+    entry = desk.counted_saving()
+    linked(desk)
+    desk.reference(**LOCAL)
+    ok(compute(desk, entry))
+    rank(desk)
+    month = {"period": "2026-02", "situation": "achievement", **TOP}
+    for template, body in ((CERTIFICATE, {"entry_id": entry["id"]}), (QUARTER, Q1),
+                           (PORTFOLIO, {}), ("monthly-leadership", month)):  # fmt: skip
+        shown = proof(desk, template, **body)
+        assert drawer_holds(shown, lines(report(desk, template, **body).content)) >= 4, template
 
 
 # --- الشهادة ودرج الإثبات ---
@@ -172,7 +200,7 @@ def test_the_event_names_the_template_and_the_file_without_amounts(desk):
         "register_matrix_source": "platform", "register_matrix_version": 3,
         "sha256": file.headers["X-Content-SHA256"], "size_bytes": len(file.content),
         "classification": "confidential",
-        "counts": {"figures": 2, "evidence": 6, "missing": 1, "drafts": 0},
+        "counts": {"figures": 2, "evidence": 6, "missing": 1, "drafts": 0}, "cards": [],
     }  # fmt: skip
     proof(desk, CERTIFICATE, entry_id=entry["id"])
     assert len(audits(desk.db, desk.org, "export.generated")) == 1  # الدرج قراءة
@@ -413,4 +441,5 @@ def test_templates_are_listed_with_their_fingerprints(desk):
     _as(desk.http, licensed(desk.org, REVIEWER))
     items = ok(desk.http.get("/reports/templates"))["items"]
     assert [i["id"] for i in items] == list(templates())
+    assert [i["document_type"] for i in items] == [t.document_type for t in templates().values()]
     assert all(len(i["sha256"]) == 64 and i["version"] >= 1 for i in items)
