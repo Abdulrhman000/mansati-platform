@@ -133,6 +133,7 @@
   - جدول ADR-005 يومياً.
   - تصدير المستأجر كاملاً.
   - حذف المستأجر عند إلغاء الاشتراك بعد مهلة قابلة للضبط، مع شهادة حذف.
+- **المبني (T-213، الجزء الأول):** النسخ الاحتياطي المشفر والاستعادة إلى قاعدة فارغة والتحقق بعدها، في `app/audit/backup/` (دليل التشغيل في `README.md` هناك). النسخة لا تُستعاد بلا المفتاح الرئيسي. الاحتفاظ والتصدير والحذف لم تُبن بعد.
 - **المتطلبات العميقة:** [DS-11.R005](deep-specs/DS-11-cyber-compliance.md#ds-11r005)، [DS-12.R004](deep-specs/DS-12-commercial-marketplace.md#ds-12r004)، [DS-11.R009](deep-specs/DS-11-cyber-compliance.md#ds-11r009)، [DS-03.R021](deep-specs/DS-03-consultant-core-agent-factory.md#ds-03r021)، [DS-13.R006](deep-specs/DS-13-front-office.md#ds-13r006)
 
 ### C13. `jobs`: طابور المهام والجدولة
