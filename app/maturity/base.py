@@ -24,6 +24,12 @@ POLICY_SAVED, POLICY_APPROVED = "maturity.policy_saved", "maturity.policy_approv
 DELEGATED, REVIEWED = "maturity.delegation_recorded", "maturity.promotion_reviewed"
 RAISED, DECIDED = "maturity.notice_raised", "maturity.notice_decided"
 REFUSED = "maturity.write_rejected"
+RND_POLICY_MANAGE, RND_POLICY_APPROVE = "rnd.policy.manage", "rnd.policy.approve"
+RND_SCAN, RND_READ, RND_ASSESS = "rnd.scan.run", "rnd.study.read", "rnd.study.assess"
+RND_POLICY_SAVED, RND_POLICY_APPROVED = "rnd.policy_saved", "rnd.policy_approved"
+RND_SCANNED, RND_OPENED, RND_ASSESSED = "rnd.scan_run", "rnd.study_opened", "rnd.study_assessed"
+RND_EVENTS = (RND_POLICY_SAVED, RND_POLICY_APPROVED, RND_SCANNED, RND_OPENED, RND_ASSESSED)
+"""مقترح ``audit-event`` 1.47.0؛ البحث والتطوير كله ينتظره (T-209)."""
 WITHDRAWN = "maturity.delegation_withdrawn"
 """مقترح ``audit-event`` 1.46.0؛ السحب وحده ينتظره (T-208-cont)."""
 EVENTS = (POLICY_SAVED, POLICY_APPROVED, DELEGATED, REVIEWED, RAISED, DECIDED, REFUSED)
@@ -32,6 +38,8 @@ LOCK = "SELECT pg_advisory_xact_lock(hashtextextended('maturity.gate:' || %s, 0)
 Outcome = Literal["success", "failure"]
 SCHEDULED = Actor(type="system", id="maturity.schedule")
 """فاعل مهمتي الجدول (``jobs.py``)."""
+RND_ACTOR = Actor(type="system", id="maturity.rnd")
+"""فاعل الرصد الحتمي: المجدول، وعند نشر نسخة إطار (T-209)."""
 
 
 class MaturityNotFound(LookupError):  # noqa: N818 - اسم الحالة
@@ -91,6 +99,8 @@ def permitted(
 
 
 class Audited:
+    system_actor = SCHEDULED
+
     def __init__(
         self, hub: EngineHub | None = None, clock: Callable[[], datetime] = utcnow
     ) -> None:
@@ -102,7 +112,7 @@ class Audited:
         resource: tuple[str, UUID | str | None], details: Mapping[str, object],
         outcome: Outcome = "success",
     ) -> None:  # fmt: skip
-        actor = SCHEDULED if subject.system else Actor("user", str(subject.user_id), ip=ip)
+        actor = self.system_actor if subject.system else Actor("user", str(subject.user_id), ip=ip)
         append(conn, tenant_id=subject.tenant_id, action=action, details=details, outcome=outcome,
                actor=actor, resource_type=resource[0],
                resource_id=None if resource[1] is None else str(resource[1]),

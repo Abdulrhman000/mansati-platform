@@ -20,7 +20,7 @@ from app.evidence.api import counted_items
 from app.measurement import record, view
 from app.measurement.base import READ, RoiConflict, RoiInvalid, require_units, uuid_field
 from app.measurement.record import RoiEntry
-from app.measurement.sources import DIRECT
+from app.measurement.sources import DIRECT, HOUR_COST
 from app.policy.api import PermissionDenied, Subject
 from app.shared.tenancy import Connection
 from app.studio.api import procedure_of
@@ -32,6 +32,13 @@ class AgentSaving:
     hours: Decimal
     amount: Decimal | None
     currency: str | None
+
+
+def hour_cost(conn: Connection, on: date) -> record.Reference | None:
+    """تكلفة الساعة المعتمدة السارية يوم ``on`` ودليلها محتسب؛ وإلا ``None`` (T-209)."""
+    found = record.effective(conn, HOUR_COST, HOUR_COST, on)
+    ok = found is not None and counted_items(conn, [found.evidence_item_id])
+    return found if ok else None
 
 
 def agents_of(request: Mapping[str, Any]) -> dict[str, UUID]:
