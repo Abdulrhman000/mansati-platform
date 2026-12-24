@@ -1292,3 +1292,31 @@ def roi_entry_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Itera
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-210: أحداث تصدير SIEM ---
+
+SIEM_PROPOSAL = ROOT / ".pr" / "phase-b-siem-export-contracts.md"
+
+
+@pytest.fixture
+def siem_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(SIEM_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_siem_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(SIEM_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
