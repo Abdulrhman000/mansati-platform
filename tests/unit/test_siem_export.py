@@ -15,7 +15,7 @@ from uuid import UUID
 import pytest
 
 from app.audit.chain import GENESIS_HASH, canonical_json, event_hash, format_timestamp
-from app.audit.siem import address, check
+from app.audit.siem import address, check, transport
 from app.audit.siem.message import event_text, frame, message
 from app.audit.siem.settings import SiemSettings
 from app.audit.siem.status import ERRORS
@@ -281,6 +281,19 @@ def test_client_certificate_when_the_receiver_asks(receivers, authority, confirm
     assert failure(receiver, authority.pem, confirm_close=confirm) in {
         "client_certificate_refused", "send_failed"}  # fmt: skip
     assert len(receiver.messages) == 2
+
+
+@pytest.mark.parametrize("confirm", [True, False])
+@pytest.mark.parametrize("error", [ConnectionResetError, ConnectionAbortedError, BrokenPipeError])
+def test_a_reset_while_closing_is_never_a_delivery(receivers, authority, monkeypatch, confirm,
+                                                   error):  # fmt: skip
+    """رفض الشهادة في TLS 1.3 قد يصل RST بلا تنبيه: عُدّ تسليماً مرة، فتضيع الدفعة بصمت."""
+
+    def cut(*_):
+        raise error
+
+    monkeypatch.setattr(transport, "_close", cut)
+    assert failure(receivers(), authority.pem, confirm_close=confirm) == "send_failed"
 
 
 def test_a_name_that_resolves_to_this_machine_is_never_dialled(receivers, authority):

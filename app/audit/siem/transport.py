@@ -6,8 +6,9 @@ TLS 1.2 فأعلى، وثقة بمراسي الجهة وحدها لا بمخزن
 **ما يعنيه «سُلّم»:** لا تأكيد في syslog على مستوى التطبيق. بعد آخر رسالة نرسل ``close_notify``
 وننتظر رد المستقبل بمثله: يصل بعد أن قرأت طبقة TLS عنده كل ما سبقه. هذا أقوى مما تعطيه الكتابة إلى
 المقبس، ولا يثبت أن المستقبل حفظ الرسائل على قرصه. ويبقى احتمال ضيق: مستقبل يغلق إغلاقاً صحيحاً
-وآخر الدفعة في الطريق إليه. ``confirm_close = false`` لمستقبل لا يرد: يكتفي بالكتابة، وقد تضيع آخر
-دفعة إن انقطع الاتصال بعدها.
+وآخر الدفعة في الطريق إليه. ``confirm_close = false`` لمستقبل لا يرد: يكتفي بالكتابة وبألا يقطع
+المستقبل الاتصال (RST). القطع فشل في الحالين: هو ما يصل أحياناً بدل تنبيه الرفض حين يرفض المستقبل
+شهادتنا في TLS 1.3، بعد أن كتبنا الدفعة ولم يقرأها.
 """
 
 from __future__ import annotations
@@ -171,6 +172,9 @@ def send(
                 tls.settimeout(left())
                 try:
                     _close(tls, left)
+                except ConnectionError:  # RST: بايتات لم تُقرأ
+                    stage = "send_failed"
+                    raise
                 except OSError as exc:
                     refused = isinstance(exc, ssl.SSLError) and _tls_code(exc) != "tls_failed"
                     if target.confirm_close or refused:
