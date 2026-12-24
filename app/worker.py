@@ -148,6 +148,16 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     return 0
 
 
+def _gateway(licensing: Any, capabilities: Any) -> Any:  # pragma: no cover - غلاف
+    """بوابة النماذج بفحص صلة الوكيل بإجرائه (T-205-link)."""
+    from app.model_gateway.api import ModelGateway
+    from app.shared.db import DbSettings
+    from app.studio.api import AgentProcedures
+
+    links = AgentProcedures(DbSettings.from_env("app").connect)
+    return ModelGateway.from_env(licensing, capabilities, links=links)
+
+
 def _framework_extraction(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلاف
     """خدمة الأطر بمستخرج بوابة النماذج (C9) ومخزن الملفات، تُبنى مرة عند أول طلب."""
     built: list[Any] = []
@@ -156,11 +166,10 @@ def _framework_extraction(licensing: Any) -> Callable[[], Any]:  # pragma: no co
         if not built:
             from app.framework.api import FrameworkService, FrameworkSettings, GatewayExtractor
             from app.integration.api import AbsentFileStore, FileImport, ImportLimits
-            from app.model_gateway.api import ModelGateway
             from app.policy.api import CapabilityService
 
             capabilities = CapabilityService.from_env(licensing)
-            gateway = ModelGateway.from_env(licensing, capabilities)
+            gateway = _gateway(licensing, capabilities)
             settings = FrameworkSettings.from_defaults()
             files = FileImport(ImportLimits.from_defaults(), AbsentFileStore(), capabilities)
             extractor = GatewayExtractor(gateway, settings.max_tokens)
@@ -181,7 +190,6 @@ def _drafting(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلا
             from app.evidence.api import EvidenceService, EvidenceSettings, LedgerLookup
             from app.identity.api import TenantMarkets
             from app.integration.api import AbsentFileStore, FileImport, ImportLimits
-            from app.model_gateway.api import ModelGateway
             from app.policy.api import CapabilityService
             from app.shared.db import DbSettings
 
@@ -190,7 +198,7 @@ def _drafting(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلا
             files = FileImport(ImportLimits.from_defaults(), AbsentFileStore(), capabilities)
             ports = Ports(EvidenceService(files, EvidenceSettings.from_defaults()),
                           LedgerLookup(db.connect), TenantMarkets(db),
-                          gateway=ModelGateway.from_env(licensing, capabilities),
+                          gateway=_gateway(licensing, capabilities),
                           connect=db.connect, licences=licensing)  # fmt: skip
             built.append(DraftingService(ports, DraftSettings.from_defaults()))
         return built[0]
@@ -206,7 +214,6 @@ def _studio_proposals(licensing: Any) -> Callable[[], Any]:  # pragma: no cover 
         if not built:
             from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
             from app.identity.api import TenantMarkets
-            from app.model_gateway.api import ModelGateway
             from app.policy.api import CapabilityService
             from app.shared.config import load_defaults
             from app.shared.db import DbSettings
@@ -214,7 +221,7 @@ def _studio_proposals(licensing: Any) -> Callable[[], Any]:  # pragma: no cover 
 
             capabilities = CapabilityService.from_env(licensing)
             tokens = int(load_defaults()["studio.proposal.max_tokens"].value)
-            gateway = ModelGateway.from_env(licensing, capabilities)
+            gateway = _gateway(licensing, capabilities)
             registry = AgentRegistry(SkillCatalog.load(), capabilities,
                                      LoaderSettings.from_defaults())  # fmt: skip
             built.append(studio.StudioService(

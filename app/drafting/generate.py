@@ -136,7 +136,12 @@ class Generation(Critic):
                 self.settings.max_tokens,
                 CLASSIFICATION,
                 draft.register,
-                ctx=CallContext(tenant_id, heartbeat=heartbeat),
+                ctx=CallContext(
+                    tenant_id,
+                    agent_id=None,
+                    procedure_id=None,
+                    heartbeat=heartbeat,
+                ),  # fmt: skip
             )
         except GatewayError as exc:
             code = exc.reason

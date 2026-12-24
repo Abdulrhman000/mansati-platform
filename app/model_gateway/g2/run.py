@@ -188,7 +188,7 @@ def run_matrix(
     monotonic: Callable[[], float] = time.monotonic,
 ) -> list[Row]:
     """كل مرشح × سجل × فقرة بالترتيب. ``LicenseDenied`` يمر إلى المستدعي فيوقف التشغيل."""
-    ctx = CallContext(tenant_id, actor=G2_ACTOR)
+    ctx = CallContext(tenant_id, actor=G2_ACTOR, agent_id=None, procedure_id=None)  # تقييم النموذج
     rows: list[Row] = []
     for entry in candidates:
         for register in registers:

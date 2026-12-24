@@ -1,7 +1,7 @@
 """الوفر الصافي بعد خصم تكلفة تشغيل النماذج (C31، T-205-cost؛ DS-07.R003، Q-332).
 
 لا صافي إلا بثلاثة معاً: وفر مقيس محتسب بمبلغ، واستدعاءات مربوطة بالإجراء في فترته، ومراجع معتمدة
-لما يلزمها (تكلفة تشغيل النموذج المحلي، وسعر الصرف). أو بإقرار معتمد بدليل أن الإجراء لا يستعمل
+لما يلزمها (تكلفة النموذج المحلي، وسعر غيره، وسعر الصرف). أو بإقرار معتمد بدليل أن الإجراء لا يستعمل
 نموذجاً، ما دام لم يُشغَّل له نموذج قط (Q-339، ``statements.py``). وإلا يبقى الوفر «قبل خصم
 تكلفة تشغيل النماذج» بسبب كل ناقص. ما لا صلة له يُعدّ ولا يُوزَّع. والمراجع هي السارية يوم
 بدء الفترة، كتكلفة الساعة.
@@ -23,8 +23,10 @@ from app.measurement.sources import DIRECT
 from app.model_gateway.api import LinkedCall, linked_calls, model_ran, unattributed
 from app.shared.tenancy import Connection
 
-LOCAL_COST, EXCHANGE = "local_model_cost", "exchange_rate"
+LOCAL_COST, EXCHANGE, PRICE = "local_model_cost", "exchange_rate", "model_price"
 ENGINE, STATED_ENGINE = "roi.net_saving", "roi.net_without_model"
+PRICED_ENGINE = "roi.net_priced"
+"""حين يكون في الاستدعاءات نموذج غير محلي بسعره المعتمد (T-205-link)."""
 RECORDED = "roi.net_saving_recorded"
 """مقترح ``audit-event`` 1.43.0؛ حساب الصافي وحده ينتظره."""
 NET_AR = "صافٍ بعد خصم تكلفة تشغيل النماذج المربوطة"
@@ -87,16 +89,20 @@ def gather(conn: Connection, e: RoiEntry, counts: bool) -> Gathered:
         return g
     if silent := [f"invocation:{c.id}" for c in calls if c.tokens is None]:
         g.lacks("usage_unknown", silent)
-    if bare := [f"invocation:{c.id}" for c in calls if _unpriced(c)]:
+    prices = {m: record.effective(conn, PRICE, m, e.from_date)
+              for m in sorted({c.model for c in calls if not _local(c)})}  # fmt: skip
+    unset_price = [c for c in calls if not _local(c) and prices[c.model] is None]
+    if bare := [f"invocation:{c.id}" for c in unset_price if _unpriced(c)]:
         g.lacks("price_unknown", bare)
-    if unproven := [f"invocation:{c.id}" for c in calls if not _local(c) and not _unpriced(c)]:
+    if unproven := [f"invocation:{c.id}" for c in unset_price if not _unpriced(c)]:
         g.lacks("price_unapproved", unproven)  # رقم بلا دليل لا يدخل رقماً معروضاً (Q-337)
+    priced = {m: r for m, r in prices.items() if r is not None}
     local = None
     if any(_local(c) for c in calls):
         local = record.effective(conn, LOCAL_COST, LOCAL_COST, e.from_date)
         if local is None:
             g.lacks("local_cost_unset")
-    used = {c.currency for c in calls if not _local(c) and c.currency}
+    used = {c.currency for c in unset_price if c.currency} | {r.currency for r in priced.values()}
     used |= {local.currency} if local else set()
     rates: dict[str, Reference | None] = {
         base: record.effective(conn, EXCHANGE, pair(base, e.currency), e.from_date)
@@ -105,19 +111,25 @@ def gather(conn: Connection, e: RoiEntry, counts: bool) -> Gathered:
     if unset := [pair(base, e.currency) for base, r in rates.items() if r is None]:
         g.lacks("exchange_rate_unset", unset)
     references = {base: r for base, r in rates.items() if r is not None}
-    g.evidence = {r.evidence_item_id for r in (*references.values(), *([local] if local else []))}
+    cited = (*references.values(), *priced.values(), *([local] if local else []))
+    g.evidence = {r.evidence_item_id for r in cited}
     if lost := sorted(map(str, g.evidence - set(counted_items(conn, g.evidence)))):
         g.lacks("reference_lapsed", [f"evidence:{i}" for i in lost])
     if g.missing:
         return g
     g.inputs = {
         **_gross(e),
-        "calls": [{"id": str(c.id), "local": _local(c), "tokens": c.tokens,
-                   "cost": None if _local(c) else c.cost,
-                   "currency": None if _local(c) else c.currency} for c in calls],
+        "calls": [{"id": str(c.id), "local": True, "tokens": c.tokens} for c in calls],
         "local_cost": None if local is None else _cited(local),
         "rates": [{**_cited(r), "base": base} for base, r in references.items()],
     }  # fmt: skip
+    if priced:  # محرك مستقل، فبصمات الصافي المحلي وحده باقية
+        g.engine = PRICED_ENGINE
+        g.inputs["calls"] = [{"id": str(c.id), "model": None if _local(c) else c.model,
+                              "input_tokens": c.input_tokens, "output_tokens": c.output_tokens}
+                             for c in calls]  # fmt: skip
+        g.inputs["prices"] = [{**_cited(r), "model": m, "output_value": r.output_value}
+                              for m, r in priced.items()]  # fmt: skip
     return g
 
 

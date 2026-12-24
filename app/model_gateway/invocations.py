@@ -138,7 +138,9 @@ class Invocation:
         }
 
     def audit_details(self) -> dict[str, object]:
+        links = {"agent_id": self.agent_id, "procedure_id": self.procedure_id}
         return {
+            **{k: str(v) for k, v in links.items() if v is not None},
             "invocation_id": str(self.id),
             "task_type": self.task_type,
             "adapter": self.adapter_name,

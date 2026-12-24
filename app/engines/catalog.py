@@ -21,7 +21,14 @@ from app.engines.hub import EngineHub
 from app.engines.maturity import MaturityScore
 from app.engines.mcda import TriageMcda
 from app.engines.port import Engine, EngineSettings
-from app.engines.roi import CostAvoidance, DirectSaving, HoursSaved, NetSaving, NetWithoutModel
+from app.engines.roi import (
+    CostAvoidance,
+    DirectSaving,
+    HoursSaved,
+    NetPriced,
+    NetSaving,
+    NetWithoutModel,
+)
 from app.engines.rubric import MaturityRubric
 from app.engines.shapley import AttributionShapley
 from app.engines.triage import TriageLadder
@@ -42,6 +49,7 @@ V1_ENGINES: tuple[type[Engine[Any, Any]], ...] = (
     HoursSaved,
     NetSaving,
     NetWithoutModel,
+    NetPriced,
     AttributionShapley,
     MaturityScore,
 )

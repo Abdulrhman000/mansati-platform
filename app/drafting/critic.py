@@ -170,7 +170,8 @@ class Critic(DraftState):
         try:
             return self.ports.gateway.generate(
                 TASK_TYPE, prompt, self.settings.critic_max_tokens, CLASSIFICATION, draft.register,
-                ctx=CallContext(tenant_id, actor=CRITIC, heartbeat=heartbeat),
+                ctx=CallContext(tenant_id, actor=CRITIC, agent_id=None, procedure_id=None,
+                                heartbeat=heartbeat),
             )  # fmt: skip
         except GatewayError as exc:
             code = exc.reason

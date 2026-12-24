@@ -81,7 +81,8 @@ class GatewayExtractor:
             {"role": "user", "content": f"نوع الإطار: {framework_type}\n\n{text}"},
         ]
         try:
-            ctx = CallContext(tenant_id, heartbeat=heartbeat)
+            ctx = CallContext(tenant_id, agent_id=None, procedure_id=None,  # إطار مرجعي
+                              heartbeat=heartbeat)  # fmt: skip
             result = self.gateway.generate(TASK_TYPE, messages, self.max_tokens, classification,
                                            None, ctx=ctx)  # fmt: skip
         except GatewayError as exc:

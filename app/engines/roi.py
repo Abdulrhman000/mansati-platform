@@ -1,5 +1,6 @@
 """محركات العائد ``roi.direct_saving`` و ``roi.hours_saved`` و ``roi.cost_avoidance``
-و ``roi.net_saving`` و ``roi.net_without_model`` (C17 ← C31، T-205 و T-205-cost و T-207-cont؛
+و ``roi.net_saving`` و ``roi.net_without_model``
+و ``roi.net_priced`` (C17 ← C31، T-205 و T-205-cost و T-207-cont؛
 DS-07.R003، DS-07.R006، T-200 ZB-6).
 
 - **الوفر المباشر:** (خط الأساس − الفعلي) × عدد المعاملات × تكلفة الساعة من لوائح الجهة. خط الأساس
@@ -311,3 +312,91 @@ class NetWithoutModel(Engine[StatedInputs, NetOutput]):
             evidence_item_ids=union([inputs.evidence_item_ids, inputs.statement_evidence_ids]),
         )  # fmt: skip
         return EngineResult(output, ("gross", "statement"))
+
+
+ModelKey = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._:/-]{3,251}$")]
+"""``المحول/النموذج`` كما في سجل الاستدعاءات ومفتاح المرجع."""
+
+
+class TokenCall(Frozen):
+    """استدعاء بتوكنزه؛ ``model`` مفتاح سعره المعتمد، و ``None`` للمحلي."""
+
+    id: UUID
+    model: ModelKey | None
+    input_tokens: Annotated[int, Field(ge=0)]
+    output_tokens: Annotated[int, Field(ge=0)]
+
+
+class ModelPrice(HourCost):
+    """``value`` لمليون توكن مدخلة و ``output_value`` لمليون مخرجة، من مرجع معتمد بدليله."""
+
+    model: ModelKey
+    output_value: Price
+
+
+class PricedInputs(Frozen):
+    entry_id: Key
+    gross: Annotated[Decimal, Field(allow_inf_nan=False)]
+    currency: Currency
+    gross_record_id: UUID
+    evidence_item_ids: Cited
+    first: Key
+    last: Key
+    calls: Annotated[list[TokenCall], Field(min_length=1), sorted_by("id")]
+    local_cost: HourCost | None
+    prices: Annotated[list[ModelPrice], Field(min_length=1), sorted_by("model")]
+    rates: Annotated[list[ExchangeRate], sorted_by("base")]
+
+    @model_validator(mode="after")
+    def _complete(self) -> PricedInputs:
+        """لا رقم ناقص المدخل، ولا مرجع لا يُستعمل."""
+        local = [self.local_cost] if self.local_cost else []
+        if {c.model for c in self.calls if c.model is not None} != {p.model for p in self.prices}:
+            raise ValueError("سعر معتمد لكل نموذج غير محلي، وحده")
+        if any(c.model is None for c in self.calls) != bool(local):
+            raise ValueError("مرجع تكلفة النموذج المحلي للاستدعاءات المحلية")
+        used = {r.currency for r in (*local, *self.prices)}
+        if used - {self.currency} != {r.base for r in self.rates}:
+            raise ValueError("سعر صرف لكل عملة غير عملة الوفر، وحدها")
+        if any(r.currency != self.currency for r in self.rates):
+            raise ValueError("سعر الصرف إلى عملة الوفر")
+        return self
+
+
+class NetPriced(Engine[PricedInputs, NetOutput]):
+    """الصافي حين يكون في الاستدعاءات نموذج غير محلي: توكنزه × سعره المعتمد، لا التكلفة المسجلة من
+    إعداد التوجيه (DS-07.R003، Q-337). التقريب مرة واحدة بعد الجمع."""
+
+    engine_id = "roi.net_priced"
+    version = "1.0.0"
+    determinism = "exact"
+    inputs_model = PricedInputs
+    outputs_model = NetOutput
+
+    def compute(self, inputs: PricedInputs, seed: int | None) -> EngineResult[NetOutput]:
+        local, rates = inputs.local_cost, {r.base: r.value for r in inputs.rates}
+        prices = {p.model: p for p in inputs.prices}
+        with localcontext(CONTEXT):
+            cost = ZERO
+            for c in inputs.calls:
+                ref: HourCost
+                if c.model is None:
+                    assert local is not None  # noqa: S101 - فحصه النموذج
+                    ref, units = local, (c.input_tokens + c.output_tokens) * local.value
+                else:
+                    ref = price = prices[c.model]
+                    units = c.input_tokens * price.value + c.output_tokens * price.output_value
+                cost += units * rates.get(ref.currency, ONE)
+            rounded = Decimal(money(cost / TOKENS_PER_UNIT))
+            net = inputs.gross - rounded
+        references = [*([local] if local else []), *inputs.prices, *inputs.rates]
+        output = NetOutput(
+            gross=money(inputs.gross), model_cost=money(rounded), amount=money(net),
+            currency=inputs.currency, calls=len(inputs.calls),
+            tokens=sum(c.input_tokens + c.output_tokens for c in inputs.calls),
+            evidence_item_ids=union([inputs.evidence_item_ids,
+                                     *(r.evidence_item_ids for r in references)]),
+        )  # fmt: skip
+        return EngineResult(output, ("gross", "calls", *(("local_cost",) if local else ()),
+                                     *(f"price:{p.model}" for p in inputs.prices),
+                                     *(f"rate:{r.base}" for r in inputs.rates)))  # fmt: skip

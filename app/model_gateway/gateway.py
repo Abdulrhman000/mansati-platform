@@ -74,6 +74,7 @@ from app.model_gateway.interface import (
     LicenseStates,
     RoutingBlocked,
     SovereignApprovalSource,
+    WorkLinks,
     effective_classification,
     validate_request,
 )
@@ -126,13 +127,14 @@ class ModelGateway:
         guardrails: GuardrailSettings | None = None,
         *,
         approvals: SovereignApprovalSource,
+        links: WorkLinks | None = None,
     ) -> None:
         missing = sorted(set(routing.adapters) - set(adapters))
         if missing:
             raise RoutingConfigError(f"محولات بلا تنفيذ: {', '.join(missing)}")
         self.routing, self._adapters, self._log = routing, adapters, log
         self._license, self._caps, self._breakers = licensing, caps, breakers
-        self._approvals = approvals
+        self._approvals, self._links = approvals, links
         self._clock, self._monotonic = clock, monotonic
         self._guardrails = guardrails or GuardrailSettings.from_defaults()
 
@@ -143,6 +145,8 @@ class ModelGateway:
         budgets: TokenBudgetSource,
         env: Mapping[str, str] | None = None,
         routing_path: Path = ROUTING_PATH,
+        *,
+        links: WorkLinks | None = None,
     ) -> ModelGateway:
         """الإعداد من ``config/`` والبيئة؛ أي خطأ فيه يمنع البناء (فشل مغلق). السقوف من
         ``budgets`` (``CapabilityService``، Q-85)، والاعتماد السيادي من إعدادات المستأجر (Q-83)."""
@@ -165,6 +169,7 @@ class ModelGateway:
             now,
             guardrails=GuardrailSettings.from_defaults(defaults),
             approvals=SovereignApprovals(db),
+            links=links,
         )
 
     def generate(
@@ -234,7 +239,20 @@ class ModelGateway:
         decision = authorize(subject, "model.generate", Resource("model_invocation", ctx.tenant_id))
         if not decision.allowed:
             raise LicenseDenied(LicenseDecision(False, state, decision.reason))
+        self._check_links(ctx)
         return _Call(task_type, route, messages, max_tokens, classification, ctx)
+
+    def _check_links(self, ctx: CallContext) -> None:
+        """وكيل بُني على مسار إجراء يُستدعى له بمعرّف الإجراء نفسه (T-205-link). البوابة تفحص ما مرره
+        المستدعي قبل أي تكلفة، ولا تكمله: الصلة الناقصة رفض لا تخمين."""
+        if ctx.agent_id is None:
+            return
+        if self._links is None:
+            raise InvalidRequest("links_unavailable")
+        built_on = self._links.procedure_of(ctx.tenant_id, ctx.agent_id)
+        if built_on is not None and ctx.procedure_id != built_on:
+            raise InvalidRequest("procedure_link_missing" if ctx.procedure_id is None
+                                 else "procedure_link_mismatch")  # fmt: skip
 
     def _permitted(
         self, call: _Call, entry: ChainEntry, attempts: list[Attempt], *, require_g2: bool

@@ -74,7 +74,9 @@ from app.shared.config import Setting, load_defaults
 from app.shared.tenancy import Connection, tenant_scope
 
 _KEY, _CURRENCY = re.compile(r"[a-z][a-z0-9_]{1,59}\Z"), re.compile(r"[A-Z]{3}\Z")
-RATES = (net.LOCAL_COST, net.EXCHANGE)
+_MODEL = re.compile(r"[a-z][a-z0-9_-]{0,49}/[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}\Z")
+"""مفتاح سعر النموذج: «المحول/النموذج»."""
+RATES = (net.LOCAL_COST, net.EXCHANGE, net.PRICE)
 """مراجع أدق من المال: ست خانات."""
 SHAPLEY = "attribution.shapley"
 REFUSALS = {
@@ -140,11 +142,12 @@ class LedgerService(SeriesLinks, NoModelStatements):
 
     def _reference(self, subject: Subject, body: Mapping[str, Any]) -> Reference:
         base.only(body, "kind", "key", "name_ar", "value", "currency", "tolerance", "source_ar",
-                  "evidence_item_id", "effective_from", "base_currency")  # fmt: skip
+                  "evidence_item_id", "effective_from", "base_currency", "adapter", "model",
+                  "output_value")  # fmt: skip
         kind = body.get("kind")
         if kind not in (HOUR_COST, MEDIAN, *RATES):
             raise RoiInvalid("kind", "hour_cost أو regional_median أو local_model_cost أو "
-                             "exchange_rate")  # fmt: skip
+                             "exchange_rate أو model_price")  # fmt: skip
         key, tolerance, currency = kind, None, body.get("currency")
         if kind == MEDIAN:
             key = base.text_field(body, "key", 60)
@@ -171,11 +174,22 @@ class LedgerService(SeriesLinks, NoModelStatements):
             key = net.pair(other, currency)
         elif other is not None:
             raise RoiInvalid("base_currency", "لسعر الصرف وحده")
+        output = None
+        if kind == net.PRICE:
+            names = body.get("adapter"), body.get("model")
+            key = "/".join(n if isinstance(n, str) else "" for n in names)
+            if not _MODEL.match(key) or "/" in str(names[0]):
+                raise RoiInvalid("model", "اسم المحول واسم النموذج كما في سجل الاستدعاءات")
+            output = Decimal(f"{base.decimal_field(body, 'output_value', 6):f}")
+            if output == 0:
+                raise RoiInvalid("output_value", "قيمة أكبر من صفر")
+        elif given := sorted({"adapter", "model", "output_value"} & set(body)):
+            raise RoiInvalid(given[0], "لسعر النموذج وحده")
         return Reference(
             uuid4(), kind, key, base.text_field(body, "name_ar", 200), value, currency, tolerance,
             base.text_field(body, "source_ar", 300), base.uuid_field(body, "evidence_item_id"),
             base.date_field(body, "effective_from"), "pending", subject.user_id, self._clock(),
-            None, None,
+            None, None, output,
         )  # fmt: skip
 
     def decide_reference(
