@@ -36,6 +36,7 @@ from tests.agent_helpers import agent_template
 from tests.evidence_helpers import ACTIVE, KEY, OTHER_KEY, T0, person
 from tests.integration.test_auth_pg import _member
 from tests.integration.test_events_pg import JOBS, LICENCE, RETRY, Clock, drain
+from tests.integration.test_evidence_cont_pg import publish_next
 from tests.integration.test_evidence_pg import approved, run
 from tests.integration.test_gap_engine_pg import (  # noqa: F401
     audits,
@@ -49,7 +50,9 @@ from tests.integration.test_organization_api_pg import Licensing
 from tests.integration.test_organization_pg import Gate
 from tests.integration.test_organization_pg import service as org_service
 from tests.proposed_contracts import (  # noqa: F401
+    _tracking_change,
     proposed_advisor,
+    tracking_contracts,
     without_advisor_contracts,
 )
 
@@ -218,6 +221,91 @@ def test_a_rejected_alert_stays_quiet_until_its_gap_goes_and_returns(
     deliver(database, adv)
     back = next(p for p in practice() if p["id"] != first["id"])
     assert (back["kind"], back["supersedes"]) == ("gap_returned", first["id"])
+
+
+# --- الفجوة نفسها عبر نسخ الإطار (T-209-cont، Q-291 البند 10، Q-303 البند 6) ---
+
+
+def next_run(database, adv, tmp_path):
+    publish_next(database, adv.world, tmp_path)
+    deliver(database, adv)
+    view = detect(database, adv.world)
+    deliver(database, adv)
+    return view
+
+
+def test_a_new_version_keeps_each_alert_flags_the_changed_and_closes_the_removed(
+    database, adv, tmp_path, tracking_contracts
+):
+    """النسخة التالية: 1.1.2 تغيّر عنوانه، و 1.3.1 أُعيدت صياغة متطلبه، و 1.4.1 انتقل إلى معيار آخر،
+    و 1.2.1 حُذف."""
+    detect(database, adv.world)
+    deliver(database, adv)
+    before = {p["id"]: p for p in box(database, adv)}
+    kept = next(p for p in before.values() if p["node_code"] == "1.1.1")
+    run(database, adv.service.decide, adv.owner, uuid.UUID(kept["id"]), "rejected", "معروفة")
+    view = next_run(database, adv, tmp_path)
+    after = {p["id"]: p for p in box(database, adv)}
+    for p in after.values():
+        validate("proposal", p)
+    fresh = [p for i, p in after.items() if i not in before]
+    # لا إنذار جديد إلا لبند انتقل معياره أو لما لم يكن له مكان في النسخة السابقة
+    assert {p["node_code"] for p in fresh} <= {"1.4.1", "1.5", None} | {
+        n for n in {g["node_code"] for g in view["gaps"]}
+        if n not in {p["node_code"] for p in before.values()}}  # fmt: skip
+    assert len(fresh) < len(before)
+    assert after[kept["id"]]["status"] == "rejected" and after[kept["id"]]["still_observed"]
+
+    def at(code):
+        return [p for i, p in after.items() if i in before and p["node_code"] == code]
+
+    changed = at("1.1.2") + at("1.3.1")
+    assert changed and all(
+        (p["status"], p["still_observed"], p["framework_change"]["state"],
+         p["framework_change"]["version_no"]) == ("open", True, "changed", 2)
+        for p in changed)  # fmt: skip
+    assert at("1.1.1")[0]["framework_change"] is None
+    removed = at("1.2.1")
+    assert removed and all(
+        (p["status"], p["still_observed"], p["framework_change"]["state"], p["decisions"])
+        == ("closed", False, "removed", []) for p in removed)  # fmt: skip
+    assert at("1.4.1") and all(p["status"] == "superseded" for p in at("1.4.1"))
+    [(actor, _, details)] = audits(database, adv.org, "advisor.proposals_closed")
+    assert (actor, details["reason"], details["version_no"]) == ("system", "node_removed", 2)
+    assert set(details["proposal_ids"]) == {p["id"] for p in after.values()
+                                            if p["status"] == "closed"}  # fmt: skip
+    with pytest.raises(AdvisorRejected) as info:
+        run(database, adv.service.decide, adv.owner, uuid.UUID(removed[0]["id"]), "accepted",
+            "بعد الإغلاق")  # fmt: skip
+    assert info.value.code == "already_decided"
+    detect(database, adv.world)  # تشغيل ثانٍ على النسخة نفسها: لا جديد
+    deliver(database, adv)
+    assert {p["id"] for p in box(database, adv)} == set(after)
+    assert len(audits(database, adv.org, "advisor.proposals_closed")) == 1
+
+
+def test_tracking_works_before_the_contract_and_closes_nothing(
+    database, adv, tmp_path, proposed_advisor
+):
+    _tracking_change(proposed_advisor, add=False)
+    detect(database, adv.world)
+    deliver(database, adv)
+    before = {p["id"] for p in box(database, adv)}
+    next_run(database, adv, tmp_path)
+    after = box(database, adv)
+    assert len([p for p in after if p["id"] not in before]) < len(before)
+    assert all("framework_change" not in p and p["status"] != "closed" for p in after)
+
+
+def test_the_database_closes_only_an_alert_whose_node_was_removed(database, adv, proposed_advisor):
+    detect(database, adv.world)
+    deliver(database, adv)
+    pid = next(p["id"] for p in box(database, adv) if p["node_code"])
+    for reason, version in (("node_removed", 1), ("node_removed", 9), ("other", 1)):
+        with database.app_scope(adv.org.id) as conn, pytest.raises(psycopg.errors.CheckViolation):
+            conn.execute("UPDATE advisor.proposals SET status = 'closed', closed_reason = %s,"
+                         " closed_version_no = %s WHERE id = %s",
+                         (reason, version, pid))  # fmt: skip
 
 
 def test_a_kpi_at_target_but_falling_is_a_warning_not_a_gap(database, adv, proposed_advisor):

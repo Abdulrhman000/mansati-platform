@@ -75,7 +75,7 @@ def _call(request: Request, name: str, *args: Any, **kwargs: Any) -> Any:
 def proposals(
     request: Request, subject: SubjectDep, conn: ConnDep,
     state: Annotated[
-        Literal["open", "accepted", "rejected", "deferred", "superseded"] | None,
+        Literal["open", "accepted", "rejected", "deferred", "superseded", "closed"] | None,
         Query(alias="status")] = None,
     kind: Literal["gap_new", "gap_worsened", "gap_returned", "early_warning", "skill"]
     | None = None,

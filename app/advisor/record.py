@@ -71,6 +71,8 @@ class Proposal:
     superseded_by: UUID | None
     created_at: datetime
     updated_at: datetime
+    closed_reason: str | None
+    closed_version_no: int | None
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,21 @@ class Seen:
     present: bool
     proposal_id: UUID
     status: str
+    node_code: str | None = None
+    criterion_key: str | None = None
+    version_id: UUID | None = None
+    place: tuple[str | None, ...] | None = None
+    changed_version_no: int | None = None
+    """النسخة التي غيّرت بند المقترح بعد رفعه."""
+
+
+@dataclass(frozen=True)
+class Sighting:
+    """ما يُحفظ عن موضوع ظهر في تشغيل. ``place`` لا يُحفظ لإنذار: معرّفه بلا نسخة أصلاً."""
+
+    proposal_id: UUID
+    place: tuple[str | None, ...] | None = None
+    changed_version_no: int | None = None
 
 
 _NAMES = tuple(f.name for f in fields(Proposal))
@@ -128,6 +145,7 @@ def insert(
         "engine_version": d.engine_version, "suggested_register": register,
         "situation": situation, "requested_by": d.requested_by, "supersedes": supersedes,
         "superseded_by": None, "created_at": now, "updated_at": now,
+        "closed_reason": None, "closed_version_no": None,
     })  # fmt: skip
     return new_id
 
@@ -203,19 +221,25 @@ def decisions(conn: Connection, ids: Sequence[UUID]) -> dict[UUID, list[Decision
 
 def seen(conn: Connection, framework_id: UUID) -> dict[UUID, Seen]:
     rows = conn.execute(
-        "SELECT s.subject_id, p.severity, s.present, s.proposal_id, p.status"
+        "SELECT s.subject_id, p.severity, s.present, s.proposal_id, p.status, p.node_code,"
+        " p.criterion_key, s.version_id, s.place, s.changed_version_no"
         " FROM advisor.radar_state s JOIN advisor.proposals p ON p.id = s.proposal_id"
-        " WHERE s.framework_id = %s",
+        " WHERE s.framework_id = %s ORDER BY s.present, s.seen_at, s.subject_id",
         (framework_id,),
     ).fetchall()
-    return {r[0]: Seen(*r[1:]) for r in rows}
+    return {
+        r[0]: Seen(r[1], r[2], r[3], r[4], r[5], r[6], r[7],
+                   None if r[8] is None else tuple(r[8]), r[9])
+        for r in rows
+    }  # fmt: skip
 
 
 def observe(
     conn: Connection, tenant_id: UUID, framework_id: UUID, run_id: UUID, now: datetime,
-    found: Mapping[UUID, UUID],
+    found: Mapping[UUID, Sighting], version_id: UUID,
 ) -> None:  # fmt: skip
-    """يثبّت ما ظهر في هذا التشغيل (الموضوع ← مقترحه)، وما لم يظهر يصير غائباً."""
+    """يثبّت ما ظهر في هذا التشغيل (الموضوع ← مقترحه)، وما لم يظهر يصير غائباً على آخر نسخة ظهر
+    فيها."""
     conn.execute(
         "UPDATE advisor.radar_state SET present = false, run_id = %s, seen_at = %s"
         " WHERE framework_id = %s AND present AND NOT subject_id = ANY(%s)",
@@ -224,21 +248,45 @@ def observe(
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO advisor.radar_state (tenant_id, subject_id, framework_id,"
-            " present, proposal_id, run_id, seen_at) VALUES (%s, %s, %s, true, %s, %s, %s)"
+            " present, proposal_id, run_id, seen_at, version_id, place, changed_version_no)"
+            " VALUES (%s, %s, %s, true, %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT (tenant_id, subject_id) DO UPDATE SET"
             " framework_id = excluded.framework_id, present = true,"
             " proposal_id = excluded.proposal_id, run_id = excluded.run_id,"
-            " seen_at = excluded.seen_at",
-            [(tenant_id, s, framework_id, proposal, run_id, now) for s, proposal in found.items()],
+            " seen_at = excluded.seen_at, version_id = excluded.version_id,"
+            " place = excluded.place, changed_version_no = excluded.changed_version_no",
+            [(tenant_id, s, framework_id, f.proposal_id, run_id, now, version_id,
+              None if f.place is None else Jsonb(list(f.place)), f.changed_version_no)
+             for s, f in found.items()],
         )  # fmt: skip
 
 
-def presence(conn: Connection, subject_ids: Sequence[UUID]) -> dict[UUID, bool]:
+def presence(
+    conn: Connection, subject_ids: Sequence[UUID]
+) -> dict[UUID, tuple[bool, UUID, int | None]]:
+    """الموضوع ← (ظاهر الآن، مقترحه الحالي، النسخة التي غيّرت بنده)."""
     rows = conn.execute(
-        "SELECT subject_id, present FROM advisor.radar_state WHERE subject_id = ANY(%s)",
+        "SELECT subject_id, present, proposal_id, changed_version_no FROM advisor.radar_state"
+        " WHERE subject_id = ANY(%s)",
         (list(subject_ids),),
     ).fetchall()
-    return {r[0]: r[1] for r in rows}
+    return {r[0]: (r[1], r[2], r[3]) for r in rows}
+
+
+NODE_REMOVED = "node_removed"
+
+
+def close_removed(
+    conn: Connection, subject_ids: Sequence[UUID], version_no: int, now: datetime
+) -> list[UUID]:
+    """يغلق غير المبتوت من مقترحات بنود حُذفت، بسببها. القاعدة تتحقق أن البند ليس في النسخة."""
+    rows = conn.execute(
+        "UPDATE advisor.proposals SET status = 'closed', closed_reason = %s,"
+        " closed_version_no = %s, updated_at = %s"
+        " WHERE subject_id = ANY(%s) AND kind <> 'skill' AND status = ANY(%s) RETURNING id",
+        (NODE_REMOVED, version_no, now, list(subject_ids), list(ACTIVE)),
+    ).fetchall()
+    return sorted(r[0] for r in rows)
 
 
 MISSING_DATA = ("missing_evidence", "incomplete_results_period", "kpi_without_baseline")

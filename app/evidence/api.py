@@ -2,7 +2,7 @@
 ``EvidenceLookup``، والفجوات T-108 بالفهرس والجاهزية، والإقلاع)."""
 
 from app.evidence.base import EvidenceSettings, audit_wired
-from app.evidence.carry import install_carry
+from app.evidence.carry import install_carry, match_requirement
 from app.evidence.conflict_record import OPENED as CONFLICT_OPENED
 from app.evidence.conflict_record import RESOLVED as CONFLICT_RESOLVED
 from app.evidence.conflict_record import agreed_definitions
@@ -55,6 +55,7 @@ __all__ = [
     "counting",
     "holds_frequency",
     "install_carry",
+    "match_requirement",
     "kpi_point",
     "kpi_series",
     "mask_personal",

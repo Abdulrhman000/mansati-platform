@@ -344,8 +344,13 @@ class AdvisorService:
         present = record.presence(conn, [p.subject_id for p in proposals])
         personal = Resource("person", subject.tenant_id)
         unmask = authorize(subject, PERSONAL_READ, personal).allowed
-        return [view(subject.tenant_id, p, history[p.id], present=present.get(p.subject_id),
-                     reader=subject.user_id, unmask=unmask) for p in proposals]  # fmt: skip
+        out = []
+        for p in proposals:
+            shown, current, changed = present.get(p.subject_id, (None, None, None))
+            out.append(view(subject.tenant_id, p, history[p.id], present=shown,
+                            reader=subject.user_id, unmask=unmask,
+                            changed_in=changed if current == p.id else None))  # fmt: skip
+        return out
 
     @staticmethod
     def _resource(conn: Connection, subject: Subject, p: Proposal) -> Resource:

@@ -22,6 +22,7 @@ from app.framework.refs import (
     PublishedFramework,
     Requirement,
     VersionChange,
+    VersionStep,
     criterion_key,
     governing,
     locate,
@@ -30,6 +31,7 @@ from app.framework.refs import (
     published_frameworks,
     version_change,
     version_name,
+    version_step,
 )
 from app.framework.registry import (
     EXPLAIN,
@@ -130,4 +132,6 @@ __all__ = [
     "valid_packs",
     "version_change",
     "version_name",
+    "VersionStep",
+    "version_step",
 ]
