@@ -22,8 +22,7 @@ from app.gap_engine.api import GapService
 from app.identity.api import local_day
 from app.measurement.api import LedgerService, figure_links
 from app.policy.api import Subject
-from app.register.api import path_labels
-from app.register.cards import STEP
+from app.register.api import STEP, path_labels
 from app.reports.export.service import ExportInvalid, ExportRefused
 from app.reports.premium.story import Figure, Proposal, Story, Table
 from app.shared.tenancy import Connection

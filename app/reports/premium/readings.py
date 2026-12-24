@@ -21,7 +21,7 @@ from app.evidence.api import period_bounds
 from app.framework.api import PublishedFramework, published_frameworks
 from app.gap_engine.api import GapNotFound
 from app.policy.api import Resource, Subject, require
-from app.register.cards import PROPOSAL
+from app.register.api import PROPOSAL
 from app.reports.export import texts
 from app.reports.export.content import leaves
 from app.reports.export.service import ExportInvalid, ExportRefused, ExportService

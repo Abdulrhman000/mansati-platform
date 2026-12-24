@@ -15,8 +15,7 @@ from uuid import UUID
 from app.engines.api import canonical_json
 from app.evidence.api import counted_items
 from app.policy.api import Subject
-from app.register.api import MatrixConflict
-from app.register.cards import STEP
+from app.register.api import STEP, MatrixConflict
 from app.reports.premium.story import CardLink, Proposal, Story
 from app.shared.contracts import validate
 from app.shared.tenancy import Connection

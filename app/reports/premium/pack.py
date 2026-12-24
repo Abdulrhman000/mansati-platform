@@ -21,7 +21,7 @@ from app.evidence.api import period_bounds
 from app.framework.api import NodeRef, cite
 from app.organization.api import unit_place
 from app.policy.api import Resource, Subject, require
-from app.register.cards import STEP
+from app.register.api import STEP
 from app.reports.export.content import citation_line, leaves
 from app.reports.export.service import ExportInvalid, ExportRefused, ExportService, Scope
 from app.reports.premium.sources import (

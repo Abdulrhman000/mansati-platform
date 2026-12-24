@@ -28,14 +28,13 @@ from app.drafting.api import (
 from app.engines.api import EngineHub, v1_hub
 from app.measurement.api import figure_links
 from app.policy.api import Subject
-from app.register.choice import RegisterChoice
+from app.register.choice import STEP, RegisterChoice
 from app.register.tenant import MatrixConflict, choose_for_reader
 from app.register.texts import load_texts
 from app.shared.tenancy import Connection, tenant_scope
 from app.zero_bureaucracy.api import read_step_proposal
 
 DOCUMENT_TYPE = "justification_card"
-STEP, PROPOSAL = "zb-decision", "advisor-proposal"
 MISSING = {
     "not_recorded": "الرقم غير مسجل في خط الأساس",
     "estimated": "الرقم تقدير وليس قياساً، فلا يُعرض سبباً",
