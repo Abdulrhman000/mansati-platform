@@ -384,6 +384,8 @@ SEPARATION_OF_DUTIES = frozenset(
         "maturity.policy.approve",
         "rnd.policy.approve",
         "register.matrix.approve",
+        "studio.approve",
+        "studio.supervise",
     }
 )
 
