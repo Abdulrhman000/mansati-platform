@@ -1,0 +1,922 @@
+{
+  "tool_ar": "أداة تصفير الإجراءات، نسخة السعودية 2.0 (05-Platform-KSA.xlsx)",
+  "ksa_pattern": "سداد|ريال|السعود|سعودي|Saudi|DGA|NCA|SDAIA|PDPL",
+  "ksa_notice_ar": "ملف الأداة نسخة صيغت للسعودية، وقيمه تقديرات أداة غير معايرة. لا قيمة فيه حكم إماراتي أو نظامي؛ عايرها على بيانات الجهة قبل الاعتماد، والمعلَّم بالسعودية لا يدخل القواعد",
+  "reasons": {
+    "same_logic": "المنطق نفسه في محرك الفرز أو الترتيب؛ يُنقل حده أو وزنه من خليته، لا المعادلة",
+    "ladder_order": "سلّم العلاج نفسه في المحرك، بترتيب T-200 §4 المعتمد: الدمج كله قبل الإدخال الصفري، ومعه المسارات التي أضافها",
+    "agent_all_six": "الشروط الستة كلها في المحرك؛ «مرشح مشروط» في الأداة لا يصل وكيلاً في المنصة",
+    "read": "قُرئت، وكل عنصر فيها محسوب في القائمة",
+    "read_rules": "قُرئت معادلات سطرها الأول (6) وكلها محسوبة؛ الأسطر بعده نسخ منها لا تُفحص، وما أدخلته الجهة فيها لا يُقرأ",
+    "read_version": "صفحة توثيق؛ قُرئ منها رقم النسخة وحده",
+    "read_one_cell": "لوحة عرض؛ قُرئت منها خلية الحد الأدنى للترتيب وحدها",
+    "unknown": "لا يعرفه المستورد؛ راجعه قبل الاعتماد",
+    "unknown_sheet": "ورقة ليست في الأداة المعروفة؛ لم تُقرأ",
+    "pattern_text": "وصف النمط ووحدته وقاعدته ودليل تحققه وحدوده وثقته: نص إرشادي لا حقل له في نسخة القواعد؛ محفوظ هنا",
+    "repeated_phrase": "عبارة مكررة؛ الأولى تسبقها في الأداة، فلا أثر لهذه",
+    "human_act": "تعريف القيد البشري إرشاد للمحلل؛ أنواعه الثلاثة ثابتة في نموذج الفرز، وحد مرجعه مستورد (HC_MinRef)",
+    "opportunity_score": "من تقييم الفرص (المحرك والبوابة واللجنة والثقة)، لا من فرز الخطوات؛ لا مستهلك له في نسخة القواعد",
+    "override": "تجاوز الدرجة بدور وفارق من ملف؛ قرار المنصة باعتماد شخص آخر وبأدوارها",
+    "finance": "ثابت مالي: يدخل دفتر القياس مرجعاً بدليل واعتماد شخص آخر، لا من ملف (C31)",
+    "currency": "عملة نسخة السعودية؛ عملة المنصة من إعداد المستأجر",
+    "ai_setting": "إعداد نموذج لغوي؛ مكانه بوابة النماذج (C9)",
+    "maturity": "من النضج والجاهزية (ZB-7، C24)؛ لا مستهلك له في نسخة القواعد",
+    "portfolio": "من مسارات المحفظة أو العدسة المجتمعية؛ لم تُبن في المنصة",
+    "display_limit": "حد لرسالة أو تنبيه أو وسم عرض في الأداة؛ لا يغير مساراً",
+    "impact": "من قياس الأثر (C31)؛ لا مستهلك له في نسخة القواعد",
+    "unused_in_tool": "معرّف في الأداة ولا يقرؤه أي حساب فيها (T-200 §2)",
+    "computed": "مجموع أو فحص تحسبه الأداة",
+    "note": "سطر شرح أو رأس جدول، لا قيمة تُضبط",
+    "fixed_code": "قائمة يقابلها رمز ثابت في المنصة؛ لا يُستورد نصها",
+    "grid_choice": "خيارات إدخال لورقة لا تُنقل",
+    "helper": "عمود مساعد أو عرض في الورقة",
+    "mirror": "نسخ لخلية من ورقة أخرى",
+    "minutes_480": "تثبّت 480 دقيقة لليوم؛ المنصة تحسبها من ساعات اليوم المستوردة (C_HoursDay)",
+    "divisor_8": "عيب موثق (D6): تقسم على 8 والأنماط 14؛ المنصة تقسم على عدد الأنماط المفعّلة",
+    "sensitive_scan": "كشف بيانات حساسة في نص الورقة؛ ليس قاعدة فرز",
+    "confirmed_only": "المقترح من الوصف لا يُحتسب في المنصة قبل تأكيد المحلل",
+    "confirmed_count": "العتبة مستوردة. العدّ في المنصة للخطوات المؤكدة في الإجراء نفسه، لا للمقترح في الخدمة",
+    "display_text": "نص يُعرض للمستخدم من الحكم؛ المنصة تعرض أسبابها من سجل القرار",
+    "precondition": "نص شرط قبل التنفيذ. المنصة تفرض صاحب المسؤولية ومرجع موافقته في الحذف والدمج، ولا تفرض باقي هذه الشروط بعد",
+    "decision_flow": "حالة قرار؛ في المنصة المعتمد من غير مقترحه وحده يسري",
+    "agent_spec": "نواقص مواصفة الوكيل يفحصها مصنع الوكلاء (C22)",
+    "dashboard": "صفحة عرض تقرأ من غيرها",
+    "register": "سجل إدخال لا قواعد؛ لا يقرأ المستورد محتواه ولو عبأته الجهة",
+    "document": "صفحة توثيق أو مرجع، لا قاعدة",
+    "prompts": "موجّهات نماذج لغوية؛ لا تدخل المنصة من ملف"
+  },
+  "settings": {
+    "PAT_T3B": {
+      "target": "thresholds.waiting_days"
+    },
+    "C_HoursDay": {
+      "target": "thresholds.hours_per_day"
+    },
+    "TR_SimplifyComplexity": {
+      "target": "thresholds.simplify_complexity"
+    },
+    "TR_AutoReady": {
+      "target": "thresholds.auto_readiness"
+    },
+    "TR_AutoMaturity": {
+      "target": "thresholds.auto_maturity_max"
+    },
+    "EX_MinDims": {
+      "target": "thresholds.readiness_dimensions"
+    },
+    "AG_MinVolume": {
+      "target": "thresholds.agent_volume"
+    },
+    "HC_MinRef": {
+      "target": "thresholds.reference_chars"
+    },
+    "CV_MinPerStep": {
+      "target": "thresholds.minutes_per_step"
+    },
+    "CV_MinPerVisit": {
+      "target": "thresholds.minutes_per_visit"
+    },
+    "CV_MinPerDoc": {
+      "target": "thresholds.minutes_per_document"
+    },
+    "PP_W_Waste": {
+      "target": "ranking.waste"
+    },
+    "PP_W_Volume": {
+      "target": "ranking.volume"
+    },
+    "PP_W_Complexity": {
+      "target": "ranking.complexity"
+    },
+    "PP_W_Value": {
+      "target": "ranking.value"
+    },
+    "PV_W_Customer": {
+      "target": "ranking.value.measures"
+    },
+    "PV_W_Gov": {
+      "target": "ranking.value.measures"
+    },
+    "CV_W_Aggregate": {
+      "target": "ranking.value.measures"
+    },
+    "CV_W_Individual": {
+      "target": "ranking.value.measures"
+    },
+    "W_Customer": {
+      "reason": "opportunity_score"
+    },
+    "W_Burden": {
+      "reason": "opportunity_score"
+    },
+    "W_Strategic": {
+      "reason": "opportunity_score"
+    },
+    "W_ZB": {
+      "reason": "opportunity_score"
+    },
+    "W_AI": {
+      "reason": "opportunity_score"
+    },
+    "G_MinReady": {
+      "reason": "opportunity_score"
+    },
+    "G_MinComplete": {
+      "reason": "opportunity_score"
+    },
+    "G_MinQuant": {
+      "reason": "opportunity_score"
+    },
+    "M_Data": {
+      "reason": "opportunity_score"
+    },
+    "M_Committee": {
+      "reason": "opportunity_score"
+    },
+    "M_GapAlert": {
+      "reason": "opportunity_score"
+    },
+    "T_Start": {
+      "reason": "opportunity_score"
+    },
+    "T_Analyze": {
+      "reason": "opportunity_score"
+    },
+    "T_Monitor": {
+      "reason": "opportunity_score"
+    },
+    "CONF_Data": {
+      "reason": "opportunity_score"
+    },
+    "CONF_Eval": {
+      "reason": "opportunity_score"
+    },
+    "CONF_Evid": {
+      "reason": "opportunity_score"
+    },
+    "CONF_Ready": {
+      "reason": "opportunity_score"
+    },
+    "CONF_Align": {
+      "reason": "opportunity_score"
+    },
+    "CONF_High": {
+      "reason": "opportunity_score"
+    },
+    "CONF_Med": {
+      "reason": "opportunity_score"
+    },
+    "BND_Scores": {
+      "reason": "opportunity_score"
+    },
+    "BND_Volume": {
+      "reason": "opportunity_score"
+    },
+    "BND_Users": {
+      "reason": "opportunity_score"
+    },
+    "BND_Time": {
+      "reason": "opportunity_score"
+    },
+    "BND_Steps": {
+      "reason": "opportunity_score"
+    },
+    "BND_Appr": {
+      "reason": "opportunity_score"
+    },
+    "BND_Docs": {
+      "reason": "opportunity_score"
+    },
+    "BND_Touch": {
+      "reason": "opportunity_score"
+    },
+    "BND_Cost": {
+      "reason": "opportunity_score"
+    },
+    "G_MaxCommitteeDelta": {
+      "reason": "opportunity_score"
+    },
+    "G_MinConfidence": {
+      "reason": "opportunity_score"
+    },
+    "EV_MinLen": {
+      "reason": "opportunity_score"
+    },
+    "W_Total": {
+      "reason": "computed"
+    },
+    "W_Status": {
+      "reason": "computed"
+    },
+    "M_Total": {
+      "reason": "computed"
+    },
+    "CONF_Total": {
+      "reason": "computed"
+    },
+    "T_Reject": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapTime": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapSteps": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapDocs": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapTouch": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapVolume": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapCost": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapAppr": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapUsers": {
+      "reason": "unused_in_tool"
+    },
+    "PV_CapEffort": {
+      "reason": "unused_in_tool"
+    },
+    "T_CriticalGate": {
+      "reason": "maturity"
+    },
+    "C_HourCost": {
+      "reason": "finance"
+    },
+    "C_DaysYear": {
+      "reason": "finance"
+    },
+    "C_VisitCost": {
+      "reason": "finance"
+    },
+    "C_DocCost": {
+      "reason": "finance"
+    },
+    "C_AICost": {
+      "reason": "finance"
+    },
+    "CV_CitizenHour": {
+      "reason": "finance"
+    },
+    "C_Currency": {
+      "reason": "currency"
+    },
+    "G_AllowOverride": {
+      "reason": "override"
+    },
+    "G_MaxDelta": {
+      "reason": "override"
+    },
+    "G_Roles": {
+      "reason": "override"
+    },
+    "G_NeedReason": {
+      "reason": "override"
+    },
+    "AI_Provider": {
+      "reason": "ai_setting"
+    },
+    "AI_Model": {
+      "reason": "ai_setting"
+    },
+    "AI_Language": {
+      "reason": "ai_setting"
+    },
+    "AI_Temp": {
+      "reason": "ai_setting"
+    },
+    "AI_MaxTokens": {
+      "reason": "ai_setting"
+    },
+    "AI_Mode": {
+      "reason": "ai_setting"
+    },
+    "DC_High": {
+      "reason": "display_limit"
+    },
+    "DC_Mid": {
+      "reason": "display_limit"
+    },
+    "EX_MinReady": {
+      "reason": "display_limit"
+    },
+    "HC_MaxShare": {
+      "reason": "display_limit"
+    },
+    "IMP_MaxVerify": {
+      "reason": "impact"
+    },
+    "SVC_MaxGap": {
+      "reason": "impact"
+    },
+    "PV_W_Social": {
+      "reason": "portfolio"
+    },
+    "PF_MinSignals": {
+      "reason": "portfolio"
+    },
+    "PF_MinVolume": {
+      "reason": "portfolio"
+    },
+    "PF_MinPublicValue": {
+      "reason": "portfolio"
+    },
+    "SV_W_Breadth": {
+      "reason": "portfolio"
+    },
+    "SV_W_Priority": {
+      "reason": "portfolio"
+    },
+    "SV_W_Mandatory": {
+      "reason": "portfolio"
+    },
+    "SV_W_Access": {
+      "reason": "portfolio"
+    },
+    "SV_W_Delay": {
+      "reason": "portfolio"
+    }
+  },
+  "unnamed_settings": {
+    "B17": {
+      "reason": "note"
+    },
+    "B70": {
+      "reason": "note"
+    }
+  },
+  "ranking": {
+    "PP_W_Waste": "waste",
+    "PP_W_Volume": "volume",
+    "PP_W_Complexity": "complexity",
+    "PP_W_Value": "value"
+  },
+  "lists": {
+    "ProcTypeList": "fixed_code",
+    "MaturityList": "fixed_code",
+    "ReversibleList": "fixed_code",
+    "TreatmentList": "fixed_code",
+    "PatternCodeList": "fixed_code",
+    "VerifyStateList": "fixed_code",
+    "StepPatternList": "fixed_code",
+    "HumanActList": "fixed_code",
+    "YesNoList2": "fixed_code",
+    "PriorityList": "unused_in_tool",
+    "ScoreList": "unused_in_tool",
+    "GateList": "unused_in_tool",
+    "NominationList": "unused_in_tool",
+    "RecommendationList": "unused_in_tool",
+    "ReleaseTypeList": "unused_in_tool",
+    "DataReadyList": "unused_in_tool",
+    "StatusList": "grid_choice",
+    "StageList": "grid_choice",
+    "ReadinessList": "grid_choice",
+    "RiskLevelList": "grid_choice",
+    "YesNoList": "grid_choice",
+    "DecisionList": "grid_choice",
+    "ImpactTypeList": "grid_choice",
+    "ExceptionTypeList": "grid_choice",
+    "AgenticStageList": "grid_choice",
+    "SectorList": "grid_choice",
+    "JourneyStageList": "grid_choice",
+    "RoleList": "grid_choice",
+    "AutonomyList": "grid_choice",
+    "AgentStatusList": "grid_choice",
+    "StepClassList": "grid_choice",
+    "ActorList": "grid_choice",
+    "VerifyList": "grid_choice",
+    "ChangeTypeList": "grid_choice",
+    "AuditStatusList": "grid_choice",
+    "AIApprovalList": "grid_choice",
+    "DecisionTypeList": "grid_choice",
+    "MandatoryList": "grid_choice"
+  },
+  "formulas": {
+    "44_Procedure_Registry": {
+      "X": {
+        "sha256": "325df6a0522609f5fab183e66e06cc53ee7359b36847571172df0b4f0e0c4a88"
+      },
+      "Y": {
+        "sha256": "431d763267461f60ab81340e4aafcc992cff4a2b08c836d7215cde3567fd4a86"
+      },
+      "Z": {
+        "sha256": "e49df575f95e41b5f7f091cc4cdbf4e787bfcf34664043f2aeb1d25d87607abc"
+      },
+      "AA": {
+        "sha256": "283f598b2b54d295b8b5014ac75ab2be9a276c17f4118a7a92957eb5a92e55c4"
+      },
+      "AC": {
+        "sha256": "f91110b47fb9dfc1fab2a1fe60a7c30e5fd91fb2dd7fabd65692b815c87bccbe"
+      },
+      "AD": {
+        "sha256": "7367bb9788222b3d7d3bbab4a228b92bbd8a028c4bf4f8ac98d690f621ae8e57"
+      },
+      "AE": {
+        "sha256": "8beb87c9cdc82110d6a1292df4112337271e62320aa37694ce04531132f26759"
+      },
+      "AF": {
+        "sha256": "9aa67470040826b53c1c1e75df863e9d463547ced14ba6860dbfadf04898ba95"
+      },
+      "AN": {
+        "sha256": "d5f03249fc5408fa960bc0ca7a4a4e07a3702a105c891f86cb57aa7330b03e0a"
+      },
+      "AO": {
+        "sha256": "94c6d199d98f42088cc45400ba06ae72ca8232956219f4f881b80e82ac679577"
+      },
+      "AP": {
+        "sha256": "fc05b5d7c13956b2aec976aa38cddc5e1ad93a887295fdea59ce220161a015c7"
+      },
+      "AR": {
+        "sha256": "01d4b1a49e7f18ce7faa77450641029f57da9cc40e3c412855abd8c816c5bcd0"
+      },
+      "AS": {
+        "sha256": "0d6ff568846fa1e2e758d7ae333d6e76fe2d29726fa24961e1e25b4bd75f3992"
+      },
+      "AT": {
+        "sha256": "88b148a0da1c7242c2e25555a2cd932b58da52afad47cfa80b1cb13edf6d66c9"
+      },
+      "AU": {
+        "sha256": "712d6a971f7b9a3da755bb520ffbc56e3cdd9a2a8fdf0c87b4f1cab819fd884d"
+      },
+      "AV": {
+        "sha256": "33c25c39a1a436dbd5faadf2bed4052a01b0480aac95aec5fea54b929623e715"
+      },
+      "AW": {
+        "sha256": "04f98036dcdd6103365d76f6d00049d75dbcddf314394643a2e935c594ff0c44"
+      },
+      "AX": {
+        "sha256": "bd68c94fe5ddc8f66626a035542e1f0ff936cdf306b6f21e2a108173a868cb03"
+      },
+      "AY": {
+        "sha256": "9d79852acaabc75962d2e33826504fefa970d550edf1dd0874a34b9e74c81b61"
+      },
+      "BA": {
+        "sha256": "75d8f1b8334d6ace67469237d7ee0e638dea795199681da05529ed114e6f6c10"
+      },
+      "BL": {
+        "sha256": "c0a2d8430ffdc1cbfbf92242db89a393d57bf1603441669c7caa7599a763647b"
+      },
+      "G": {
+        "reason": "helper"
+      },
+      "H": {
+        "reason": "helper"
+      },
+      "U": {
+        "reason": "helper"
+      },
+      "V": {
+        "reason": "helper"
+      },
+      "AG": {
+        "reason": "helper"
+      },
+      "BC": {
+        "reason": "helper"
+      },
+      "W": {
+        "reason": "minutes_480"
+      },
+      "AH": {
+        "reason": "divisor_8"
+      },
+      "AI": {
+        "reason": "mirror"
+      },
+      "AJ": {
+        "reason": "mirror"
+      },
+      "AK": {
+        "reason": "mirror"
+      },
+      "AL": {
+        "reason": "mirror"
+      },
+      "AM": {
+        "reason": "sensitive_scan"
+      },
+      "AQ": {
+        "reason": "portfolio"
+      },
+      "BB": {
+        "reason": "confirmed_only"
+      },
+      "BD": {
+        "reason": "confirmed_count"
+      },
+      "BE": {
+        "reason": "confirmed_count"
+      },
+      "BF": {
+        "reason": "confirmed_count"
+      },
+      "BG": {
+        "reason": "confirmed_count"
+      },
+      "BH": {
+        "reason": "confirmed_count"
+      },
+      "BI": {
+        "reason": "confirmed_count"
+      },
+      "AB": {
+        "literal": "IF($A6=\"\",\"\",IF(AND(ISNUMBER(46_Execution_Readiness!$C6),46_Execution_Readiness!$C6>=PAT_T5,ISNUMBER($G6),$G6<={n}),\"جاهزة للأتمتة ونضجها \"&TEXT($G6,\"0\"),\"—\"))",
+        "target": "thresholds.unused_automation_maturity_max"
+      }
+    },
+    "46_Execution_Readiness": {
+      "A": {
+        "reason": "mirror"
+      },
+      "B": {
+        "reason": "mirror"
+      },
+      "I": {
+        "sha256": "8ddd2b04eefe646f2cc47692fbe9339406080615e3f7f3375958a5f48d0d64d4"
+      },
+      "J": {
+        "reason": "helper"
+      },
+      "K": {
+        "reason": "helper"
+      },
+      "L": {
+        "reason": "display_text"
+      }
+    },
+    "47_Digital_Complexity": {
+      "A": {
+        "reason": "mirror"
+      },
+      "B": {
+        "reason": "mirror"
+      },
+      "L": {
+        "reason": "display_text"
+      },
+      "M": {
+        "reason": "display_text"
+      },
+      "K": {
+        "complexity": true
+      }
+    },
+    "49_Pattern_Signals": {
+      "C": {
+        "reason": "mirror"
+      },
+      "E": {
+        "reason": "mirror"
+      },
+      "F": {
+        "reason": "mirror"
+      },
+      "L": {
+        "reason": "decision_flow"
+      },
+      "M": {
+        "reason": "sensitive_scan"
+      }
+    },
+    "50_Treatment_Engine": {
+      "A": {
+        "reason": "mirror"
+      },
+      "B": {
+        "reason": "mirror"
+      },
+      "C": {
+        "reason": "mirror"
+      },
+      "D": {
+        "reason": "mirror"
+      },
+      "E": {
+        "reason": "mirror"
+      },
+      "F": {
+        "reason": "mirror"
+      },
+      "G": {
+        "sha256": "e2d355ffd666efdcba77180d4d3f5b4540a9ac1977cc966a9b8a58c629595013",
+        "note": "ladder_order"
+      },
+      "H": {
+        "reason": "display_text"
+      },
+      "I": {
+        "reason": "precondition"
+      },
+      "N": {
+        "reason": "decision_flow"
+      },
+      "O": {
+        "reason": "sensitive_scan"
+      }
+    },
+    "51_Agentic_Candidacy": {
+      "A": {
+        "reason": "mirror"
+      },
+      "B": {
+        "reason": "mirror"
+      },
+      "C": {
+        "sha256": "a56126d0cceeeafcb919a23cd2db02c7f98645a6e5af96f7c52085e747315b45"
+      },
+      "I": {
+        "sha256": "fb838fe333d4683cb1aa4312ba522ddb3f9fef610a5c7c252524d433699b052e",
+        "note": "agent_all_six"
+      },
+      "J": {
+        "sha256": "d3097dac95860e6f9c240ef23476ceffed805603eaad41364c4f0aa157d60250",
+        "note": "agent_all_six"
+      },
+      "O": {
+        "reason": "agent_spec"
+      },
+      "P": {
+        "reason": "sensitive_scan"
+      },
+      "F": {
+        "literal": "IF($A6=\"\",\"\",IF(NOT(ISNUMBER(46_Execution_Readiness!$C6)),\"غير محدد\",IF(46_Execution_Readiness!$C6>={n},\"نعم\",\"لا\")))",
+        "target": "thresholds.agent_data_readiness"
+      }
+    }
+  },
+  "single_formulas": {
+    "19_Exec_Dashboard!A55": {
+      "label": "أدنى عدد مقيس للترتيب المئيني",
+      "literal": "\"العبء الإداري السنوي على المتعاملين \"&TEXT(DB_BurdenTotal,\"#,##0\")&\" \"&C_Currency&\"   ·   أعلى خدمة عبئاً: \"&DB_BurdenTop&\"   ·   متوسط العدسة المجتمعية \"&TEXT(DB_AvgSocial,\"0.0\")&IF(DB_Measured<{n},\"   ·   تنبيه: الترتيب المئيني يحتاج ثلاث خدمات مقيسة على الأقل ليكون ذا دلالة\",\"\")",
+      "target": "ranking_minimum"
+    }
+  },
+  "coded": {
+    "22_Masters": {
+      "SEL": "opportunity_score",
+      "RD": "maturity"
+    },
+    "05_ZB_AI_Matrix": {
+      "ZB": "maturity",
+      "AG": "maturity",
+      "IMP": "maturity"
+    }
+  },
+  "titles": {
+    "22_Masters": [
+      "المراجع الرئيسية — معايير الاختيار وبنود بوابة الجاهزية",
+      "المصدر الوحيد لمعايير الاختيار الثمانية وأوزانها، ولبنود بوابة الجاهزية الاثنين والعشرين. تُقرأ آلياً في «03_Selection_Scoring» و«15_Testing_Readiness»، فلا تُنسخ يدوياً ولا تتعارض نسخها.",
+      "إرشاد: استخدم المعرّف الموحد للمبادرة والخدمة في جميع الشيتات. الخلايا ذات الخلفية الرمادية تُحتسب تلقائياً ولا تُعدّل يدوياً.",
+      "◀ القائمة · الإعدادات والحوكمة والمراجع",
+      "أ) معايير اختيار المبادرات الثمانية — مجموع الأوزان = 100%",
+      "رمز المعيار",
+      "مجموع الأوزان",
+      "ب) بنود بوابة الاختبار والجاهزية قبل الإطلاق",
+      "رمز الجاهزية"
+    ],
+    "05_ZB_AI_Matrix": [
+      "Module 4 — مصفوفة التصفير والذكاء الاصطناعي المساعد",
+      "سبعة عشر معياراً بأوزان مجموعها 100%. هذه المصفوفة هي المرجع الوحيد للمعايير وأوزانها وبواباتها، وتُقرأ آلياً في رادار الخدمات فلا تُنسخ يدوياً.",
+      "إرشاد: استخدم المعرّف الموحد للمبادرة والخدمة في جميع الشيتات. الخلايا ذات الخلفية الرمادية تُحتسب تلقائياً ولا تُعدّل يدوياً.",
+      "◀ القائمة · تشخيص التصفير والإجراءات",
+      "رمز المعيار",
+      "مجموع الأوزان"
+    ]
+  },
+  "side_tables": {
+    "05_ZB_AI_Matrix": {
+      "N": "maturity",
+      "O": "maturity"
+    }
+  },
+  "sheets": {
+    "48_Pattern_Library": {
+      "reason": "read"
+    },
+    "01B_Settings_Engine": {
+      "reason": "read"
+    },
+    "01_Lists_Settings": {
+      "reason": "read"
+    },
+    "22_Masters": {
+      "reason": "read"
+    },
+    "05_ZB_AI_Matrix": {
+      "reason": "read"
+    },
+    "44_Procedure_Registry": {
+      "reason": "read_rules"
+    },
+    "46_Execution_Readiness": {
+      "reason": "read_rules"
+    },
+    "47_Digital_Complexity": {
+      "reason": "read_rules"
+    },
+    "49_Pattern_Signals": {
+      "reason": "read_rules"
+    },
+    "50_Treatment_Engine": {
+      "reason": "read_rules"
+    },
+    "51_Agentic_Candidacy": {
+      "reason": "read_rules"
+    },
+    "لوحة القيادة": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "قسم 1 الاكتشاف": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "قسم 2 التشخيص": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "قسم 3 التصميم": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "قسم 4 التنفيذ": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "قسم 5 الأثر": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "قسم 6 التقارير": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "قسم 7 الحوكمة": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "00_Home": {
+      "reason": "dashboard",
+      "ksa": true
+    },
+    "00_Executive_Landing": {
+      "reason": "dashboard"
+    },
+    "_Dashboard_Data": {
+      "reason": "dashboard"
+    },
+    "20_Delivery_Dashboard": {
+      "reason": "dashboard"
+    },
+    "25_Executive_Report": {
+      "reason": "dashboard"
+    },
+    "19_Exec_Dashboard": {
+      "reason": "read_one_cell"
+    },
+    "02_Opportunity_Intake": {
+      "reason": "register"
+    },
+    "03_Selection_Scoring": {
+      "reason": "register"
+    },
+    "04_Initiative_Master": {
+      "reason": "register"
+    },
+    "06_Baseline_Targets": {
+      "reason": "register"
+    },
+    "07_Journey_AsIs_ToBe": {
+      "reason": "register"
+    },
+    "08_NLU_Conversation": {
+      "reason": "register"
+    },
+    "09_Data_Once_Only": {
+      "reason": "register"
+    },
+    "09B_Data_Readiness": {
+      "reason": "register"
+    },
+    "10_Decisions_Consents": {
+      "reason": "register"
+    },
+    "10B_AI_Agent_Design": {
+      "reason": "register"
+    },
+    "11_Integration_State": {
+      "reason": "register"
+    },
+    "12_Actions_Audit_Log": {
+      "reason": "register"
+    },
+    "13_Exceptions_Handoff": {
+      "reason": "register"
+    },
+    "15_Testing_Readiness": {
+      "reason": "register"
+    },
+    "16_Launch_Adoption": {
+      "reason": "register"
+    },
+    "17_Performance_Impact": {
+      "reason": "register"
+    },
+    "18_Risks_Issues_Decisions": {
+      "reason": "register"
+    },
+    "24_Governance_Audit": {
+      "reason": "register"
+    },
+    "24B_AI_Audit_Trail": {
+      "reason": "register"
+    },
+    "45_Service_Procedure_Map": {
+      "reason": "register"
+    },
+    "52_Decision_Trace": {
+      "reason": "register"
+    },
+    "14_Payment_Sadad": {
+      "reason": "register",
+      "ksa": true
+    },
+    "43_Change_Request_Register": {
+      "reason": "register",
+      "ksa": true
+    },
+    "03B_Priority_Engine": {
+      "reason": "opportunity_score"
+    },
+    "Services-Scorecards Mapping": {
+      "reason": "maturity"
+    },
+    "05B_ZB_Scorecard": {
+      "reason": "maturity"
+    },
+    "07B_Journey_Impact": {
+      "reason": "impact"
+    },
+    "17B_Impact_Engine": {
+      "reason": "impact"
+    },
+    "26_Product_Version_Control": {
+      "reason": "read_version"
+    },
+    "30_Data_Privacy_Templates": {
+      "reason": "document"
+    },
+    "31_Offline_API_Implementation": {
+      "reason": "document"
+    },
+    "53_Measurement_Library": {
+      "reason": "document"
+    },
+    "00_Country_Profile_Bilingual": {
+      "reason": "document",
+      "ksa": true
+    },
+    "21_References": {
+      "reason": "document",
+      "ksa": true
+    },
+    "27_Access_Roles_Bilingual": {
+      "reason": "document",
+      "ksa": true
+    },
+    "28_Change_Audit_Bilingual": {
+      "reason": "document",
+      "ksa": true
+    },
+    "29_National_Global_Frameworks": {
+      "reason": "document",
+      "ksa": true
+    },
+    "32_Field_Training_Bilingual": {
+      "reason": "document",
+      "ksa": true
+    },
+    "40_Data_Entry_Guardrails": {
+      "reason": "document",
+      "ksa": true
+    },
+    "41_Enterprise_Access_Approval": {
+      "reason": "document",
+      "ksa": true
+    },
+    "42_Approval_Workflow": {
+      "reason": "document",
+      "ksa": true
+    },
+    "23_AI_Prompt_Library": {
+      "reason": "prompts"
+    }
+  }
+}
