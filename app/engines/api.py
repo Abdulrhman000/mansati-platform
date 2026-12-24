@@ -4,7 +4,13 @@
 from app.engines.catalog import V1_ENGINES, register_v1, v1_hub
 from app.engines.coverage import CoverageOutput
 from app.engines.graph import RANK
-from app.engines.hub import DECISION_AUDIT_ACTION, EngineHub, EngineVersionMismatch, Replay
+from app.engines.hub import (
+    DECISION_AUDIT_ACTION,
+    EngineHub,
+    EngineVersionMismatch,
+    Replay,
+    Simulation,
+)
 from app.engines.jobs import JOB_TYPE as RUN_JOB
 from app.engines.jobs import RunPayload, register_source
 from app.engines.maturity import Policy as MaturityPolicy
@@ -70,6 +76,7 @@ __all__ = [
     "RuleSet",
     "RunPayload",
     "STEP_PATTERNS",
+    "Simulation",
     "UnknownEngine",
     "V1_ENGINES",
     "Weight",

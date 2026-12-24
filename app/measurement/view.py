@@ -50,6 +50,19 @@ def reference_view(r: Reference) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def entry_waiting(e: RoiEntry) -> dict[str, Any]:
+    span = f"{e.from_date.isoformat()} إلى {e.to_date.isoformat()}"
+    return {"id": str(e.id), "title_ar": f"{KIND_AR[e.kind]}، {span}",
+            "text_ar": label(e), "since": e.created_at.isoformat()}  # fmt: skip
+
+
+def reference_waiting(r: Reference) -> dict[str, Any]:
+    shown = reference_view(r)
+    return {"id": shown["id"], "title_ar": shown["name_ar"], "since": shown["created_at"],
+            "text_ar": f"{shown['value']} {shown['unit_ar']}، المصدر: {shown['source_ar']}",
+            "evidence_item_ids": [shown["evidence_item_id"]]}  # fmt: skip
+
+
 def lapsed(
     entry: RoiEntry, counted: Collection[UUID], links: set[tuple[UUID, UUID, str]],
     source: RoiEntry | None = None,
@@ -114,16 +127,16 @@ def totals(
     قيد يتجاوز حدّي المدة لا يُجزَّأ: يُعدّ في ``partial`` ولا يُجمع."""
     counted: dict[str, list[RoiEntry]] = {}
     hours: list[RoiEntry] = []
-    left = {"pending": 0, "lapsed": 0, "partial": 0}
+    left: dict[str, list[str]] = {"pending": [], "lapsed": [], "partial": []}
     for e, lost in entries:
         if e.status not in ("pending", "approved") or e.to_date < first or e.from_date > last:
             continue
         if e.status == "pending":
-            left["pending"] += 1
+            left["pending"].append(str(e.id))
         elif lost:
-            left["lapsed"] += 1
+            left["lapsed"].append(str(e.id))
         elif e.from_date < first or e.to_date > last:
-            left["partial"] += 1
+            left["partial"].append(str(e.id))
         elif e.currency is None:
             hours.append(e)
         else:
@@ -134,7 +147,7 @@ def totals(
                        for c in sorted(counted)],
         "hours_only": {"basis": "measured", "label_ar": HOURS_AR, "hours_saved": _sum_hours(hours),
                        "entry_ids": [str(e.id) for e in hours]} if hours else None,
-        "not_counted": left,
+        "not_counted": {k: len(v) for k, v in left.items()}, "not_counted_ids": left,
     }  # fmt: skip
 
 

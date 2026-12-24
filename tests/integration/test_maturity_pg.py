@@ -16,6 +16,8 @@ from fastapi.testclient import TestClient
 from app.agents import record as agent_record
 from app.agents.api import AgentDefinition
 from app.audit.api import Actor
+from app.cockpit.api import CockpitService
+from app.cockpit.api import Ports as CockpitPorts
 from app.engines.api import v1_hub
 from app.main import create_app
 from app.maturity import gate
@@ -721,3 +723,38 @@ def test_without_the_service_the_routes_answer_503(database, orgs):
     app.state.db_settings = database.app
     _as(client, person(orgs[0], ADMIN))
     assert client.get("/maturity/inbox").status_code == 503
+
+
+# --- صندوق الاعتماد (T-211) ---
+
+
+def waiting(desk, who):
+    desk.http.app.state.cockpit = CockpitService(
+        CockpitPorts(maturity=desk.http.app.state.maturity)
+    )
+    found = {g["kind"]: g for g in ok(desk.get(who, "/cockpit/inbox"))["groups"]}
+    return found["promotion_request"], found["agent_notice"]
+
+
+def test_the_inbox_offers_a_promotion_to_each_missing_approver_once(ready):
+    request = ok(ready.request(card=ready.work("a" * 40).score()))
+    for who, role in ((ready.supervisor, "supervisor"), (ready.admin, "management")):
+        [item] = waiting(ready, who)[0]["items"]
+        assert (item["id"], item["role"]) == (request["id"], role)
+    asked = waiting(ready, ready.owner)[0]
+    assert asked["items"] == []  # الطالب لا يبت
+    assert waiting(ready, ready.someone(REVIEWER))[0]["items"] == []
+    ok(ready.decide(request, ready.supervisor))
+    assert waiting(ready, ready.supervisor)[0]["items"] == []  # قرر فلا يُسأل ثانية
+    assert waiting(ready, ready.admin)[0]["total"] == 1
+    ok(ready.decide(request, ready.admin))
+    assert waiting(ready, ready.admin)[0]["total"] == 0
+
+
+def test_the_inbox_offers_a_notice_to_the_supervisor_alone(ready):
+    notice = fall(ready)
+    [item] = waiting(ready, ready.supervisor)[1]["items"]
+    assert item["id"] == notice["id"] and item["agent_id"] == ready.agent
+    assert waiting(ready, ready.admin)[1]["total"] == 0
+    ok(ready.notice(notice, decision="declined"))
+    assert waiting(ready, ready.supervisor)[1]["total"] == 0

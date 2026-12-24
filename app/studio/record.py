@@ -143,6 +143,11 @@ def recent(conn: Connection, limit: int) -> list[Build]:
     return [_build(r) for r in rows]
 
 
+def submitted(conn: Connection) -> list[Build]:
+    rows = conn.execute(_SELECT + " WHERE status = 'submitted' ORDER BY submitted_at, id")
+    return [_build(r) for r in rows.fetchall()]
+
+
 def _build(row: Any) -> Build:
     values = list(row)
     values[6] = tuple(values[6])
