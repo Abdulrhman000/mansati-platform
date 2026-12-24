@@ -6,6 +6,7 @@
 - **القيود** (``record``): كل حساب سجل قرار من محرك. القيد معلق ولا يدخل مجموعاً قبل ``approve`` بيد
   غير من سجله.
 - **المساهمون:** وفر اشترك فيه أكثر من واحد يوزعه ``attribution.shapley``، ومجموع الحصص هو الوفر.
+- **وكيل مساهم** (T-208-cont): ``agent_id`` على مساهم يحمل حصته إلى بطاقة أدائه (``agents.py``).
 - **الأثر المتتابع** قيد مستقل بثقته واعتماده هو، ولا يُجمع مع المقيس (DS-07.R007).
 - **الاعتماد** يعيد بناء المدخلات من مصادرها ويقارنها بالمحفوظ، ويعيد الحساب ويقارن البصمة، ثم يسأل
   قاعدة OPA عن الازدواج من جديد. أي فرق يرفض: يُسجل قيد جديد.
@@ -38,6 +39,7 @@ from app.evidence.api import counted_items
 from app.identity.api import local_day
 from app.measurement import base, net, sources, view
 from app.measurement import record as store
+from app.measurement.agents import require_worked
 from app.measurement.base import (
     APPROVE,
     ENTRY,
@@ -293,6 +295,7 @@ class LedgerService(SeriesLinks, NoModelStatements):
                 made = self._run(conn, subject, built.engine_id, built.inputs)
                 shared = self._share(conn, subject, body, made)
                 entry = self._entry(subject, kind, body, units, built, made, shared)
+                require_worked(conn, entry)
                 claims = sources.claims(built, made.output)
                 self._unique(conn, subject, entry.id, claims, made, shared)
                 store.insert_entry(conn, subject.tenant_id, entry, claims)
@@ -437,6 +440,7 @@ class LedgerService(SeriesLinks, NoModelStatements):
             split = sources.contributors(e.request, made.output)
             same = same and split is not None and self._as_saved(shared, split)
             cited(conn, subject, map(UUID, shared.output["evidence_item_ids"]))
+        require_worked(conn, e)
         if not same or not self._reproduced(conn, subject, e)["reproduced"]:
             raise RoiConflict("inputs_changed", "تغيّرت مصادر القيد بعد تسجيله؛ ارفضه وسجّل قيداً "
                               "جديداً")  # fmt: skip

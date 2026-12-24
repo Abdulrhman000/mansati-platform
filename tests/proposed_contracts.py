@@ -1034,6 +1034,9 @@ def without_spec_contracts(link_contracts: Path) -> Path:
 MATURITY_PROPOSAL = ROOT / ".pr" / "phase-b-maturity-gate-contracts.md"
 
 
+WITHDRAWAL_PROPOSAL = ROOT / ".pr" / "phase-b-maturity-links-contracts.md"
+
+
 def maturity_block(name: str) -> Any:
     return _block(MATURITY_PROPOSAL, name)
 
@@ -1042,6 +1045,7 @@ def maturity_block(name: str) -> Any:
 def maturity_contracts(spec_contracts: Path) -> Path:
     """عقود المصنع والفرز ومعها أحداث بوابة النضج وبطاقتها."""
     _audit_names(spec_contracts, maturity_block("audit-actions"), add=True)
+    _audit_names(spec_contracts, _block(WITHDRAWAL_PROPOSAL, "audit-actions"), add=True)
     card = json.dumps(maturity_block("maturity-scorecard"), ensure_ascii=False)
     (spec_contracts / "maturity-scorecard.schema.json").write_text(card, encoding="utf-8")
     _clear()
@@ -1052,6 +1056,14 @@ def maturity_contracts(spec_contracts: Path) -> Path:
 def without_maturity_contracts(maturity_contracts: Path) -> Path:
     """الأحداث قبل ضم مقترح T-208، حتى بعد أن يضمه المعماري: يثبت الحجب."""
     _audit_names(maturity_contracts, maturity_block("audit-actions"), add=False)
+    _clear()
+    return maturity_contracts
+
+
+@pytest.fixture
+def without_withdrawal_contract(maturity_contracts: Path) -> Path:
+    """قبل ضم مقترح T-208-cont، حتى بعد أن يضمه المعماري: السحب وحده ينتظر."""
+    _audit_names(maturity_contracts, _block(WITHDRAWAL_PROPOSAL, "audit-actions"), add=False)
     _clear()
     return maturity_contracts
 

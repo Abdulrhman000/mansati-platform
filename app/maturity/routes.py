@@ -3,6 +3,7 @@
 - ``GET /agents/{id}/performance`` و ``.../scorecards/verification``: البطاقة، وإعادة حساب آخر درجة.
 - ``POST /agents/{id}/scorecards`` (``agent.score``)، و ``.../delegations``
   (``maturity.delegation.record``)، و ``.../promotion-requests`` (``agent.promotion.request``).
+- ``POST /delegations/{id}/withdrawal`` (``maturity.delegation.withdraw``): سحب تفويض بسبب مكتوب.
 - ``POST /promotion-requests/{id}/decision``: مشرف الوكيل، أو الإدارة (``agent.promotion.approve``).
 - ``GET /maturity/inbox`` و ``POST /agent-notices/{id}/decision``: ما ينتظر المشرف وقراره.
 - ``GET`` و ``POST /maturity/policy``، و ``.../approve``: الأوزان والعتبات.
@@ -75,6 +76,14 @@ def delegate(
     agent_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
 ) -> dict[str, Any]:
     return _call(request, "record_delegation", conn, subject, agent_id, body, client_ip(request))
+
+
+@router.post("/delegations/{delegation_id}/withdrawal")
+def withdraw(
+    delegation_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "withdraw_delegation", conn, subject, delegation_id, body,
+                 client_ip(request))  # fmt: skip
 
 
 @router.post("/agents/{agent_id}/promotion-requests")

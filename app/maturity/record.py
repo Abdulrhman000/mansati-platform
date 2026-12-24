@@ -49,6 +49,9 @@ class Delegation:
     evidence_item_id: UUID
     starts_on: date
     ends_on: date
+    withdrawn_at: datetime | None = None
+    withdrawn_by: UUID | None = None
+    withdrawn_reason_ar: str | None = None
 
 
 @dataclass(frozen=True)
@@ -134,8 +137,10 @@ _CARD = (
     " maturity_score, eligible_level, computed_at FROM maturity.scorecards"
 )
 _DELEGATION = (
-    "SELECT id, agent_id, level, operations_ar, reference_ar, evidence_item_id, starts_on, ends_on"
-    " FROM maturity.delegations"
+    "SELECT d.id, d.agent_id, d.level, d.operations_ar, d.reference_ar, d.evidence_item_id,"
+    " d.starts_on, d.ends_on, w.withdrawn_at, w.withdrawn_by, w.reason_ar"
+    " FROM maturity.delegations d LEFT JOIN maturity.delegation_withdrawals w"
+    " ON w.tenant_id = d.tenant_id AND w.delegation_id = d.id"
 )
 _REQUEST = (
     "SELECT id, agent_id, agent_version, from_level, to_level, scorecard_id, build_id,"
@@ -153,7 +158,7 @@ def latest_card(conn: Connection, agent_id: UUID) -> Card | None:
     return None if found is None else Card(*found)
 
 
-def add_card(conn: Connection, tenant_id: UUID, user_id: UUID, c: Card) -> None:
+def add_card(conn: Connection, tenant_id: UUID, user_id: UUID | None, c: Card) -> None:
     conn.execute(
         "INSERT INTO maturity.scorecards (tenant_id, id, agent_id, card_no, policy_version,"
         " window_start, window_end, decision_record_id, maturity_score, eligible_level,"
@@ -176,8 +181,23 @@ def add_delegation(
 
 
 def delegations(conn: Connection, agent_id: UUID) -> list[Delegation]:
-    rows = conn.execute(f"{_DELEGATION} WHERE agent_id = %s ORDER BY seq", (agent_id,))
+    rows = conn.execute(f"{_DELEGATION} WHERE d.agent_id = %s ORDER BY d.seq", (agent_id,))
     return [Delegation(*r) for r in rows.fetchall()]
+
+
+def delegation(conn: Connection, delegation_id: UUID) -> Delegation | None:
+    row = conn.execute(f"{_DELEGATION} WHERE d.id = %s", (delegation_id,)).fetchone()
+    return None if row is None else Delegation(*row)
+
+
+def withdraw_delegation(
+    conn: Connection, tenant_id: UUID, delegation_id: UUID, reason: str, by: UUID, now: datetime
+) -> None:
+    conn.execute(
+        "INSERT INTO maturity.delegation_withdrawals (tenant_id, delegation_id, reason_ar,"
+        " withdrawn_by, withdrawn_at) VALUES (%s,%s,%s,%s,%s)",
+        (tenant_id, delegation_id, reason, by, now),
+    )
 
 
 def add_request(conn: Connection, tenant_id: UUID, r: Request) -> None:
@@ -241,11 +261,11 @@ def raise_notice(
     conn: Connection, tenant_id: UUID, agent_id: UUID, cause: str, cause_ref: UUID, code: str,
     level: str, now: datetime, *, demote: bool,
 ) -> UUID | None:  # fmt: skip
-    """``None`` إن كان الاقتراح نفسه قائماً أو محسوماً من قبل."""
+    """``None`` إن كان الاقتراح نفسه قائماً، أو محسوماً من قبل لغير سقوط التفويض (0067)."""
     row = conn.execute(
         "INSERT INTO maturity.notices (tenant_id, id, agent_id, cause, cause_ref, detail_code,"
         " proposal, from_level, raised_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)"
-        " ON CONFLICT (tenant_id, agent_id, cause, cause_ref) DO NOTHING RETURNING id",
+        " ON CONFLICT DO NOTHING RETURNING id",
         (tenant_id, uuid4(), agent_id, cause, cause_ref, code, "demote" if demote else "suspend",
          level, now),
     ).fetchone()  # fmt: skip

@@ -158,6 +158,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.44.1 | حذف تكرار `export.generated` من enum (T-207) | PATCH: لا قيمة تُقبل أو تُرفض بخلاف ما قبله |
 | `audit-event` | 1.45.0 | `roi.no_model_stated` و `roi.no_model_approved` و `roi.no_model_rejected` و `roi.no_model_withdrawn` (T-207-cont) | MINOR: توسيع enum |
 | `zb-ruleset` | 1.0.0 | عقد جديد: نسخة قواعد الفرز وحساب استيرادها (T-203، Q-342) | جديد |
+| `audit-event` | 1.46.0 | `maturity.delegation_withdrawn`: سحب تفويض L3 أو L4 بسبب مكتوب (T-208-cont) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

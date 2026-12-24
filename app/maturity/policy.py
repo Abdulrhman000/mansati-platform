@@ -32,6 +32,7 @@ from app.maturity.base import (
     require_wired,
 )
 from app.maturity.record import StoredPolicy
+from app.maturity.schedules import ensure_schedules
 from app.policy.api import Resource, Subject, require
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -102,6 +103,7 @@ class PolicyService(Audited):
                     raise MaturityConflict("draft_changed", "هذه ليست مسودة السياسة الحالية؛ "
                                            "اقرأها ثم اعتمدها")  # fmt: skip
                 record.approve_policy(conn, latest.version, subject.user_id, self._clock())
+                ensure_schedules(conn, subject.tenant_id, self._clock())
                 self._audit(conn, subject, ip, POLICY_APPROVED, TARGET, {
                     "version": latest.version, "content_sha256": latest.content_sha256,
                 })  # fmt: skip

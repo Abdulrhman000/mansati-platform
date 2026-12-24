@@ -232,7 +232,7 @@ def contributors(body: Mapping[str, Any], output: Mapping[str, Any]) -> dict[str
     for item in given:
         if not isinstance(item, dict) or not isinstance(item.get("key"), str):
             raise RoiInvalid("contributors", "لكل مساهم key و name_ar")
-        only(item, "key", "name_ar")
+        only(item, "key", "name_ar", "agent_id")
         text_field(item, "name_ar", 200)
     amount = output.get("amount")
     if Decimal(output["hours_saved"]) <= 0 or (amount is not None and Decimal(amount) <= 0):

@@ -24,14 +24,11 @@ from app.agents.api import (
     suspend_proposed,
     update_level,
 )
-from app.evidence.api import counted_items, require_readable
 from app.identity.api import local_day
 from app.maturity import record
 from app.maturity.base import (
     APPROVE,
     DECIDED,
-    DELEGATE,
-    DELEGATED,
     LOCK,
     READ,
     REJECTIONS,
@@ -39,11 +36,9 @@ from app.maturity.base import (
     REVIEWED,
     SUPERVISE,
     MaturityConflict,
-    MaturityInvalid,
     MaturityNotFound,
     agent_resource,
     choice,
-    day_field,
     only,
     permitted,
     require_wired,
@@ -51,63 +46,22 @@ from app.maturity.base import (
     uuid_field,
     wired,
 )
+from app.maturity.delegation import DelegationService
 from app.maturity.policy import current
 from app.maturity.record import Delegation, Notice, Request, Review
-from app.maturity.service import CardService, days_of
+from app.maturity.schedules import ensure_schedules
+from app.maturity.service import DELEGATED_LEVELS, DROP, LAPSED, LEVELS, days_of, delegation_state
 from app.maturity.view import REFUSALS, notice_view, request_view
 from app.policy.api import Resource, Subject, authorize, promotion_check, require
 from app.shared.tenancy import Connection, tenant_scope
 from app.studio.api import origins
 from app.zero_bureaucracy.api import ZbConflict, handoff
 
-LEVELS = ("L0", "L1", "L2", "L3", "L4")
-DELEGATED_LEVELS = ("L3", "L4")
 REPLACED = "handoff_ineffective"
+_CAUSE_REF = {DROP: "scorecard_id", LAPSED: "delegation_id"}
 
 
-class MaturityService(CardService):
-    # --- التفويض المكتوب ---
-
-    def record_delegation(
-        self, conn: Connection, subject: Subject, agent_id: UUID, body: Mapping[str, Any],
-        ip: str | None = None,
-    ) -> dict[str, Any]:  # fmt: skip
-        """تفويض الجهة لمستوى الوكيل: فئة العمليات، والمرجع، والمدة، ودليله المعتمد في السجل."""
-        try:
-            with tenant_scope(conn, subject.tenant_id):
-                agent = permitted(conn, subject, DELEGATE, agent_id)
-                require_wired()
-                only(body, "level", "operations_ar", "reference_ar", "evidence_item_id",
-                     "starts_on", "ends_on")  # fmt: skip
-                made = Delegation(
-                    uuid4(), agent.id, choice(body, "level", *DELEGATED_LEVELS),
-                    text_field(body, "operations_ar"), text_field(body, "reference_ar", 300),
-                    uuid_field(body, "evidence_item_id"), day_field(body, "starts_on"),
-                    day_field(body, "ends_on"),
-                )  # fmt: skip
-                if made.ends_on < made.starts_on:
-                    raise MaturityInvalid("ends_on", "نهاية التفويض قبل بدايته")
-                item = counted_items(conn, [made.evidence_item_id])
-                if not item:
-                    raise MaturityConflict("evidence_not_approved", "دليل التفويض غير معتمد في سجل "
-                                           "الأدلة أو موقوف احتسابه")  # fmt: skip
-                require_readable(conn, subject, item.values())
-                record.add_delegation(conn, subject.tenant_id, subject.user_id, self._clock(), made)
-                self._audit(conn, subject, ip, DELEGATED, ("agent", agent.id), {
-                    "delegation_id": str(made.id), "level": made.level,
-                    "evidence_item_id": str(made.evidence_item_id),
-                    "starts_on": made.starts_on.isoformat(), "ends_on": made.ends_on.isoformat(),
-                })  # fmt: skip
-                return {
-                    "id": str(made.id), "agent_id": str(agent.id), "level": made.level,
-                    "operations_ar": made.operations_ar, "reference_ar": made.reference_ar,
-                    "evidence_item_id": str(made.evidence_item_id),
-                    "starts_on": made.starts_on.isoformat(), "ends_on": made.ends_on.isoformat(),
-                }  # fmt: skip
-        except REJECTIONS as exc:
-            self._refused(conn, subject, ip, "delegation_record", ("agent", agent_id), exc)
-            raise
-
+class MaturityService(DelegationService):
     # --- الترقية ---
 
     def request_promotion(
@@ -219,7 +173,9 @@ class MaturityService(CardService):
             and today - card.window_end <= timedelta(days=days_of(policy, "valid_days")),
             "dry_run": origin is not None and origin.within_targets,
             "open_notice": bool(record.open_notices(notices)),
-            "delegation": _delegated(conn, agent.id, r, today),
+            "delegation": any(d.id == r.delegation_id and d.level >= r.to_level
+                              and delegation_state(conn, d, today) == "in_force"
+                              for d in record.delegations(conn, agent.id)),
             "requester": str(r.requested_by),
             "approvals": {v.kind: str(v.decided_by) for v in reviews if v.decision == "approved"},
         })  # fmt: skip
@@ -231,6 +187,7 @@ class MaturityService(CardService):
         r: Request, reviews: list[Review],
     ) -> None:  # fmt: skip
         record.finish_request(conn, r.id, "approved")
+        ensure_schedules(conn, subject.tenant_id, self._clock())  # سياسة اعتُمدت قبل الجدولين
         card = record.latest_card(conn, agent.id)
         if card is None or card.score is None:  # لا يقع بعد ``_check``
             raise MaturityConflict("score_not_measured", REFUSALS["score_not_measured"])
@@ -298,18 +255,26 @@ class MaturityService(CardService):
                 reason = text_field(body, "reason_ar")
                 if notice.status != "open":
                     raise MaturityConflict("already_decided", "حُسم هذا الاقتراح من قبل")
+                kept = None
                 if status == "accepted":
                     self._acceptable(agent, notice)
+                elif notice.cause == LAPSED:
+                    kept = self._kept(conn, subject, agent)
                 record.decide_notice(conn, notice.id, status, agent.version, subject.user_id,
                                      self._clock(), reason)  # fmt: skip
                 self._audit(conn, subject, ip, DECIDED, ("agent", agent.id), {
                     "notice_id": str(notice.id), "proposal": notice.proposal, "decision": status,
                     "cause": notice.cause,
+                    **({} if kept is None else {"delegation_id": str(kept.id)}),
                 })  # fmt: skip
                 if status == "accepted" and notice.proposal == "suspend":
                     suspend_proposed(conn, subject, agent, notice.id, ip, self._clock())
                 elif status == "accepted":
                     self._demote(conn, subject, ip, agent, notice)
+                elif kept is not None and str(kept.id) != agent.autonomy_mandate_ref:
+                    update_level(conn, agent.changed(
+                        self._clock(), autonomy_mandate_ref=str(kept.id), version=agent.version + 1
+                    ))  # fmt: skip
                 return notice_view(self._notice(conn, notice.id))
         except REJECTIONS as exc:
             self._refused(conn, subject, ip, "notice_decide", ("agent_notice", notice_id), exc)
@@ -319,24 +284,42 @@ class MaturityService(CardService):
     def _acceptable(agent: AgentDefinition, notice: Notice) -> None:
         if agent.status != "deployed":
             raise MaturityConflict("not_deployed", "الوكيل ليس منشوراً؛ لا حاجة لهذا الاقتراح")
-        if notice.proposal == "demote" and agent.maturity_level != notice.from_level:
+        same = agent.maturity_level == notice.from_level
+        if notice.cause == LAPSED:  # من L4، وقد سبقه تخفيض آخر إلى L3
+            same = agent.maturity_level in DELEGATED_LEVELS
+        if notice.proposal == "demote" and not same:
             raise MaturityConflict("agent_changed", "تغيّر مستوى الوكيل بعد الاقتراح")
+
+    def _kept(self, conn: Connection, subject: Subject, agent: AgentDefinition
+              ) -> Delegation | None:  # fmt: skip
+        """التفويض الذي يبقى به الوكيل على مستواه؛ ``None`` إن لم يعد يلزمه تفويض."""
+        if agent.status != "deployed" or agent.maturity_level not in DELEGATED_LEVELS:
+            return None
+        held = self._covered(conn, subject, agent, agent.maturity_level)
+        if held is None:
+            raise MaturityConflict("delegation_missing", "لا يبقى الوكيل على مستواه بلا تفويض سارٍ:"
+                                   " اقبل التخفيض، أو يُسجَّل تفويض جديد أولاً")  # fmt: skip
+        return held
 
     def _demote(
         self, conn: Connection, subject: Subject, ip: str | None, agent: AgentDefinition,
         notice: Notice,
     ) -> None:  # fmt: skip
-        level = LEVELS[LEVELS.index(agent.maturity_level) - 1]
+        level, mandate = LEVELS[LEVELS.index(agent.maturity_level) - 1], agent.autonomy_mandate_ref
+        if notice.cause == LAPSED:
+            level, held = self._lower(conn, subject, agent)
+            mandate = None if held is None else str(held.id)
         card = record.latest_card(conn, agent.id)
         update_level(conn, agent.changed(
             self._clock(), maturity_level=level, autonomy_level=min(agent.autonomy_level, level),
             maturity_score=None if card is None or card.score is None else float(card.score),
-            autonomy_mandate_ref=agent.autonomy_mandate_ref if level in DELEGATED_LEVELS else None,
+            autonomy_mandate_ref=mandate if level in DELEGATED_LEVELS else None,
             version=agent.version + 1,
         ))  # fmt: skip
         self._audit(conn, subject, ip, "agent.demotion_approved", ("agent", agent.id),
                     {"notice_id": str(notice.id), "from_level": agent.maturity_level,
-                     "to_level": level, "scorecard_id": str(notice.cause_ref)})  # fmt: skip
+                     "to_level": level,
+                     _CAUSE_REF[notice.cause]: str(notice.cause_ref)})  # fmt: skip
 
 
 def _details(r: Request) -> dict[str, object]:
@@ -345,14 +328,3 @@ def _details(r: Request) -> dict[str, object]:
         "scorecard_id": str(r.scorecard_id),
         "delegation_id": None if r.delegation_id is None else str(r.delegation_id),
     }  # fmt: skip
-
-
-def _delegated(conn: Connection, agent_id: UUID, r: Request, today: Any) -> bool:
-    """تفويض هذا الوكيل بعينه، لمستواه أو أعلى، سارٍ اليوم، ودليله ما زال محتسباً."""
-    held = next((d for d in record.delegations(conn, agent_id) if d.id == r.delegation_id), None)
-    return (
-        held is not None
-        and held.level >= r.to_level
-        and held.starts_on <= today <= held.ends_on
-        and bool(counted_items(conn, [held.evidence_item_id]))
-    )

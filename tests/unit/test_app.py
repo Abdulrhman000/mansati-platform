@@ -147,6 +147,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/agents/{agent_id}/scorecards",
         "/agents/{agent_id}/scorecards/verification",
         "/agents/{agent_id}/delegations",
+        "/delegations/{delegation_id}/withdrawal",
         "/agents/{agent_id}/promotion-requests",
         "/promotion-requests/{request_id}/decision",
         "/agent-notices/{notice_id}/decision",
