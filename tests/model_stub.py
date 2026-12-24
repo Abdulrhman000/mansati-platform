@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 import struct
 import threading
@@ -140,4 +141,4 @@ class ModelStub:
         http.wfile.write(data)
 
 
-_WINDOWS = struct.calcsize("P") == 8 and hasattr(socket, "SIO_RCVALL")
+_WINDOWS = os.name == "nt"
