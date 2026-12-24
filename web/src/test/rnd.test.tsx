@@ -146,6 +146,21 @@ describe("البحث والتطوير", () => {
     expect(api.find(`PATCH /studio/builds/${BUILD}`)[0]?.body).toEqual({ decisions: { "past.1": "stop" } });
   });
 
+  it("بعد اكتمال الموافقات لا يقال إنها تنتظر المشرف", async () => {
+    const approved = build({ status: "submitted", stages: [{ id: "deployment", name_ar: "النشر", state: "current" }] });
+    mockApi({
+      ...OWNER,
+      ...LISTS,
+      "GET /rnd/studies": list(study({ build: { id: BUILD, status: "submitted", tested: true, agent_ids: [], deployed_at: null } })),
+      [`GET /studio/builds/${BUILD}`]: ok(approved),
+    });
+    const user = userEvent.setup();
+    renderAt("/rnd");
+    await user.click(await screen.findByRole("button", { name: "متابعة مسودة البناء" }));
+    expect(await screen.findByText(/اكتملت الموافقات، وبقي أن ينشرها مدير النظام/)).toBeInTheDocument();
+    expect(screen.queryByText(/تنتظر المشرف والإدارة/)).toBeNull();
+  });
+
   it("المراجع يقرأ ولا يكتب، ومدير النظام لا يقرأ الدراسات", async () => {
     mockApi({ ...sessionOf(as("reviewer")), ...LISTS, "GET /rnd/studies": list(study({ figures: { value: null, threshold: "25.00", reason: "too_few_records" }, peer_hidden: true, still_observed: false, status: "open" })) });
     const first = renderAt("/rnd");

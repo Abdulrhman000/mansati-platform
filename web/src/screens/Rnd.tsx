@@ -11,6 +11,7 @@ import { Select, ShortId, TextArea } from "../components/pickers";
 import { Field, Latin } from "../components/ui";
 import { BUILD_STATUS, SIGNAL_VALUES, STUDY_STATUS, STUDY_UNMEASURED, STUDY_VERDICT, labelOf } from "../labels";
 import { canForTenant } from "../permissions";
+import { formatDateTime } from "../strings";
 import { StudyBuildPanel } from "./RndBuild";
 import { Refusal, useRefusable } from "./RndRefusal";
 
@@ -108,8 +109,8 @@ function SignalFigures({ study }: { study: Study }) {
       <div>
         <dt>المصدر</dt>
         <dd>
-          سجل القرار <ShortId id={study.proof.decision_record_id} />، المحرك <Latin>{study.proof.engine_id}</Latin>، من{" "}
-          <Latin>{study.records.length}</Latin> سجل
+          سجل القرار <ShortId id={study.proof.decision_record_id} />، المحرك <Latin>{study.proof.engine_id}</Latin>، عدد سجلاته{" "}
+          <Latin>{study.records.length}</Latin>
           {study.peer_hidden ? "، والوكيل المقارَن به في وحدة لا تقرؤها" : ""}
         </dd>
       </div>
@@ -148,12 +149,12 @@ function StudyItem({ study, info, onDone }: { study: Study; info: SessionInfo; o
         الحالة: {labelOf(STUDY_STATUS, study.status)}
         {live && !study.still_observed ? "، ولم تعد الإشارة قائمة في آخر رصد" : ""}
         {study.agent_id ? <>، الوكيل <ShortId id={study.agent_id} /></> : null}
-        {study.unit_id ? <>، الوحدة <ShortId id={study.unit_id} /></> : null}، فُتحت <Latin>{study.opened_at}</Latin>
+        {study.unit_id ? <>، الوحدة <ShortId id={study.unit_id} /></> : null}، فُتحت <bdi>{formatDateTime(study.opened_at)}</bdi>
       </p>
       <SignalFigures study={study} />
       {study.closed ? (
         <p className="note">
-          أُغلقت <Latin>{study.closed.closed_at}</Latin>
+          أُغلقت <bdi>{formatDateTime(study.closed.closed_at)}</bdi>
           {study.closed.mine ? " بقرارك" : ""}. السبب: <bdi>{study.closed.reason_ar}</bdi>
         </p>
       ) : null}

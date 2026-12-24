@@ -6,9 +6,10 @@ import { Loadable, useAction, useLoad } from "../components/async";
 import { AgentFigures, FigureRow } from "../components/proof";
 import { ShortId } from "../components/pickers";
 import { Latin, Link } from "../components/ui";
-import { GAP_TYPES, RECORD_KINDS, SEVERITY, STUDY_FIGURES, UNIT_LEVELS, labelOf } from "../labels";
+import { AGENT_STATUS, GAP_TYPES, RECORD_KINDS, SEVERITY, STUDY_FIGURES, UNIT_LEVELS, labelOf } from "../labels";
 import type { RecordFigure, Ripple } from "../api/cockpit";
 import { withQuery } from "../nav";
+import { formatDateTime } from "../strings";
 
 interface Picked {
   unit: string | null;
@@ -135,7 +136,7 @@ const Agents = ({ of, onAgent }: { of: AgentSpot[]; onAgent: (a: AgentSpot) => v
         <button type="button" className="link-button" onClick={() => onAgent(a)}>
           {a.name_ar}
         </button>{" "}
-        نضج <Latin>{a.maturity_level}</Latin>، {a.autonomy.label_ar}
+        <Latin>{a.code}</Latin>، {labelOf(AGENT_STATUS, a.status)}، نضج <Latin>{a.maturity_level}</Latin>، {a.autonomy.label_ar}
       </li>
     ))}
   </ul>
@@ -150,7 +151,7 @@ function AgentDrawer({ agent }: { agent: AgentSpot }) {
         {agent.name_ar} <Latin>{agent.code}</Latin>
       </h3>
       <p>
-        النضج <Latin>{agent.maturity_level}</Latin>، الاستقلالية: {agent.autonomy.label_ar}
+        الحالة: {labelOf(AGENT_STATUS, agent.status)}، النضج <Latin>{agent.maturity_level}</Latin>، الاستقلالية: {agent.autonomy.label_ar}
       </p>
       <Loadable of={card}>{(data) => <AgentFigures card={data} />}</Loadable>
       <h4>دراسات التطوير</h4>
@@ -179,7 +180,7 @@ function Atlas({ map }: { map: UnitMap }) {
         <>
           {map.gaps.runs.map((r) => (
             <p key={r.framework_id} className="hint">
-              {r.name_ar}: آخر حساب <Latin>{r.computed_at}</Latin>
+              {r.name_ar}: آخر حساب <bdi>{formatDateTime(r.computed_at)}</bdi>
               {r.stale ? "، وتغيّر ما حُسبت به فأعد الحساب" : ""}
               {r.partial ? "، بما في نطاقك وحده" : ""}
             </p>

@@ -6,6 +6,7 @@ import { AGENT_FIGURES, AGENT_REASONS, labelOf } from "../labels";
 import { Loadable, useLoad } from "./async";
 import { EvidenceLink, ShortId } from "./pickers";
 import { Latin } from "./ui";
+import { formatDateTime } from "../strings";
 
 const SHOWN = 20;
 
@@ -100,7 +101,7 @@ export function FigureProof({ figure }: { figure: Figure }) {
       {figure.record ? (
         <p>
           سجل القرار <ShortId id={figure.record.decision_record_id} />، المحرك{" "}
-          <Latin>{figure.record.engine_id}</Latin>، حُسب <Latin>{figure.record.computed_at}</Latin>
+          <Latin>{figure.record.engine_id}</Latin>، حُسب <bdi>{formatDateTime(figure.record.computed_at)}</bdi>
         </p>
       ) : null}
       {figure.evidence_item_ids.length ? (

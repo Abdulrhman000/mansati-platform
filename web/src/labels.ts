@@ -173,7 +173,7 @@ export const STUDY_STATUS: Labels = {
   dropped: "ساقطة",
   closed: "مغلقة",
 };
-export const STUDY_VERDICT: Labels = { open: "لا حكم بعد", passed: "اجتاز", dropped: "سقط" };
+export const STUDY_VERDICT: Labels = { incomplete: "لا حكم: مدخلات لم تكتمل", passed: "اجتاز", dropped: "سقط" };
 /** ما تقيسه ``value`` في كل إشارة، بوحدته. */
 export const SIGNAL_VALUES: Labels = {
   drift: "زيادة نسبة الرفض أو التوقف (نقطة مئوية)",
@@ -182,10 +182,17 @@ export const SIGNAL_VALUES: Labels = {
   peer: "الفرق في نسبة القبول عن الأعلى (نقطة مئوية)",
 };
 export const STUDY_UNMEASURED: Labels = { too_few_records: "السجلات دون الحد الأدنى", no_peer: "لا وكيل مماثلاً" };
+export const AGENT_STATUS: Labels = {
+  created: "أُنشئ ولم يُفحص",
+  validated: "اجتاز الفحص ولم يُنشر",
+  deployed: "منشور",
+  suspended: "موقوف",
+  retired: "متقاعد",
+};
 export const BUILD_STATUS: Labels = {
   draft: "قيد التحرير",
   tested: "جُرّبت ولم تُقدَّم",
-  submitted: "مقدمة تنتظر الموافقة",
+  submitted: "مقدمة ولم تُنشر",
   rejected: "مرفوضة، وتُعدَّل ثم تُجرَّب",
   deployed: "منشورة",
 };

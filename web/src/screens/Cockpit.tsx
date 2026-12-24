@@ -10,6 +10,7 @@ import { BASES, NOT_COUNTED } from "../labels";
 import { withQuery } from "../nav";
 import { UnitMapPanel } from "./CockpitMap";
 import { ReadinessTrialPanel } from "./CockpitTrial";
+import { formatDateTime } from "../strings";
 
 /** عزل اتجاهي داخل نص لا يقبل عناصر (وصف الحقل). */
 const ltr = (text: string) => `\u2066${text}\u2069`;
@@ -92,7 +93,7 @@ function Readiness({ of }: { of: Cards["readiness"] }) {
               <h3>{fw.name_ar}</h3>
               {fw.computed_at ? (
                 <p className="hint">
-                  آخر حساب: <Latin>{fw.computed_at}</Latin>
+                  آخر حساب: <bdi>{formatDateTime(fw.computed_at)}</bdi>
                   {fw.partial ? "، والأعداد لما في نطاقك وحده" : ""}
                 </p>
               ) : null}
