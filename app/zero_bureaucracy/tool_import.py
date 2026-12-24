@@ -41,6 +41,7 @@ from app.zero_bureaucracy.triage import (
     base_rules,
     places,
     platform_rules,
+    platform_version,
     rules_view,
 )
 
@@ -75,8 +76,10 @@ class ToolImportService(Audited):
                 system = Subject.for_system(subject.tenant_id, subject.license_state)
                 kept = self.files.import_file(conn, system, data, name).file
                 now, sha256 = self._clock(), json_digest(content)
+                # ما لا يقوله الملف باقٍ على نسخة المنصة التي بُنيت عليها النسخة السابقة
+                based_on = platform_version() if latest is None else latest.platform_version
                 number = store.save_rules(conn, subject.tenant_id, subject.user_id, now, latest,
-                                          content, sha256)  # fmt: skip
+                                          content, sha256, based_on)  # fmt: skip
                 report = _report(read, changes(base, content), latest is None)
                 store.insert_import(conn, subject.tenant_id, subject.user_id, now, number, sha256,
                                     kept.id, hashlib.sha256(data).hexdigest(), report)  # fmt: skip
@@ -134,13 +137,13 @@ def _report(read: ToolRead, changed: list[dict[str, Any]], first: bool) -> dict[
 
 def changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[dict[str, Any]]:
     """كل قيمة تغيرت بين نسختين، ولو كانت حذفاً. نص المصدر وحده ليس تغييراً."""
-    before, after = _flat(old), _flat(new)
+    before, after = flat(old), flat(new)
     return [{"field": at, "before": before.get(at), "after": after.get(at)}
             for at in sorted(before.keys() | after.keys())
             if before.get(at) != after.get(at)]  # fmt: skip
 
 
-def _flat(node: Any, at: str = "") -> dict[str, str | None]:
+def flat(node: Any, at: str = "") -> dict[str, str | None]:
     if isinstance(node, Mapping):
         pairs = [(str(k), v) for k, v in node.items() if not str(k).endswith("source_ar")]
     elif isinstance(node, list):
@@ -149,7 +152,7 @@ def _flat(node: Any, at: str = "") -> dict[str, str | None]:
         return {at: None if node is None else str(node)}
     found: dict[str, str | None] = {}
     for key, value in pairs:
-        found |= _flat(value, f"{at}.{key}" if at else key)
+        found |= flat(value, f"{at}.{key}" if at else key)
     return found
 
 

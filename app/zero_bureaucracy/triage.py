@@ -121,8 +121,11 @@ class TriageService(Audited):
                 content = self._parsed(RuleSet, given, "content").model_dump(mode="json")
                 latest = base_rules(conn, body.get("base_sha256"))
                 sha256 = json_digest(content)
+                based_on = None if latest is None else latest.platform_version
+                if body.get("content") is None:
+                    based_on = platform_version()
                 number = store.save_rules(conn, subject.tenant_id, subject.user_id, self._clock(),
-                                          latest, content, sha256)  # fmt: skip
+                                          latest, content, sha256, based_on)  # fmt: skip
                 self._audit(conn, subject, ip, RULES_SAVED, None,
                             {"version": number, "content_sha256": sha256})  # fmt: skip
                 return rules_view(store.rulesets(conn), number)
@@ -133,7 +136,10 @@ class TriageService(Audited):
     def approve_rules(
         self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
     ) -> dict[str, Any]:
-        """يعتمد المسودة التي قرأها: ``version`` و ``content_sha256``. ليس من محرريها."""
+        """يعتمد المسودة التي قرأها: ``version`` و ``content_sha256``. ليس من محرريها.
+
+        ``import_no``، إن أُرسل، رقم استيراد الملف الذي قرأ حسابه: ملف آخر بالقيم نفسها حسابه غيره.
+        """
         try:
             with tenant_scope(conn, subject.tenant_id):
                 conn.execute(record.LOCK, (str(subject.tenant_id),))
@@ -145,7 +151,9 @@ class TriageService(Audited):
                 require_wired(*EVENTS)
                 if latest is None or latest.approved or (
                     body.get("version"), body.get("content_sha256")
-                ) != (latest.version, latest.content_sha256):  # fmt: skip
+                ) != (latest.version, latest.content_sha256) or (
+                    "import_no" in body and body["import_no"] != _import_no(conn, latest.version)
+                ):  # fmt: skip
                     raise ZbConflict("draft_changed", "هذه ليست مسودة القواعد الحالية؛ اقرأها ثم "
                                      "اعتمدها")  # fmt: skip
                 store.approve_rules(conn, latest.id, subject.user_id, self._clock())
@@ -379,9 +387,23 @@ class TriageService(Audited):
         return ZbInvalid([{"field": field, "code": code, "message": message}], self._limit)
 
 
-def platform_rules() -> dict[str, Any]:
-    loaded: dict[str, Any] = json.loads(PLATFORM_RULES.read_text(encoding="utf-8"))
+def _import_no(conn: Connection, version: int) -> int | None:
+    made = store.latest_import(conn, version)
+    return None if made is None else made["import_no"]
+
+
+def platform_rules(version: int | None = None) -> dict[str, Any]:
+    """نسخة المنصة الحالية، أو نسخة سابقة بعينها. النسخ لا تتغير بعد نشرها."""
+    path = PLATFORM_RULES
+    if version is not None:
+        path = path.with_name(f"ruleset-v{version}.json")
+    loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return loaded
+
+
+def platform_version() -> int:
+    """رقم نسخة المنصة الحالية، من اسم ملفها."""
+    return int(PLATFORM_RULES.stem.removeprefix("ruleset-v"))
 
 
 def base_rules(conn: Connection, base_sha256: Any) -> StoredRules | None:

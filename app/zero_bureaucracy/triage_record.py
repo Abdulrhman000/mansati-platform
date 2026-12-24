@@ -23,6 +23,8 @@ class StoredRules:
     content_sha256: str
     editors: tuple[UUID, ...]
     approved_at: datetime | None
+    platform_version: int | None
+    """نسخة المنصة التي بُنيت عليها، أو ``None`` لما حُفظ قبل 0068 أو كُتب بلا أساس."""
 
     @property
     def approved(self) -> bool:
@@ -60,7 +62,7 @@ class Decision:
 
 
 _RULES = (
-    "SELECT id, version, status, content, content_sha256, editors, approved_at"
+    "SELECT id, version, status, content, content_sha256, editors, approved_at, platform_version"
     " FROM zero_bureaucracy.rulesets"
 )
 _RUN = (
@@ -79,27 +81,29 @@ _DECISION = (
 def rulesets(conn: Connection) -> list[StoredRules]:
     """نسخ القواعد من الأقدم إلى الأحدث."""
     rows = conn.execute(_RULES + " ORDER BY version").fetchall()
-    return [StoredRules(r[0], r[1], r[2], r[3], r[4], tuple(r[5]), r[6]) for r in rows]
+    return [StoredRules(r[0], r[1], r[2], r[3], r[4], tuple(r[5]), r[6], r[7]) for r in rows]
 
 
 def save_rules(
     conn: Connection, tenant_id: UUID, user_id: UUID, now: datetime, latest: StoredRules | None,
-    content: Mapping[str, Any], sha256: str,
+    content: Mapping[str, Any], sha256: str, platform_version: int | None,
 ) -> int:  # fmt: skip
     """يستبدل المسودة، أو يفتح نسخة تالية للمعتمدة. يعيد رقم النسخة."""
     if latest is None or latest.approved:
         number = 1 if latest is None else latest.version + 1
         conn.execute(
             "INSERT INTO zero_bureaucracy.rulesets (tenant_id, id, version, content,"
-            " content_sha256, editors, updated_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-            (tenant_id, uuid4(), number, Jsonb(dict(content)), sha256, [user_id], now),
-        )
+            " content_sha256, editors, updated_at, platform_version)"
+            " VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (tenant_id, uuid4(), number, Jsonb(dict(content)), sha256, [user_id], now,
+             platform_version),
+        )  # fmt: skip
         return number
     conn.execute(
         "UPDATE zero_bureaucracy.rulesets SET content = %s, content_sha256 = %s, editors = %s,"
-        " updated_at = %s WHERE id = %s",
+        " updated_at = %s, platform_version = %s WHERE id = %s",
         (Jsonb(dict(content)), sha256, list(dict.fromkeys((*latest.editors, user_id))), now,
-         latest.id),
+         platform_version, latest.id),
     )  # fmt: skip
     return latest.version
 
