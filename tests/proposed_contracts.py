@@ -1292,3 +1292,59 @@ def roi_entry_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Itera
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-209-cont: audit-event 1.48.0 و agent-team-plan 1.3.0 ---
+RND_FACTORY_PROPOSAL = ROOT / ".pr" / "phase-b-rnd-factory-contracts.md"
+
+
+def _rnd_factory_change(folder: Path, *, add: bool) -> None:
+    def plan(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = schema["properties"]
+        reason = fields["members"]["items"]["properties"]["invocation_reason"]
+        for enum, block in ((fields["source"]["enum"], "plan-sources"),
+                            (reason["properties"]["code"]["enum"], "plan-reasons")):  # fmt: skip
+            names = _block(RND_FACTORY_PROPOSAL, block)
+            enum[:] = [v for v in enum if v not in names] + (names if add else [])
+        fields.pop("study", None)
+        if add:
+            fields["study"] = _block(RND_FACTORY_PROPOSAL, "plan-study")
+
+    _edit(folder, "agent-team-plan", plan)
+    _tracking_change(folder, add=add)
+
+
+def _tracking_change(folder: Path, *, add: bool) -> None:
+    def proposal(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = schema["properties"]
+        names = _block(RND_FACTORY_PROPOSAL, "proposal-status")
+        enum = fields["status"]["enum"]
+        enum[:] = [v for v in enum if v not in names] + (names if add else [])
+        fields.pop("framework_change", None)
+        if add:
+            fields["framework_change"] = _block(RND_FACTORY_PROPOSAL, "proposal-framework-change")
+
+    _edit(folder, "proposal", proposal)
+    _audit_names(folder, _block(RND_FACTORY_PROPOSAL, "audit-actions"), add=add)
+    _clear()
+
+
+@pytest.fixture
+def tracking_contracts(proposed_advisor: Path) -> Path:
+    """صندوق المقترحات ومعه تتبع الفجوة عبر النسخ."""
+    _tracking_change(proposed_advisor, add=True)
+    return proposed_advisor
+
+
+@pytest.fixture
+def rnd_factory_contracts(rnd_contracts: Path) -> Path:
+    """عقود البحث والتطوير ومعها طلب البناء والإغلاق."""
+    _rnd_factory_change(rnd_contracts, add=True)
+    return rnd_contracts
+
+
+@pytest.fixture
+def without_rnd_factory_contracts(rnd_contracts: Path) -> Path:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    _rnd_factory_change(rnd_contracts, add=False)
+    return rnd_contracts
