@@ -10,6 +10,7 @@ Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api
 (``_framework_extraction``) فلا يمنع إعداد البوابة إقلاع العامل؛ تعذّر بنائها يعيد المهمة لاحقاً.
 ومهمة ``drafting.generate`` (T-111) بخدمة الصياغة وبوابة النماذج، بالطريقة نفسها.
 ومهمتا ``maturity.watch_delegations`` و ``maturity.score_agents`` بجدول لكل جهة (T-208-cont).
+وتصدير أحداث التدقيق إلى SIEM الجهة (``audit.siem_deliver``، T-210).
 ومهمة ``engines.run`` والمشتركون في الأحداث من ``app/subscribers.py`` (T-108).
 إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
 ``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
@@ -108,6 +109,7 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     from app.audit.events import BUS, EVENTS, dispatch_in
     from app.audit.events.retry import BlockedRetry
     from app.audit.jobs import REGISTRY, JobSettings, JobWorker
+    from app.audit.siem import delivery as siem
     from app.commercial.api import LicenseService
     from app.policy import decision_log
     from app.policy.health import HealthCheck
@@ -125,6 +127,7 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
         HealthCheck.from_defaults().step,  # OPA: حدث واحد لكل نافذة تعذّر (T-018i)
         decision_log.flush_step(log_settings),  # قرارات العامل نفسه (T-018h)
         decision_log.purge_step(log_settings),
+        siem.step_from(licensing, REGISTRY, settings),  # تصدير التدقيق إلى SIEM الجهة (T-210)
     ]
     from app.evidence.api import install_carry
 

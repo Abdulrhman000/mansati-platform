@@ -165,6 +165,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.48.0 | `rnd.build_requested` و `rnd.study_closed` و `advisor.proposals_closed` (T-209-cont) | MINOR: توسيع enum |
 | `agent-team-plan` | 1.3.0 | `source` وسبب الاستدعاء يقبلان `rnd_study`، و `study` اختياري: رابط المسودة بدراستها وسجلات قرارها (T-209-cont) | MINOR: توسيع enum وحقل اختياري |
 | `proposal` | 1.1.0 | `status` يقبل `closed` لبند حُذف، و `framework_change` اختياري (T-209-cont) | MINOR: توسيع enum وحقل اختياري؛ ومن يعد كل ما ليس `open` قراراً بشرياً يستثني `closed` |
+| `audit-event` | 1.49.0 | `audit.siem_delivered` و `audit.siem_failed` و `audit.siem_destination_saved` و `audit.siem_destination_approved` و `audit.siem_switched` (T-210، CR-003) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

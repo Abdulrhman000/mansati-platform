@@ -41,6 +41,7 @@ from app.advisor.routes import router as advisor_router
 from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
 from app.agents.routes import router as agents_router
 from app.audit.routes import router as audit_router
+from app.audit.siem.routes import router as siem_router
 from app.commercial.licensing.routes import router as license_router
 from app.commercial.licensing.service import LicenseService
 from app.drafting.base import DraftSettings, Ports
@@ -265,6 +266,7 @@ def create_app() -> FastAPI:
     app.include_router(maturity_router)  # قبل ``POST /agents/{id}/{step}``
     app.include_router(agents_router)
     app.include_router(audit_router)
+    app.include_router(siem_router)
     app.include_router(org_router)
     app.include_router(framework_router)
     app.include_router(library_router)

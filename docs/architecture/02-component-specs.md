@@ -110,6 +110,7 @@
   - `GET /audit`
   - `POST /audit/verify`
   - `GET /audit/export` (JSON Lines)
+  - `GET /audit/siem` و `PUT /audit/siem/destination` و `POST /audit/siem/{approve,resume,stop}`: تصدير كل حدث إلى SIEM الجهة برسالة CEF على Syslog-TLS (CR-003، T-210). التسليم مرة على الأقل بمعرّف ثابت، والوجهة يعتمدها غير من حررها.
 - **الصلاحيات:** مستخدم التطبيق لا يملك `UPDATE` ولا `DELETE`.
 - **القبول:** التعديل اليدوي يُكتشف بموضعه.
 - **المتطلبات العميقة:** [DS-11.R001](deep-specs/DS-11-cyber-compliance.md#ds-11r001)، [DS-10.R016](deep-specs/DS-10-technical-kernel.md#ds-10r016)، [DS-11.R003](deep-specs/DS-11-cyber-compliance.md#ds-11r003)، [DS-11.R006](deep-specs/DS-11-cyber-compliance.md#ds-11r006)، [DS-01.R008](deep-specs/DS-01-identity-principles.md#ds-01r008)، [DS-11.R013](deep-specs/DS-11-cyber-compliance.md#ds-11r013)، [DS-11.R017](deep-specs/DS-11-cyber-compliance.md#ds-11r017)، [DS-11.R018](deep-specs/DS-11-cyber-compliance.md#ds-11r018)
@@ -137,6 +138,7 @@
 ### C13. `jobs`: طابور المهام والجدولة
 - **التنفيذ:** جدول `jobs` مع `FOR UPDATE SKIP LOCKED`، وجدولة دائمة (cron مخزن) تصمد بعد إعادة التشغيل (K-12).
 - **الطابور الآمن:** تخزين وإعادة إرسال للموصلات المتعطلة (F-11 للمكتب الخلفي).
+- **تصدير SIEM:** المهمة `audit.siem_deliver` تقرأ سلسلة التدقيق من موضع محفوظ، وفشل الوجهة حال لها تراجعها وقاطعها، فلا يستنفد محاولات المهمة (CR-003، T-210).
 - **القبول:**
   - لا تنفيذ مزدوج، و**حجز مهمة واحدة بالضبط لكل استدعاء** أياً كانت خطة المخطِّط (المرشح في CTE بـ `MATERIALIZED`؛ الترحيل 0027، Q-214).
   - احترام حد المحاولات.

@@ -1348,3 +1348,31 @@ def without_rnd_factory_contracts(rnd_contracts: Path) -> Path:
     """قبل الضم، حتى بعد أن يضمه المعماري."""
     _rnd_factory_change(rnd_contracts, add=False)
     return rnd_contracts
+
+
+# --- T-210: أحداث تصدير SIEM ---
+
+SIEM_PROPOSAL = ROOT / ".pr" / "phase-b-siem-export-contracts.md"
+
+
+@pytest.fixture
+def siem_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(SIEM_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_siem_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(SIEM_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
