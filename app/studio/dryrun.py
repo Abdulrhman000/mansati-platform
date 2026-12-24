@@ -9,6 +9,8 @@
   ``escalate`` حتى يقرر الإنسان.
 - **حالة تاريخية** (معيار من آخر تشغيل فجوات): مُقاس بلا فجوة ← ``auto``؛ فيه فجوات ← ``review``؛
   غير مُقاس ← ``escalate``.
+- **سجل سابق** (``past``، مسودة دراسة T-209-cont): المقبول ← ``review``؛ والمرفوض أو المتوقف ←
+  ``escalate`` حتى يقرر الإنسان. تصنيف للسجل المحفوظ، لا إعادة تشغيل للوكيل عليه.
 
 **النسب** تُقاس على عدد الحالات ولا تُفرض على البيانات: ``within_targets`` = المغطى آلياً ≥ الهدف
 **و** المُصعَّد ≤ الهدف (المقارنة بالأعداد الصحيحة لا بالنسبة المقرّبة). الخروج عنها يلزمه إقرار مسبب
@@ -80,6 +82,7 @@ def _case(
 def simulate(
     blueprint: Blueprint, answers: Mapping[str, str], decisions: Mapping[str, str],
     teams: Mapping[str, Team], targets: SafetyTargets, facts: Sequence[CriterionFact] = (),
+    past: Mapping[str, tuple[str, bool]] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     """``teams`` بترتيب الخطة؛ حالات القالب على آخر عضو فيها (المتخصص حيث وُجد). كل إجابة مطلوبة:
     سؤال بلا إجابة ← ``KeyError`` (الخدمة تفحصه قبلها)."""
@@ -113,6 +116,15 @@ def simulate(
         outcome, rule, resolved = verdict
         cases.append(_case(case_id, f"المعيار {fact.code}", "historical", fact.member, None,
                            outcome, rule, resolved, teams))  # fmt: skip
+    for case_id, (title, settled) in (past or {}).items():
+        verdict = (
+            ("review", "نتيجة سابقة راجعها إنسان، ومثلها يُعرض على المراجع", True)
+            if settled
+            else _decided(decisions.get(case_id), "سجل سابق يحتاج قرارك في مثله")
+        )
+        outcome, rule, resolved = verdict
+        cases.append(_case(case_id, title, "historical", subject, None, outcome, rule, resolved,
+                           teams))  # fmt: skip
     return report(cases, targets, blueprint)
 
 

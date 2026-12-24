@@ -38,6 +38,7 @@ from app.studio.api import (
     StudioRejected,
     StudioService,
     StudioSettings,
+    StudyRequest,
     agent_scopes,
     enqueue,
 )
@@ -45,10 +46,20 @@ from tests.capability_helpers import licence_status, tier_entitlement
 from tests.evidence_helpers import ACTIVE, person
 from tests.integration.test_agents_pg import BootableLicensing, bulk_deployed
 from tests.integration.test_auth_pg import _member, _org
+from tests.integration.test_evidence_cont_pg import publish_next, relay  # noqa: F401
 from tests.integration.test_evidence_pg import approved, run
 from tests.integration.test_gap_engine_pg import audits, detect, world  # noqa: F401
 from tests.integration.test_organization_pg import service as org_service
-from tests.proposed_contracts import proposed_studio, without_studio_contracts  # noqa: F401
+from tests.proposed_contracts import (  # noqa: F401
+    link_contracts,
+    maturity_contracts,
+    proposed_studio,
+    rnd_contracts,
+    rnd_factory_contracts,
+    spec_contracts,
+    without_studio_contracts,
+    zb_contracts,
+)
 from tests.studio_helpers import GOAL, FakeProposer, charter_json
 
 
@@ -790,3 +801,59 @@ def test_http_flow_and_error_shapes(database, cast, proposed_studio, http):
     assert http(c.designer, "POST", "/builds", advisor).status_code == 503
     http.app.state.studio = None
     assert http(c.admin, "GET", "/builds").status_code == 503
+
+
+# --- مسودة من دراسة على إطار (T-209-cont) ---
+
+
+def test_a_framework_change_is_the_one_signal_with_a_deterministic_change(
+    database, world, tmp_path, rnd_factory_contracts, relay
+):
+    """الوكيل على 1.0 من الإطار، والنسخة التالية حذفت بنوداً: المسودة على النسخة الجديدة ومعاييرها،
+    وحقائقها من تشغيل فجوات عليها، ولا تعديل للقائم. وبلا تشغيل حديث لا مسودة."""
+    org, fid = world["org"], world["framework_id"]
+    owner_id, _ = _member(database, org, Grant(Role.CRITERION_OWNER))
+    owner = subject(org, owner_id, Role.CRITERION_OWNER)
+    boss_id, _ = _member(database, org, Grant(Role.CRITERION_OWNER))
+    boss = subject(org, boss_id, Role.CRITERION_OWNER)
+    studio = make(database, org, tmp_path, "sovereign", gaps=world["gaps"])
+    run(database, world["gaps"].link, owner, fid, "sop:SOP-1", "1.1.1")
+    detect(database, world, owner)
+    view = run(database, studio.create_advisor, owner, fid, boss_id)
+    c = SimpleNamespace(studio=studio, designer=owner, supervisor=boss, admin=org.admin())
+    build = submitted(database, c, uuid.UUID(view["id"]))
+    run(database, studio.supervise, boss, build, "approved")
+    run(database, studio.approve, org.admin(), build, "approved", "بيانات أول تشغيل ناقصة")
+    done = run(database, studio.deploy, org.admin(), build)
+    member = next(m for m in done["members"] if m["criterion_codes"])
+    study = uuid.uuid4()
+    with database.owner_conn() as conn:
+        conn.execute("SET session_replication_role = replica")
+        conn.execute(
+            "INSERT INTO maturity.rnd_studies (tenant_id, id, signal, subject_key, agent_id,"
+            " policy_version, decision_record_id, value, status, opened_at)"
+            " VALUES (%s,%s,'framework_change','agent:x',%s,1,%s,1,'passed',now())",
+            (org.id, study, member["agent_id"], uuid.uuid4()))  # fmt: skip
+    asked = StudyRequest(study, "framework_change", "النسخة الجديدة من الإطار",
+                         uuid.UUID(member["agent_id"]), None, {"changed": 1},
+                         [uuid.uuid4(), uuid.uuid4()])  # fmt: skip
+    nodes = publish_next(database, world, tmp_path)
+    relay()
+    before = agents(database, org)
+    err = rejected(None, database, studio.create_from_study, owner, asked)
+    assert err.code == "gaps_stale"
+    ran = detect(database, world, owner)
+    draft = run(database, studio.create_from_study, owner, asked)
+    validate("agent-team-plan", draft)
+    version = str(next(iter(nodes.values())).version_id)
+    assert (draft["framework"]["version_id"], draft["framework"]["gap_run_id"]) == (
+        version, ran["run_id"])  # fmt: skip
+    assert version != done["framework"]["version_id"]
+    [copy] = draft["members"]
+    assert (copy["key"], copy["skills"]) == (member["key"], member["skills"])
+    assert set(copy["criterion_codes"]) <= set(member["criterion_codes"])
+    assert copy["supervisor_user_id"] == str(boss_id)  # مشرفه الحالي
+    assert agents(database, org) == before
+    tested = run(database, studio.test, owner, uuid.UUID(draft["id"]))
+    past = {c["id"] for c in tested["dry_run"]["cases"] if c["source"] == "historical"}
+    assert past == {"history_changed", *(f"criterion_{x}" for x in copy["criterion_codes"])}

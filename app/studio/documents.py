@@ -55,6 +55,12 @@ def spec_wired() -> bool:
     return "agent_spec" in properties["source"]["enum"] and "spec" in properties
 
 
+def study_wired() -> bool:
+    """مصدر الدراسة في عقد الخطة (مقترح T-209-cont: ``agent-team-plan`` 1.3.0)."""
+    properties = load_schema(PLAN)["properties"]
+    return "rnd_study" in properties["source"]["enum"] and "study" in properties
+
+
 def _member_fields() -> dict[str, Any]:
     fields: dict[str, Any] = load_schema(PLAN)["properties"]["members"]["items"]["properties"]
     return fields
@@ -160,7 +166,7 @@ def _text(value: UUID | None) -> str | None:
 
 def view(
     tenant_id: UUID, b: Build, approvals: Sequence[Approval],
-    spec: Mapping[str, Any] | None = None,
+    spec: Mapping[str, Any] | None = None, study: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     agents = b.agent_ids or {}
     document = {
@@ -181,6 +187,8 @@ def view(
     if spec is not None:
         document["spec"] = dict(spec)
         validate(SPEC, document["spec"])
+    if study is not None:
+        document["study"] = dict(study)
     validate(CHARTER, document["charter"])
     validate(PLAN, document)
     return document

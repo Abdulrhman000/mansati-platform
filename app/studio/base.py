@@ -91,9 +91,19 @@ class StudioBase:
 
     def _view(self, conn: Connection, subject: Subject, b: Build) -> dict[str, Any]:
         return documents.view(subject.tenant_id, b, record.approvals(conn, b),
-                              self._spec_view(conn, subject.tenant_id, b))  # fmt: skip
+                              self._spec_view(conn, subject.tenant_id, b),
+                              self._study_view(conn, subject.tenant_id, b))  # fmt: skip
 
-    # تكملها ``SpecSteps`` و ``StudioService``.
+    # تكملها ``SpecSteps`` و ``StudySteps`` و ``StudioService``.
+
+    def _study_view(self, conn: Connection, tenant_id: UUID, b: Build) -> dict[str, Any] | None:
+        raise NotImplementedError
+
+    def _study_ready(self, conn: Connection, tenant_id: UUID, b: Build) -> None:
+        raise NotImplementedError
+
+    def _study_submittable(self, conn: Connection, tenant_id: UUID, b: Build) -> None:
+        raise NotImplementedError
 
     def _spec_view(self, conn: Connection, tenant_id: UUID, b: Build) -> dict[str, Any] | None:
         raise NotImplementedError

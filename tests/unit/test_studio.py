@@ -241,7 +241,7 @@ def test_shipped_shares_with_the_recommended_answers(domain, counts, within):
 
 def test_the_simulator_has_no_way_to_reach_the_world():
     names = set(inspect.signature(simulate).parameters)
-    assert names == {"blueprint", "answers", "decisions", "teams", "targets", "facts"}
+    assert names == {"blueprint", "answers", "decisions", "teams", "targets", "facts", "past"}
     reachable = {"Connection", "append", "tenant_scope", "ModelGateway", "EngineHub", "record"}
     assert not reachable & set(vars(dryrun))
 
@@ -389,3 +389,19 @@ def test_repository_route_needs_a_g2_certified_model(proposed_studio):  # noqa: 
     route = load_routing("production").route(TASK_TYPE)
     assert route.arabic_drafting is True
     assert [e.adapter for e in route.fallback_chain] == ["local"]
+
+
+def test_past_records_are_shown_or_wait_for_a_person():
+    past = {"history_accepted": ("قُبلت (4)", True), "history_rejected": ("رُفضت (2)", False)}
+
+    def run(decisions):
+        report = simulate(EXCELLENCE, RECOMMENDED, decisions, {"unit_1": team()}, TARGETS, (), past)
+        found = {c["id"]: c for c in report["cases"] if c["source"] == "historical"}
+        return report, {k: (c["outcome"], c["resolved"]) for k, c in found.items()}
+
+    report, found = run({})
+    assert found == {"history_accepted": ("review", True), "history_rejected": ("escalate", False)}
+    assert "history_rejected" in report["unresolved"] and "history_accepted" not in report[
+        "unresolved"]  # fmt: skip
+    assert run({"history_rejected": "stop"})[1]["history_rejected"] == ("escalate", True)
+    assert run({"history_rejected": "review"})[1]["history_rejected"] == ("review", True)

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -74,6 +75,31 @@ def link_spec(conn: Connection, tenant_id: UUID, build_id: UUID, decision_id: UU
     )
 
 
+def link_study(conn: Connection, tenant_id: UUID, build_id: UUID, study_id: UUID) -> None:
+    conn.execute(
+        "INSERT INTO studio.study_links (tenant_id, build_id, study_id) VALUES (%s, %s, %s)",
+        (tenant_id, build_id, study_id),
+    )
+
+
+def study_passed(conn: Connection, tenant_id: UUID, study_id: UUID) -> bool:
+    """قاعدة 0070 نفسها، فلا يختلف الكود والقاعدة."""
+    row = conn.execute("SELECT studio.study_passed(%s, %s)", (tenant_id, study_id)).fetchone()
+    return row is not None and bool(row[0])
+
+
+def study_people(conn: Connection, tenant_id: UUID, build_id: UUID) -> list[UUID]:
+    """من طلب البناء ومن أدخل أرقام الأثر. فارغة لمسودة ليست من دراسة."""
+    row = conn.execute("SELECT studio.study_people(%s, %s)", (tenant_id, build_id)).fetchone()
+    return [] if row is None else list(row[0])
+
+
+def handoff_effective(conn: Connection, tenant_id: UUID, decision_id: UUID) -> bool:
+    row = conn.execute("SELECT studio.handoff_effective(%s, %s)",
+                       (tenant_id, decision_id)).fetchone()  # fmt: skip
+    return row is not None and bool(row[0])
+
+
 def load(conn: Connection, build_id: UUID, *, for_update: bool = False) -> Build:
     query = _ONE + (" FOR UPDATE" if for_update else "")
     row = conn.execute(query, (build_id,)).fetchone()
@@ -84,14 +110,21 @@ def load(conn: Connection, build_id: UUID, *, for_update: bool = False) -> Build
 
 def member_of(conn: Connection, agent_id: UUID) -> dict[str, Any] | None:
     """عضو الخطة المنشورة الذي صار هذا الوكيل؛ ``None`` لوكيل لم ينشره المصنع."""
+    held = plan_of(conn, agent_id)
+    return None if held is None else held[2]
+
+
+def plan_of(conn: Connection, agent_id: UUID) -> tuple[str, dict[str, Any], dict[str, Any]] | None:
+    """مجال الخطة المنشورة ونصها والعضو الذي صار هذا الوكيل."""
     row = conn.execute(
-        "SELECT b.body, e.key FROM studio.builds b, jsonb_each_text(b.agent_ids) e"
+        "SELECT b.domain, b.body, e.key FROM studio.builds b, jsonb_each_text(b.agent_ids) e"
         " WHERE b.status = 'deployed' AND e.value = %s",
         (str(agent_id),),
     ).fetchone()
     if row is None:
         return None
-    return next((m for m in row[0]["members"] if m["key"] == row[1]), None)
+    member = next((m for m in row[1]["members"] if m["key"] == row[2]), None)
+    return None if member is None else (row[0], row[1], member)
 
 
 def framework_of(conn: Connection, agent_id: UUID) -> UUID | None:
@@ -164,11 +197,38 @@ def origins(
     """لبوابة النضج (C24، T-208): أصل وكيل، أو وكلاء كل مسارات إجراء."""
     rows = conn.execute(
         "SELECT b.id, a.value::uuid, b.body #> '{dry_run,within_targets}' = 'true'::jsonb,"
-        " s.decision_id FROM studio.builds b CROSS JOIN LATERAL jsonb_each_text(b.agent_ids) a"
+        " coalesce(s.decision_id, (b.body #>> '{study,decision_id}')::uuid)"
+        " FROM studio.builds b CROSS JOIN LATERAL jsonb_each_text(b.agent_ids) a"
         " LEFT JOIN studio.agent_specs s ON s.tenant_id = b.tenant_id AND s.build_id = b.id"
-        " WHERE b.status = 'deployed' AND (a.value = %s OR b.body #>> '{spec,procedure_id}' = %s)"
+        " WHERE b.status = 'deployed' AND (a.value = %s OR coalesce("
+        "b.body #>> '{spec,procedure_id}', b.body #>> '{study,procedure_id}') = %s)"
         " ORDER BY a.value",
         (None if agent_id is None else str(agent_id),
          None if procedure_id is None else str(procedure_id)),
     )  # fmt: skip
     return [Origin(r[0], r[1], bool(r[2]), r[3]) for r in rows.fetchall()]
+
+
+@dataclass(frozen=True)
+class StudyBuild:
+    """مسودة دراسة: ``raised`` قُدمت للاعتماد مرة على الأقل، و ``agent_ids`` بعد النشر."""
+
+    study_id: UUID
+    build_id: UUID
+    status: str
+    raised: bool
+    agent_ids: tuple[UUID, ...]
+    deployed_at: datetime | None
+
+
+def study_builds(conn: Connection, study_ids: Collection[UUID]) -> dict[UUID, StudyBuild]:
+    """مسودة كل دراسة طُلب بناؤها (C24، T-209-cont). ``conn`` داخل ``tenant_scope``."""
+    rows = conn.execute(
+        "SELECT l.study_id, b.id, b.status, b.revision > 0, b.agent_ids, b.deployed_at"
+        " FROM studio.study_links l JOIN studio.builds b"
+        " ON b.tenant_id = l.tenant_id AND b.id = l.build_id WHERE l.study_id = ANY(%s)",
+        (list(study_ids),),
+    ).fetchall()
+    return {r[0]: StudyBuild(r[0], r[1], r[2], r[3],
+                             tuple(UUID(i) for i in (r[4] or {}).values()), r[5])
+            for r in rows}  # fmt: skip
