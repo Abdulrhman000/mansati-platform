@@ -9,6 +9,7 @@ import { ShortId } from "../components/pickers";
 import { AgentFigures, EntryPanel, EvidenceList } from "../components/proof";
 import { Latin } from "../components/ui";
 import { PERSONA_DEPTHS, STAGE_STATES, labelOf } from "../labels";
+import { formatDateTime } from "../strings";
 
 export function FrameworkChange({ of }: { of?: { version_no: number; note_ar: string } | null | undefined }) {
   return of ? (
@@ -61,7 +62,7 @@ function BuildFacts({ id }: { id: string }) {
               التشغيل الجاف: <Latin>{b.dry_run.total}</Latin> حالة، تلقائي{" "}
               <Latin>{b.dry_run.shares_percent.auto}%</Latin>، مراجعة <Latin>{b.dry_run.shares_percent.review}%</Latin>،
               تصعيد <Latin>{b.dry_run.shares_percent.escalate}%</Latin>.{" "}
-              {b.dry_run.within_targets ? "ضمن الحدود المعتمدة." : "خارج الحدود المعتمدة، فالاعتماد يلزمه سبب."}
+              {b.dry_run.within_targets ? "ضمن الحدود المعتمدة." : "خارج الحدود المعتمدة، فاعتماد الإدارة يلزمه سبب."}
             </p>
           ) : null}
         </>
@@ -114,14 +115,14 @@ const personas = async () => {
 const UNSET = "غير محدد";
 const yesNo = (value: boolean | null) => (value === null ? UNSET : value ? "نعم" : "لا");
 
-function PersonaFacts({ id }: { id: string }) {
+function PersonaFacts({ id, onSeen }: { id: string; onSeen: () => void }) {
   const [asked, setAsked] = useState(false);
   const loaded = useLoad(personas, asked);
   if (!asked)
     return (
       <p>
         تفضيلات شخص بعينه، وقراءتها تُسجل في التدقيق.{" "}
-        <button type="button" onClick={() => setAsked(true)}>
+        <button type="button" onClick={() => { setAsked(true); onSeen(); }}>
           اعرضها
         </button>
       </p>
@@ -198,7 +199,7 @@ function DraftFacts({ draft }: { draft: SettingDraft }) {
 function CertificateText({ of }: { of: Certificate }) {
   return (
     <>
-      <Latin>{of.subject}</Latin>، تنتهي <Latin>{of.expires_at}</Latin>، بصمتها SHA-256:{" "}
+      <Latin>{of.subject}</Latin>، تنتهي <bdi>{formatDateTime(of.expires_at)}</bdi>، بصمتها SHA-256:{" "}
       <Latin>
         <span className="break">{of.sha256}</span>
       </Latin>
@@ -232,12 +233,12 @@ function DestinationFacts({ next, current }: { next: LogDestination; current: Lo
       </p>
       <div className="scroll">
         <table>
-          <caption>الوجهة المقترحة والسارية</caption>
+          <caption>{current ? "الوجهة المقترحة والسارية" : "الوجهة المقترحة، ولا وجهة سارية الآن"}</caption>
           <thead>
             <tr>
               <th scope="col">الإعداد</th>
               <th scope="col">المقترح</th>
-              <th scope="col">الساري الآن</th>
+              {current ? <th scope="col">الساري الآن</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -245,7 +246,7 @@ function DestinationFacts({ next, current }: { next: LogDestination; current: Lo
               <tr key={name}>
                 <th scope="row">{name}</th>
                 <td>{show(next)}</td>
-                <td>{current ? show(current) : "لا وجهة سارية"}</td>
+                {current ? <td>{show(current)}</td> : null}
               </tr>
             ))}
           </tbody>
@@ -257,7 +258,7 @@ function DestinationFacts({ next, current }: { next: LogDestination; current: Lo
 }
 
 /** اسم المستخدم بيان شخصي يُقرأ بطلب صريح من مساره المدقَّق. */
-function HolderFacts({ item, pending }: { item: Waiting; pending: boolean }) {
+function HolderFacts({ item, pending, onSeen }: { item: Waiting; pending: boolean; onSeen: () => void }) {
   const [asked, setAsked] = useState(false);
   const loaded = useLoad(
     useCallback(() => cockpit.holders(item.position_id ?? "", pending ? "pending" : "approved"), [item.position_id, pending]),
@@ -267,7 +268,7 @@ function HolderFacts({ item, pending }: { item: Waiting; pending: boolean }) {
     return (
       <p>
         اسم المستخدم المربوط بيان شخصي، وقراءته تُسجل في التدقيق.{" "}
-        <button type="button" onClick={() => setAsked(true)}>
+        <button type="button" onClick={() => { setAsked(true); onSeen(); }}>
           اعرض الاسم
         </button>
       </p>
@@ -296,15 +297,15 @@ function ReferenceFacts({ item }: { item: Waiting }) {
   );
 }
 
-export function Facts({ kind, item }: { kind: WaitingKind; item: Waiting }) {
+export function Facts({ kind, item, onSeen }: { kind: WaitingKind; item: Waiting; onSeen: () => void }) {
   if (kind === "roi_entry") return <EntryPanel id={item.id} />;
   if (kind === "proposal") return <ProposalFacts id={item.id} />;
   if (kind === "agent_build") return <BuildFacts id={item.id} />;
   if (kind === "zb_decision") return <PathFacts item={item} />;
-  if (kind === "persona") return <PersonaFacts id={item.id} />;
+  if (kind === "persona") return <PersonaFacts id={item.id} onSeen={onSeen} />;
   if (item.draft) return <DraftFacts draft={item.draft} />;
   if (item.destination) return <DestinationFacts next={item.destination} current={item.current ?? null} />;
-  if (item.position_id) return <HolderFacts item={item} pending={kind === "position_link"} />;
+  if (item.position_id) return <HolderFacts item={item} pending={kind === "position_link"} onSeen={onSeen} />;
   if (item.reference_id) return <ReferenceFacts item={item} />;
   if (item.agent_id) return <AgentFacts id={item.agent_id} />;
   return <EvidenceList ids={item.evidence_item_ids ?? []} />;

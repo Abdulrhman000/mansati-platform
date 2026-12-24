@@ -442,13 +442,13 @@ def _waiting(v: Version) -> dict[str, Any]:
     if v.kind == "lexicon":
         names = "، ".join(c["synonyms_ar"]) or "لا مرادفات"
         return {**item, "title_ar": c["term_ar"],
-                "text_ar": f"{c['definition_ar']} المرادفات: {names}."}  # fmt: skip
+                "text_ar": f"{c['definition_ar']}؛ المرادفات: {names}"}  # fmt: skip
     cited = c["source_evidence_item_id"]
-    advice = f" المقترح: {c['recommendation_ar']}." if c["recommendation_ar"] else ""
+    advice = f"؛ المقترح: {c['recommendation_ar']}" if c["recommendation_ar"] else ""
     return {**item, "title_ar": c["title_ar"],
             "evidence_item_ids": [] if cited is None else [cited],
-            "text_ar": f"{c['description_ar']} الأسباب: {c['reasons_ar']}.{advice}"
-            f" المصدر: {c['source_ar']}."}  # fmt: skip
+            "text_ar": f"{c['description_ar']}؛ الأسباب: {c['reasons_ar']}{advice}"
+            f"؛ المصدر: {c['source_ar']}"}  # fmt: skip
 
 
 def _found(v: Version | None) -> Version:

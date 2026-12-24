@@ -388,7 +388,9 @@ export const cockpit = {
   closedProposals: (offset: number) =>
     request<{ items: ClosedProposal[]; total: number; limit: number; offset: number }>(
       "GET", withQuery("/advisor/proposals", { status: "closed", limit: "20", offset: String(offset) })),
-  why: (id: string) => request<Justification>("GET", `/justification-cards/zb-decision/${id}`),
+  /** المراجع يطابق التفاصيل، فالسجل سجل الموظف التنفيذي؛ الأرقام والأسباب واحدة لكل متلق. */
+  why: (id: string) =>
+    request<Justification>("GET", `/justification-cards/zb-decision/${id}?audience_level=executive_staff`),
   /** قراءة مدقَّقة: اسم المستخدم من قائمة الربط، لا من الصندوق. */
   holders: (position: string, status: "pending" | "approved") =>
     request<{ items: PositionHolder[] }>("GET", withQuery("/org/position-links", { position_id: position, status })),

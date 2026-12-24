@@ -12,6 +12,7 @@ import { Latin, Link } from "../components/ui";
 import { SEVERITY, labelOf } from "../labels";
 import { withQuery } from "../nav";
 import { can } from "../permissions";
+import { formatDateTime } from "../strings";
 import type { SessionInfo } from "../api/identity";
 import { Facts, FrameworkChange } from "./ApprovalFacts";
 
@@ -45,8 +46,11 @@ function Decide({ kind, item, onDone }: { kind: WaitingKind; item: Waiting; onDo
   const [decision, setDecision] = useState("");
   const [reason, setReason] = useState("");
   const [read, setRead] = useState(false);
+  const [seen, setSeen] = useState(false);
   const action = useAction();
-  const needed = ALWAYS_REASONED.includes(kind) || decision === "rejected" || item.within_targets === false;
+  const needed = ALWAYS_REASONED.includes(kind) || decision === "rejected" ||
+    (item.within_targets === false && item.role !== "supervisor");
+  const unseen = (kind === "persona" || Boolean(item.position_id)) && !seen && decision !== "" && decision !== "rejected";
   const cites = item.reference_chars != null && decision === "approved";
   const least = (cites && item.reference_chars) || 3;
   const silent = setting || (PLAIN_APPROVAL.includes(kind) && decision !== "rejected");
@@ -63,7 +67,7 @@ function Decide({ kind, item, onDone }: { kind: WaitingKind; item: Waiting; onDo
         });
       }}
     >
-      <Facts kind={kind} item={item} />
+      <Facts kind={kind} item={item} onSeen={() => setSeen(true)} />
       <Select label="القرار" value={decision} onChange={setDecision} options={choices} empty="اختر القرار" required />
       {silent ? null : (
         <TextArea label={cites ? "مرجع الموافقة المكتوبة" : needed ? "السبب" : "السبب (اختياري)"} value={reason}
@@ -72,13 +76,15 @@ function Decide({ kind, item, onDone }: { kind: WaitingKind; item: Waiting; onDo
       {setting ? (
         <>
           <p className="hint">لا رفض في هذا المسار: ما لا توافق عليه يعدّله محرره بنسخة جديدة.</p>
-          <label className="check">
-            <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
-            قرأت ما سبق كله
-          </label>
+          <p>
+            <label>
+              <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} /> قرأت ما سبق كله
+            </label>
+          </p>
         </>
       ) : null}
-      <button type="submit" disabled={action.busy || !decision || short || (setting && !read)}>
+      {unseen ? <p className="note">اعرض البيان أعلاه قبل أن تعتمده.</p> : null}
+      <button type="submit" disabled={action.busy || !decision || short || unseen || (setting && !read)}>
         تسجيل القرار
       </button>
       {action.outcome}
@@ -94,7 +100,7 @@ function Item({ kind, item, onDone }: { kind: WaitingKind; item: Waiting; onDone
       <h3>{item.title_ar}</h3>
       {item.text_ar ? <p>{item.text_ar}</p> : null}
       <p className="hint">
-        ينتظر منذ <Latin>{item.since}</Latin>
+        ينتظر منذ <bdi>{formatDateTime(item.since)}</bdi>
         {item.severity ? `، الشدة: ${labelOf(SEVERITY, item.severity)}` : ""}
         {item.role ? `، قرارك فيه: ${item.role === "supervisor" ? "المشرف" : "الإدارة"}` : ""}
       </p>
@@ -135,6 +141,19 @@ function Group({ group, onDone }: { group: WaitingGroup; onDone: () => void }) {
           المعروض أقدم <Latin>{group.items.length}</Latin>، ويظهر ما بعدها حين تبت فيها.
         </p>
       ) : null}
+    </section>
+  );
+}
+
+/** قُرئ ولا شيء فيه للقارئ ولا من عمله: يُذكر باسمه في آخر الشاشة، فلا يدفن ما ينتظر. */
+const quiet = (g: WaitingGroup) => g.available && g.total === 0 && !g.own;
+
+function Quiet({ groups }: { groups: WaitingGroup[] }) {
+  if (groups.length === 0) return null;
+  return (
+    <section aria-labelledby="quiet-groups">
+      <h2 id="quiet-groups">لا شيء ينتظر قرارك في</h2>
+      <p>{groups.map((g) => g.title_ar).join("؛ ")}.</p>
     </section>
   );
 }
@@ -183,9 +202,10 @@ export function Approvals({ info }: { info: SessionInfo }) {
       <Loadable of={loaded}>
         {(data) => (
           <>
-            {data.groups.map((g) => (
+            {data.groups.filter((g) => !quiet(g)).map((g) => (
               <Group key={g.kind} group={g} onDone={loaded.reload} />
             ))}
+            <Quiet groups={data.groups.filter(quiet)} />
             <section aria-labelledby="not-covered">
               <h2 id="not-covered">ما ليس في هذا الصندوق</h2>
               <ul>

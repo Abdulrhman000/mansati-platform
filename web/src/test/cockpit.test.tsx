@@ -132,6 +132,7 @@ describe("غرفة القيادة", () => {
     expect(trial).toHaveTextContent("محاكاة: لم يتغير سجل");
     expect(trial).toHaveTextContent("مقدار الأثر: غير مقيس");
     expect(within(trial).getByRole("cell", { name: "قد يأتي أثرها إلى هذه الوحدة" })).toBeInTheDocument();
+    expect(within(drawer).getByText(/منشور، نضج/)).toHaveTextContent("AG-1، منشور، نضج L1");
     await user.click(within(drawer).getByRole("button", { name: "وكيل المتابعة" }));
     const agent = await screen.findByRole("region", { name: "وكيل المتابعة AG-1" });
     expect(await within(agent).findByText("غير مقيس: لا سجل مربوطاً بالوكيل")).toBeInTheDocument();
@@ -206,6 +207,7 @@ describe("صندوق الاعتماد", () => {
     ["roi_reference", { evidence_item_ids: [REQ] }, "اعتماد", "راجعته", `/measurement/references/${ENTRY}/approve`, { note_ar: "راجعته" }],
     ["proposal", { severity: "high" }, "تأجيل", "بعد الدمج", `/advisor/proposals/${ENTRY}/decision`, { decision: "deferred", reason: "بعد الدمج" }],
     ["agent_build", { role: "management", within_targets: false }, "اعتماد", "راجعت السجلات", `/studio/builds/${ENTRY}/management-decision`, { decision: "approved", reason: "راجعت السجلات" }],
+    ["agent_build", { role: "supervisor", within_targets: false }, "اعتماد", "", `/studio/builds/${ENTRY}/supervisor-decision`, { decision: "approved" }],
     ["promotion_request", { role: "supervisor", agent_id: AGENT }, "اعتماد", "", `/promotion-requests/${ENTRY}/decision`, { decision: "approved" }],
     ["agent_notice", { agent_id: AGENT }, "رده والإبقاء على الحال", "سبب معروف", `/agent-notices/${ENTRY}/decision`, { decision: "declined", reason_ar: "سبب معروف" }],
     ["series_link", {}, "رفض", "سلسلة أخرى", `/measurement/series-links/${ENTRY}/reject`, { note_ar: "سلسلة أخرى" }],
@@ -229,6 +231,9 @@ describe("صندوق الاعتماد", () => {
       [`GET /studio/builds/${ENTRY}`]: ok({ charter: { goal_ar: "هدف" }, members: [{ key: "m", name_ar: "وكيل", goal_ar: "متابعة", skills: ["excellence.benchmarking"], invocation_reason: { text_ar: "طلب هدف" } }], stages: [{ id: "goal", name_ar: "الهدف", state: "done" }], dry_run: { total: 9, within_targets: false, shares_percent: { auto: "50.0", review: "30.0", escalate: "20.0" } } }),
       [`GET /agents/${AGENT}/performance`]: ok({ window_start: "2026-09-13", window_end: "2026-12-12", figures: {} }),
       [`GET /justification-cards/zb-decision/${ENTRY}`]: ok(WHY),
+      "GET /org/personas": ok({ items: [] }),
+      "GET /org/graph": ok({ people: [] }),
+      "GET /org/position-links": ok({ items: [] }),
       [`POST ${path}`]: ok({}),
     });
     const user = userEvent.setup();
@@ -238,9 +243,13 @@ describe("صندوق الاعتماد", () => {
     expect(submit).toBeDisabled();
     await user.selectOptions(screen.getByLabelText("القرار"), choice);
     if (reason) await user.type(screen.getByLabelText(/^(السبب|مرجع)/), reason);
+    if (screen.queryByText("اعرض البيان أعلاه قبل أن تعتمده.")) {
+      expect(submit).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: /^اعرض(ها| الاسم)$/ }));
+    } else expect(["persona", "position_link"]).not.toContain(kind);
     expect(await axeViolations(container)).toEqual([]);
     await user.click(submit);
-    expect(await screen.findByText("لا شيء ينتظر قرارك هنا.")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "لا شيء ينتظر قرارك في" })).toBeInTheDocument();
     expect(api.calls.filter((c) => c.method === "POST").map((c) => [c.path, c.body])).toEqual([[path, body]]);
   });
 
@@ -282,7 +291,7 @@ describe("صندوق الاعتماد", () => {
     await user.click(screen.getByLabelText("قرأت ما سبق كله"));
     expect(await axeViolations(container)).toEqual([]);
     await user.click(submit);
-    expect(await screen.findByText("لا شيء ينتظر قرارك هنا.")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "لا شيء ينتظر قرارك في" })).toBeInTheDocument();
     expect(api.find(`POST ${path}`).map((c) => c.body)).toEqual([{ version: 3, content_sha256: DRAFT.content_sha256 }]);
   });
 
