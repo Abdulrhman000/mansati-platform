@@ -21,7 +21,7 @@ DS-10.R026، DS-11.R006، DS-11.R007، DS-12.R005).
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -142,6 +142,19 @@ def read_tables(data: bytes, original_name: str, limits: ImportLimits) -> list[t
         tables.ooxml(XLSX, detected.archive, limits)  # يرفض الماكرو قبل قراءة الصفوف
         return tables.xlsx_tables(detected.archive, limits)
     raise FileRejected("unsupported_type")
+
+
+def read_book(
+    data: bytes, original_name: str, limits: ImportLimits, sheets: Collection[str]
+) -> tables.Book:
+    """خلايا أوراق ``sheets`` من XLSX بعناوينها بعد الفحص نفسه (T-203). غير XLSX مرفوض."""
+    _size(data, limits)
+    detected = detect(data, limits)
+    check_extension(detected.media_type, original_name)
+    if detected.media_type != XLSX or detected.archive is None:
+        raise FileRejected("unsupported_type")
+    tables.ooxml(XLSX, detected.archive, limits)  # يرفض الماكرو قبل القراءة
+    return tables.xlsx_book(detected.archive, limits, sheets)
 
 
 def read_text(data: bytes, original_name: str, limits: ImportLimits) -> str:

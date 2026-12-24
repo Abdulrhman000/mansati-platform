@@ -10,6 +10,7 @@ from app.integration.file_import import (
     Inspected,
     RejectedAttachment,
     inspect,
+    read_book,
     read_tables,
     read_text,
 )
@@ -28,15 +29,17 @@ from app.integration.store import (
     ImportedFile,
     ImportedFileNotFound,
 )
-from app.integration.tables import Table
+from app.integration.tables import Book, Cell, Table
 
 __all__ = [
     "AbsentFileStore",
+    "Book",
     "CAPABILITY",
     "IMPORTED_ACTION",
     "MESSAGES",
     "REJECTED_ACTION",
     "CapabilityGate",
+    "Cell",
     "Connector",
     "ConnectorError",
     "ConnectorRefused",
@@ -52,6 +55,7 @@ __all__ = [
     "Table",
     "inspect",
     "pdf_page_texts",
+    "read_book",
     "read_tables",
     "read_text",
 ]

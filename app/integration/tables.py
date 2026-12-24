@@ -14,6 +14,7 @@ import csv
 import io
 import posixpath
 import re
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 from xml.etree.ElementTree import Element  # noqa: S405 - نوع فقط، التحليل في safety
@@ -37,6 +38,7 @@ _APP = "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properti
 _COUNTS = {DOCX: ("Pages", "Words"), PPTX: ("Slides",), XLSX: ()}
 _FORMATS = {DOCX: "docx", XLSX: "xlsx", PPTX: "pptx"}
 _CELL_REF = re.compile(r"^([A-Z]{1,3})\d+$")
+_RANGE = re.compile(r"^'?([^!']+(?:''[^!']*)*)'?!(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)$")
 _MAX_TEXT = 300
 
 
@@ -44,6 +46,24 @@ _MAX_TEXT = 300
 class Table:
     name: str
     rows: tuple[tuple[str, ...], ...]
+
+
+@dataclass(frozen=True)
+class Cell:
+    """قيمة الخلية المخزنة، ونص معادلتها إن كانت معادلة. النص بيانات: لا يُحسب ولا يُنفَّذ."""
+
+    value: str | None
+    formula: str | None = None
+
+
+@dataclass(frozen=True)
+class Book:
+    """خلايا أوراق بعينها بعناوينها، لملف معروف البنية (T-203)."""
+
+    sheets: tuple[str, ...]
+    names: Mapping[str, tuple[str, str]]
+    """النطاقات المسماة على مستوى المصنف: الورقة، والعنوان بلا ``$`` (``B24:B83``)."""
+    cells: Mapping[str, Mapping[str, Cell]]
 
 
 def _text(node: Element | None) -> str | None:
@@ -123,12 +143,49 @@ def _checked(rows: list[tuple[str, ...]], limits: ImportLimits) -> tuple[tuple[s
     return tuple(rows)
 
 
+def _shared(archive: Archive, limits: ImportLimits) -> list[str]:
+    if "xl/sharedStrings.xml" not in archive:
+        return []
+    strings = parse_xml(archive.read("xl/sharedStrings.xml"), limits)
+    return ["".join(t.text or "" for t in item.iter(f"{{{_MAIN}}}t"))
+            for item in strings.iter(f"{{{_MAIN}}}si")]  # fmt: skip
+
+
+def xlsx_book(archive: Archive, limits: ImportLimits, wanted: Collection[str]) -> Book:
+    """الخلايا غير الفارغة في الأوراق المطلوبة وحدها، بالحدود نفسها. ورقة غائبة لا خلايا لها."""
+    shared, found = _shared(archive, limits), _sheets(archive, limits)
+    book = parse_xml(archive.read("xl/workbook.xml"), limits)
+    names = {}
+    for node in book.iter(f"{{{_MAIN}}}definedName"):
+        match = _RANGE.match(node.text or "")
+        if match is not None and node.get("localSheetId") is None:
+            names[node.get("name", "")] = (match[1].replace("''", "'"),
+                                           match[2].replace("$", ""))  # fmt: skip
+    cells: dict[str, dict[str, Cell]] = {}
+    for name, path in found:
+        if name not in wanted:
+            continue
+        here: dict[str, Cell] = {}
+        for count, row in enumerate(parse_xml(archive.read(path), limits).iter(f"{{{_MAIN}}}row")):
+            if count >= limits.max_rows:
+                raise FileRejected("table_limits")
+            for cell in row.iter(f"{{{_MAIN}}}c"):
+                ref = cell.get("r", "")
+                if _CELL_REF.match(ref) is None or ref in here:
+                    raise FileRejected("malformed")
+                value = _cell_text(cell, shared)
+                formula = cell.find(f"{{{_MAIN}}}f")
+                if _column(ref, 0) >= limits.max_columns or len(value) > limits.max_cell_chars:
+                    raise FileRejected("table_limits")
+                if value.strip() or formula is not None:
+                    here[ref] = Cell(value.strip() or None,
+                                     None if formula is None else formula.text or "")  # fmt: skip
+        cells[name] = here
+    return Book(tuple(n for n, _ in found), names, cells)
+
+
 def xlsx_tables(archive: Archive, limits: ImportLimits) -> list[Table]:
-    shared: list[str] = []
-    if "xl/sharedStrings.xml" in archive:
-        strings = parse_xml(archive.read("xl/sharedStrings.xml"), limits)
-        shared = ["".join(t.text or "" for t in item.iter(f"{{{_MAIN}}}t"))
-                  for item in strings.iter(f"{{{_MAIN}}}si")]  # fmt: skip
+    shared = _shared(archive, limits)
     tables = []
     for name, path in _sheets(archive, limits):
         sheet = parse_xml(archive.read(path), limits)
