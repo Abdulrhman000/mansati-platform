@@ -9,6 +9,7 @@ Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api
 ومهمة ``framework.extract_document`` (T-104-cont) بخدمة الأطر وبوابة النماذج، تُبنى عند أول مهمة
 (``_framework_extraction``) فلا يمنع إعداد البوابة إقلاع العامل؛ تعذّر بنائها يعيد المهمة لاحقاً.
 ومهمة ``drafting.generate`` (T-111) بخدمة الصياغة وبوابة النماذج، بالطريقة نفسها.
+ومهمتا ``maturity.watch_delegations`` و ``maturity.score_agents`` بجدول لكل جهة (T-208-cont).
 ومهمة ``engines.run`` والمشتركون في الأحداث من ``app/subscribers.py`` (T-108).
 إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
 ``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
@@ -135,6 +136,9 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     from app.drafting.jobs import configure as configure_drafting
 
     configure_drafting(_drafting(licensing))  # drafting.generate (T-111)
+    from app.maturity.api import configure_jobs
+
+    configure_jobs(licensing)  # فحص التفويض والدرجة المجدولة (T-208-cont)
     from app.studio import api as studio
 
     if studio.gateway_ready():
