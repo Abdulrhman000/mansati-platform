@@ -234,6 +234,20 @@ def test_a_ripple_names_related_units_without_an_amount_and_writes_nothing(cockp
     assert all(r["distance"] == len(r["path"]) - 1 for r in found["affected"] + found["records"])
 
 
+def test_a_change_reaches_who_depends_on_the_unit_not_what_it_depends_on(cockpit):
+    first, second = (u for u in cockpit.graph["units"] if u["level"] == "department")
+    with cockpit.db.owner_conn() as conn:
+        conn.execute("DELETE FROM organization.unit_links WHERE tenant_id = %s", (cockpit.org.id,))
+        conn.execute("INSERT INTO organization.unit_links (tenant_id, from_unit_id, kind,"
+                     " to_unit_id, created_at) VALUES (%s, %s, 'depends_on', %s, now())",
+                     (cockpit.org.id, first["id"], second["id"]))  # fmt: skip
+    found = get(cockpit, f"/cockpit/what-if/units/{second['id']}")
+    way = {r["code"]: r["direction"] for r in found["affected"]}
+    assert way[first["code"]] == "downstream"
+    back = get(cockpit, f"/cockpit/what-if/units/{first['id']}")
+    assert {r["code"]: r["direction"] for r in back["affected"]}[second["code"]] == "upstream"
+
+
 def test_supposing_evidence_recomputes_the_saved_input_and_writes_nothing(cockpit):
     detect(cockpit.db, cockpit.world)
     wanted = [str(r.id) for n in cockpit.world["nodes"].values() for r in n.requirements]

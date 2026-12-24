@@ -142,7 +142,7 @@ def ripple(hub: EngineHub, system: Subject, s: Seen, unit_id: UUID) -> dict[str,
     hidden |= {f"{k}:{c}" for k, rows in (("mandate", s.graph.mandates), ("sop", s.graph.sops))
                for c, x in rows.items() if x.unit_code not in s.ids}  # fmt: skip
     graph = {"nodes": [n for n in whole["nodes"] if n["id"] not in hidden],
-             "edges": [e for e in whole["edges"]
+             "edges": [_toward(e) for e in whole["edges"]
                        if not {e["source"], e["target"]} & hidden]}  # fmt: skip
     made = hub.simulate(system, "graph.dependency", {"graph": graph, "focus": f"unit:{focus}"})
     rows = [_reached(s, r, way) for way in ("downstream", "upstream") for r in made.output[way]]
@@ -151,6 +151,14 @@ def ripple(hub: EngineHub, system: Subject, s: Seen, unit_id: UUID) -> dict[str,
             "affected": [r for r in rows if r["kind"] == "unit"],
             "records": [r for r in rows if r["kind"] != "unit"],
             "amount": None, "amount_reason_ar": NO_AMOUNT}  # fmt: skip
+
+
+def _toward(edge: dict[str, str]) -> dict[str, str]:
+    """الضلع من المؤثر إلى المتأثر. ``depends_on`` مسجلة من المعتمِد إلى ما يعتمد عليه، فتُعكس؛ وسائر
+    العلاقات مسجلة بهذا الاتجاه أصلاً. [افتراض]"""
+    if edge["kind"] != "depends_on":
+        return edge
+    return {**edge, "source": edge["target"], "target": edge["source"]}
 
 
 def _reached(s: Seen, row: Mapping[str, Any], way: str) -> dict[str, Any]:

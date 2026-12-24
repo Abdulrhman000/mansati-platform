@@ -64,7 +64,7 @@ function Reach({ title, rows }: { title: string; rows: Reached[] }) {
               <td>
                 {labelOf(RECORD_KINDS, r.kind)}: {r.name_ar}
               </td>
-              <td>{r.direction === "downstream" ? "يتأثر بها" : "تعتمد عليه"}</td>
+              <td>{r.direction === "downstream" ? "قد يصل إليها أثر التغيير" : "قد يأتي أثرها إلى هذه الوحدة"}</td>
               <td>
                 <Latin>{r.distance}</Latin>
               </td>

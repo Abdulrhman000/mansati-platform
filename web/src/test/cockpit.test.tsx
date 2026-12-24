@@ -131,7 +131,7 @@ describe("غرفة القيادة", () => {
     const trial = await screen.findByRole("region", { name: "محاكاة أثر التغيير" });
     expect(trial).toHaveTextContent("محاكاة: لم يتغير سجل");
     expect(trial).toHaveTextContent("مقدار الأثر: غير مقيس");
-    expect(within(trial).getByRole("cell", { name: "تعتمد عليه" })).toBeInTheDocument();
+    expect(within(trial).getByRole("cell", { name: "قد يأتي أثرها إلى هذه الوحدة" })).toBeInTheDocument();
     await user.click(within(drawer).getByRole("button", { name: "وكيل المتابعة" }));
     const agent = await screen.findByRole("region", { name: "وكيل المتابعة AG-1" });
     expect(await within(agent).findByText("غير مقيس: لا سجل مربوطاً بالوكيل")).toBeInTheDocument();

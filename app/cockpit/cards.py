@@ -64,12 +64,11 @@ def _currency(c: Mapping[str, Any], gross: str) -> list[dict[str, Any]]:
     for kind, name in KINDS.items():
         k = c[kind]
         ids = k["entry_ids"]
-        label = f"{name} ({k['label_ar']})"
         note = k["label_ar"] if kind == "cost_avoidance" else f"{k['label_ar']}، {gross}"
         if not ids:
-            out.append(figure(f"{kind}.{unit}", label, None, unit, k["basis"], note, reason=EMPTY))
+            out.append(figure(f"{kind}.{unit}", name, None, unit, k["basis"], note, reason=EMPTY))
             continue
-        out.append(figure(f"{kind}.{unit}", label, k["amount"], unit, k["basis"], note,
+        out.append(figure(f"{kind}.{unit}", name, k["amount"], unit, k["basis"], note,
                           entries=ids))  # fmt: skip
         if kind == "direct_saving":
             out.append(figure(f"hours.{unit}", f"ساعات موفرة في قيود {unit}", k["hours_saved"],

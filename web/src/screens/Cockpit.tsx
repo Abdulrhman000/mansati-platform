@@ -11,6 +11,9 @@ import { withQuery } from "../nav";
 import { UnitMapPanel } from "./CockpitMap";
 import { ReadinessTrialPanel } from "./CockpitTrial";
 
+/** عزل اتجاهي داخل نص لا يقبل عناصر (وصف الحقل). */
+const ltr = (text: string) => `\u2066${text}\u2069`;
+
 function FigureCard({ figure }: { figure: Figure }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -27,9 +30,10 @@ function FigureCard({ figure }: { figure: Figure }) {
           <Latin>{figure.value}</Latin> {figure.unit_ar}
         </p>
       )}
-      {figure.basis === "none" ? null : (
+      {figure.value === null || figure.basis === "none" ? null : (
         <p className="hint">
-          <span className="tag">{BASES[figure.basis]}</span> {figure.basis_ar}
+          {figure.basis_ar.startsWith(BASES[figure.basis] ?? "") ? null : `${BASES[figure.basis] ?? ""}: `}
+          {figure.basis_ar}
         </p>
       )}
       {sourced ? (
@@ -120,7 +124,7 @@ export function Cockpit({ info }: { info: SessionInfo }) {
         }}
       >
         <Field label="المدة" latin maxLength={7} value={typed} onChange={(e) => setTyped(e.target.value)}
-          hint="سنة 2026، أو نصف 2026-H1، أو ربع 2026-Q1، أو شهر 2026-03. الفارغ: السنة الحالية." />
+          hint={`سنة ${ltr("2026")}، أو نصف ${ltr("2026-H1")}، أو ربع ${ltr("2026-Q1")}، أو شهر ${ltr("2026-03")}. الفارغ: السنة الحالية.`} />
         <button type="submit">عرض</button>
       </form>
       <Loadable of={loaded}>
