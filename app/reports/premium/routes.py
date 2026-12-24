@@ -4,8 +4,10 @@
 - ``POST /reports/{القالب}``: الملف (DOCX) وبصمته في ``X-Content-SHA256``.
 - ``POST /reports/{القالب}/proof``: درج الإثبات وما ينقص، بلا ملف.
 
-شهادة العائد بـ ``entry_id``، والملخص الربعي بـ ``period`` (``2026-Q1``)، والمحفظة بلا معرّف.
-والمتلقي ``reader_code`` أو ``audience_level``. الأخطاء كواجهة التصدير.
+شهادة العائد بـ ``entry_id``، والملخص الربعي بـ ``period`` (``2026-Q1``)، وتقرير القيادة بـ
+``period`` (``2026-03``) و ``situation``، وملف الترشح بـ ``framework_id`` ومعه ``draft_ids``
+اختياراً. والمحفظة والإنذار المبكر بلا معرّف. والمتلقي ``reader_code`` أو ``audience_level``.
+الأخطاء كواجهة التصدير.
 """
 
 from __future__ import annotations
@@ -16,12 +18,14 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.advisor.api import AdvisorRejected
+from app.gap_engine.api import GapConflict
 from app.identity.api import ConnDep, SubjectDep, client_ip
 from app.measurement.api import RoiConflict, RoiInvalid, RoiNotFound
 from app.policy.api import PermissionDenied, denial_detail
 from app.register.api import RegisterUnresolved
 from app.reports.export.routes import Format, file_response
-from app.reports.export.service import ExportInvalid, ExportNotFound, ExportRefused
+from app.reports.export.service import MAX_DRAFTS, ExportInvalid, ExportNotFound, ExportRefused
 from app.zero_bureaucracy.api import ProcedureNotFound, ZbConflict
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -43,6 +47,15 @@ class Quarter(Recipient):
     period: Code
 
 
+class Monthly(Quarter):
+    situation: Code | None = None
+
+
+class Submission(Recipient):
+    framework_id: UUID
+    draft_ids: Annotated[list[UUID], Field(min_length=1, max_length=MAX_DRAFTS)] | None = None
+
+
 def _call(request: Request, name: str, *args: Any) -> Any:
     service = getattr(request.app.state, "reports", None)
     if service is None:
@@ -56,7 +69,7 @@ def _call(request: Request, name: str, *args: Any) -> Any:
     except ExportRefused as exc:
         refused = {"code": exc.code, "message": exc.message, "items": exc.items}
         raise HTTPException(status.HTTP_409_CONFLICT, refused) from exc
-    except (RoiConflict, ZbConflict) as exc:
+    except (RoiConflict, ZbConflict, GapConflict, AdvisorRejected) as exc:
         conflict = {"code": exc.code, "message": str(exc), "items": []}
         raise HTTPException(status.HTTP_409_CONFLICT, conflict) from exc
     except (ExportInvalid, RoiInvalid, RegisterUnresolved) as exc:
@@ -88,5 +101,6 @@ def _add(template_id: str, model: type[Recipient]) -> None:
 
 
 for _id, _model in (("return-certificate", Certificate), ("quarterly-saving-summary", Quarter),
-                    ("zb-portfolio", Recipient)):  # fmt: skip
+                    ("zb-portfolio", Recipient), ("monthly-leadership", Monthly),
+                    ("early-warning", Recipient), ("submission-file", Submission)):  # fmt: skip
     _add(_id, _model)

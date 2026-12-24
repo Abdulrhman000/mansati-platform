@@ -53,14 +53,11 @@ class SeriesLink:
     withdrawn_note_ar: str | None
 
     def view(self) -> dict[str, Any]:
-        def when(at: datetime | None) -> str | None:
-            return None if at is None else at.isoformat()
-
         return {
             "id": str(self.id), "procedure_id": str(self.procedure_id),
             "series_id": str(self.series_id), "role": self.role, "status": self.status,
-            "created_at": when(self.created_at), "decided_at": when(self.decided_at),
-            "note_ar": self.note_ar, "withdrawn_at": when(self.withdrawn_at),
+            "created_at": base.when(self.created_at), "decided_at": base.when(self.decided_at),
+            "note_ar": self.note_ar, "withdrawn_at": base.when(self.withdrawn_at),
             "withdrawn_note_ar": self.withdrawn_note_ar,
         }  # fmt: skip
 
@@ -132,14 +129,8 @@ class SeriesLinks(Audited):
                 note = base.note_field(body, needed=status != "approved")
                 if status == "approved":
                     self._fits(conn, subject, found.series_id, found.role)
-                prefix, column = ("decided", "note_ar")
-                if status == "withdrawn":
-                    prefix, column = ("withdrawn", "withdrawn_note_ar")
-                conn.execute(
-                    f"UPDATE measurement.series_links SET status = %s, {prefix}_by = %s,"  # noqa: S608
-                    f" {prefix}_at = %s, {column} = %s WHERE id = %s",
-                    (status, subject.user_id, self._clock(), note, link_id),
-                )
+                base.decide_row(conn, "series_links", link_id, status, subject.user_id,
+                                self._clock(), note)  # fmt: skip
                 return self._recorded(conn, subject, ip, base.SERIES_DECIDED[status], link_id)
         except REJECTIONS as exc:
             self._refused(conn, subject, ip, f"series_{status}", RESOURCE, link_id, exc)

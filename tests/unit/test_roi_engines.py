@@ -19,6 +19,8 @@ from app.engines.roi import (
     HoursSaved,
     NetInputs,
     NetSaving,
+    NetWithoutModel,
+    StatedInputs,
     money,
 )
 from app.measurement.api import RoiSettings
@@ -187,3 +189,19 @@ def test_small_calls_are_rounded_once_after_the_sum():
 def test_an_incomplete_net_is_refused_not_estimated(changes):
     with pytest.raises(ValueError):  # noqa: PT011 - أي نقص يرفضه النموذج
         net(**changes)
+
+
+# --- الصافي بإقرار (T-207-cont) ---
+
+STATED = {k: NET[k] for k in NET if k not in ("calls", "local_cost", "rates")} | {
+    "statement_id": E[3], "statement_evidence_ids": [E[2]]}  # fmt: skip
+
+
+def test_a_stated_net_is_the_saving_itself_with_the_evidence_of_the_statement():
+    out = NetWithoutModel().compute(StatedInputs.model_validate(STATED), None).output
+    assert (out.gross, out.model_cost, out.amount) == ("100.50", "0.00", "100.50")
+    assert (out.calls, out.tokens) == (0, 0)
+    assert list(map(str, out.evidence_item_ids)) == [E[1], E[2]]
+    for bare in ({"statement_evidence_ids": []}, {"calls": []}, {"statement_id": None}):
+        with pytest.raises(ValueError):  # noqa: PT011 - أي نقص يرفضه النموذج
+            StatedInputs.model_validate({**STATED, **bare})

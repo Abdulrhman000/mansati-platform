@@ -19,12 +19,14 @@ from app.framework.record import FrameworkNotFound
 from app.framework.refs import (
     NodeRef,
     Place,
+    PublishedFramework,
     Requirement,
     criterion_key,
     governing,
     locate,
     places,
     published,
+    published_frameworks,
     version_name,
 )
 from app.framework.registry import (
@@ -105,6 +107,7 @@ __all__ = [
     "PackNotEntitled",
     "Place",
     "Proposal",
+    "PublishedFramework",
     "Requirement",
     "Rubric",
     "apply_caps",
@@ -120,6 +123,7 @@ __all__ = [
     "locate",
     "places",
     "published",
+    "published_frameworks",
     "valid_packs",
     "version_name",
 ]

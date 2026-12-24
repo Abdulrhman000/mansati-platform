@@ -1,7 +1,8 @@
 """خدمة التقارير المميزة (C27، T-207؛ DS-05.R008، A1).
 
 الصلاحية ``export.create`` على الجهة كلها [افتراض]: تقرير يغطي بعض الإدارات بلا أن يذكر ذلك يضلل.
-ومعها صلاحية كل مصدر في سياقه: الدفتر، والفرز، والأدلة. التقرير من السجلات وحدها، بلا نموذج. الملف
+ومعها صلاحية كل مصدر في سياقه: الدفتر، والفرز، والأدلة، والفجوات، والمقترحات، والمسودات. التقرير من
+السجلات وحدها، ولا نص من نموذج فيه غير مسودات اعتمدها إنسان، موسومة ``llm_assisted``. الملف
 لا يُحفظ: يُفحص (``ReportCheck``) ثم يُسلَّم ويُسجَّل ``export.generated`` ببصمته وبصمة قالبه وأعداده.
 """
 
@@ -27,9 +28,10 @@ from app.reports.export.service import (
     ExportNotFound,
     ExportRefused,
     ExportService,
+    cited_in,
     only_format,
 )
-from app.reports.premium import document, sources
+from app.reports.premium import document, readings, sources
 from app.reports.premium.check import ReportCheck
 from app.reports.premium.sources import Sources
 from app.reports.premium.story import Story
@@ -69,7 +71,10 @@ class ReportService:
                 "figures": [f.as_dict() for f in story.figures],
                 "missing": [vars(m) for m in story.missing],
                 "recommendations_ar": document.recommendations(template, story),
-                "llm_assisted": False,
+                "drafts": [] if story.prose is None else [
+                    {"draft_id": s["draft_id"], "node_code": s["node_code"],
+                     "approved_on": s["approved_on"].isoformat()} for s in story.prose.sections],
+                "llm_assisted": story.prose is not None,
             }  # fmt: skip
 
     def generate(
@@ -81,11 +86,16 @@ class ReportService:
             template, choice, story = self._gathered(conn, subject, template_id, body)
             only_format(body["format"], "docx")
             cited = [i for f in story.figures for i in f.evidence]
+            prose = story.prose
+            cited += cited_in(prose.sections if prose else [])
             annex = self._exports.annex(conn, subject, cited, ip)
             tenant = profile(conn, subject.tenant_id)
-            reader = tenant_matrix(conn).audiences[choice.register].label_ar
+            matrix = tenant_matrix(conn)
+            reader = (f"{matrix.audiences[choice.register].label_ar} "
+                      f"({matrix.situations[choice.situation]})")  # fmt: skip
             header = document.ReportHeader(template, tenant.name, tenant.digits, reader,
-                                           story.details)  # fmt: skip
+                                           story.details,
+                                           prose.references if prose else ())  # fmt: skip
             data, known = document.build(header, story, choice.register, annex)
             system = Subject.for_system(subject.tenant_id, subject.license_state)
 
@@ -110,18 +120,30 @@ class ReportService:
             raise ExportNotFound("لا قالب تقرير بهذا المعرّف")
         choice = choose_for_reader(
             conn, subject, template.document_type, reader_code=body.get("reader_code"),
-            audience_level=body.get("audience_level"),
+            audience_level=body.get("audience_level"), situation=body.get("situation"),
         )  # fmt: skip
-        return template, choice, self._story(conn, subject, template_id, body)
+        return template, choice, self._story(conn, subject, template, body)
 
     def _story(
-        self, conn: Connection, subject: Subject, template_id: str, body: Mapping[str, Any]
+        self, conn: Connection, subject: Subject, template: Template, body: Mapping[str, Any]
     ) -> Story:
-        if template_id == "return-certificate":
-            return sources.certificate(self._sources, conn, subject, body["entry_id"])
-        if template_id == "quarterly-saving-summary":
-            return sources.quarter(self._sources, conn, subject, body["period"], self._clock())
-        return sources.portfolio(self._sources, conn, subject)
+        src, now = self._sources, self._clock()
+        match template.id:
+            case "return-certificate":
+                return sources.certificate(src, conn, subject, body["entry_id"])
+            case "quarterly-saving-summary":
+                story = sources.quarter(src, conn, subject, body["period"], now)
+                readings.readiness(src, conn, subject, story)
+                return story
+            case "monthly-leadership":
+                return readings.month(src, conn, subject, body["period"], now)
+            case "early-warning":
+                return readings.warnings(src, conn, subject, now)
+            case "submission-file":
+                return readings.submission(self._exports, conn, subject, body["framework_id"],
+                                           body["draft_ids"], template.document_type)  # fmt: skip
+            case _:
+                return sources.portfolio(src, conn, subject)
 
     def _delivered(
         self, conn: Connection, subject: Subject, template: Template, choice: RegisterChoice,
@@ -135,7 +157,8 @@ class ReportService:
             "register_matrix_version": choice.matrix_version, "sha256": sha,
             "size_bytes": len(data), "classification": "confidential",
             "counts": {"figures": len(story.figures), "evidence": evidence,
-                       "missing": len(story.missing)},
+                       "missing": len(story.missing),
+                       "drafts": len(story.prose.sections) if story.prose else 0},
         }  # fmt: skip
         append(conn, tenant_id=subject.tenant_id,
                actor=Actor(type="user", id=str(subject.user_id), ip=ip), action=AUDIT,

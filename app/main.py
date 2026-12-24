@@ -172,10 +172,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 app.state.drafting, app.state.evidence, app.state.gaps, app.state.evidence_lookup,
                 _Markets(app)))  # fmt: skip
     if getattr(app.state, "reports", None) is None and getattr(app.state, "exports", None):
-        app.state.reports = ReportService(
-            app.state.exports, app.state.evidence, app.state.evidence_lookup,
-            Sources(app.state.measurement, app.state.zb_triage),
-        )  # fmt: skip
+        if getattr(app.state, "advisor", None):
+            app.state.reports = ReportService(
+                app.state.exports, app.state.evidence, app.state.evidence_lookup,
+                Sources(app.state.measurement, app.state.zb_triage, app.state.gaps,
+                        app.state.advisor),
+            )  # fmt: skip
     writer = _decision_writer(app)
     try:
         yield

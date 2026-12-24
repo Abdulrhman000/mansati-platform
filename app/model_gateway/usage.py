@@ -54,6 +54,13 @@ def linked_calls(
     return [LinkedCall(*r) for r in rows.fetchall()]
 
 
+def model_ran(conn: Connection, procedure_id: UUID) -> bool:
+    """هل شُغّل نموذج لهذا الإجراء في أي يوم؟ الدالة نفسها يفرض بها ``migrations/0064``."""
+    row = conn.execute("SELECT measurement.model_ran(identity.current_tenant(), %s)",
+                       (procedure_id,)).fetchone()  # fmt: skip
+    return row is not None and bool(row[0])
+
+
 def unattributed(conn: Connection, first: date, last: date) -> Unattributed:
     row = conn.execute(
         "SELECT count(*) FILTER (WHERE agent_id IS NULL), count(*) FILTER (WHERE agent_id IS NOT"

@@ -16,7 +16,9 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from app.advisor.api import AdvisorService
 from app.evidence.api import counted_items, period_bounds
+from app.gap_engine.api import GapService
 from app.identity.api import local_day
 from app.measurement.api import LedgerService, figure_links
 from app.policy.api import Subject
@@ -46,7 +48,11 @@ STATE_AR = {
     "lapsed": "قيد معتمد توقف احتسابه: دليله أو مصدره لم يعد يُحتسب",
     "partial": "قيد يتجاوز حدود المدة، ولا يُجزَّأ",
 }
-FIGURE_AR = {"processing_minutes": ("مدة المعالجة", "دقيقة"), "repetitions": ("التكرار", "مرة")}
+FIGURE_AR = {
+    "processing_minutes": ("مدة المعالجة", "دقيقة"),
+    "waiting_minutes": ("مدة الانتظار", "دقيقة"),
+    "repetitions": ("التكرار", "مرة"),
+}
 BASIS_AR = {
     "missing": ("not_recorded", "الرقم غير مسجل في خط الأساس"),
     "estimated": ("estimated", "الرقم تقدير وليس قياساً"),
@@ -58,6 +64,8 @@ UNPROVED = ("without_evidence", "الرقم بلا دليل معتمد يُحت�
 class Sources:
     ledger: LedgerService
     triage: TriageService
+    gaps: GapService
+    advisor: AdvisorService
 
 
 def certificate(src: Sources, conn: Connection, subject: Subject, entry_id: UUID) -> Story:
@@ -73,7 +81,7 @@ def certificate(src: Sources, conn: Connection, subject: Subject, entry_id: UUID
     story.details = [
         ("القيد", e["id"]), ("نوع القيد", e["kind_ar"]),
         ("الإجراء", _procedure(conn, subject, e)), ("المدة", _span(e)),
-        ("يوم الاعتماد", _day(conn, subject, e["decided_at"])), ("أساس الرقم", e["label_ar"]),
+        ("يوم الاعتماد", day_of(conn, subject, e["decided_at"])), ("أساس الرقم", e["label_ar"]),
     ]  # fmt: skip
     _saving(story, [e], _name(conn, subject, e))
     _net_missing(story, conn, subject, [e])
@@ -83,25 +91,30 @@ def certificate(src: Sources, conn: Connection, subject: Subject, entry_id: UUID
 def quarter(src: Sources, conn: Connection, subject: Subject, period: str, now: datetime) -> Story:
     if not _QUARTER.fullmatch(period):
         raise ExportInvalid("invalid_period", "الربع بصيغة 2026-Q1")
-    first, last = period_bounds(period)
+    return closed_period(src, conn, subject, ("الربع", period), now)
+
+
+def closed_period(
+    src: Sources, conn: Connection, subject: Subject, period: tuple[str, str], now: datetime
+) -> Story:
+    """وفر مدة انتهت بتوقيت الجهة: ما احتُسب فيها كاملاً، وما لم يُحتسب بسببه."""
+    first, last = period_bounds(period[1])
     if last >= local_day(conn, subject.tenant_id, now):
-        raise ExportRefused("period_open", "الربع لم ينتهِ بتوقيت الجهة")
+        raise ExportRefused("period_open", f"{period[0]} لم ينتهِ بتوقيت الجهة")
     totals = src.ledger.summary(conn, subject, first, last)
     ids = [i for c in totals["currencies"] for k in KINDS for i in c[k]["entry_ids"]]
     ids += (totals["hours_only"] or {"entry_ids": []})["entry_ids"]
     entries = _details(src, conn, subject, ids)
     story = Story()
-    story.details = [("المدة", f"{first.isoformat()} إلى {last.isoformat()}"), ("الربع", period)]
+    story.details = [("المدة", f"{first.isoformat()} إلى {last.isoformat()}"), period]
     if entries:
         rows = [(e["kind_ar"], _procedure(conn, subject, e), _span(e)) for e in entries]
         story.context.append(Table(("نوع القيد", "الإجراء", "المدة"), rows, (3, 4, 3)))
-    _saving(story, entries, "مجموع قيود الربع")
+    _saving(story, entries, f"مجموع قيود {period[0]}")
     for e in _cards(src, conn, subject):
         if (state := _uncounted(e, first, last)) is not None:
             story.lacks(state, _name(conn, subject, e), STATE_AR[state])
     _net_missing(story, conn, subject, entries)
-    story.lacks("readiness_not_included", "نسبة الجاهزية للجائزة أو الأيزو",
-                "لم تُضم إلى هذا الملخص بعد")  # fmt: skip
     return story
 
 
@@ -115,7 +128,7 @@ def portfolio(src: Sources, conn: Connection, subject: Subject) -> Story:
     entries = _details(src, conn, subject, [e["id"] for e in counted])
     story = Story()
     story.details = [("سجل قرار الترتيب", ranked["decision_record_id"]),
-                     ("يوم الترتيب", _day(conn, subject, ranked["ranked_at"]))]  # fmt: skip
+                     ("يوم الترتيب", day_of(conn, subject, ranked["ranked_at"]))]  # fmt: skip
     rows, savings, labels = [], [], path_labels()
     for code in [c for c in order if c in work]:
         w = work[code]
@@ -178,15 +191,19 @@ def _saving(story: Story, entries: Sequence[Entry], name: str) -> None:
                     _evidence(mine)))  # fmt: skip
             if kind == "direct_saving" and all(e["net"]["amount"] is not None for e in mine):
                 nets = [e["net"] for e in mine]
-                proof = [i for n in nets for i in n["proof"]["output"]["evidence_item_ids"]]
-                for name_key, claim, field in (
-                    ("model_cost", "تكلفة تشغيل النماذج المربوطة", "model_cost"),
-                    ("net", "صافٍ بعد خصم تكلفة تشغيل النماذج المربوطة", "amount"),
+                label = "، و".join(dict.fromkeys(n["label_ar"] for n in nets))
+                spent = [n for n in nets if n["no_model_statement_id"] is None]
+                # الإقرار ليس قياساً لتكلفة، فلا تُعرض له تكلفة نماذج بصفر
+                for name_key, claim, field, of in (
+                    ("model_cost", "تكلفة تشغيل النماذج المربوطة", "model_cost", spent),
+                    ("net", label, "amount", nets),
                 ):
-                    story.effect.append(story.figure(
-                        name_key, f"{name}: {claim}", MEASURED, currency, 2,
-                        [(n["proof"], f"output.{field}", Decimal(n[field])) for n in nets],
-                        proof))  # fmt: skip
+                    if of:
+                        story.effect.append(story.figure(
+                            name_key, f"{name}: {claim}", MEASURED, currency, 2,
+                            [(n["proof"], f"output.{field}", Decimal(n[field])) for n in of],
+                            [i for n in of for i in n["proof"]["output"]["evidence_item_ids"]],
+                        ))  # fmt: skip
 
 
 def _net_missing(
@@ -246,7 +263,7 @@ def _span(e: Entry) -> str:
     return f"{e['from']} إلى {e['to']}"
 
 
-def _day(conn: Connection, subject: Subject, moment: str) -> str:
+def day_of(conn: Connection, subject: Subject, moment: str) -> str:
     return local_day(conn, subject.tenant_id, datetime.fromisoformat(moment)).isoformat()
 
 
@@ -286,7 +303,7 @@ def _measured_steps(
             rows.append((f"الخطوة {s.step_no}: {s.title_ar or 'بلا عنوان'}", *cells))
     if rows:
         head = (name, *(label for label, _ in FIGURE_AR.values()))
-        story.effect.append(Table(head, rows, (5, 3, 3)))
+        story.effect.append(Table(head, rows, (4, 2, 2, 2)))
 
 
 __all__ = ["ProcedureNotFound", "Sources", "certificate", "portfolio", "quarter"]

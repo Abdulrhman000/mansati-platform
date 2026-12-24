@@ -12,7 +12,7 @@ from app.zero_bureaucracy import record
 from app.zero_bureaucracy.triage import effective_paths
 from app.zero_bureaucracy.view import frozen_baseline
 
-FIGURES = ("processing_minutes", "repetitions")
+FIGURES = ("processing_minutes", "waiting_minutes", "repetitions")
 
 
 @dataclass(frozen=True)

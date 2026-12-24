@@ -155,6 +155,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `draft-section` | 1.4.0 | `register_matrix_source`: مصفوفة المنصة أو الجهة (T-207، Q-338 البند 2) | MINOR: حقل اختياري |
 | `justification-card` | 1.0.0 | عقد جديد: بطاقة تبرير القرار، وكل رقم فيها بدليل، والناقص بسببه (T-207، Q-338 البند 3) | جديد |
 | `audit-event` | 1.44.1 | حذف تكرار `export.generated` من enum (T-207) | PATCH: لا قيمة تُقبل أو تُرفض بخلاف ما قبله |
+| `audit-event` | 1.45.0 | `roi.no_model_stated` و `roi.no_model_approved` و `roi.no_model_rejected` و `roi.no_model_withdrawn` (T-207-cont) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

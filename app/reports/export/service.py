@@ -111,7 +111,7 @@ class ExportFile:
 
 
 @dataclass(frozen=True)
-class _Scope:
+class Scope:
     nodes: list[NodeRef]
     partial: bool
     header: content.Header
@@ -137,44 +137,46 @@ class ExportService:
         self, conn: Connection, subject: Subject, framework_id: UUID, body: Mapping[str, Any],
         ip: str | None = None,
     ) -> ExportFile:  # fmt: skip
-        ids: Sequence[UUID] | None = body.get("draft_ids")
         self._ports.evidence.ensure_conflicts(conn, subject.tenant_id)
         with tenant_scope(conn, subject.tenant_id):
-            scope = self._scope(conn, subject, framework_id, "المسودات المعتمدة")
+            scope = self.scope(conn, subject, framework_id, "المسودات المعتمدة")
             only_format(body["format"], "docx")
-            sections = self._ports.drafts.export_sections(conn, subject, framework_id, ids)
-            for s in sections:
-                require(subject, ACTION, self._resource(subject, s["criterion_key"]))
-            if not sections:
-                raise ExportRefused("no_drafts", "لا مسودة على هذه النسخة من الإطار في نطاقك")
-            wrong = [
-                {
-                    "draft_id": s["draft_id"],
-                    "node_code": s["node_code"],
-                    "code": code,
-                    "message_ar": message,
-                }
-                for s in sections
-                for code, message in s["problems"]
-            ]
-            codes = [s["node_code"] for s in sections]
-            wrong += [{"draft_id": s["draft_id"], "node_code": s["node_code"],
-                       "code": "duplicate_node", "message_ar": "أكثر من مسودة للبند نفسه"}
-                      for s in sections if codes.count(s["node_code"]) > 1]  # fmt: skip
-            if wrong:
-                raise ExportRefused(
-                    "drafts_not_exportable", "لا يُصدَّر الملف وفيه مسودة لا تصلح للتصدير", wrong
-                )
-            cited = [i for s in sections for i in (
-                *(m[2] for m in MARKER.finditer(s["text_ar"]) if m[1] == "EV"),
-                *s["evidence_item_ids"])]  # fmt: skip
-            annex = self.annex(conn, subject, cited, ip)
-            dated = [{**s, "approved_on": local_day(conn, subject.tenant_id, s["reviewed_at"])}
-                     for s in sections]  # fmt: skip
-            data, known = content.drafts(scope.header, scope.nodes, dated, annex)
+            sections = self.approved_sections(conn, subject, framework_id, body.get("draft_ids"))
+            annex = self.annex(conn, subject, cited_in(sections), ip)
+            data, known = content.drafts(scope.header, scope.nodes, sections, annex)
             counts = {"drafts": len(sections), "evidence": len(annex)}
             return self._finish(conn, subject, framework_id, scope, "drafts", data, known, counts,
                                 ip)  # fmt: skip
+
+    def approved_sections(
+        self, conn: Connection, subject: Subject, framework_id: UUID,
+        ids: Sequence[UUID] | None, document_type: str | None = None,
+    ) -> list[dict[str, Any]]:  # fmt: skip
+        """ما اعتمده إنسان ويصلح للتصدير الآن، بيوم اعتماده. مسودة واحدة مخالفة، أو كُتبت لنوع مستند
+        غير ``document_type``، ترفض الكل بقائمة المخالف (Q-295)."""
+        sections = self._ports.drafts.export_sections(conn, subject, framework_id, ids)
+        for s in sections:
+            require(subject, ACTION, self._resource(subject, s["criterion_key"]))
+        if not sections:
+            raise ExportRefused("no_drafts", "لا مسودة على هذه النسخة من الإطار في نطاقك")
+        codes = [s["node_code"] for s in sections]
+        wrong = [
+            {"draft_id": s["draft_id"], "node_code": s["node_code"], "code": code,
+             "message_ar": message}
+            for s in sections for code, message in s["problems"]
+        ]  # fmt: skip
+        wrong += [{"draft_id": s["draft_id"], "node_code": s["node_code"],
+                   "code": "duplicate_node", "message_ar": "أكثر من مسودة للبند نفسه"}
+                  for s in sections if codes.count(s["node_code"]) > 1]  # fmt: skip
+        wrong += [{"draft_id": s["draft_id"], "node_code": s["node_code"],
+                   "code": "other_document_type", "message_ar": "المسودة كُتبت لنوع مستند آخر"}
+                  for s in sections if document_type not in (None, s["document_type"])]  # fmt: skip
+        if wrong:
+            raise ExportRefused(
+                "drafts_not_exportable", "لا يُصدَّر الملف وفيه مسودة لا تصلح للتصدير", wrong
+            )
+        return [{**s, "approved_on": local_day(conn, subject.tenant_id, s["reviewed_at"])}
+                for s in sections]  # fmt: skip
 
     def gaps(
         self, conn: Connection, subject: Subject, framework_id: UUID, body: Mapping[str, Any],
@@ -183,7 +185,7 @@ class ExportService:
         evidence = self._ports.evidence
         evidence.ensure_conflicts(conn, subject.tenant_id)
         with tenant_scope(conn, subject.tenant_id):
-            scope = self._scope(conn, subject, framework_id, "الفجوات والتغطية والأدلة")
+            scope = self.scope(conn, subject, framework_id, "الفجوات والتغطية والأدلة")
             only_format(body["format"], "xlsx")
             try:
                 view = self._ports.gaps.latest(conn, subject, framework_id)
@@ -228,7 +230,7 @@ class ExportService:
     ) -> ExportFile:  # fmt: skip
         self._ports.evidence.ensure_conflicts(conn, subject.tenant_id)
         with tenant_scope(conn, subject.tenant_id):
-            scope = self._scope(conn, subject, framework_id, "تقرير تدقيق")
+            scope = self.scope(conn, subject, framework_id, "تقرير تدقيق")
             only_format(body["format"], "docx")
             try:
                 clauses = clause_statuses(conn, subject, framework_id)["clauses"]
@@ -254,7 +256,7 @@ class ExportService:
     def _resource(subject: Subject, key: str | None = None) -> Resource:
         return Resource("export", subject.tenant_id, criterion_id=key)
 
-    def _scope(self, conn: Connection, subject: Subject, framework_id: UUID, title: str) -> _Scope:
+    def scope(self, conn: Connection, subject: Subject, framework_id: UUID, title: str) -> Scope:
         """بنود النسخة المنشورة في نطاق المُصدِّر؛ المنع قبل كشف وجود الإطار، ثم العقد."""
         whole = authorize(subject, ACTION, self._resource(subject))
         try:
@@ -284,7 +286,7 @@ class ExportService:
             digits=tenant.digits,
             references=[cite(i, registry=registry) for i in sorted(governing(conn, framework_id))],
         )  # fmt: skip
-        return _Scope(nodes, not whole.allowed, header, registry)
+        return Scope(nodes, not whole.allowed, header, registry)
 
     def _counted(
         self, conn: Connection, subject: Subject, framework_id: UUID, ip: str | None
@@ -361,7 +363,7 @@ class ExportService:
             raise ExportRefused("findings_not_exportable", "في نص الملاحظات ما يمنع التصدير", wrong)
 
     def _finish(
-        self, conn: Connection, subject: Subject, framework_id: UUID, scope: _Scope, kind: str,
+        self, conn: Connection, subject: Subject, framework_id: UUID, scope: Scope, kind: str,
         data: bytes, known: Collection[str], counts: Mapping[str, int], ip: str | None,
     ) -> ExportFile:  # fmt: skip
         """يفحص الملف الناتج (A1)، ثم يسجل بصمته وأعداده بلا محتوى."""
@@ -384,6 +386,13 @@ class ExportService:
         name = f"mansati-{kind.replace('_', '-')}-{code}-v{header.version_no}.{extension}"
         media = xlsx.MEDIA_TYPE if extension == "xlsx" else docx.MEDIA_TYPE
         return ExportFile(name, media, data, sha)
+
+
+def cited_in(sections: Sequence[Mapping[str, Any]]) -> list[str]:
+    """أدلة المسودات كما وردت: وسوم نصها، ثم أدلة ادعاءاتها."""
+    return [i for s in sections for i in (
+        *(m[2] for m in MARKER.finditer(s["text_ar"]) if m[1] == "EV"),
+        *s["evidence_item_ids"])]  # fmt: skip
 
 
 def _sources(series: Mapping[str, Any]) -> list[str]:

@@ -4,18 +4,33 @@
   "templates": [
     {
       "id": "return-certificate",
-      "version": 1,
-      "sha256": "50bf2b7a403739f8fa9f08a1c2a224ce238a70b96038dd585f557dd2aa069673"
+      "version": 2,
+      "sha256": "948feddb73b02587d173e87524dccd9390b4d2e7d37e8436ac1029e2c6c288ca"
     },
     {
       "id": "quarterly-saving-summary",
-      "version": 1,
-      "sha256": "209bb7bac8104b29d3525e0c1b6b6416607071275ce29212ef3d5a74fcea5c45"
+      "version": 2,
+      "sha256": "145619ed9097b835409c5e704536f2eca65ecaa3a092d61684264cd88505e677"
     },
     {
       "id": "zb-portfolio",
       "version": 1,
       "sha256": "cebda1a3fd39703c1e85d80638ce0cca8b7cf39c493d24a0da429faeecd45dfa"
+    },
+    {
+      "id": "monthly-leadership",
+      "version": 1,
+      "sha256": "6abe0eeeb0cbedb8a9d50a82b60db7d20aa4a75568da14ce6ecc728f1eaaf8dc"
+    },
+    {
+      "id": "early-warning",
+      "version": 1,
+      "sha256": "46cb7acb79f8197e2e9161a4b15f5679b193c16c3639abf29e944303c2b3d94b"
+    },
+    {
+      "id": "submission-file",
+      "version": 1,
+      "sha256": "68feb1bb80a0ac2bb0dd04f0896d8e365002a0994937b97b8e6713b45922561c"
     }
   ]
 }

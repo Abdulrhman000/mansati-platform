@@ -38,7 +38,7 @@ class Template:
     document_type: str
     notes_ar: tuple[str, ...]
     summary: Mapping[str, Mapping[str, Any]]
-    """السجل ← نص الملخص التنفيذي، ومفاتيح أرقامه بترتيبها."""
+    """السجل ← نص الملخص التنفيذي، ومفاتيح أرقامه بترتيبها. نوع ثبّتت المصفوفة جمهوره له سجل واحد."""
     sections: tuple[Mapping[str, str], ...]
     recommendations: Mapping[str, str]
     """رمز النقص ← ما يلزم له."""
@@ -59,7 +59,10 @@ def _json(path: Path) -> Any:
 def parse(raw: Any, sha256: str) -> Template:
     if not isinstance(raw, dict) or set(raw) != _FIELDS or raw["format_version"] != FORMAT_VERSION:
         raise TemplateError("حقول القالب ناقصة أو زائدة، أو صيغته غير مدعومة")
-    if tuple(s["id"] for s in raw["sections"]) != SECTIONS or set(raw["summary"]) != set(REGISTERS):
+    registers = set(raw["summary"])
+    if tuple(s["id"] for s in raw["sections"]) != SECTIONS or not (
+        set() < registers <= set(REGISTERS)
+    ):
         raise TemplateError(f"{raw['id']}: تسلسل الحجة أو سجلات الملخص ليست كما في C27")
     return Template(
         raw["id"], raw["version"], sha256, raw["title_ar"], raw["document_type"],

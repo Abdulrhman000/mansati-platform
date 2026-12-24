@@ -287,7 +287,9 @@ def test_every_baseline_figure_needs_approved_evidence(world):
     waiting = world.evidence(approve=False)
     assert world.link(status=409, evidence=waiting)["detail"]["code"] == "evidence_not_approved"
     linked = world.link()
-    assert [f["evidence_counts"] for f in linked["figures"]] == [True, True, False, False]
+    counts = {(f["step_no"], f["metric"]): f["evidence_counts"] for f in linked["figures"]}
+    assert counts == {(n, m): n == 1 and m in FIGURES  # زمن الانتظار يُعرض، ولا يلزم الوفر
+                      for n in (1, 2) for m in (*FIGURES, "waiting_minutes")}  # fmt: skip
     ok(world.record(body))
 
 
@@ -412,6 +414,18 @@ def test_a_series_fits_its_role_and_is_approved(world):
         assert world.link_series(series, role, status=422)["detail"]["field"] == "series_id"
     assert world.link_series(count, "cost", status=422)["detail"]["field"] == "role"
     assert world.link_series(str(uuid.uuid4()), "volume", status=422)["detail"]["field"]
+
+
+def test_waiting_time_is_linked_to_evidence_and_never_enters_a_saving(world):
+    entry, item = world.counted_saving(), world.evidence()
+    links = [{"step_no": 1, "metric": "waiting_minutes", "evidence_item_id": item}]
+    made = world.link(links=links)
+    [found] = [f for f in made["figures"] if f["metric"] == "waiting_minutes" and f["step_no"] == 1]
+    assert (found["evidence_item_id"], found["evidence_counts"]) == (item, True)
+    shown = ok(world.http.get(f"/measurement/entries/{entry['id']}"))
+    assert shown["counts"] and item not in shown["evidence_item_ids"]
+    doc = world.procedure("PR-19", waiting_minutes=z.stated(5))
+    assert world.link(doc, 409, links=links)["detail"]["code"] == "not_measured"
 
 
 def test_whoever_links_a_series_does_not_approve_it(world):

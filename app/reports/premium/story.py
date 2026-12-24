@@ -33,6 +33,8 @@ class Figure:
     engines: tuple[str, ...]
     terms: tuple[Term, ...]
     evidence: tuple[str, ...]
+    factor: int = 1
+    """يضرب به كل حد قبل تقريبه: مئة لنسبة تُعرض مئوية، ويطبقه الفاحص نفسه."""
 
     @property
     def shown(self) -> str:
@@ -66,27 +68,40 @@ class Table:
     widths: tuple[int, ...]
 
 
+@dataclass(frozen=True)
+class Prose:
+    """مسودات اعتمدها إنسان، كتبها نموذج: تُعرض موسومة ``llm_assisted`` ولا نص غيرها من نموذج."""
+
+    titles: Mapping[str, str]
+    sections: Sequence[Mapping[str, Any]]
+    references: Sequence[Mapping[str, Any]]
+
+
 @dataclass
 class Story:
     subject_id: UUID | None = None
     details: list[tuple[str, str]] = field(default_factory=list)
-    context: list[Table] = field(default_factory=list)
+    context: list[Figure | Table] = field(default_factory=list)
     effect: list[Figure | Table] = field(default_factory=list)
     figures: list[Figure] = field(default_factory=list)
     missing: list[Missing] = field(default_factory=list)
+    awaiting: list[Table] = field(default_factory=list)
+    """مقترحات مفتوحة تنتظر قرار إنسان، بإجراءاتها كما في الصندوق."""
+    prose: Prose | None = None
 
     def figure(
         self, key: str, claim_ar: str, basis_ar: str, unit_ar: str, places: int,
         sources: Iterable[tuple[Mapping[str, Any], str, Decimal]], evidence: Iterable[str],
+        factor: int = 1,
     ) -> Figure:  # fmt: skip
         """``sources``: درج إثبات كل حد، وموضعه في سجله، وقيمته."""
         found = list(sources)
         made = Figure(
             key, f"F-{len(self.figures) + 1}", claim_ar, basis_ar,
-            sum((rounded(v, places) for _, _, v in found), Decimal(0)), places, unit_ar,
+            sum((rounded(v * factor, places) for _, _, v in found), Decimal(0)), places, unit_ar,
             tuple(dict.fromkeys(f"{p['engine_id']} {p['engine_version']}" for p, _, _ in found)),
             tuple(Term(UUID(p["decision_record_id"]), path) for p, path, _ in found),
-            tuple(dict.fromkeys(evidence)),
+            tuple(dict.fromkeys(evidence)), factor,
         )  # fmt: skip
         self.figures.append(made)
         return made

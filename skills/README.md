@@ -28,9 +28,9 @@
 | المهارة | المرحلة | المحرك | المخرج | غير متاح بعد |
 |---|---|---|---|---|
 | `excellence.value_chain` | فكّر | `graph.value_chain` | `decision-record` | الأثر المتتابع (لا معاملات موثقة) |
-| `excellence.core_issue_sensing` | فكّر | `graph.dependency` و `gap.detect` | `proposal` | الانحراف والترتيب متعدد المعايير (T-210) |
+| `excellence.core_issue_sensing` | فكّر | `graph.dependency` و `gap.detect` | `proposal` | الانحراف والترتيب متعدد المعايير (T-216) |
 | `excellence.benchmarking` | راجع | `benchmark.gap` | `proposal` | الخارجية ما لم يخترها العميل من سجل أدلته |
-| `excellence.proactive_scenarios` | نفّذ | `kpi.early_warning` و `graph.dependency` | `proposal` | التوقع و «ماذا لو» والجدولة (T-210) |
+| `excellence.proactive_scenarios` | نفّذ | `kpi.early_warning` و `graph.dependency` | `proposal` | التوقع و «ماذا لو» والجدولة (T-216) |
 | `excellence.institutional_innovation` | حسّن | `graph.capability_gap` | `proposal` | توليد الأفكار (لا نموذج معتمد) والإشارات (T-209) |
 
 المراجع المسموحة لكل مهارة في `config/references/skills.json` (T-119)، ومع وكيل يُستعمل المشترك مع قائمته

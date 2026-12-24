@@ -16,8 +16,13 @@ from decimal import Decimal
 
 import pytest
 
+from app.advisor.api import AdvisorService, AdvisorSettings
+from app.advisor.api import Ports as AdvisorPorts
+from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
 from app.evidence.api import LedgerLookup
+from app.gap_engine.api import GapService, GapSettings
 from app.identity.api import TenantMarkets
+from app.measurement.net import STATED_AR
 from app.reports.export.service import ExportService, Ports
 from app.reports.premium import document
 from app.reports.premium.service import ReportService
@@ -42,11 +47,14 @@ from tests.integration.test_measurement_pg import (  # noqa: F401
     zb_http,
 )
 from tests.integration.test_net_saving_pg import LOCAL, compute, linked
+from tests.integration.test_no_model_pg import MARCH, stated
 from tests.integration.test_organization_api_pg import _as
+from tests.integration.test_organization_pg import Gate
 from tests.integration.test_zb_baseline_pg import ROLES, SCOPES, audits, frozen, person
 from tests.integration.test_zb_triage_pg import ok, refused
 from tests.proposed_contracts import (  # noqa: F401
     cost_contracts,
+    no_model_contracts,
     roi_contracts,
     zb_contracts,
 )
@@ -59,14 +67,23 @@ CERTIFICATE, QUARTER, PORTFOLIO = "return-certificate", "quarterly-saving-summar
 
 @pytest.fixture
 def desk(world, cost_contracts):
-    state, app = world.http.app.state, world.db.app
-    lookup = LedgerLookup(world.db.app_conn)
-    exports = ExportService(Ports(None, world.svc, None, lookup, TenantMarkets(app)),
-                            clock=lambda: NOW)  # fmt: skip
-    state.reports = ReportService(exports, world.svc, lookup,
-                                  Sources(state.measurement, state.zb_triage),
-                                  clock=lambda: NOW)  # fmt: skip
+    state = world.http.app.state
+    world.gaps = GapService(world.svc, GapSettings.from_defaults(), clock=lambda: NOW)
+    registry = AgentRegistry(SkillCatalog.load(), Gate(), LoaderSettings.from_defaults())
+    ports = AdvisorPorts(world.svc, world.gaps, None, registry, Gate())
+    advisor = AdvisorService(ports, AdvisorSettings.from_defaults(), clock=lambda: NOW)
+    state.reports = reporter(world.db, world.svc, advisor, world.gaps, ledger=state.measurement,
+                             triage=state.zb_triage)  # fmt: skip
     return world
+
+
+def reporter(database, svc, advisor, gaps, *, ledger=None, triage=None, drafting=None, now=NOW):
+    """خدمة التقارير كما يجمعها ``app.main``، بساعة ثابتة."""
+    lookup = LedgerLookup(database.app_conn)
+    exports = ExportService(Ports(drafting, svc, gaps, lookup, TenantMarkets(database.app)),
+                            clock=lambda: now)  # fmt: skip
+    return ReportService(exports, svc, lookup, Sources(ledger, triage, gaps, advisor),
+                         clock=lambda: now)  # fmt: skip
 
 
 def ask(world, template, who=None, tail="", **body):
@@ -150,11 +167,12 @@ def test_the_event_names_the_template_and_the_file_without_amounts(desk):
     [event] = audits(desk.db, desk.org, "export.generated")
     assert event["resource"] == {"type": "report", "id": entry["id"]}
     assert event["details"] == {
-        "kind": CERTIFICATE, "format": "docx", "template_version": 1,
+        "kind": CERTIFICATE, "format": "docx", "template_version": 2,
         "template_sha256": templates()[CERTIFICATE].sha256, "register": "executive_staff",
         "register_matrix_source": "platform", "register_matrix_version": 3,
         "sha256": file.headers["X-Content-SHA256"], "size_bytes": len(file.content),
-        "classification": "confidential", "counts": {"figures": 2, "evidence": 6, "missing": 1},
+        "classification": "confidential",
+        "counts": {"figures": 2, "evidence": 6, "missing": 1, "drafts": 0},
     }  # fmt: skip
     proof(desk, CERTIFICATE, entry_id=entry["id"])
     assert len(audits(desk.db, desk.org, "export.generated")) == 1  # الدرج قراءة
@@ -173,6 +191,20 @@ def test_net_shows_beside_gross_only_once_the_ledger_has_it(desk):
     assert "بعد خصم" in figures["net"]["claim_ar"]
     text = lines(report(desk, CERTIFICATE, entry_id=entry["id"], **TOP).content)
     assert text.index("85.50 XTS [F-4]") > text.index("100.50 XTS [F-2]")
+
+
+def test_a_net_by_statement_says_so_and_shows_no_model_cost(desk, no_model_contracts):
+    entry = desk.counted_saving()
+    stated(desk)
+    ok(compute(desk, entry))
+    figures = by_key(proof(desk, CERTIFICATE, entry_id=entry["id"]))
+    assert "model_cost" not in figures and figures["net"]["value"] == "100.50"
+    assert STATED_AR in figures["net"]["claim_ar"]
+    assert figures["net"]["engines"][0].startswith("roi.net_without_model ")
+    report(desk, CERTIFICATE, entry_id=entry["id"])
+    linked(desk, started_at=MARCH)
+    shown = proof(desk, CERTIFICATE, entry_id=entry["id"])
+    assert "net" not in by_key(shown) and codes(shown) == ["statement_void"]
 
 
 def test_only_a_counted_entry_gets_a_certificate(desk):
@@ -255,7 +287,7 @@ def test_the_quarter_keeps_the_kinds_apart_and_equals_the_ledger(desk):
     assert {r["id"] for r in figures["direct"]["decision_records"]} == {
         first["decision_record_id"], second["decision_record_id"]}  # fmt: skip
     assert waiting["status"] == "pending" and not {"net", "avoidance"} & set(figures)
-    assert {"pending", "no_linked_calls", "readiness_not_included"} == set(codes(shown))
+    assert {"pending", "no_linked_calls", "gaps_not_computed"} == set(codes(shown))
     text = lines(report(desk, QUARTER, **Q1).content)
     assert "75.38 XTS [F-3]" in text and not any("276.38" in x for x in text)  # لا مجموع للنوعين
 
@@ -272,6 +304,20 @@ def test_a_quarter_ends_by_the_day_of_the_tenant(desk):
     assert document.NO_FIGURES in text and not any(re.search(r"\[F-", x) for x in text)
     for period in ("2026", "2026-Q5", "2026-03"):
         assert refused(ask(desk, QUARTER, period=period), 422) == "invalid_period"
+
+
+def test_the_month_takes_only_what_falls_wholly_in_it(desk):
+    body = desk.ready()
+    first, second = (ok(desk.record({**body, "period": p})) for p in (FEB, MAR))
+    ok(desk.decide(first)), ok(desk.decide(second))
+    month = {"period": "2026-02", "situation": "achievement"}
+    shown = proof(desk, "monthly-leadership", **{**TOP, **month})
+    figures = by_key(shown)
+    assert figures["direct"]["value"] == "100.50" and figures["hours"]["value"] == "5"
+    assert [r["id"] for r in figures["direct"]["decision_records"]] == [first["decision_record_id"]]
+    assert "no_linked_calls" in codes(shown)
+    text = lines(report(desk, "monthly-leadership", **{**TOP, **month}).content)
+    assert "100.50 XTS [F-2]" in text
 
 
 # --- المحفظة ---
@@ -293,6 +339,17 @@ def test_the_portfolio_shows_paths_and_only_evidenced_figures(desk):
     assert "90 دقيقة [F-1]" in text and "PR-10" in text
     desk.reject_evidence(item)
     assert proof(desk, PORTFOLIO)["figures"] == []
+
+
+def test_the_portfolio_shows_waiting_time_by_its_own_evidence(desk):
+    doc = desk.approved_output("PR-10", waiting_minutes=z.measured(35))
+    rank(desk)
+    item = desk.evidence()
+    desk.link(doc, links=[{"step_no": 1, "metric": "waiting_minutes", "evidence_item_id": item}])
+    [figure] = proof(desk, PORTFOLIO)["figures"]
+    assert (figure["key"], figure["value"], figure["unit_ar"]) == ("waiting_minutes", "35", "دقيقة")
+    assert figure["evidence_item_ids"] == [item]
+    assert "35 دقيقة [F-1]" in lines(report(desk, PORTFOLIO).content)
 
 
 def test_an_estimate_or_an_unranked_procedure_is_named_as_missing(desk):
@@ -349,11 +406,11 @@ def test_another_tenant_gets_nothing(desk, orgs):
     other = licensed(orgs[1], OWNER)
     assert ask(desk, CERTIFICATE, other, entry_id=entry).status_code == 404
     shown = ok(ask(desk, QUARTER, other, "/proof", **Q1))
-    assert shown["figures"] == [] and codes(shown) == ["readiness_not_included"]
+    assert shown["figures"] == [] and codes(shown) == ["no_framework"]
 
 
 def test_templates_are_listed_with_their_fingerprints(desk):
     _as(desk.http, licensed(desk.org, REVIEWER))
     items = ok(desk.http.get("/reports/templates"))["items"]
-    assert [i["id"] for i in items] == [CERTIFICATE, QUARTER, PORTFOLIO]
-    assert all(len(i["sha256"]) == 64 and i["version"] == 1 for i in items)
+    assert [i["id"] for i in items] == list(templates())
+    assert all(len(i["sha256"]) == 64 and i["version"] >= 1 for i in items)

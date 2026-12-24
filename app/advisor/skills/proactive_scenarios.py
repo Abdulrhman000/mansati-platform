@@ -23,7 +23,7 @@ def run(r: SkillRun) -> None:
     r.stop("what_if", "محاكاة «ماذا لو»", "graph.cascade", "unavailable",
            "لا معاملات أثر موثقة بأدلة بين الوحدات")  # fmt: skip
     r.stop("plan", "خطة استجابة بقيود", "schedule.cpsat", "unavailable",
-           "محرك الجدولة لم يُبنَ بعد (T-210)")  # fmt: skip
+           "محرك الجدولة لم يُبنَ بعد (T-216)")  # fmt: skip
 
 
 def _warnings(r: SkillRun) -> dict[str, dict[str, str]]:

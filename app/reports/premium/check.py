@@ -89,7 +89,8 @@ class ReportCheck(FileCheck):
 
     def _recorded(self, f: Figure) -> bool:
         try:
-            values = [rounded(at(self._records(t.record_id), t.path), f.places) for t in f.terms]
+            values = [rounded(at(self._records(t.record_id), t.path) * f.factor, f.places)
+                      for t in f.terms]  # fmt: skip
         except (KeyError, IndexError, TypeError, ValueError, LookupError, InvalidOperation):
             return False
         return bool(values) and sum(values, Decimal(0)) == f.value

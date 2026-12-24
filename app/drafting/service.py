@@ -170,6 +170,7 @@ class DraftingService(Listing, Generation):
                 out.append({
                     "draft_id": str(row.id), "node_id": str(row.node_id),
                     "node_code": row.node_code, "criterion_key": row.criterion_key,
+                    "document_type": row.document_type,
                     "text_ar": text, "evidence_item_ids": list(dict.fromkeys(evidence)),
                     "reviewed_at": row.reviewed_at, "problems": problems,
                 })  # fmt: skip

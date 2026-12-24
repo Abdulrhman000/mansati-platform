@@ -1,7 +1,7 @@
 """``skill-core-issue-sensing`` (DS-03.R018، DS-03.R023، DS-09.R009): إشارتان مبنيتان من أربع.
 
 المبني: الفجوة نفسها متكررة في بنود كثيرة (من سجل ``gap.detect`` القائم)، والوحدة التي تتوقف عليها
-وحدات كثيرة. الانحراف والترتيب متعدد المعايير يأتيان مع T-210.
+وحدات كثيرة. الانحراف والترتيب متعدد المعايير يأتيان مع T-216.
 """
 
 from __future__ import annotations
@@ -21,9 +21,9 @@ def run(r: SkillRun) -> None:
     _recurring(r)
     _bottleneck(r)
     r.stop("drift", "كشف انحراف المؤشرات", "drift.detect", "unavailable",
-           "محرك الانحراف لم يُبنَ بعد (T-210)")  # fmt: skip
+           "محرك الانحراف لم يُبنَ بعد (T-216)")  # fmt: skip
     r.stop("triage", "ترتيب القضايا بمعايير متعددة", "triage.mcda", "unavailable",
-           "لا معايير موزونة لترتيب القضايا بعد (T-210)")  # fmt: skip
+           "لا معايير موزونة لترتيب القضايا بعد (T-216)")  # fmt: skip
 
 
 def _recurring(r: SkillRun) -> None:

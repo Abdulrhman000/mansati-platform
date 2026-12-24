@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Literal
+from typing import Any, Literal, LiteralString
 from uuid import UUID
 
 from app.audit.api import Actor, append
@@ -117,6 +117,24 @@ def cited(conn: Connection, subject: Subject, ids: Iterable[UUID]) -> dict[UUID,
                           "دليل معتمد", missing)  # fmt: skip
     require_readable(conn, subject, found.values())
     return found
+
+
+def when(at: datetime | None) -> str | None:
+    return None if at is None else at.isoformat()
+
+
+def decide_row(
+    conn: Connection, table: LiteralString, row_id: UUID, status: str, by: UUID, now: datetime,
+    note: str | None,
+) -> None:  # fmt: skip
+    """قرار صف معلق أو سحب صف معتمد، في جدول حالاته ``pending`` إلى ``withdrawn``."""
+    prefix: LiteralString = "withdrawn" if status == "withdrawn" else "decided"
+    column: LiteralString = "withdrawn_note_ar" if status == "withdrawn" else "note_ar"
+    conn.execute(
+        f"UPDATE measurement.{table} SET status = %s, {prefix}_by = %s,"  # noqa: S608
+        f" {prefix}_at = %s, {column} = %s WHERE id = %s",
+        (status, by, now, note, row_id),
+    )
 
 
 # --- حقول الطلب ---
