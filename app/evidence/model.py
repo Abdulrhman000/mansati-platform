@@ -68,6 +68,8 @@ def period_bounds(period: str) -> tuple[date, date]:
             "invalid_period", "الفترة بصيغة 2025 أو 2025-Q2 أو 2025-H1 أو 2025-03"
         )
     year, part = int(match[1]), match[2]
+    if year == 0:
+        raise EvidenceInvalid("invalid_period", "السنة في الفترة تبدأ من 0001")
     if part is None:
         first, last = 1, 12
     elif part[0] == "Q":

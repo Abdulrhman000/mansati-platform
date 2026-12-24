@@ -16,7 +16,7 @@ from app.framework.api import published
 from app.gap_engine.api import gap_hub
 from app.policy.api import Role
 from app.reports.export import texts
-from app.reports.premium import document, readings
+from app.reports.premium import document, justify, readings
 from tests import framework_samples as f
 from tests.drafting_helpers import drafting, work
 from tests.evidence_helpers import T0
@@ -45,6 +45,7 @@ from tests.integration.test_premium_reports_pg import (
     TOP,
     by_key,
     codes,
+    drawer_holds,
     reporter,
 )
 from tests.integration.test_sourced_weights_pg import blank, iso
@@ -201,7 +202,7 @@ def test_the_month_needs_its_situation_and_keeps_its_reader(desk):
     assert refused(ask(desk.http, desk.owner, MONTH, period="2026-02"), 422) == "situation_missing"
     other = ask(desk.http, desk.owner, MONTH, **FEBRUARY, **STAFF)
     assert refused(other, 422) == "audience_conflict"
-    for period in ("2026-13", "2026-Q1", "2026"):
+    for period in ("2026-13", "2026-Q1", "2026", "0000-01"):
         bad = ask(desk.http, desk.owner, MONTH, **{**FEBRUARY, "period": period})
         assert refused(bad, 422) == "invalid_period"
 
@@ -240,6 +241,7 @@ def test_a_warning_shows_its_recorded_values_and_target(database, desk, warned):
     assert "2025" in figures["last_value"]["claim_ar"] and shown["situation"] == "early_warning"
     assert shown["summary_figures"] == ["F-2"] and codes(shown) == []
     text = file(desk, WARNING, **STAFF)
+    assert drawer_holds(shown, text) == 3
     assert "85 % [F-2]" in text and any("مؤشر بلغ مستهدفه" in x for x in text)
     assert any("وليس فجوة" in x for x in text)
 
@@ -266,6 +268,45 @@ def test_warnings_need_a_current_run_and_a_reader(database, desk):
     shown = proof(desk, WARNING, **STAFF)
     assert shown["figures"] == [] and codes(shown) == []  # يتحسن: لا إنذار
     assert refused(ask(desk.http, desk.owner, WARNING), 422) == "audience_missing"
+
+
+# --- بطاقات التبرير (DS-05.R004) ---
+
+
+def accept(database, desk, proposal):
+    why = "يعالج سبباً مسجلاً"
+    return run(database, desk.service.decide, desk.owner, uuid.UUID(proposal["id"]), "accepted",
+               why)  # fmt: skip
+
+
+def test_an_accepted_proposal_brings_its_card_to_the_month_of_its_decision(database, desk):
+    approved(database, desk.world)
+    detect(database, desk.world)
+    deliver(database, desk)
+    first, *others = run(database, desk.service.proposals, desk.owner, {}, 200)["items"]
+    accept(database, desk, first)
+    service = desk.http.app.state.reports
+    service._clock = lambda: datetime(2027, 1, 5, 9, 0, tzinfo=UTC)
+    december = {**FEBRUARY, "period": "2026-12"}
+    cards = proof(desk, MONTH, **december)["cards"]
+    assert [c["id"] for c in cards if c["embedded"]] == [first["id"]]
+    assert {c["id"] for c in cards if c["code"] == "open"} == {p["id"] for p in others}
+    [card] = [c for c in cards if c["embedded"]]
+    assert card["card"]["status"] == "accepted" and card["card"]["register"] == "top_leadership"
+    text = file(desk, MONTH, **december)
+    assert card["sha256"] in text and justify.BARRED["open"] in text
+    assert not any(c["embedded"] for c in proof(desk, MONTH, **FEBRUARY)["cards"])
+
+
+def test_a_warning_brings_its_card_once_a_human_accepts_it(database, desk, warned):
+    [waiting] = proof(desk, WARNING, **STAFF)["cards"]
+    assert (waiting["code"], waiting["card"]) == ("open", None)
+    accept(database, desk, waiting)
+    [card] = proof(desk, WARNING, **STAFF)["cards"]
+    assert card["embedded"], (card["code"], card["reason_ar"])
+    assert {n["value"] for n in card["card"]["numbers"]}
+    text = file(desk, WARNING, **STAFF)
+    assert card["sha256"] in text and any("[EV-" in x and "السبب المسجل" in x for x in text)
 
 
 # --- ملف الترشح ---
@@ -296,6 +337,7 @@ def test_the_file_carries_approved_prose_marked_and_annexed(database, filed):
     assert set(codes(shown)) == {"no_draft"} and shown["register"] == "top_leadership"
     response = ok(submit(filed))
     text = lines(response.content)
+    assert drawer_holds(shown, text) == 0  # أرقام النص المعتمد يليها مرجع دليلها
     assert texts.MODEL_NOTICE in text and document.PROSE in text
     assert any("85" in x and "[EV-" in x for x in text) and str(item) in text
     assert document.PROSE_FIGURES in text and document.NO_FIGURES not in text

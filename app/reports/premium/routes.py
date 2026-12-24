@@ -6,7 +6,9 @@
 
 شهادة العائد بـ ``entry_id``، والملخص الربعي بـ ``period`` (``2026-Q1``)، وتقرير القيادة بـ
 ``period`` (``2026-03``) و ``situation``، وملف الترشح بـ ``framework_id`` ومعه ``draft_ids``
-اختياراً. والمحفظة والإنذار المبكر بلا معرّف. والمتلقي ``reader_code`` أو ``audience_level``.
+اختياراً. وحزمة أدلة التميز بـ
+``framework_id`` و ``from_month`` و ``to_month``. والمحفظة والإنذار المبكر بلا معرّف.
+والمتلقي ``reader_code`` أو ``audience_level``.
 الأخطاء كواجهة التصدير.
 """
 
@@ -19,6 +21,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.advisor.api import AdvisorRejected
+from app.evidence.api import EvidenceInvalid
 from app.gap_engine.api import GapConflict
 from app.identity.api import ConnDep, SubjectDep, client_ip
 from app.measurement.api import RoiConflict, RoiInvalid, RoiNotFound
@@ -56,6 +59,12 @@ class Submission(Recipient):
     draft_ids: Annotated[list[UUID], Field(min_length=1, max_length=MAX_DRAFTS)] | None = None
 
 
+class Pack(Recipient):
+    framework_id: UUID
+    from_month: Code
+    to_month: Code
+
+
 def _call(request: Request, name: str, *args: Any) -> Any:
     service = getattr(request.app.state, "reports", None)
     if service is None:
@@ -72,7 +81,7 @@ def _call(request: Request, name: str, *args: Any) -> Any:
     except (RoiConflict, ZbConflict, GapConflict, AdvisorRejected) as exc:
         conflict = {"code": exc.code, "message": str(exc), "items": []}
         raise HTTPException(status.HTTP_409_CONFLICT, conflict) from exc
-    except (ExportInvalid, RoiInvalid, RegisterUnresolved) as exc:
+    except (ExportInvalid, EvidenceInvalid, RoiInvalid, RegisterUnresolved) as exc:
         code = exc.reason if isinstance(exc, RegisterUnresolved) else exc.code
         invalid = {"code": code, "message": str(exc)}
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, invalid) from exc
@@ -102,5 +111,6 @@ def _add(template_id: str, model: type[Recipient]) -> None:
 
 for _id, _model in (("return-certificate", Certificate), ("quarterly-saving-summary", Quarter),
                     ("zb-portfolio", Recipient), ("monthly-leadership", Monthly),
-                    ("early-warning", Recipient), ("submission-file", Submission)):  # fmt: skip
+                    ("early-warning", Recipient), ("submission-file", Submission),
+                    ("excellence-evidence-pack", Pack)):  # fmt: skip
     _add(_id, _model)

@@ -25,6 +25,16 @@ SEMVER = re.compile(r"^(?P<major>0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 # سبب الرفض المتوقع لكل مثال غير صالح: (الكلمة المفتاحية، نص يظهر في المسار أو الرسالة).
 INVALID_EXPECTED = {
+    "roi-entry/amount-without-currency": ("type", "currency"),
+    "roi-entry/figure-without-evidence": ("minItems", "evidence_item_ids"),
+    "roi-entry/estimate-shown-as-measured": ("const", "basis"),
+    "roi-entry/avoidance-without-range": ("type", "low"),
+    "roi-entry/pending-that-counts": ("const", "status"),
+    "roi-entry/lapsed-that-counts": ("maxItems", "lapsed"),
+    "roi-entry/zero-in-place-of-unknown": ("pattern", "amount"),
+    "roi-entry/cascade-without-source": ("type", "source_entry_id"),
+    "roi-entry/proof-without-net": ("dependentRequired", "net"),
+    "roi-entry/summed-kinds": ("additionalProperties", "total"),
     "justification-card/figure-without-evidence": ("minItems", "evidence_item_ids"),
     "justification-card/customer-reader": ("enum", "register"),
     "justification-card/written-by-model": ("const", "llm_assisted"),
@@ -90,7 +100,7 @@ def _key(path):
 
 
 def test_every_contract_is_discovered():
-    assert len(NAMES) == 33
+    assert len(NAMES) == 34
 
 
 @pytest.mark.parametrize("name", NAMES)

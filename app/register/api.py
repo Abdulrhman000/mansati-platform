@@ -6,6 +6,8 @@
 
 from app.register.choice import (
     BUILT_FROM_RECORDS,
+    PROPOSAL,
+    STEP,
     RegisterChoice,
     RegisterUnresolved,
     audience_of,
@@ -20,9 +22,11 @@ __all__ = [
     "MatrixConflict",
     "MatrixError",
     "MatrixService",
+    "PROPOSAL",
     "RegisterChoice",
     "RegisterMatrix",
     "RegisterUnresolved",
+    "STEP",
     "audience_of",
     "choose",
     "choose_for_reader",

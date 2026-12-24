@@ -100,6 +100,8 @@ def _situation(fixed: str | None, given: str | None, matrix: RegisterMatrix) -> 
     return situation
 
 
+# نوعا بطاقة التبرير: مسار خطوة، ومقترح مستشار.
+STEP, PROPOSAL = "zb-decision", "advisor-proposal"
 BUILT_FROM_RECORDS = frozenset(
     {"justification_card", "return_certificate", "quarterly_saving_summary", "zb_portfolio_report"}
 )

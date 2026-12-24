@@ -188,7 +188,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.reports = ReportService(
                 app.state.exports, app.state.evidence, app.state.evidence_lookup,
                 Sources(app.state.measurement, app.state.zb_triage, app.state.gaps,
-                        app.state.advisor),
+                        app.state.advisor), app.state.cards,
             )  # fmt: skip
     writer = _decision_writer(app)
     try:
