@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
+
+from psycopg.types.json import Jsonb
 
 from app.shared.tenancy import Connection
 
@@ -24,6 +27,9 @@ class Study:
     status: str
     present: bool
     opened_at: datetime
+    closed_by: UUID | None = None
+    closed_at: datetime | None = None
+    closed_reason_ar: str | None = None
 
 
 @dataclass(frozen=True)
@@ -41,7 +47,7 @@ class Assessment:
 
 _STUDY = (
     "SELECT id, signal, subject_key, agent_id, unit_id, policy_version, decision_record_id, value,"
-    " status, present, opened_at FROM maturity.rnd_studies"
+    " status, present, opened_at, closed_by, closed_at, closed_reason_ar FROM maturity.rnd_studies"
 )
 
 
@@ -52,7 +58,7 @@ def study(conn: Connection, study_id: UUID, *, lock: bool = False) -> Study | No
 
 
 def studies(conn: Connection, status: str | None, agent_id: UUID | None) -> list[Study]:
-    """الأحدث أولاً برقمه. بلا ``status``: القائم وحده، والساقط لا يُعرض إلا بطلبه."""
+    """الأحدث أولاً برقمه. بلا ``status``: القائم وحده، والساقط والمغلق لا يُعرضان إلا بالطلب."""
     wanted = ["open", "passed"] if status is None else [status]
     rows = conn.execute(
         f"{_STUDY} WHERE status = ANY(%s) AND (%s::uuid IS NULL OR agent_id = %s)"
@@ -60,6 +66,42 @@ def studies(conn: Connection, status: str | None, agent_id: UUID | None) -> list
         (wanted, agent_id, agent_id),
     )
     return [Study(*r) for r in rows.fetchall()]
+
+
+def studies_of(conn: Connection, agent_id: UUID) -> list[Study]:
+    """كل دراسات الوكيل، ومنها الساقط والمغلق."""
+    rows = conn.execute(f"{_STUDY} WHERE agent_id = %s ORDER BY seq DESC", (agent_id,))
+    return [Study(*r) for r in rows.fetchall()]
+
+
+def close(conn: Connection, study_id: UUID, by: UUID, now: datetime, reason: str) -> None:
+    conn.execute(
+        "UPDATE maturity.rnd_studies SET status = 'closed', closed_by = %s, closed_at = %s,"
+        " closed_reason_ar = %s WHERE id = %s",
+        (by, now, reason, study_id),
+    )
+
+
+def add_scan(
+    conn: Connection, tenant_id: UUID, policy_version: int, trigger: str,
+    signals: Mapping[str, Any], measured: Collection[UUID], now: datetime,
+) -> None:  # fmt: skip
+    conn.execute(
+        "INSERT INTO maturity.rnd_scans (tenant_id, policy_version, triggered_by, signals,"
+        " measured_agents, scanned_at) VALUES (%s,%s,%s,%s,%s,%s)",
+        (tenant_id, policy_version, trigger, Jsonb(dict(signals)), sorted(measured), now),
+    )
+
+
+def scan_state(conn: Connection, agent_id: UUID) -> str | None:
+    """لوكيل بلا دراسة: ``None`` إن قيست له إشارة فالصفر معروف، وإلا سبب أنه غير معروف."""
+    row = conn.execute(
+        "SELECT count(*), coalesce(bool_or(%s = ANY (measured_agents)), false)"
+        " FROM maturity.rnd_scans", (agent_id,)
+    ).fetchone()  # fmt: skip
+    if row is None or row[0] == 0:
+        return "not_scanned"
+    return None if row[1] else "too_few_records"
 
 
 def latest(conn: Connection, signal: str, key: str) -> Study | None:

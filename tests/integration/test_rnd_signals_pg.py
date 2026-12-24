@@ -8,14 +8,22 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from time import perf_counter
 from types import SimpleNamespace
 
 import psycopg
 import pytest
 
 from app.advisor import record as proposals
-from app.audit.jobs import JobContext
-from app.framework.api import FrameworkService, FrameworkSettings, version_change
+from app.audit.events import EventBus, EventRegistry, EventSettings, dispatch_in
+from app.audit.jobs import JobContext, JobWorker, Registry
+from app.framework.api import (
+    PUBLISHED_EVENT,
+    FrameworkPublished,
+    FrameworkService,
+    FrameworkSettings,
+    version_change,
+)
 from app.maturity import jobs, rnd_signals
 from app.maturity.api import RndPolicyService, RndService, configure_jobs
 from app.measurement.record import Reference, decide_reference, insert_reference
@@ -24,6 +32,7 @@ from app.policy.api import Subject
 from app.shared.tenancy import tenant_scope
 from tests import framework_samples as f
 from tests.evidence_helpers import files, ledger, publish_framework
+from tests.integration.test_events_pg import JOBS, RETRY, drain
 from tests.integration.test_evidence_pg import run
 from tests.integration.test_jobs_pg import LICENCE
 from tests.integration.test_maturity_links_pg import Held
@@ -112,9 +121,10 @@ class Lab:
                 decision_record_id=source, engine_id="triage.ladder", engine_version="1.0.0",
                 detail={}, framework_id=framework, unit_id=uuid.UUID(str(self.units[unit])),
                 severity="high"), "x", "x", T0)  # fmt: skip
-            proposals.observe(conn, self.org.id, framework, uuid.uuid4(), T0, {subject: made})
+            proposals.observe(conn, self.org.id, framework, uuid.uuid4(), T0,
+                              {subject: proposals.Sighting(made)}, uuid.uuid4())  # fmt: skip
             if not present:
-                proposals.observe(conn, self.org.id, framework, uuid.uuid4(), T0, {})
+                proposals.observe(conn, self.org.id, framework, uuid.uuid4(), T0, {}, uuid.uuid4())
         return framework, made
 
     def assess(self, study, who=None, **body):
@@ -247,7 +257,7 @@ def test_missing_data_in_a_unit_others_need_opens_and_closes_with_the_gap(lab):
     assert study["figures"]["waiting"] == [{"unit": "unit:S1.D2", "distance": 1}]
     assert study["records"] == [str(made)] and study["still_observed"]
     with lab.db.app_scope(lab.org.id) as conn:
-        proposals.observe(conn, lab.org.id, framework, uuid.uuid4(), T0, {})
+        proposals.observe(conn, lab.org.id, framework, uuid.uuid4(), T0, {}, uuid.uuid4())
     lab.scan()
     [study] = lab.studies()
     assert study["still_observed"] is False and study["status"] == "open"
@@ -582,3 +592,56 @@ def test_an_unconfigured_worker_retries_instead_of_losing_the_event(lab):
     configure_jobs(None)
     with pytest.raises(jobs.MaturityNotConfigured):
         published(lab, uuid.uuid4())
+
+
+# --- التسليم من الصندوق الصادر، وزمن الرصد (Q-346) ---
+
+
+def test_a_publication_reaches_the_subscriber_through_the_outbox(lab, standard, scheduled):
+    """النشر يكتب الحدث في معاملته، والعامل يوصله: لا استدعاء مباشر للمعالج هنا."""
+    events, registry = EventRegistry(), Registry()
+    events.define(PUBLISHED_EVENT, FrameworkPublished)
+    jobs.install(events)
+    bus = EventBus(events, EventSettings(deliver_batch=100, dispatch_batch=100, **RETRY))
+    bus.install(registry)
+
+    def deliver():
+        drain(JobWorker(lab.db.app_conn, registry, JOBS, licensing=LICENCE, worker_id="w-rnd",
+                        clock=lab.desk.clock,
+                        pre_steps=[dispatch_in(bus, registry, JOBS)]))  # fmt: skip
+
+    standard.publish()
+    assert lab.studies() == []  # النشر وحده لا يفتح شيئاً
+    deliver()
+    [study] = lab.studies()
+    assert (study["signal"], study["agent_id"]) == ("framework_change", standard.agent)
+    cursor = (
+        "SELECT position FROM audit.event_cursors WHERE subscriber = 'maturity.framework_signal'"
+    )
+    assert rows(lab, cursor)[0][0] >= 2
+    lab.desk.execute("UPDATE audit.event_cursors SET position = 0"
+                     " WHERE subscriber = 'maturity.framework_signal'")  # fmt: skip
+    deliver()  # أعيد التيار من أوله
+    assert len(lab.studies()) == 1
+
+
+AGENTS = 300
+
+
+def test_a_scan_of_a_few_hundred_agents_reads_every_one(lab, record_property):
+    """يسجل الزمن المقيس ولا يَعِد بهدف. لكل وكيل ثمانية أحكام في فترتين، وله أقران في وحدات
+    المستوى نفسه."""
+    units = [lab.units[c] for c in ("S1.D1", "S1.D2")]
+    made = [plain(lab.desk, units[n % 2]) for n in range(AGENTS)]
+    for period in range(2):
+        for agent in made:
+            lab.desk.work("aaaa" if period == 0 or agent != made[0] else "rrrr", agent=agent)
+        lab.desk.clock.now += timedelta(days=30 * (1 - period))
+    started = perf_counter()
+    counts = lab.scan()
+    spent = perf_counter() - started
+    record_property("rnd_scan_seconds", round(spent, 1))
+    print(f"rnd scan: {AGENTS} agents, {spent:.1f}s, {counts}")  # noqa: T201
+    assert counts["drift"]["measured"] == 2 * AGENTS
+    assert counts["peer"]["measured"] == AGENTS
+    assert counts["drift"]["opened"] == 1

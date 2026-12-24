@@ -195,6 +195,29 @@ def version_change(
                          {k: tuple(sorted(v)) for k, v in sorted(grouped.items())})  # fmt: skip
 
 
+@dataclass(frozen=True)
+class VersionStep:
+    """بنود نسختين منشورتين بالرمز، وما تغيّر محتواه بينهما."""
+
+    old: Mapping[str, NodeRef]
+    new: Mapping[str, NodeRef]
+    changed: frozenset[str]
+    to_version: int
+
+
+def version_step(conn: Connection, old_id: UUID, new_id: UUID) -> VersionStep:
+    """لتتبع الفجوة عبر النسخ (T-209-cont). الصلاحية على المستدعي."""
+    versions = [record.version_by_id(conn, i) for i in (old_id, new_id)]
+    trees = [{s.node.code: s for s in record.nodes(conn, i)} for i in (old_id, new_id)]
+    fw = record.framework(conn, versions[1].framework_id)
+    old, new = (Draft(v.name_ar, tuple(s.node for s in tree.values()), v.name_en, v.rubric)
+                for v, tree in zip(versions, trees, strict=True))  # fmt: skip
+    refs = [{code: _ref(fw, v, tree, s) for code, s in tree.items()}
+            for v, tree in zip(versions, trees, strict=True)]  # fmt: skip
+    return VersionStep(refs[0], refs[1], frozenset(n["code"] for n in diff(old, new)["changed"]),
+                       versions[1].version_no)  # fmt: skip
+
+
 def published(conn: Connection, framework_id: UUID) -> list[NodeRef]:
     """بنود آخر نسخة منشورة بترتيب الرمز. لا نسخة منشورة ← ``FrameworkNotFound``."""
     fw = record.framework(conn, framework_id)

@@ -25,6 +25,7 @@ SEMVER = re.compile(r"^(?P<major>0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 # سبب الرفض المتوقع لكل مثال غير صالح: (الكلمة المفتاحية، نص يظهر في المسار أو الرسالة).
 INVALID_EXPECTED = {
+    "proposal/change-without-version": ("required", "version_no"),
     "roi-entry/amount-without-currency": ("type", "currency"),
     "roi-entry/figure-without-evidence": ("minItems", "evidence_item_ids"),
     "roi-entry/estimate-shown-as-measured": ("const", "basis"),

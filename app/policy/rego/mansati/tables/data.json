@@ -332,7 +332,7 @@
       "zb.triage.run"
     ]
   },
-  "revision": "1.37.0",
+  "revision": "1.38.0",
   "separation_of_duties": [
     "agent.promotion.approve",
     "agent.supervise",
@@ -347,6 +347,8 @@
     "rnd.policy.approve",
     "roi.entry.approve",
     "roi.reference.approve",
+    "studio.approve",
+    "studio.supervise",
     "zb.baseline.freeze",
     "zb.decision.approve",
     "zb.ruleset.approve"

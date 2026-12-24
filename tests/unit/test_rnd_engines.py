@@ -267,7 +267,7 @@ def test_no_model_is_reachable_from_the_signals():
     """DS-09.R007: صفر توكنز. لا استيراد لبوابة النماذج في محركات الإشارات ولا في الرصد."""
     files = [ROOT / "app/engines/rnd.py", ROOT / "app/engines/net_impact.py",
              *(ROOT / "app/maturity").glob("rnd*.py")]  # fmt: skip
-    assert len(files) == 7
+    assert len(files) == 8
     for path in files:
         code = path.read_text(encoding="utf-8")
         assert not re.search(r"model_gateway|litellm|GatewayProposer|ModelGateway", code), path

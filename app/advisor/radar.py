@@ -9,7 +9,8 @@
 والإنذار المبكر (``kpi.early_warning``) مثلها بلا شدة: ليس فجوة (Q-297).
 
 **لا تكرار:** الحالة بمعرّف الفجوة، ومقترح قائم واحد لكل موضوع يفرضه فهرس القاعدة. فجوة رُفض مقترحها
-لا تعود ما لم تشتد أو تغب ثم تعود. والفجوة التي تزول لا يُغلق مقترحها آلياً: ``still_observed`` يصير
+لا تعود ما لم تشتد أو تغب ثم تعود. ونسخة إطار جديدة لا تعيد الإنذار (``versions``). والفجوة
+التي تزول وبندها قائم لا يُغلق مقترحها آلياً: ``still_observed`` يصير
 ``false`` والإنسان يقرر.
 
 **الصلاحية:** التشغيل طلبه إنسان بصلاحيته، والرادار فاعل نظام يقرأ سجلي القرار وحدهما
@@ -26,8 +27,9 @@ from typing import Any
 from uuid import UUID
 
 from app.advisor import record
-from app.advisor.documents import register_for, wired
-from app.advisor.record import ACTIVE, Draft, Seen
+from app.advisor.documents import register_for, wired, wired_versions
+from app.advisor.record import ACTIVE, Draft, Seen, Sighting
+from app.advisor.versions import Place, follow, place_of
 from app.audit.api import Actor, append, subscribe_in
 from app.engines.api import DecisionRecord, EngineHub
 from app.gap_engine.api import RUN_COMPLETED_EVENT, GapRunCompleted
@@ -108,6 +110,8 @@ def verdict(d: Draft, before: Seen | None) -> str | None:
         return d.kind
     if not before.present and before.status not in ACTIVE:
         return "gap_returned" if d.kind == "gap_new" else d.kind
+    if before.criterion_key != d.criterion_key and before.status in ACTIVE:
+        return d.kind  # انتقل البند إلى معيار آخر: قارئه تغيّر
     if RANK[d.severity] > RANK[before.severity]:
         return "gap_worsened"
     return None
@@ -120,18 +124,27 @@ def scan(
     tenant = system.tenant_id
     require(system, "advisor.proposal.raise", Resource("proposal", tenant))
     framework_id, run_id = UUID(event.framework_id), UUID(event.run_id)
-    drafts = list(gap_drafts(hub.get(conn, system, UUID(event.gap_record_id)), framework_id))
+    gaps = hub.get(conn, system, UUID(event.gap_record_id))
+    before = record.seen(conn, framework_id)
+    track = follow(conn, before, UUID(str(gaps.output["framework_version_id"])))
+    places: dict[UUID, Place] = {}
+    drafts = []
+    for g, d in zip(gaps.output["gaps"], gap_drafts(gaps, framework_id), strict=True):
+        place = place_of(g)
+        subject = track.subject(d.subject_id, place, before)
+        places[subject] = place
+        drafts.append(replace(d, subject_id=subject))
     if event.watch_record_id is not None:
         watch = hub.get(conn, system, UUID(event.watch_record_id))
         drafts += warning_drafts(watch, framework_id)
-    before = record.seen(conn, framework_id)
     raised: dict[str, int] = {}
-    found: dict[UUID, UUID] = {}
+    found: dict[UUID, Sighting] = {}
     for d in drafts:
         old = before.get(d.subject_id)
         kind = verdict(d, old)
         if kind is None and old is not None:
-            found[d.subject_id] = old.proposal_id
+            changed = track.version_no if d.subject_id in track.changed else old.changed_version_no
+            found[d.subject_id] = Sighting(old.proposal_id, places.get(d.subject_id), changed)
             continue
         detail: Mapping[str, Any] = d.detail
         if kind == "gap_worsened" and old is not None:
@@ -142,15 +155,26 @@ def scan(
             replaces=record.active(conn, d.subject_id),
             supersedes=None if old is None else old.proposal_id,
         )  # fmt: skip
-        found[d.subject_id] = proposal
+        found[d.subject_id] = Sighting(proposal, places.get(d.subject_id))
         raised[new.kind] = raised.get(new.kind, 0) + 1
-    record.observe(conn, tenant, framework_id, run_id, now, found)
+    record.observe(conn, tenant, framework_id, run_id, now, found, track.version_id)
     if raised:
-        details = {"framework_id": event.framework_id, "gap_record_id": event.gap_record_id,
-                   "watch_record_id": event.watch_record_id, "raised": raised}  # fmt: skip
+        details: dict[str, Any] = {
+            "framework_id": event.framework_id, "gap_record_id": event.gap_record_id,
+            "watch_record_id": event.watch_record_id, "raised": raised}  # fmt: skip
         append(conn, tenant_id=tenant, actor=ACTOR, action="advisor.proposals_raised",
                resource_type="gap_run", resource_id=event.run_id, details=details,
                now=now)  # fmt: skip
+    gone = track.removed - found.keys()
+    if gone and track.version_no is not None and wired_versions():
+        closed = record.close_removed(conn, list(gone), track.version_no, now)
+        if closed:
+            details = {"framework_id": event.framework_id, "version_no": track.version_no,
+                       "reason": record.NODE_REMOVED,
+                       "proposal_ids": [str(i) for i in closed]}  # fmt: skip
+            append(conn, tenant_id=tenant, actor=ACTOR, action="advisor.proposals_closed",
+                   resource_type="gap_run", resource_id=event.run_id, details=details,
+                   now=now)  # fmt: skip
     return raised
 
 

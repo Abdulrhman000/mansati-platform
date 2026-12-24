@@ -379,6 +379,14 @@ test_studio_design_and_approval_by_role if {
 	decide(req("studio.read", [admin], "expired", null)).allowed == true
 }
 
+# الحزمة 1.38.0 (T-209-cont، Q-346): من طلب بناء دراسة أو أدخل أرقام أثرها لا يعتمده ولا يوافق عليه.
+test_a_study_build_is_decided_by_another if {
+	every action in ["studio.approve", "studio.supervise"] {
+		decide(written_by(action, admin, null, "u1")).code == "separation_of_duties"
+		decide(written_by(action, admin, null, "u2")).allowed == true
+	}
+}
+
 test_studio_is_never_the_system_actors if {
 	every action in ["studio.read", "studio.design", "studio.approve", "studio.supervise"] {
 		decide(sys_req(action, "active")).allowed == false

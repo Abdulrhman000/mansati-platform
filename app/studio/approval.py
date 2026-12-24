@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 from uuid import UUID
@@ -33,6 +34,7 @@ class ApprovalSteps(StudioBase):
             if b.body["charter"]["blueprint_version"] != self._blueprint(b.domain).version:
                 raise StudioRejected("blueprint_changed", "تغير قالب المجال؛ أعد التشغيل الجاف")
             self._spec_ready(conn, subject.tenant_id, b)
+            self._study_submittable(conn, subject.tenant_id, b)
             revision = b.revision + 1
             sealed = replace(
                 b, status="submitted", revision=revision, submitted_by=subject.user_id,
@@ -151,14 +153,20 @@ class ApprovalSteps(StudioBase):
         except record.BuildNotFound:
             require(subject, action, self._resource(subject, build_id))
             raise
+        people = record.study_people(conn, subject.tenant_id, b.id)
         if action == "studio.supervise":
-            self._supervises(conn, subject, b)
+            self._supervises(conn, subject, b, people)
+        else:  # من طلب بناء دراسة أو أدخل أرقام أثرها لا يعتمده (Q-346)
+            for person in people:
+                require(subject, action, self._resource(subject, b.id), {"submitted_by": person})
         self._contracts()
         if b.status != "submitted":
             raise StudioRejected("not_submitted", "القرار على فرقة مختومة ومقدمة وحدها")
         return b
 
-    def _supervises(self, conn: Connection, subject: Subject, b: Build) -> None:
+    def _supervises(
+        self, conn: Connection, subject: Subject, b: Build, people: Sequence[UUID] = ()
+    ) -> None:
         """يرفع ``PermissionDenied`` لمن ليس مشرف عضو أو لا يملك الصلاحية على وحدة كل عضو له."""
         mine = [m for m in b.body["members"] if m["supervisor_user_id"] == str(subject.user_id)]
         if not mine:
@@ -166,11 +174,10 @@ class ApprovalSteps(StudioBase):
             raise StudioRejected("not_supervisor", "لست مشرفاً على عضو في هذه الفرقة", "forbidden")
         for unit in {None if m["unit"] is None else m["unit"]["id"] for m in mine}:
             path = None if unit is None else unit_path(conn, UUID(unit))
-            require(
-                subject,
-                "studio.supervise",
-                Resource("agent_build", subject.tenant_id, str(b.id), unit_path=path),
-            )
+            place = Resource("agent_build", subject.tenant_id, str(b.id), unit_path=path)
+            require(subject, "studio.supervise", place)
+            for person in people:
+                require(subject, "studio.supervise", place, {"submitted_by": person})
 
     def _waiting(self, conn: Connection, b: Build) -> set[UUID]:
         agreed = {a.decided_by for a in record.approvals(conn, b)

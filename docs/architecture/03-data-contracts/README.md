@@ -162,6 +162,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.46.0 | `maturity.delegation_withdrawn`: سحب تفويض L3 أو L4 بسبب مكتوب (T-208-cont) | MINOR: توسيع enum |
 | `roi-entry` | 1.0.0 | عقد جديد: قيد الدفتر كما تعيده الواجهة (T-207-cont) | جديد |
 | `audit-event` | 1.47.0 | `rnd.policy_saved` و `rnd.policy_approved` و `rnd.scan_run` و `rnd.study_opened` و `rnd.study_assessed`: إشارات البحث والتطوير ودراساتها (T-209) | MINOR: توسيع enum |
+| `audit-event` | 1.48.0 | `rnd.build_requested` و `rnd.study_closed` و `advisor.proposals_closed` (T-209-cont) | MINOR: توسيع enum |
+| `agent-team-plan` | 1.3.0 | `source` وسبب الاستدعاء يقبلان `rnd_study`، و `study` اختياري: رابط المسودة بدراستها وسجلات قرارها (T-209-cont) | MINOR: توسيع enum وحقل اختياري |
+| `proposal` | 1.1.0 | `status` يقبل `closed` لبند حُذف، و `framework_change` اختياري (T-209-cont) | MINOR: توسيع enum وحقل اختياري؛ ومن يعد كل ما ليس `open` قراراً بشرياً يستثني `closed` |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

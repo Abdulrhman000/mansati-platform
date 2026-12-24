@@ -30,6 +30,9 @@ RND_POLICY_SAVED, RND_POLICY_APPROVED = "rnd.policy_saved", "rnd.policy_approved
 RND_SCANNED, RND_OPENED, RND_ASSESSED = "rnd.scan_run", "rnd.study_opened", "rnd.study_assessed"
 RND_EVENTS = (RND_POLICY_SAVED, RND_POLICY_APPROVED, RND_SCANNED, RND_OPENED, RND_ASSESSED)
 """مقترح ``audit-event`` 1.47.0؛ البحث والتطوير كله ينتظره (T-209)."""
+RND_BUILD_REQUESTED, RND_CLOSED = "rnd.build_requested", "rnd.study_closed"
+RND_BUILD_EVENTS = (RND_BUILD_REQUESTED, RND_CLOSED)
+"""مقترح ``audit-event`` 1.48.0؛ طلب البناء والإغلاق وأرقام الوكيل تنتظره (T-209-cont)."""
 WITHDRAWN = "maturity.delegation_withdrawn"
 """مقترح ``audit-event`` 1.46.0؛ السحب وحده ينتظره (T-208-cont)."""
 EVENTS = (POLICY_SAVED, POLICY_APPROVED, DELEGATED, REVIEWED, RAISED, DECIDED, REFUSED)

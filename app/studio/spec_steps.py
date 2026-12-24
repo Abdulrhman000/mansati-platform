@@ -24,6 +24,7 @@ from app.studio import documents, plan, spec
 from app.studio.base import StudioBase, StudioRejected
 from app.studio.blueprints import Blueprint
 from app.studio.record import Build, BuildNotFound
+from app.studio.study_steps import SOURCE as STUDY
 from app.zero_bureaucracy.api import ProcedureNotFound, ZbConflict, handoff, read_handoff
 
 
@@ -123,6 +124,9 @@ class SpecSteps(StudioBase):
                 "missing": spec.missing(saved["fields"])}  # fmt: skip
 
     def _spec_ready(self, conn: Connection, tenant_id: UUID, b: Build) -> None:
+        """شرط المصدر، لمسودة المسار ولمسودة الدراسة."""
+        if b.source == STUDY:
+            self._study_ready(conn, tenant_id, b)
         now = self._spec_view(conn, tenant_id, b)
         if now is None:
             return

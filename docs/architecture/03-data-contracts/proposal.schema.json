@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:proposal:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "title": "Proposal",
   "description": "مقترح الاستشاري (C23؛ DS-03.R018): إنذار من رادار الفجوات أو نتيجة مهارة، بدليله ومحركه وسجل قراره والسجل المقترح. لا يُنفَّذ شيء منه، وقبوله قرار مسجَّل فقط.",
   "type": "object",
@@ -96,9 +96,10 @@
         "accepted",
         "rejected",
         "deferred",
-        "superseded"
+        "superseded",
+        "closed"
       ],
-      "description": "superseded حين يحل محله مقترح أحدث للموضوع نفسه؛ وما عداه قرار بشري",
+      "description": "superseded حين يحل محله مقترح أحدث للموضوع نفسه، و closed حين حُذف بنده من نسخة إطار جديدة؛ وما عداهما قرار بشري",
       "x-sensitivity": "internal"
     },
     "title_ar": {
@@ -117,7 +118,7 @@
     "subject_id": {
       "type": "string",
       "format": "uuid",
-      "description": "معرّف ثابت للموضوع عبر التشغيلات: معرّف الفجوة أو الإنذار، أو موضوع المهارة",
+      "description": "معرّف ثابت للموضوع عبر التشغيلات ونسخ الإطار: معرّف الفجوة كما رآها الرادار أول مرة، أو معرّف الإنذار، أو موضوع المهارة",
       "x-sensitivity": "internal"
     },
     "framework_id": {
@@ -395,6 +396,38 @@
         }
       },
       "x-sensitivity": "personal"
+    },
+    "framework_change": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "version_no",
+        "note_ar"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "changed",
+            "removed"
+          ]
+        },
+        "version_no": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "note_ar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "description": "ما فعلته نسخة إطار أحدث ببند المقترح بعد رفعه؛ null: لا شيء",
+      "x-sensitivity": "internal"
     }
   },
   "allOf": [

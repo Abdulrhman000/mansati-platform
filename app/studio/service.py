@@ -46,6 +46,8 @@ from app.studio.record import Build
 from app.studio.spec import SOURCE as SPEC_SOURCE
 from app.studio.spec import missing as unfilled
 from app.studio.spec_steps import SpecSteps
+from app.studio.study_steps import SOURCE as STUDY_SOURCE
+from app.studio.study_steps import StudySteps, past_cases
 
 ADVISOR_DOMAIN = "excellence"
 EDITABLE = ("draft", "tested", "rejected")
@@ -56,7 +58,7 @@ class ProposalPending(Exception):  # noqa: N818 - اسم الحالة
     """كل محول متعذر الآن (A8): الطابور يعيد المهمة."""
 
 
-class StudioService(ApprovalSteps, SpecSteps):
+class StudioService(ApprovalSteps, SpecSteps, StudySteps):
     def __init__(
         self, registry: AgentRegistry, settings: StudioSettings, *,
         gaps: GapService | None = None, org: OrgService | None = None,
@@ -179,10 +181,30 @@ class StudioService(ApprovalSteps, SpecSteps):
 
         ``specialists``: متخصصون بالمهارات الاستشارية يطلبهم المصمم، ضمن سقف أعضاء الفرقة."""
         self._design(subject)
-        if self.gaps is None or self.org is None:
-            raise StudioRejected("unavailable", "الفجوات أو الهيكل غير مهيأ", "unavailable")
         blueprint = self._blueprint(ADVISOR_DOMAIN)
         extra = self._requested(blueprint, specialists)
+        view, framework = self._gap_view(conn, subject, framework_id)
+        with tenant_scope(conn, subject.tenant_id):
+            nodes, guides = self._nodes(conn, framework_id), governing(conn, framework_id)
+        snapshot = plan.GapSnapshot(confirmed_places(view), {
+            n.code: n.criterion_key.rsplit(":", 1)[-1] for n in nodes}, view["practice_links"],
+            self._practice_units(conn, subject))  # fmt: skip
+        room = self.settings.max_members - len(extra)
+        members, deferred = plan.advisor_team(blueprint, snapshot, room, guides)
+        members += extra
+        body = {
+            "goal_ar": f"استشاري مؤسسي لإطار {framework['code']}", "framework": framework,
+            "facts": self._facts(view, members), "members": members, "deferred": deferred,
+        }  # fmt: skip
+        return self._create(conn, subject, "institutional_advisor", blueprint, body, None,
+                            supervisor_id, ip)  # fmt: skip
+
+    def _gap_view(
+        self, conn: Connection, subject: Subject, framework_id: UUID
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """آخر تشغيل فجوات كامل وحديث بصلاحية المصمم، والنسخة المنشورة التي قيس عليها."""
+        if self.gaps is None or self.org is None:
+            raise StudioRejected("unavailable", "الفجوات أو الهيكل غير مهيأ", "unavailable")
         try:
             view = self.gaps.latest(conn, subject, framework_id)
         except GapNotFound as exc:
@@ -197,23 +219,10 @@ class StudioService(ApprovalSteps, SpecSteps):
                 "gaps_stale", "؛ ".join(r["message_ar"] for r in view["stale_reasons"])
             )
         with tenant_scope(conn, subject.tenant_id):
-            nodes, guides = self._nodes(conn, framework_id), governing(conn, framework_id)
-        snapshot = plan.GapSnapshot(confirmed_places(view), {
-            n.code: n.criterion_key.rsplit(":", 1)[-1] for n in nodes}, view["practice_links"],
-            self._practice_units(conn, subject))  # fmt: skip
-        room = self.settings.max_members - len(extra)
-        members, deferred = plan.advisor_team(blueprint, snapshot, room, guides)
-        members += extra
-        body = {
-            "goal_ar": f"استشاري مؤسسي لإطار {nodes[0].framework_code}",
-            "framework": {"framework_id": str(framework_id),
-                          "version_id": str(nodes[0].version_id),
-                          "code": nodes[0].framework_code, "gap_run_id": view["run_id"],
-                          "gaps_computed_at": view["computed_at"]},
-            "facts": self._facts(view, members), "members": members, "deferred": deferred,
-        }  # fmt: skip
-        return self._create(conn, subject, "institutional_advisor", blueprint, body, None,
-                            supervisor_id, ip)  # fmt: skip
+            node = self._nodes(conn, framework_id)[0]
+        return view, {"framework_id": str(framework_id), "version_id": str(node.version_id),
+                      "code": node.framework_code, "gap_run_id": view["run_id"],
+                      "gaps_computed_at": view["computed_at"]}  # fmt: skip
 
     def update(
         self, conn: Connection, subject: Subject, build_id: UUID, *,
@@ -285,7 +294,7 @@ class StudioService(ApprovalSteps, SpecSteps):
                 record.save(conn, draft)
             body = draft.body
             report = dryrun.simulate(blueprint, body["answers"], body["decisions"], teams,
-                                     self.settings.targets, facts)  # fmt: skip
+                                     self.settings.targets, facts, past_cases(b))  # fmt: skip
             opened = sorted({*body["decisions"], *report["unresolved"]})
             tested = replace(draft, status="tested",
                              body={**body, "dry_run": report, "open_cases": opened})  # fmt: skip
@@ -407,8 +416,8 @@ class StudioService(ApprovalSteps, SpecSteps):
     ) -> dict[str, Any]:  # fmt: skip
         now = self._clock()
         offers = {m["key"]: m["references"] for m in body["members"]}
-        full = {**body, "reference_offers": offers, "answers": {}, "decisions": {},
-                "overlay": None, "dry_run": None, "open_cases": [],
+        full = {"answers": {}, "overlay": None, **body, "reference_offers": offers,
+                "decisions": {}, "dry_run": None, "open_cases": [],
                 "subtasks": None if subtasks is None else list(subtasks),
                 "members": [m if supervisor_id is None
                             else {**m, "supervisor_user_id": str(supervisor_id)}
@@ -424,6 +433,9 @@ class StudioService(ApprovalSteps, SpecSteps):
             if source == SPEC_SOURCE:
                 record.link_spec(conn, subject.tenant_id, b.id, UUID(b.body["spec"]["decision_id"]))
                 details |= _spec_trace(b)
+            if source == STUDY_SOURCE:
+                record.link_study(conn, subject.tenant_id, b.id, UUID(b.body["study"]["study_id"]))
+                details |= {"study_id": b.body["study"]["study_id"]}
             self._audit(conn, subject, ip, "studio.build_created", b.id, details)
             return self._view(conn, subject, b)
 
@@ -433,6 +445,7 @@ class StudioService(ApprovalSteps, SpecSteps):
         """مسودة بميثاقها المعاد بناؤه وبلا تقرير، والمحرر في قائمة المحررين."""
         titles = {c.id: c.title_ar for c in blueprint.cases}
         titles |= {f"criterion_{f['code']}": f"المعيار {f['code']}" for f in body["facts"]}
+        titles |= {k: title for k, (title, _) in past_cases(replace(b, body=dict(body))).items()}
         decisions = {k: v for k, v in body["decisions"].items() if k in titles}
         body = {**body, "decisions": decisions}  # حالة حذفها إصدار أحدث من القالب تسقط معه
         try:

@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from app.advisor.record import Decision, Proposal
-from app.advisor.texts import AWAITING_REVIEW, SUGGESTED_PLACE, action, title
+from app.advisor.texts import AWAITING_REVIEW, SUGGESTED_PLACE, VERSION_NOTES, action, title
 from app.register.api import choose
 from app.shared.contracts import UnknownContractError, load_schema, validate
 
@@ -24,6 +24,7 @@ MASK = "***"
 ACTIONS = frozenset(
     {"advisor.proposals_raised", "advisor.proposal_decided", "advisor.skill_run"}
 )  # fmt: skip
+_FIELD = "framework_change"
 DOCUMENT_TYPE = "early_warning_report"
 AUDIENCE = {"micro": "department_head", "macro": "top_leadership"}
 """قارئ المقترح بعدسته: مدير الوحدة لما يخصها، والقيادة العليا لما يعبر الوحدات [افتراض]."""
@@ -35,6 +36,20 @@ def wired() -> bool:
     except UnknownContractError:
         return False
     return set(load_schema("audit-event")["properties"]["action"]["enum"]) >= ACTIONS
+
+
+def wired_versions() -> bool:
+    """إغلاق مقترح بند محذوف وعلامة البند المتغير: ``proposal`` 1.1.0 (T-209-cont)."""
+    actions = load_schema("audit-event")["properties"]["action"]["enum"]
+    return "advisor.proposals_closed" in actions and _FIELD in load_schema(CONTRACT)["properties"]
+
+
+def _framework_change(p: Proposal, changed_in: int | None) -> dict[str, Any] | None:
+    state, number = ("removed", p.closed_version_no) if p.closed_reason else (
+        "changed", changed_in)  # fmt: skip
+    if number is None:
+        return None
+    return {"state": state, "version_no": number, "note_ar": VERSION_NOTES[state]}
 
 
 def register_for(lens: str) -> tuple[str, str]:
@@ -53,7 +68,7 @@ def _text(value: UUID | None) -> str | None:
 
 def view(
     tenant_id: UUID, p: Proposal, decisions: Sequence[Decision], *, present: bool | None,
-    reader: UUID, unmask: bool,
+    reader: UUID, unmask: bool, changed_in: int | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     document = {
         "id": str(p.id), "tenant_id": str(tenant_id), "kind": p.kind, "code": p.code,
@@ -78,5 +93,7 @@ def view(
              "decided_by": str(d.decided_by) if unmask or d.decided_by == reader else MASK}
             for d in decisions],
     }  # fmt: skip
+    if wired_versions():
+        document[_FIELD] = _framework_change(p, changed_in)
     validate(CONTRACT, document)
     return document

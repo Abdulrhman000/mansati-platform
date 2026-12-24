@@ -157,6 +157,15 @@ def test_separation_of_duties_blocks_deciding_on_own_evidence():
         assert authorize(reviewer, action, evidence, {"submitted_by": uuid.uuid4()}).allowed
 
 
+def test_a_study_build_is_never_decided_by_its_requester_or_assessor():
+    """Q-346 البند 3: ``studio.approve`` و ``studio.supervise`` بفصل المهام حين تُسمى الأيدي."""
+    admin, build = _subject(Grant(Role.SYSTEM_ADMIN)), Resource("agent_build", TENANT)
+    for action in ("studio.approve", "studio.supervise"):
+        assert not authorize(admin, action, build, {"submitted_by": USER}).allowed
+        assert authorize(admin, action, build, {"submitted_by": uuid.uuid4()}).allowed
+        assert authorize(admin, action, build).allowed  # مسودة ليست من دراسة
+
+
 def test_require_raises_with_the_decision():
     with pytest.raises(PermissionDenied) as exc:
         require(_subject(), "user.read", Resource("user", TENANT))

@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import sys
 import uuid
-from dataclasses import fields
+from dataclasses import fields, replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -101,12 +101,19 @@ def seen(severity="medium", present=True, status="open"):
     ],
 )
 def test_radar_verdict(severity, before, expected):
-    d = SimpleNamespace(kind="gap_new", severity=severity)
+    d = SimpleNamespace(kind="gap_new", severity=severity, criterion_key=None)
     assert radar.verdict(d, before) == expected
 
 
+def test_a_node_that_moved_to_another_criterion_is_raised_again_only_while_undecided():
+    """قارئ البند تغيّر: المفتوح يُرفع بمعياره الجديد، وما بُتّ فيه يبقى على قراره (T-209-cont)."""
+    d = SimpleNamespace(kind="gap_new", severity="medium", criterion_key="F:1.5")
+    moved = [replace(seen(status=s), criterion_key="F:1.4") for s in ("open", "rejected")]
+    assert [radar.verdict(d, before) for before in moved] == ["gap_new", None]
+
+
 def test_a_returning_warning_stays_a_warning():
-    d = SimpleNamespace(kind="early_warning", severity=None)
+    d = SimpleNamespace(kind="early_warning", severity=None, criterion_key=None)
     assert radar.verdict(d, seen(None, False, "accepted")) == "early_warning"
     assert radar.verdict(d, seen(None)) is None
 

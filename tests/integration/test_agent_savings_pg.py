@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.maturity.api import RndFactory
 from app.policy.api import Role
 from tests.integration.test_maturity_pg import Desk, plain
 from tests.integration.test_measurement_pg import (  # noqa: F401
@@ -29,6 +30,8 @@ from tests.integration.test_zb_triage_pg import ok, refused
 from tests.proposed_contracts import (  # noqa: F401
     link_contracts,
     maturity_contracts,
+    rnd_contracts,
+    rnd_factory_contracts,
     spec_contracts,
 )
 
@@ -137,3 +140,54 @@ def test_another_tenant_has_no_impact(desk, world, orgs):
     ok(world.decide(ok(world.record(named(world, desk.agent)))))
     other = person(orgs[1], Role.SYSTEM_ADMIN)
     ok(desk.get(other, f"/agents/{desk.agent}/performance"), 404)
+
+
+# --- أرقام البحث والتطوير (T-209-cont): «ثبت أثره» من الدفتر وحده ---
+
+
+def implemented(desk, old, new, procedure):
+    """دراسة اجتازت لوكيل ``old`` ونُشر منها ``new``، قيداً مباشراً: للمصنع اختباراته."""
+    by, now, study, build = desk.admin.user_id, desk.clock.now, uuid.uuid4(), uuid.uuid4()
+    with desk.db.owner_conn() as conn:
+        conn.execute("SET session_replication_role = replica")
+        conn.execute(
+            "INSERT INTO maturity.rnd_studies (tenant_id, id, signal, subject_key, agent_id,"
+            " policy_version, decision_record_id, value, status, opened_at)"
+            " VALUES (%s,%s,'drift',%s,%s,1,%s,50,'passed',%s)",
+            (desk.org.id, study, f"agent:{old}:rejection", old, uuid.uuid4(), now))  # fmt: skip
+        conn.execute(
+            "INSERT INTO studio.builds (tenant_id, id, source, domain, status, body, editors,"
+            " revision, seal, created_by, created_at, updated_at, submitted_by, submitted_at,"
+            " deployed_by, deployed_at, agent_ids) VALUES (%s,%s,'rnd_study','excellence',"
+            "'deployed',%s,%s,1,repeat('b',64),%s,%s,%s,%s,%s,%s,%s,%s)",
+            (desk.org.id, build, json.dumps({"study": {"procedure_id": procedure}}), [by],
+             by, now, now, by, now, by, now, json.dumps({"one": new})))  # fmt: skip
+        conn.execute("INSERT INTO studio.study_links VALUES (%s,%s,%s)",
+                     (desk.org.id, build, study))  # fmt: skip
+    return str(study)
+
+
+def test_an_improvement_is_proven_only_by_a_counted_entry_of_the_new_agent(
+    database, world, rnd_factory_contracts
+):
+    desk = Desk(database, world.http, (world.org,))
+    desk.clock.now = datetime(2026, 1, 31, 9, tzinfo=UTC)
+    old, new = plain(desk), plain(desk)
+    study = implemented(desk, old, new, world.doc["id"])
+    desk.clock.now = datetime(2026, 2, 10, 9, tzinfo=UTC)
+    desk.work("a", agent=new)
+    desk.clock.now = datetime(2026, 3, 10, 9, tzinfo=UTC)
+    world.http.app.state.rnd = RndFactory(clock=desk.clock)
+
+    def proven(who=None):
+        path = f"/rnd/agents/{old}/figures"
+        return ok(desk.get(who or desk.someone(Role.REVIEWER), path))["proven"]
+
+    entry = ok(world.record(named(world, new)))
+    assert (proven()["value"], proven()["reason"]) == (None, "no_counted_entry")  # لم يُعتمد بعد
+    ok(world.decide(entry))
+    assert (proven()["value"], proven()["studies"], proven()["entries"]) == (
+        1, [study], [entry["id"]])  # fmt: skip
+    ok(desk.get(desk.admin, f"/rnd/agents/{old}/figures"), 403)
+    world.reject_evidence(entry["evidence_item_ids"][0])  # سقط دليله
+    assert (proven()["value"], proven()["entries"]) == (None, [])

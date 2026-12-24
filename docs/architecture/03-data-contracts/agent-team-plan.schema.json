@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:agent-team-plan:v1",
-  "x-version": "1.2.0",
+  "x-version": "1.3.0",
   "title": "AgentTeamPlan",
   "description": "خطة فرقة من المصنع (C22): ميثاقها وأعضاؤها وسبب استدعاء كل منهم وتقرير التشغيل الجاف وختمها وقراراتها البشرية. لا نشر بلا موافقة كل مشرف واعتماد الإدارة.",
   "type": "object",
@@ -45,7 +45,8 @@
       "enum": [
         "goal",
         "institutional_advisor",
-        "agent_spec"
+        "agent_spec",
+        "rnd_study"
       ],
       "x-sensitivity": "internal"
     },
@@ -225,7 +226,8 @@
                   "open_gaps_in_criterion",
                   "goal_request",
                   "advisory_specialist",
-                  "approved_handoff"
+                  "approved_handoff",
+                  "rnd_study"
                 ]
               },
               "text_ar": {
@@ -772,6 +774,81 @@
     "spec": {
       "$ref": "urn:mansati:contracts:agent-spec-draft:v1",
       "description": "مع source = agent_spec وحده",
+      "x-sensitivity": "internal"
+    },
+    "study": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "study_id",
+        "signal",
+        "change_ar",
+        "from_agent_id",
+        "decision_record_ids",
+        "past",
+        "status"
+      ],
+      "properties": {
+        "study_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "signal": {
+          "type": "string",
+          "enum": [
+            "drift",
+            "framework_change",
+            "bottleneck",
+            "peer"
+          ]
+        },
+        "change_ar": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "from_agent_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "decision_record_ids": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "past": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "accepted",
+              "rejected",
+              "completed",
+              "stopped",
+              "missing",
+              "changed"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "current",
+            "closed"
+          ]
+        }
+      },
+      "description": "مع source = rnd_study وحده. بلا رقم من أثر الدراسة ولا قرين: يقرؤهما من له قراءة الدراسة",
       "x-sensitivity": "internal"
     }
   }

@@ -42,6 +42,8 @@ MISSING = {
     "no_numbers": "الاقتراح لا يستند إلى رقم مسجل؛ سببه الوصفي في سجل القرار",
     "saving_not_measured": "لا يُذكر وفر متوقع: يُقاس الوفر بعد تطبيق المسار",
     "superseded": "صدر بعد هذا الاقتراح فرز أو خط أساس أحدث؛ راجع الأحدث قبل الحكم",
+    "node_removed": "أُغلق الاقتراح لأن بنده حُذف من نسخة أحدث من الإطار، فلا يُبت فيه",
+    "node_changed": "تغيّر بند هذا الاقتراح في نسخة أحدث من الإطار؛ راجع نصه الجديد قبل الحكم",
     "reason_not_described": "سبب مسجل بلا وصف في البطاقة؛ تفصيله في سجل القرار",
 }
 
@@ -153,6 +155,8 @@ class CardService:
             draft.lacks("no_numbers")
         if doc["status"] == "superseded":
             draft.lacks("superseded")
+        if (change := doc.get("framework_change")) is not None:
+            draft.lacks(f"node_{change['state']}")
         return draft
 
     # --- الصياغة ---
