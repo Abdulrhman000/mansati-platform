@@ -144,6 +144,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/zb/procedures/{procedure_id}/triage",
         "/zb/import-tool",
         "/zb/rulesets",
+        "/zb/rulesets/platform",
+        "/zb/rulesets/review",
         "/zb/rulesets/approve",
         "/agents/{agent_id}/performance",
         "/agents/{agent_id}/scorecards",

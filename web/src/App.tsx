@@ -20,6 +20,7 @@ import { Home, NotFound, Placeholder, Shell } from "./screens/Shell";
 import { Structure } from "./screens/Structure";
 import { SsoCallback } from "./screens/SsoCallback";
 import { Users } from "./screens/Users";
+import { ZeroBureaucracy } from "./screens/ZeroBureaucracy";
 import { isSystemAdmin, useSession } from "./session";
 import { errorMessage } from "./strings";
 
@@ -39,6 +40,7 @@ const SCREENS: Record<string, (props: { info: SessionInfo }) => JSX.Element> = {
   "/reports": Drafts,
   "/premium-reports": Reports,
   "/audit": Audit,
+  "/zero-bureaucracy": ZeroBureaucracy,
   "/capabilities": Capabilities,
 };
 

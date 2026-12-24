@@ -13,6 +13,8 @@
 
 - ``GET`` و ``POST /zb/rulesets`` (``zb.ruleset.manage``)، و ``POST /zb/rulesets/approve``
   (``zb.ruleset.approve``): نسخ القواعد واعتمادها.
+- ``GET /zb/rulesets/review``: آخر نسخة وفرقها عن السارية وحساب ملفها، لمن يعتمدها. و ``GET`` و
+  ``POST /zb/rulesets/platform`` (``zb.ruleset.manage``): نسخة منصة أحدث، وأخذها مسودة (T-203-cont).
 - ``POST /zb/import-tool`` (``zb.ruleset.manage``): بايتات ملف الأداة كما في استيراد الإجراءات، و
   ``base_sha256`` بصمة آخر نسخة قواعد. ينتج مسودة بحساب ما في الملف، و ``GET`` يعيده لنسخة (T-203).
 - ``POST /zb/procedures/{id}/triage`` (``zb.triage.run``) و ``GET`` لآخر فرز.
@@ -160,6 +162,23 @@ def approve_ruleset(
     request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
 ) -> dict[str, Any]:
     return _triage(request, "approve_rules", conn, subject, body, client_ip(request))
+
+
+@router.get("/rulesets/review")
+def review_ruleset(request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    return _call(request, "review", conn, subject, service_name="zb_rules")
+
+
+@router.get("/rulesets/platform")
+def platform_ruleset(request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    return _call(request, "platform", conn, subject, service_name="zb_rules")
+
+
+@router.post("/rulesets/platform")
+def adopt_platform_ruleset(
+    request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody
+) -> dict[str, Any]:
+    return _call(request, "adopt", conn, subject, body, client_ip(request), service_name="zb_rules")
 
 
 @router.post("/import-tool")

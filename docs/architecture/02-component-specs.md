@@ -463,6 +463,7 @@
 - **الواجهات:**
   - `POST /zb/procedures`
   - `POST /zb/procedures/{id}/triage`
+  - `GET /zb/rulesets/review` و `GET|POST /zb/rulesets/platform` (T-203-cont: ما يقرؤه المعتمد، ونسخة منصة أحدث تؤخذ مسودة)
   - `GET /zb/portfolio`
   - `POST /zb/decisions/{id}/approve`
 - **القواعد:**
