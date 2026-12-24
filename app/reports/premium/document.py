@@ -12,7 +12,7 @@ from app.reports.export import texts
 from app.reports.export.content import Annexed, Page, write_sections
 from app.reports.export.docx import NOTE_STYLE, Inline, Ref, Text
 from app.reports.premium.check import DRAWER_HEAD
-from app.reports.premium.story import Cell, Figure, Story, Table
+from app.reports.premium.story import CardLink, Cell, Figure, Story, Table
 from app.reports.premium.templates import Template
 
 SUMMARY, KEY_FIGURES, DRAWER = "الملخص التنفيذي", "أبرز الأرقام", "درج الإثبات"
@@ -20,6 +20,13 @@ PROSE = "نص الملف المعتمد"
 PROSE_FIGURES = "أرقام النص المعتمد يلي كل رقم منها مرجع دليله، ولا رقم محسوباً غيرها."
 NO_FIGURES = "لا رقم بدليل معتمد يُعرض هنا."
 DRAWER_NOTE = "الادعاء، ثم رقمه، ثم المحرك الذي حسبه، ثم سجل قراره، ثم أدلته في ملحق الأدلة."
+CARDS = "بطاقات التبرير"
+CARDS_NOTE = (
+    "بطاقة كل اقتراح اعتمده إنسان: لماذا، وكيف يخدمك. تُضم بمرجعها وبصمة محتواها، وهي شرح للاقتراح "
+    "وليست قراراً. كل رقم فيها يليه مرجع دليله."
+)
+NO_CARDS = "لا بطاقة اقتراح معتمد تُضم هنا."
+LEFT_OUT = "بطاقات لم تُضم"
 _FIELDS = {"direct", "hours", "net", "avoidance", "cascade", "covered", "coverage",
            "last_value"}  # fmt: skip
 _EACH = {"covered", "coverage", "last_value"}
@@ -92,6 +99,8 @@ def build(
     for section in template.sections:
         page.heading(section["title_ar"])
         _section(page, header, story, section)
+    if story.cards:
+        _cards(page, story.cards)
     page.heading(DRAWER)
     page.note(DRAWER_NOTE)
     if story.figures:
@@ -128,6 +137,32 @@ def _section(page: Page, header: ReportHeader, story: Story, section: Mapping[st
             _table(page, item)
         elif isinstance(item, str):
             page.out.paragraph(*page.record(item))
+
+
+def _cards(page: Page, links: Sequence[CardLink]) -> None:
+    """نص البطاقة نص حر أمام الفاحص: رقمها يُقبل بدليله وحده، لا بحاشية محسوبة."""
+    page.heading(CARDS)
+    page.note(CARDS_NOTE if any(c.card for c in links) else NO_CARDS)
+    for link in links:
+        if link.card is None:
+            continue
+        card, sources = link.card, link.card["sources"]
+        page.heading(link.proposal.title_ar, "Heading2")
+        missing = " ".join(f"{m['message_ar']}." for m in card["missing"])
+        rows = [("الاقتراح", page.prose(card["proposal_ar"])),
+                ("لماذا", page.prose(card["why_ar"])),
+                ("كيف يخدمك", page.prose(card["serves_you_ar"])),
+                ("ما لم يُعرض فيها", page.record(missing)),
+                ("مرجع البطاقة", page.record(f"{link.proposal.kind} {link.proposal.id}")),
+                ("سجل القرار", page.record(sources["decision_record_id"])),
+                ("بصمة البطاقة sha256", page.record(link.sha256)),
+                ("الدليل", page.refs(sources["evidence_item_ids"]) or page.record(None)),
+                ]  # fmt: skip
+        page.out.table([[page.record(a), b] for a, b in rows], (2, 8), header=False)
+    absent = list(dict.fromkeys((c.proposal.title_ar, c.reason_ar) for c in links if not c.card))
+    if absent:
+        page.heading(LEFT_OUT, "Heading2")
+        _table(page, Table(("الاقتراح", "سبب غياب بطاقته"), absent, (5, 5)))
 
 
 def _figure(f: Figure) -> list[Inline]:

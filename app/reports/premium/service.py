@@ -31,7 +31,7 @@ from app.reports.export.service import (
     cited_in,
     only_format,
 )
-from app.reports.premium import document, readings, sources
+from app.reports.premium import document, justify, readings, sources
 from app.reports.premium.check import ReportCheck
 from app.reports.premium.sources import Sources
 from app.reports.premium.story import Story
@@ -44,10 +44,11 @@ RESOURCE = "report"
 class ReportService:
     def __init__(
         self, exports: ExportService, evidence: EvidenceService, lookup: EvidenceLookup,
-        src: Sources, clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        src: Sources, cards: justify.CardSource,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:  # fmt: skip
         self._exports, self._evidence, self._lookup = exports, evidence, lookup
-        self._sources, self._clock = src, clock
+        self._sources, self._cards, self._clock = src, cards, clock
 
     def templates(self, conn: Connection, subject: Subject) -> dict[str, Any]:
         with tenant_scope(conn, subject.tenant_id):
@@ -74,6 +75,7 @@ class ReportService:
                 "drafts": [] if story.prose is None else [
                     {"draft_id": s["draft_id"], "node_code": s["node_code"],
                      "approved_on": s["approved_on"].isoformat()} for s in story.prose.sections],
+                "cards": [c.as_dict() for c in story.cards],
                 "llm_assisted": story.prose is not None,
             }  # fmt: skip
 
@@ -88,6 +90,9 @@ class ReportService:
             cited = [i for f in story.figures for i in f.evidence]
             prose = story.prose
             cited += cited_in(prose.sections if prose else [])
+            cited += [
+                i for c in story.cards if c.card for i in c.card["sources"]["evidence_item_ids"]
+            ]
             annex = self._exports.annex(conn, subject, cited, ip)
             tenant = profile(conn, subject.tenant_id)
             matrix = tenant_matrix(conn)
@@ -122,7 +127,9 @@ class ReportService:
             conn, subject, template.document_type, reader_code=body.get("reader_code"),
             audience_level=body.get("audience_level"), situation=body.get("situation"),
         )  # fmt: skip
-        return template, choice, self._story(conn, subject, template, body)
+        story = self._story(conn, subject, template, body)
+        justify.attach(self._cards, conn, subject, choice.register, story)
+        return template, choice, story
 
     def _story(
         self, conn: Connection, subject: Subject, template: Template, body: Mapping[str, Any]
@@ -159,6 +166,8 @@ class ReportService:
             "counts": {"figures": len(story.figures), "evidence": evidence,
                        "missing": len(story.missing),
                        "drafts": len(story.prose.sections) if story.prose else 0},
+            "cards": [{"kind": c.proposal.kind, "id": str(c.proposal.id), "sha256": c.sha256}
+                      for c in story.cards if c.card],
         }  # fmt: skip
         append(conn, tenant_id=subject.tenant_id,
                actor=Actor(type="user", id=str(subject.user_id), ip=ip), action=AUDIT,

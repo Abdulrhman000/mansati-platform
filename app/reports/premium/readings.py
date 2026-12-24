@@ -17,14 +17,16 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from app.evidence.api import period_bounds
 from app.framework.api import PublishedFramework, published_frameworks
 from app.gap_engine.api import GapNotFound
 from app.policy.api import Resource, Subject, require
+from app.register.cards import PROPOSAL
 from app.reports.export import texts
 from app.reports.export.content import leaves
 from app.reports.export.service import ExportInvalid, ExportRefused, ExportService
 from app.reports.premium.sources import Sources, closed_period, day_of
-from app.reports.premium.story import Figure, Prose, Story, Table
+from app.reports.premium.story import Figure, Proposal, Prose, Story, Table
 from app.shared.tenancy import Connection
 
 ISO = "iso_standard"
@@ -125,8 +127,32 @@ def _record(
 
 def _open(src: Sources, conn: Connection, subject: Subject, **where: str) -> list[dict[str, Any]]:
     """كل المقترحات التي تنتظر قراراً، المفتوح ثم المؤجل."""
+    return _boxed(src, conn, subject, ("open", "deferred"), **where)
+
+
+def _accepted(
+    src: Sources, conn: Connection, subject: Subject, day_from: str = "", day_to: str = "9",
+    **where: str,
+) -> list[Proposal]:  # fmt: skip
+    """ما قبله إنسان بين اليومين، وما زال ملحوظاً أو يُسمى بسببه."""
+    out = []
+    for p in _boxed(src, conn, subject, ("accepted",), **where):
+        decided = day_of(conn, subject, p["decisions"][-1]["decided_at"])
+        if day_from <= decided <= day_to:
+            barred = "not_observed" if p["still_observed"] is False else None
+            out.append(Proposal(PROPOSAL, UUID(p["id"]), _titled(p), barred))
+    return out
+
+
+def _titled(p: Mapping[str, Any]) -> str:
+    return f"{p['title_ar']}، {p['node_code'] or 'الإطار كله'}"
+
+
+def _boxed(
+    src: Sources, conn: Connection, subject: Subject, statuses: Iterable[str], **where: str
+) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    for status in ("open", "deferred"):
+    for status in statuses:
         done, total = 0, 1
         while done < total:
             page = src.advisor.proposals(conn, subject, {"status": status, **where}, PAGE, done)
@@ -155,7 +181,12 @@ def month(src: Sources, conn: Connection, subject: Subject, period: str, now: da
         raise ExportInvalid("invalid_period", "الشهر بصيغة 2026-03")
     story = closed_period(src, conn, subject, ("الشهر", period), now)
     readiness(src, conn, subject, story)
-    _await(story, _open(src, conn, subject))
+    waiting = _open(src, conn, subject)
+    _await(story, waiting)
+    first, last = period_bounds(period)
+    story.proposals = [
+        *_accepted(src, conn, subject, first.isoformat(), last.isoformat()),
+        *(Proposal(PROPOSAL, UUID(p["id"]), _titled(p), p["status"]) for p in waiting)]  # fmt: skip
     return story
 
 
@@ -186,6 +217,11 @@ def warnings(src: Sources, conn: Connection, subject: Subject, now: datetime) ->
         head = ("المؤشر", "أول الفترة", "قيمتها", "آخر الفترة", "قيمتها", "المستهدف")
         story.effect.append(Table(head, table, (4, 2, 2, 2, 2, 2)))
     _await(story, shown)
+    accepted = _accepted(src, conn, subject, kind="early_warning")
+    story.proposals = [
+        *accepted,
+        *(Proposal(PROPOSAL, UUID(p["id"]), _titled(p), p["status"]) for p in shown),
+    ]
     return story
 
 

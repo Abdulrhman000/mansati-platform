@@ -16,7 +16,7 @@ from app.framework.api import published
 from app.gap_engine.api import gap_hub
 from app.policy.api import Role
 from app.reports.export import texts
-from app.reports.premium import document, readings
+from app.reports.premium import document, justify, readings
 from tests import framework_samples as f
 from tests.drafting_helpers import drafting, work
 from tests.evidence_helpers import T0
@@ -266,6 +266,45 @@ def test_warnings_need_a_current_run_and_a_reader(database, desk):
     shown = proof(desk, WARNING, **STAFF)
     assert shown["figures"] == [] and codes(shown) == []  # يتحسن: لا إنذار
     assert refused(ask(desk.http, desk.owner, WARNING), 422) == "audience_missing"
+
+
+# --- بطاقات التبرير (DS-05.R004) ---
+
+
+def accept(database, desk, proposal):
+    why = "يعالج سبباً مسجلاً"
+    return run(database, desk.service.decide, desk.owner, uuid.UUID(proposal["id"]), "accepted",
+               why)  # fmt: skip
+
+
+def test_an_accepted_proposal_brings_its_card_to_the_month_of_its_decision(database, desk):
+    approved(database, desk.world)
+    detect(database, desk.world)
+    deliver(database, desk)
+    first, *others = run(database, desk.service.proposals, desk.owner, {}, 200)["items"]
+    accept(database, desk, first)
+    service = desk.http.app.state.reports
+    service._clock = lambda: datetime(2027, 1, 5, 9, 0, tzinfo=UTC)
+    december = {**FEBRUARY, "period": "2026-12"}
+    cards = proof(desk, MONTH, **december)["cards"]
+    assert [c["id"] for c in cards if c["embedded"]] == [first["id"]]
+    assert {c["id"] for c in cards if c["code"] == "open"} == {p["id"] for p in others}
+    [card] = [c for c in cards if c["embedded"]]
+    assert card["card"]["status"] == "accepted" and card["card"]["register"] == "top_leadership"
+    text = file(desk, MONTH, **december)
+    assert card["sha256"] in text and justify.BARRED["open"] in text
+    assert not any(c["embedded"] for c in proof(desk, MONTH, **FEBRUARY)["cards"])
+
+
+def test_a_warning_brings_its_card_once_a_human_accepts_it(database, desk, warned):
+    [waiting] = proof(desk, WARNING, **STAFF)["cards"]
+    assert (waiting["code"], waiting["card"]) == ("open", None)
+    accept(database, desk, waiting)
+    [card] = proof(desk, WARNING, **STAFF)["cards"]
+    assert card["embedded"], (card["code"], card["reason_ar"])
+    assert {n["value"] for n in card["card"]["numbers"]}
+    text = file(desk, WARNING, **STAFF)
+    assert card["sha256"] in text and any("[EV-" in x and "السبب المسجل" in x for x in text)
 
 
 # --- ملف الترشح ---

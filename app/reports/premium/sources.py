@@ -23,8 +23,9 @@ from app.identity.api import local_day
 from app.measurement.api import LedgerService, figure_links
 from app.policy.api import Subject
 from app.register.api import path_labels
+from app.register.cards import STEP
 from app.reports.export.service import ExportInvalid, ExportRefused
-from app.reports.premium.story import Figure, Story, Table
+from app.reports.premium.story import Figure, Proposal, Story, Table
 from app.shared.tenancy import Connection
 from app.zero_bureaucracy.api import (
     ApprovedWork,
@@ -151,6 +152,11 @@ def portfolio(src: Sources, conn: Connection, subject: Subject) -> Story:
         elif not w.current:
             story.lacks("stale_baseline", name, "المسارات المعتمدة على خط أساس أقدم من المجمّد")
         _measured_steps(story, conn, src, subject, name, w)
+        story.proposals += [
+            Proposal(STEP, s.decision_id, f"{name}، الخطوة {s.step_no}: {labels[s.path]}")
+            for s in w.steps] + [
+            Proposal(STEP, i, f"{name}، الخطوة {no}: {labels[path]}", status)
+            for i, no, path, status in w.unapproved]  # fmt: skip
         mine = [e for e in entries if e["procedure_id"] == str(w.procedure_id)]
         if mine:
             savings.append((name, mine))

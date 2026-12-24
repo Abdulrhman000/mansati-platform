@@ -23,6 +23,7 @@ from app.evidence.api import LedgerLookup
 from app.gap_engine.api import GapService, GapSettings
 from app.identity.api import TenantMarkets
 from app.measurement.net import STATED_AR
+from app.register.cards import CardService
 from app.reports.export.service import ExportService, Ports
 from app.reports.premium import document
 from app.reports.premium.service import ReportService
@@ -83,6 +84,7 @@ def reporter(database, svc, advisor, gaps, *, ledger=None, triage=None, drafting
     exports = ExportService(Ports(drafting, svc, gaps, lookup, TenantMarkets(database.app)),
                             clock=lambda: now)  # fmt: skip
     return ReportService(exports, svc, lookup, Sources(ledger, triage, gaps, advisor),
+                         CardService(lookup, TenantMarkets(database.app), advisor),
                          clock=lambda: now)  # fmt: skip
 
 
@@ -172,7 +174,7 @@ def test_the_event_names_the_template_and_the_file_without_amounts(desk):
         "register_matrix_source": "platform", "register_matrix_version": 3,
         "sha256": file.headers["X-Content-SHA256"], "size_bytes": len(file.content),
         "classification": "confidential",
-        "counts": {"figures": 2, "evidence": 6, "missing": 1, "drafts": 0},
+        "counts": {"figures": 2, "evidence": 6, "missing": 1, "drafts": 0}, "cards": [],
     }  # fmt: skip
     proof(desk, CERTIFICATE, entry_id=entry["id"])
     assert len(audits(desk.db, desk.org, "export.generated")) == 1  # الدرج قراءة

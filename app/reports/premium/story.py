@@ -77,6 +77,34 @@ class Prose:
     references: Sequence[Mapping[str, Any]]
 
 
+@dataclass(frozen=True)
+class Proposal:
+    """اقتراح في التقرير له بطاقة تبرير (C26): مصدره ومعرّفه، وما يمنع ضمها إن عُرف."""
+
+    kind: str
+    id: UUID
+    title_ar: str
+    barred: str | None = None
+    """رمز من ``justify.BARRED``؛ ``None`` لاقتراح اعتمده إنسان."""
+
+
+@dataclass(frozen=True)
+class CardLink:
+    """بطاقة ضُمّت بمرجعها وبصمتها، أو سبب غيابها."""
+
+    proposal: Proposal
+    card: Mapping[str, Any] | None = None
+    sha256: str | None = None
+    code: str | None = None
+    reason_ar: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"kind": self.proposal.kind, "id": str(self.proposal.id),
+                "title_ar": self.proposal.title_ar, "embedded": self.card is not None,
+                "sha256": self.sha256, "card": self.card, "code": self.code,
+                "reason_ar": self.reason_ar}  # fmt: skip
+
+
 @dataclass
 class Story:
     subject_id: UUID | None = None
@@ -88,6 +116,8 @@ class Story:
     awaiting: list[Table] = field(default_factory=list)
     """مقترحات مفتوحة تنتظر قرار إنسان، بإجراءاتها كما في الصندوق."""
     prose: Prose | None = None
+    proposals: list[Proposal] = field(default_factory=list)
+    cards: list[CardLink] = field(default_factory=list)
 
     def figure(
         self, key: str, claim_ar: str, basis_ar: str, unit_ar: str, places: int,

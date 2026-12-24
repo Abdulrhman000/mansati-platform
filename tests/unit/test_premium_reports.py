@@ -15,7 +15,7 @@ import pytest
 from app.drafting.api import find_numbers, run_gates
 from app.engines.api import canonical_json
 from app.register.api import BUILT_FROM_RECORDS, load_matrix, path_labels
-from app.reports.premium import document, readings, sources
+from app.reports.premium import document, justify, readings, sources
 from app.reports.premium.check import ReportCheck
 from app.reports.premium.story import Story, at, plain
 from app.reports.premium.templates import (
@@ -74,6 +74,7 @@ def test_no_template_text_carries_a_number_or_an_unproved_promise(market):
     fixed = [*sources.STATE_AR.values(), sources.UNPROVED[1], document.DRAWER_NOTE,
              document.NO_FIGURES, document.PROSE_FIGURES, readings.COUNT_BASIS,
              readings.RATIO_BASIS, *readings.LACKS.values(),
+             *justify.BARRED.values(), document.CARDS_NOTE, document.NO_CARDS,
              *(k[1] for k in sources.KINDS.values()),
              *(v for _, v in sources.BASIS_AR.values())]  # fmt: skip
     for text in (*(t for x in templates().values() for t in said(x)), *fixed):
