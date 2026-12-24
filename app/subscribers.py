@@ -14,8 +14,13 @@ from app.advisor import radar
 from app.engines import jobs
 from app.gap_engine import subscriber as gap_subscriber
 from app.gap_engine.api import gap_hub
+from app.maturity import jobs as maturity_jobs
 
-INSTALLERS: tuple[Callable[[Any], None], ...] = (gap_subscriber.install, radar.install)
+INSTALLERS: tuple[Callable[[Any], None], ...] = (
+    gap_subscriber.install,
+    radar.install,
+    maturity_jobs.install,
+)
 
 
 def install(registry: Any) -> None:
@@ -30,3 +35,4 @@ def configure_engines(licensing: Any) -> None:
     hub = gap_hub()
     jobs.configure(hub, licensing)
     radar.configure(hub, licensing)
+    maturity_jobs.configure(licensing)  # فروق نسخة الإطار (T-209)

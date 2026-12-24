@@ -27,6 +27,7 @@ from app.maturity.api import (
     MaturityInvalid,
     MaturityNotFound,
 )
+from app.maturity.rnd_routes import router as rnd_router
 from app.policy.api import PermissionDenied, denial_detail
 
 router = APIRouter(tags=["maturity"])
@@ -127,3 +128,6 @@ def save(request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody) -
 def approve(request: Request, subject: SubjectDep, conn: ConnDep, body: JsonBody) -> dict[str, Any]:
     return _call(request, "approve_policy", conn, subject, body, client_ip(request),
                  on="maturity_policy")  # fmt: skip
+
+
+router.include_router(rnd_router)  # البحث والتطوير (T-209)

@@ -2,8 +2,8 @@
 
 كل محرك هنا خلف المنفذ S4 نفسه (``Engine``): مدخلات بنموذج، وبصمتان، وسجل قرار، وإعادة إنتاج (A2).
 الجدول في 02 C17؛ ما لم يُبنَ بعد له مهمته (``schedule.cpsat`` و ``fsm.sla`` و ``risk.*`` و
-``text.bidi_sanitize`` و ``provenance.numeric_match``). ``trial.weighted_sum`` للاختبار وحده ولا يُسجَّل
-هنا.
+``text.bidi_sanitize`` و ``provenance.numeric_match``). ``trial.weighted_sum`` للاختبار وحده ولا
+يُسجَّل هنا.
 """
 
 from __future__ import annotations
