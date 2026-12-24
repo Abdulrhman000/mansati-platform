@@ -125,7 +125,8 @@ def test_a_passed_study_becomes_a_draft_copied_from_the_published_plan(passed):
     assert link["decision_record_ids"] == [p["decision_record_id"] for p in proof]
     assert (link["study_id"], link["from_agent_id"]) == (passed.study["id"], passed.desk.agent)
     assert (link["past"], link["status"]) == ({"accepted": 5, "rejected": 3}, "current")
-    assert "net" not in str(link) and "500" not in str(link)  # رقم الأثر لا يعبر إلى المسودة
+    assert set(link) == {"study_id", "signal", "change_ar", "from_agent_id", "decision_record_ids",
+                         "past", "status"}  # رقم الأثر لا يعبر إلى المسودة  # fmt: skip
     [member] = build["members"]
     [old] = rows(passed.lab, "SELECT body #> '{members,0}' FROM studio.builds"
                              " WHERE source = 'agent_spec'")[0]  # fmt: skip

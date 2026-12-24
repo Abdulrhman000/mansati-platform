@@ -71,8 +71,8 @@ class Proposal:
     superseded_by: UUID | None
     created_at: datetime
     updated_at: datetime
-    closed_reason: str | None
-    closed_version_no: int | None
+    closed_reason: str | None = None
+    closed_version_no: int | None = None
 
 
 @dataclass(frozen=True)

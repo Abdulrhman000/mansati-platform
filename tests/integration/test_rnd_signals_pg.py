@@ -121,9 +121,10 @@ class Lab:
                 decision_record_id=source, engine_id="triage.ladder", engine_version="1.0.0",
                 detail={}, framework_id=framework, unit_id=uuid.UUID(str(self.units[unit])),
                 severity="high"), "x", "x", T0)  # fmt: skip
-            proposals.observe(conn, self.org.id, framework, uuid.uuid4(), T0, {subject: made})
+            proposals.observe(conn, self.org.id, framework, uuid.uuid4(), T0,
+                              {subject: proposals.Sighting(made)}, uuid.uuid4())  # fmt: skip
             if not present:
-                proposals.observe(conn, self.org.id, framework, uuid.uuid4(), T0, {})
+                proposals.observe(conn, self.org.id, framework, uuid.uuid4(), T0, {}, uuid.uuid4())
         return framework, made
 
     def assess(self, study, who=None, **body):
@@ -256,7 +257,7 @@ def test_missing_data_in_a_unit_others_need_opens_and_closes_with_the_gap(lab):
     assert study["figures"]["waiting"] == [{"unit": "unit:S1.D2", "distance": 1}]
     assert study["records"] == [str(made)] and study["still_observed"]
     with lab.db.app_scope(lab.org.id) as conn:
-        proposals.observe(conn, lab.org.id, framework, uuid.uuid4(), T0, {})
+        proposals.observe(conn, lab.org.id, framework, uuid.uuid4(), T0, {}, uuid.uuid4())
     lab.scan()
     [study] = lab.studies()
     assert study["still_observed"] is False and study["status"] == "open"
