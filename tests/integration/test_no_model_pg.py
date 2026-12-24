@@ -14,6 +14,7 @@ import pytest
 from app.measurement import net, statements
 from app.measurement.statements import EVENTS
 from app.shared.contracts import load_schema
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_measurement_pg import (  # noqa: F401
     CONTRIBUTOR,
     OWNER,
@@ -285,3 +286,29 @@ def test_nothing_is_written_before_the_contract(world, without_no_model_contract
 
 def test_the_events_are_the_proposed_ones(desk):
     assert set(EVENTS) <= set(load_schema("audit-event")["properties"]["action"]["enum"])
+
+
+# --- صندوق الاعتماد (T-211-cont) ---
+
+
+def test_a_statement_and_a_series_link_wait_for_another_person(desk):
+    service, both = desk.http.app.state.measurement, two_roles(desk.org)
+    made = ok(state(desk, who=both))
+    assert ids(waiting(desk.db, service, both, "statements")) == (set(), 1)
+    assert waiting(desk.db, service, person(desk.org, CONTRIBUTOR), "statements") == ([], 0)
+    reviewer = person(desk.org, REVIEWER)
+    [[item], _] = waiting(desk.db, service, reviewer, "statements")
+    assert (item["id"], item["evidence_item_ids"]) == (made["id"], [made["evidence_item_id"]])
+    assert item["title_ar"] == desk.doc["title_ar"]
+    ok(decide(desk, made))
+    assert waiting(desk.db, service, reviewer, "statements") == ([], 0)
+
+
+def test_a_pending_series_link_waits_with_the_evidence_of_its_series(desk):
+    service, reviewer = desk.http.app.state.measurement, person(desk.org, REVIEWER)
+    series = desk.series("hours", "lower_is_better", {"2026-02": "2.5"})
+    link = desk.link_series(series, "duration", approve=False)
+    [[item], _] = waiting(desk.db, service, reviewer, "series_links")
+    assert item["id"] == link["id"] and item["evidence_item_ids"]
+    ok(desk.decide_series(link))
+    assert waiting(desk.db, service, reviewer, "series_links") == ([], 0)

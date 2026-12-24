@@ -25,6 +25,7 @@ class StoredRules:
     approved_at: datetime | None
     platform_version: int | None
     """نسخة المنصة التي بُنيت عليها، أو ``None`` لما حُفظ قبل 0068 أو كُتب بلا أساس."""
+    updated_at: datetime
 
     @property
     def approved(self) -> bool:
@@ -62,8 +63,8 @@ class Decision:
 
 
 _RULES = (
-    "SELECT id, version, status, content, content_sha256, editors, approved_at, platform_version"
-    " FROM zero_bureaucracy.rulesets"
+    "SELECT id, version, status, content, content_sha256, editors, approved_at, platform_version,"
+    " updated_at FROM zero_bureaucracy.rulesets"
 )
 _RUN = (
     "SELECT r.id, r.procedure_id, r.version_id, v.version, r.ruleset_id, s.version,"
@@ -81,7 +82,7 @@ _DECISION = (
 def rulesets(conn: Connection) -> list[StoredRules]:
     """نسخ القواعد من الأقدم إلى الأحدث."""
     rows = conn.execute(_RULES + " ORDER BY version").fetchall()
-    return [StoredRules(r[0], r[1], r[2], r[3], r[4], tuple(r[5]), r[6], r[7]) for r in rows]
+    return [StoredRules(r[0], r[1], r[2], r[3], r[4], tuple(r[5]), *r[6:]) for r in rows]
 
 
 def save_rules(

@@ -14,6 +14,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any, Literal
 from uuid import UUID
 
@@ -23,7 +24,7 @@ from app.audit.api import Actor, append
 from app.drafting.api import MarketNotSet, TenantMarkets, check_text
 from app.engines.api import canonical_json
 from app.organization.api import current_graph
-from app.policy.api import PermissionDenied, Resource, Subject, require
+from app.policy.api import Awaiting, Deciding, PermissionDenied, Resource, Subject, require
 from app.register.choice import RegisterChoice, RegisterUnresolved, audience_of, choose
 from app.register.matrix import (
     AUDIENCE_LEVELS,
@@ -34,6 +35,7 @@ from app.register.matrix import (
     load_matrix,
     parse_matrix,
 )
+from app.shared.changes import draft_waiting
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -64,6 +66,7 @@ class Stored:
     content: dict[str, Any]
     content_sha256: str
     editors: tuple[UUID, ...]
+    updated_at: datetime
 
     @property
     def approved(self) -> bool:
@@ -72,10 +75,10 @@ class Stored:
 
 def _history(conn: Connection) -> list[Stored]:
     rows = conn.execute(
-        "SELECT version, status, content, content_sha256, editors FROM register.matrices"
-        " ORDER BY version"
+        "SELECT version, status, content, content_sha256, editors, updated_at"
+        " FROM register.matrices ORDER BY version"
     ).fetchall()
-    return [Stored(r[0], r[1], r[2], r[3], tuple(r[4])) for r in rows]
+    return [Stored(r[0], r[1], r[2], r[3], tuple(r[4]), r[5]) for r in rows]
 
 
 def tenant_matrix(conn: Connection) -> RegisterMatrix:
@@ -180,6 +183,26 @@ class MatrixService:
             self._refused(conn, subject, ip, "matrix_approve", exc)
             raise
 
+    def awaiting(self, conn: Connection, subject: Subject) -> Awaiting:
+        """المسودة إن انتظرت الفاعل (صندوق الاعتماد، T-211-cont)، بفرقها عن المصفوفة السارية."""
+        out = Awaiting()
+        with tenant_scope(conn, subject.tenant_id):
+            _require_wired()
+            history = _history(conn)
+            if history and not history[-1].approved:
+                last = history[-1]
+                held = next((s for s in reversed(history) if s.approved), None)
+                out.add(
+                    Deciding(subject, APPROVE).verdict(
+                        RESOURCE, partial(Resource, RESOURCE, subject.tenant_id), last.editors),
+                    partial(draft_waiting, "مصفوفة السجل", last.version, last.content_sha256,
+                            last.updated_at,
+                            _by_cell(document(load_matrix()) if held is None else held.content),
+                            _by_cell(last.content),
+                            "نسخة المنصة" if held is None else f"النسخة المعتمدة {held.version}"),
+                )  # fmt: skip
+        return out
+
     def _store(
         self, conn: Connection, subject: Subject, latest: Stored | None,
         content: Mapping[str, Any], sha256: str,
@@ -281,6 +304,14 @@ def _unknown(given: Any, known: Any) -> str | None:
     else:  # الخلايا كلها بشكل واحد
         pairs = [(v, known[0]) for v in given] if isinstance(given, list) else []
     return next((found for v, k in pairs if (found := _unknown(v, k))), None)
+
+
+def _by_cell(content: Mapping[str, Any]) -> dict[str, Any]:
+    """الخلايا باسمي متلقيها وموقفها بدل ترتيبها، فلا يظهر نقل خلية تغييراً في غيرها."""
+    names = ("audience", "situation")
+    cells = {".".join(c[n] for n in names): {k: v for k, v in c.items() if k not in names}
+             for c in content["cells"]}  # fmt: skip
+    return {**content, "cells": cells}
 
 
 def _view(history: list[Stored]) -> dict[str, Any]:

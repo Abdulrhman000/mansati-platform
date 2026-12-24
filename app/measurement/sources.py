@@ -87,6 +87,12 @@ def units_of(
     return tuple({*source.unit_ids, *(u for units in each for u in units)})
 
 
+def procedure_title(conn: Connection, subject: Subject, procedure_id: UUID) -> str:
+    """اسم الإجراء من آخر خط أساس مجمّد له."""
+    found = frozen_baseline(conn, subject.tenant_id, procedure_id)
+    return "إجراء بلا خط أساس مجمّد" if found is None else str(found["title_ar"])
+
+
 def procedure_units(conn: Connection, subject: Subject, procedure_id: UUID) -> tuple[UUID, ...]:
     """وحدة الإجراء في آخر خط أساس له؛ فارغة إن غاب، فلا يُكشف وجوده لمنحة إدارة."""
     found = frozen_baseline(conn, subject.tenant_id, procedure_id)

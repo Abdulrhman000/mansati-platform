@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -29,7 +30,7 @@ from app.measurement.base import (
     require_wired,
 )
 from app.model_gateway.api import model_ran
-from app.policy.api import Subject
+from app.policy.api import Awaiting, Subject
 from app.shared.tenancy import Connection, tenant_scope
 
 RESOURCE = "roi_no_model_statement"
@@ -80,6 +81,15 @@ def approved(conn: Connection, procedure_id: UUID) -> Statement | None:
     row = conn.execute(_SELECT + " WHERE procedure_id = %s AND status = 'approved'",
                        (procedure_id,)).fetchone()  # fmt: skip
     return None if row is None else Statement(*row)
+
+
+def _waiting(conn: Connection, subject: Subject, s: Statement) -> dict[str, Any]:
+    void = model_ran(conn, s.procedure_id)
+    return {"id": str(s.id), "since": s.created_at.isoformat(),
+            "title_ar": sources.procedure_title(conn, subject, s.procedure_id),
+            "text_ar": f"{VOID_AR}، فلا يُعتمد" if void
+            else "إقرار بأن هذا الإجراء لا يستعمل نموذج ذكاء اصطناعي",
+            "evidence_item_ids": [str(s.evidence_item_id)]}  # fmt: skip
 
 
 class NoModelStatements(Audited):
@@ -153,6 +163,17 @@ class NoModelStatements(Audited):
         except REJECTIONS as exc:
             self._refused(conn, subject, ip, f"no_model_{status}", RESOURCE, statement_id, exc)
             raise
+
+    @staticmethod
+    def statements_awaiting(conn: Connection, subject: Subject) -> Awaiting:
+        """الإقرار المعلق الذي يبت فيه الفاعل. ``conn`` داخل ``tenant_scope``."""
+        out = Awaiting()
+        for row in conn.execute(_SELECT + " WHERE status = 'pending' ORDER BY created_at, id"):
+            found = Statement(*row)
+            units = sources.procedure_units(conn, subject, found.procedure_id)
+            out.add(base.verdict(conn, subject, units, found.created_by, reads=False),
+                    partial(_waiting, conn, subject, found))  # fmt: skip
+        return out
 
     @staticmethod
     def _stands(conn: Connection, subject: Subject, procedure_id: UUID, evidence: UUID) -> None:

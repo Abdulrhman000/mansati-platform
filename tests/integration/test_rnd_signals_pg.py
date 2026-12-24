@@ -32,6 +32,7 @@ from app.policy.api import Subject
 from app.shared.tenancy import tenant_scope
 from tests import framework_samples as f
 from tests.evidence_helpers import files, ledger, publish_framework
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_events_pg import JOBS, RETRY, drain
 from tests.integration.test_evidence_pg import run
 from tests.integration.test_jobs_pg import LICENCE
@@ -645,3 +646,22 @@ def test_a_scan_of_a_few_hundred_agents_reads_every_one(lab, record_property):
     assert counts["drift"]["measured"] == 2 * AGENTS
     assert counts["peer"]["measured"] == AGENTS
     assert counts["drift"]["opened"] == 1
+
+
+@pytest.mark.parametrize("path", ["/maturity/policy", POLICY])
+def test_a_draft_policy_waits_for_another_person_with_its_changes(ready, path):
+    lab, state = Lab(ready), ready.http.app.state
+    service = state.rnd_policy if path == POLICY else state.maturity_policy
+    both, reviewer = ready.someone(ADMIN, REVIEWER), ready.someone(REVIEWER)
+    held = ready.get(ready.admin, path)
+    base = ok(held)["content_sha256"] if held.status_code == 200 else None
+    first = ok(ready.post(both, path, {"base_sha256": base}))
+    assert ids(waiting(lab.db, service, both)) == (set(), 1)
+    assert waiting(lab.db, service, ready.owner) == ([], 0)
+    [[item], _] = waiting(lab.db, service, reviewer)
+    draft = {k: item["draft"][k] for k in ("version", "content_sha256")}
+    assert draft == {k: first[k] for k in draft} and item["draft"]["against_ar"]
+    ok(ready.post(reviewer, f"{path}/approve", draft))
+    assert waiting(lab.db, service, reviewer) == ([], 0)
+    assert path != POLICY or item["draft"]["changes"]  # أول نسخة: كل قيمها جديدة
+    assert all(c["before"] is None for c in item["draft"]["changes"] if path == POLICY)
