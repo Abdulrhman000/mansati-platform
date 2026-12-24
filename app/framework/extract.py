@@ -142,4 +142,6 @@ def _texts(item: Any) -> Mapping[str, str | None] | None:
         if value is not None and not isinstance(value, (str, int, float)):
             return None
         out[name] = None if value is None else str(value)
+        if any(c == "\x00" or "\ud800" <= c <= "\udfff" for c in out[name] or ""):
+            return None  # محرف لا يُحفظ في القاعدة ولا في UTF-8
     return out

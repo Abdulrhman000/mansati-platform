@@ -140,6 +140,8 @@ def _checked(rows: list[tuple[str, ...]], limits: ImportLimits) -> tuple[tuple[s
     for row in rows:
         if len(row) > limits.max_columns or any(len(c) > limits.max_cell_chars for c in row):
             raise FileRejected("table_limits")
+        if any("\x00" in c for c in row):  # sniff يفحص أول الملف وحده، والقاعدة ترفض NUL
+            raise FileRejected("malformed")
     return tuple(rows)
 
 

@@ -83,6 +83,8 @@ def _text(value: Any, name: str, limit: int, *, line: bool = False) -> str:
     text = value.strip() if isinstance(value, str) else ""
     if not text or len(text) > limit:
         raise OutputInvalid(f"{name}: نص مطلوب لا يتجاوز {limit} محرفاً")
+    if any(c == "\x00" or "\ud800" <= c <= "\udfff" for c in text):
+        raise OutputInvalid(f"{name}: محرف لا يُحفظ في نص")  # القاعدة وUTF-8 يرفضانه
     if line and "\n" in text:
         raise OutputInvalid(f"{name}: سطر واحد")
     return text

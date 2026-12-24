@@ -4,18 +4,37 @@
 - **محارف تجاوز الاتجاه وعزله** (U+202A–U+202E، U+2066–U+2069) في نص مولّد تُخفي ترتيب
   العرض الحقيقي عن القارئ؛ العزل الصحيح للأرقام واللاتينية مهمة التصدير (C8، CLAUDE.md §5)،
   فوجودها في النص نفسه يحجب. علامتا الاتجاه الخفيفتان (U+200E، U+200F) مقبولتان.
+- **المحارف الخفية والتالفة** (T-214): محرف تحكم غير السطر والجدولة، أو بديل UTF-16 منفرد، أو
+  محرف خفي لا يزيله التطبيع (الواصلة اللينة و U+2060 ومحددات الشكل): لا يراها المراجع، وقد تقطع
+  عبارة ممنوعة فلا تُطابَق. تحجب.
 """
 
 from __future__ import annotations
 
+import unicodedata
+
 from app.drafting.text_gate.findings import Finding
+from app.drafting.text_gate.normalize import is_dropped
 
 TG_BRACKET = "TG-020"
 TG_BIDI = "TG-021"
+TG_HIDDEN = "TG-022"
 STRUCTURE_CATEGORY = "STRUCT"
 _PAIRS = {"(": ")", "[": "]", "{": "}", "«": "»"}
 _CLOSERS = {close: open_ for open_, close in _PAIRS.items()}
 _BIDI = frozenset([*range(0x202A, 0x202F), *range(0x2066, 0x206A)])
+
+_HIDDEN = frozenset(["Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"])
+_VISIBLE = frozenset([*"\t\n\r", *map(chr, range(0x0600, 0x0606)), "\u06dd"])
+_SELECTORS = frozenset([0x034F, 0x115F, 0x1160, 0x3164, 0xFFA0, *range(0xFE00, 0xFE10),
+                        *range(0xE0100, 0xE01F0)])  # fmt: skip
+
+
+def hidden(char: str) -> bool:
+    """محرف لا يظهر للمراجع ولا يعرفه التطبيع، أو لا يصلح في نص أصلاً."""
+    if char in _VISIBLE or is_dropped(char):
+        return False
+    return unicodedata.category(char) in _HIDDEN or ord(char) in _SELECTORS
 
 
 def _finding(code: str, index: int, text: str, alternative: str) -> Finding:
@@ -39,6 +58,8 @@ def structural_findings(text: str) -> list[Finding]:
     for index, char in enumerate(text):
         if ord(char) in _BIDI:
             findings.append(_finding(TG_BIDI, index, text, "احذف المحرف؛ العزل عند التصدير"))
+        elif hidden(char):
+            findings.append(_finding(TG_HIDDEN, index, text, "احذف المحرف الخفي"))
         elif char in _PAIRS:
             stack.append((char, index))
         elif char in _CLOSERS:
