@@ -309,6 +309,9 @@ class ModelGateway:
             except GuardrailRefused:
                 breaker.record_success()  # المحول رد سليماً؛ الرفض سياسة لا عطل
                 raise
+            except BaseException:
+                breaker.release()
+                raise
             if result is not None:
                 breaker.record_success()
                 return result

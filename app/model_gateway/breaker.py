@@ -94,6 +94,12 @@ class CircuitBreaker:
                 return True
             return False
 
+    def release(self) -> None:
+        """يعيد التجربة المحجوزة بلا حكم على المحول: انقطع الاستدعاء بخطأ ليس منه (فقد الحجز، أو
+        تعذر كتابة السجل). بلا ذلك يبقى المحول مغلقاً حتى إعادة تشغيل العملية."""
+        with self._lock:
+            self._trial_in_flight = False
+
     def record_success(self) -> None:
         with self._lock:
             self._failures.clear()

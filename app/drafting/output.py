@@ -118,7 +118,7 @@ def json_object(raw: str) -> Mapping[str, Any]:
     start, end = raw.find("{"), raw.rfind("}")
     try:
         data = json.loads(raw[start : end + 1])
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise OutputInvalid("المخرج ليس كائن JSON") from exc
     if start < 0 or not isinstance(data, Mapping):
         raise OutputInvalid("المخرج ليس كائن JSON")

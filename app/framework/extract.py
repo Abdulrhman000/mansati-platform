@@ -115,7 +115,7 @@ def parse_proposal(text: str, max_depth: int) -> tuple[list[Node], list[Issue]]:
         items = data["nodes"]
         if not isinstance(items, list) or not items:
             raise ValueError("no nodes")
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         return [], [Issue(SHEET, 0, "unreadable_proposal",
                           "تعذّرت قراءة مقترح النموذج بنيةً للإطار؛ لم يُكتب شيء")]  # fmt: skip
     issues: list[Issue] = []
