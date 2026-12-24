@@ -118,11 +118,29 @@ def decrypt_field(
     blob: bytes,
     provider: KeyProvider | None = None,
 ) -> str:
+    key = data_key(conn, tenant_id, provider or key_provider())
+    return open_field(key, tenant_id, column, row_id, blob).decode("utf-8")
+
+
+def open_field(key: bytes, tenant_id: UUID, column: str, row_id: UUID, blob: bytes) -> bytes:
+    """يفك حقلاً بمفتاح مستأجره المفكوك."""
     blob = bytes(blob)
     if blob[:1] != FORMAT_V1:
         raise CryptoError("صيغة نص مشفر غير معروفة")
-    key = data_key(conn, tenant_id, provider or key_provider())
-    return unseal(key, blob[1:], _field_aad(tenant_id, column, row_id)).decode("utf-8")
+    return unseal(key, blob[1:], _field_aad(tenant_id, column, row_id))
+
+
+def stored_keys(conn: Connection, provider: KeyProvider) -> dict[UUID, bytes | None]:
+    """مفاتيح المستأجرين القائمة مفكوكة (بدور المالك)، و ``None`` لما لا يُفتح. لا يُنشئ مفتاحاً."""
+    found: dict[UUID, bytes | None] = {}
+    query = "SELECT tenant_id, master_key_id, wrapped_key FROM identity.tenant_data_keys"
+    for tenant_id, key_id, wrapped in conn.execute(query).fetchall():
+        try:
+            key = provider.unwrap(WrappedKey(key_id, bytes(wrapped)), _dek_context(tenant_id))
+        except CryptoError:
+            key = None
+        found[tenant_id] = key
+    return found
 
 
 def encrypt_json(

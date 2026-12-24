@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import itertools
 import uuid
 from dataclasses import replace
 from datetime import timedelta
@@ -626,11 +627,15 @@ def test_an_agent_already_suspended_needs_no_suspension(ready):
 # --- الصلاحيات والعزل والعقد ---
 
 
+PLAIN_CODES = itertools.count(1)
+"""أكواد متتابعة: العشوائية تكررت أحياناً حين يُنشأ مئات الوكلاء لجهة واحدة."""
+
+
 def plain(desk, unit=None, **over):
     """وكيل منشور مباشرة في القاعدة، بلا مصنع."""
     placement = None if unit is None else {"organization_unit_id": str(unit)}
     supervisor = getattr(desk, "supervisor", desk.admin).user_id
-    doc = agent_template(supervisor, code=f"PLN-{uuid.uuid4().int % 10**6:06d}", skills=SKILLS,
+    doc = agent_template(supervisor, code=f"PLN-{next(PLAIN_CODES):06d}", skills=SKILLS,
                          **over) | {
         "id": str(uuid.uuid4()), "tenant_id": str(desk.org.id), "status": "deployed", "version": 1,
         "placement": placement, "created_at": agent_record.format_timestamp(T0)}  # fmt: skip
