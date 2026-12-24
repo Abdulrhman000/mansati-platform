@@ -441,4 +441,5 @@ def test_templates_are_listed_with_their_fingerprints(desk):
     _as(desk.http, licensed(desk.org, REVIEWER))
     items = ok(desk.http.get("/reports/templates"))["items"]
     assert [i["id"] for i in items] == list(templates())
+    assert [i["document_type"] for i in items] == [t.document_type for t in templates().values()]
     assert all(len(i["sha256"]) == 64 and i["version"] >= 1 for i in items)

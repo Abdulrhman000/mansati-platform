@@ -46,7 +46,7 @@ class Template:
 
     def listed(self) -> dict[str, Any]:
         return {"id": self.id, "version": self.version, "title_ar": self.title_ar,
-                "sha256": self.sha256}  # fmt: skip
+                "document_type": self.document_type, "sha256": self.sha256}  # fmt: skip
 
 
 def _json(path: Path) -> Any:
