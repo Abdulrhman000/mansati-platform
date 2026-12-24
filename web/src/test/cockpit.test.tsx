@@ -171,6 +171,11 @@ describe("غرفة القيادة", () => {
 
 const group = (kind: string, more: object) => ({ kind, title_ar: kind, available: true, reason_ar: null, total: 0, own: 0, items: [], ...more });
 const waiting = (id: string, more: object = {}) => ({ id, title_ar: `عنصر ${id}`, since: "2026-12-12T09:00:00Z", ...more });
+const WHY = {
+  proposal_ar: "المسار المقترح للخطوة", why_ar: "لا سند نظامياً لها", reasons: [], missing: [{ code: "x", message_ar: "لا حجم مسجلاً" }],
+  numbers: [{ key: "volume", label_ar: "حجم المعاملات", value: "10", unit_ar: "معاملة", period: "2026-03", evidence_item_ids: [REQ] }],
+  sources: { decision_record_id: RECORD, evidence_item_ids: [REQ] },
+};
 const inboxOf = (...groups: object[]) => ok({ groups, shown_per_group: 50, not_covered_ar: ["قرارات مسارات التصفير"] });
 
 describe("صندوق الاعتماد", () => {
@@ -190,7 +195,7 @@ describe("صندوق الاعتماد", () => {
     expect(screen.getByText(/من عملك أنت، فيقرره غيرك/)).toHaveTextContent("2");
     expect(screen.getByText("الخدمة غير مهيأة في هذا التثبيت")).toBeInTheDocument();
     expect(screen.getByText(/المعروض أقدم/)).toHaveTextContent("1");
-    expect(screen.getByText(/ليس في هذا الصندوق/)).toHaveTextContent("قرارات مسارات التصفير");
+    expect(screen.getByRole("region", { name: "ما ليس في هذا الصندوق" })).toHaveTextContent("قرارات مسارات التصفير");
     expect(screen.queryByRole("button", { name: /الكل/ })).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
   });
@@ -203,6 +208,17 @@ describe("صندوق الاعتماد", () => {
     ["agent_build", { role: "management", within_targets: false }, "اعتماد", "راجعت السجلات", `/studio/builds/${ENTRY}/management-decision`, { decision: "approved", reason: "راجعت السجلات" }],
     ["promotion_request", { role: "supervisor", agent_id: AGENT }, "اعتماد", "", `/promotion-requests/${ENTRY}/decision`, { decision: "approved" }],
     ["agent_notice", { agent_id: AGENT }, "رده والإبقاء على الحال", "سبب معروف", `/agent-notices/${ENTRY}/decision`, { decision: "declined", reason_ar: "سبب معروف" }],
+    ["series_link", {}, "رفض", "سلسلة أخرى", `/measurement/series-links/${ENTRY}/reject`, { note_ar: "سلسلة أخرى" }],
+    ["no_model_statement", {}, "اعتماد", "", `/measurement/no-model-statements/${ENTRY}/approve`, {}],
+    ["zb_decision", { path: "digitize", reference_chars: null, approval_blocked_ar: null }, "اعتماد", "", `/zb/decisions/${ENTRY}/approve`, { path: "digitize" }],
+    ["zb_decision", { path: "eliminate", reference_chars: 12, approval_blocked_ar: null, accountable_position_id: UNIT }, "اعتماد", "خطاب رقم 7 لسنة 2025", `/zb/decisions/${ENTRY}/approve`, { path: "eliminate", note_ar: "خطاب رقم 7 لسنة 2025", accountable_position_id: UNIT }],
+    ["zb_decision", { path: "merge", reference_chars: 12, approval_blocked_ar: "وظيفة صاحب A شاغرة", accountable_position_id: UNIT }, "رفض", "مطلوبة نظاماً", `/zb/decisions/${ENTRY}/reject`, { path: "merge", note_ar: "مطلوبة نظاماً" }],
+    ["lexicon", {}, "اعتماد", "", `/org/lexicon/${ENTRY}/decision`, { decision: "approve" }],
+    ["lesson", {}, "رفض", "بلا مصدر", `/org/lessons/${ENTRY}/decision`, { decision: "reject", reason_ar: "بلا مصدر" }],
+    ["persona", {}, "اعتماد بموافقة مكتبه", "", `/org/personas/${ENTRY}/decision`, { decision: "approve", approval_source: "office" }],
+    ["position_link", { position_id: UNIT, link_id: ENTRY }, "اعتماد", "", `/org/position-links/${ENTRY}/decision`, { decision: "approve" }],
+    ["position_ending", { position_id: UNIT, link_id: REQ }, "رفض", "لم ينتقل", `/org/position-endings/${ENTRY}/decision`, { decision: "reject", note_ar: "لم ينتقل" }],
+    ["reference_review", { reference_id: "kpi-racer", source_url: "https://example.org/r.pdf" }, "رفض", "طبعة مسودة", `/references/kpi-racer/reviews/${ENTRY}/decision`, { decision: "rejected", reason: "طبعة مسودة" }],
   ];
   it.each(CASES)("%s يُبت فيه في مساره القائم وحده", async (kind, more, choice, reason, path, body) => {
     const api = mockApi({
@@ -212,6 +228,7 @@ describe("صندوق الاعتماد", () => {
       [`GET /advisor/proposals/${ENTRY}`]: ok({ action_ar: "راجع البند", evidence_item_ids: [REQ], decision_record_id: RECORD, engine_id: "gap.detect" }),
       [`GET /studio/builds/${ENTRY}`]: ok({ charter: { goal_ar: "هدف" }, members: [{ key: "m", name_ar: "وكيل", goal_ar: "متابعة", skills: ["excellence.benchmarking"], invocation_reason: { text_ar: "طلب هدف" } }], stages: [{ id: "goal", name_ar: "الهدف", state: "done" }], dry_run: { total: 9, within_targets: false, shares_percent: { auto: "50.0", review: "30.0", escalate: "20.0" } } }),
       [`GET /agents/${AGENT}/performance`]: ok({ window_start: "2026-09-13", window_end: "2026-12-12", figures: {} }),
+      [`GET /justification-cards/zb-decision/${ENTRY}`]: ok(WHY),
       [`POST ${path}`]: ok({}),
     });
     const user = userEvent.setup();
@@ -220,7 +237,7 @@ describe("صندوق الاعتماد", () => {
     const submit = screen.getByRole("button", { name: "تسجيل القرار" });
     expect(submit).toBeDisabled();
     await user.selectOptions(screen.getByLabelText("القرار"), choice);
-    if (reason) await user.type(screen.getByLabelText(/^السبب/), reason);
+    if (reason) await user.type(screen.getByLabelText(/^(السبب|مرجع)/), reason);
     expect(await axeViolations(container)).toEqual([]);
     await user.click(submit);
     expect(await screen.findByText("لا شيء ينتظر قرارك هنا.")).toBeInTheDocument();
@@ -243,5 +260,115 @@ describe("صندوق الاعتماد", () => {
     await user.click(screen.getByRole("button", { name: "تسجيل القرار" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("حُسم هذا القيد من قبل");
     expect(screen.getByLabelText("السبب")).toHaveValue("مكرر");
+  });
+
+  const DRAFT = { version: 3, content_sha256: "ab".repeat(32), against_ar: "النسخة المعتمدة 2", changes: [{ path: "weights.impact", before: "20", after: "30" }, { path: "cells.x", before: null, after: "نص" }] };
+  const SETTINGS: [string, string][] = [["maturity_policy", "/maturity/policy/approve"], ["rnd_policy", "/rnd/policy/approve"], ["register_matrix", "/register/matrix/approve"]];
+  it.each(SETTINGS)("%s تُعتمد بعد عرض فرقها وتأكيد قراءته", async (kind, path) => {
+    const api = mockApi({
+      ...OWNER,
+      "GET /cockpit/inbox": [inboxOf(group(kind, { total: 1, items: [waiting("3", { draft: DRAFT })] })), inboxOf(group(kind, {}))],
+      [`POST ${path}`]: ok({}),
+    });
+    const user = userEvent.setup();
+    const { container } = renderAt("/approvals");
+    await user.click(await screen.findByRole("button", { name: "عرض التفاصيل والبت" }));
+    expect(screen.getByRole("row", { name: "weights.impact 20 30" })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: "cells.x غير موجودة نص" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("القرار"), "اعتماد");
+    expect(screen.queryByLabelText(/^السبب/)).toBeNull();
+    const submit = screen.getByRole("button", { name: "تسجيل القرار" });
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByLabelText("قرأت ما سبق كله"));
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(submit);
+    expect(await screen.findByText("لا شيء ينتظر قرارك هنا.")).toBeInTheDocument();
+    expect(api.find(`POST ${path}`).map((c) => c.body)).toEqual([{ version: 3, content_sha256: DRAFT.content_sha256 }]);
+  });
+
+  it("وجهة سجل التدقيق تظهر بمضيفها ومنفذها وبصماتها وإعادة إرسالها بجانب السارية", async () => {
+    const cert = (sha256: string) => ({ sha256, subject: "CN=receiver", expires_at: "2027-01-01T00:00:00Z" });
+    const place = { version: 2, host: "siem.new.test", port: 6515, trust_anchors: [cert("cd".repeat(32))], client_certificate: null, confirm_close: true, replay: true, content_sha256: "ef".repeat(32) };
+    const api = mockApi({
+      ...OWNER,
+      "GET /cockpit/inbox": inboxOf(group("siem_destination", { total: 1, items: [waiting("d", {
+        destination: place,
+        current: { ...place, version: 1, host: "siem.old.test", port: 6514, replay: false, client_certificate: cert("aa".repeat(32)), enabled: false },
+      })] })),
+      "POST /audit/siem/approve": ok({}),
+    });
+    const user = userEvent.setup();
+    const { container } = renderAt("/approvals");
+    await user.click(await screen.findByRole("button", { name: "عرض التفاصيل والبت" }));
+    expect(screen.getByRole("row", { name: "المضيف siem.new.test siem.old.test" })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: "المنفذ 6515 6514" })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /^ما يُرسل من السجل السابق السجل كله من أوله/ })).toBeInTheDocument();
+    expect(screen.getAllByText("cd".repeat(32))).toHaveLength(2);
+    expect(screen.getByText(/موقوف الآن، والاعتماد يشغّله/)).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.selectOptions(screen.getByLabelText("القرار"), "اعتماد");
+    await user.click(screen.getByLabelText("قرأت ما سبق كله"));
+    await user.click(screen.getByRole("button", { name: "تسجيل القرار" }));
+    expect(api.find("POST /audit/siem/approve")[0]?.body).toEqual({ version: 2, content_sha256: place.content_sha256 });
+  });
+
+  it("ما يمنع اعتماد الحذف يظهر، ولا يُعرض إلا الرفض", async () => {
+    mockApi({
+      ...OWNER,
+      "GET /cockpit/inbox": inboxOf(group("zb_decision", { total: 1, items: [waiting(ENTRY, { path: "eliminate", reference_chars: 12, approval_blocked_ar: "وظيفة صاحب A شاغرة" })] })),
+      [`GET /justification-cards/zb-decision/${ENTRY}`]: ok(WHY),
+    });
+    renderAt("/approvals");
+    await userEvent.click(await screen.findByRole("button", { name: "عرض التفاصيل والبت" }));
+    expect(await screen.findByText(/وظيفة صاحب A شاغرة/)).toBeInTheDocument();
+    expect(within(screen.getByLabelText("القرار")).getAllByRole("option").map((o) => o.textContent)).toEqual(["اختر القرار", "رفض"]);
+    expect(screen.getByText(/لا حجم مسجلاً/)).toBeInTheDocument();
+  });
+
+  it("البيان الشخصي يُطلب صراحة من مساره المدقَّق", async () => {
+    const PERSON = "51111111-aaaa-4111-8111-111111111111";
+    const api = mockApi({
+      ...OWNER,
+      "GET /cockpit/inbox": inboxOf(
+        group("position_link", { total: 1, items: [waiting(ENTRY, { position_id: UNIT, link_id: ENTRY })] }),
+        group("persona", { total: 1, items: [waiting(REQ)] }),
+      ),
+      "GET /org/position-links": ok({ items: [{ id: ENTRY, user_name_ar: "نورة سالم", starts_on: "2026-01-01", ends_on: null }] }),
+      "GET /org/personas": ok({ items: [{ id: REQ, entry_id: PERSON, preferences: { depth: "brief", max_lines: 3, red_green_figures: true, comparisons: null, legal_risks: false, delivery_ar: null, preferred_phrases_ar: [], avoided_phrases_ar: ["نحو الأفضل"] } }] }),
+      "GET /org/graph": ok({ units: [], positions: [], people: [{ id: PERSON, name_ar: "هدى علي", position_id: null }], sops: [], mandates: [], links: [] }),
+    });
+    const user = userEvent.setup();
+    renderAt("/approvals");
+    for (const button of await screen.findAllByRole("button", { name: "عرض التفاصيل والبت" })) await user.click(button);
+    expect(api.find("GET /org/position-links").concat(api.find("GET /org/personas"))).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "اعرض الاسم" }));
+    expect(await screen.findByText("المستخدم: نورة سالم")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "اعرضها" }));
+    expect(await screen.findByText(/هدى علي/)).toBeInTheDocument();
+    expect(screen.getByText("نحو الأفضل")).toBeInTheDocument();
+    expect(api.find("GET /org/position-links")[0]?.path).toBe(`/org/position-links?position_id=${UNIT}&status=pending`);
+  });
+
+  it("المقترحات المغلقة لزوال بندها تُقرأ بسببها، والبند المتغير يُذكر عند القرار", async () => {
+    const proposal = { action_ar: "راجع البند", evidence_item_ids: [], decision_record_id: RECORD, engine_id: "gap.detect" };
+    mockApi({
+      ...OWNER,
+      "GET /cockpit/inbox": inboxOf(
+        group("proposal", { total: 1, items: [waiting(ENTRY)] }),
+        group("zb_ruleset", { total: 1, items: [waiting("r1")] }),
+        group("framework_draft", { total: 1, items: [waiting("v2", { framework_id: FW, version_no: 2 })] }),
+      ),
+      [`GET /advisor/proposals/${ENTRY}`]: ok({ ...proposal, framework_change: { state: "changed", version_no: 3, note_ar: "تغيّر نص هذا البند بعد المقترح" } }),
+      "GET /advisor/proposals": ok({ total: 1, limit: 20, offset: 0, items: [{ ...proposal, id: "p9", node_code: "2.1.4", created_at: "2026-12-01", framework_change: { state: "removed", version_no: 4, note_ar: "حُذف هذا البند من الإطار" } }] }),
+    });
+    const user = userEvent.setup();
+    const { container } = renderAt("/approvals");
+    const links = await screen.findAllByRole("link", { name: "افتحه للبت فيه" });
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/zero-bureaucracy", `/frameworks?framework=${FW}&version=2`]);
+    await user.click(screen.getByRole("button", { name: "عرض التفاصيل والبت" }));
+    expect(await screen.findByText(/تغيّر نص هذا البند/)).toHaveTextContent("3");
+    await user.click(screen.getByRole("button", { name: "عرضها" }));
+    expect(await screen.findByText(/حُذف هذا البند من الإطار/)).toHaveTextContent("4");
+    expect(await axeViolations(container)).toEqual([]);
   });
 });

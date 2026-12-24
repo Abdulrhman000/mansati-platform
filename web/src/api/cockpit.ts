@@ -134,7 +134,49 @@ export type WaitingKind =
   | "promotion_request"
   | "agent_notice"
   | "roi_entry"
-  | "roi_reference";
+  | "roi_reference"
+  | "series_link"
+  | "no_model_statement"
+  | "zb_decision"
+  | "zb_ruleset"
+  | "maturity_policy"
+  | "rnd_policy"
+  | "register_matrix"
+  | "lexicon"
+  | "lesson"
+  | "persona"
+  | "position_link"
+  | "position_ending"
+  | "reference_review"
+  | "framework_draft"
+  | "siem_destination";
+
+/** مسودة إعداد بفرقها عما يسري: ``null`` لا قيمة في تلك الجهة. */
+export interface SettingDraft {
+  version: number;
+  content_sha256: string;
+  against_ar: string;
+  changes: { path: string; before: string | null; after: string | null }[];
+}
+
+export interface Certificate {
+  sha256: string;
+  subject: string;
+  expires_at: string;
+}
+
+/** وجهة تصدير سجل التدقيق كما ستسري (``GET /audit/siem``). */
+export interface LogDestination {
+  version: number;
+  host: string;
+  port: number;
+  trust_anchors: Certificate[];
+  client_certificate: Certificate | null;
+  confirm_close: boolean;
+  replay: boolean;
+  content_sha256: string;
+  enabled?: boolean;
+}
 
 export interface Waiting {
   id: string;
@@ -146,6 +188,21 @@ export interface Waiting {
   agent_id?: string;
   within_targets?: boolean;
   evidence_item_ids?: string[];
+  /** مسار خطوة الإجراء، وما يمنع القارئ من اعتماده الآن. */
+  path?: string;
+  accountable_position_id?: string | null;
+  /** أدنى طول لمرجع موافقة صاحب A المكتوبة، من قواعد الفرز المعتمدة. */
+  reference_chars?: number | null;
+  approval_blocked_ar?: string | null;
+  draft?: SettingDraft;
+  destination?: LogDestination;
+  current?: LogDestination | null;
+  position_id?: string;
+  link_id?: string;
+  reference_id?: string;
+  source_url?: string | null;
+  framework_id?: string;
+  version_no?: number;
 }
 
 export interface WaitingGroup {
@@ -200,18 +257,74 @@ export interface ProposalDetail {
   evidence_item_ids: string[];
   decision_record_id: string;
   engine_id: string;
+  /** البند تغيّر أو حُذف في نسخة إطار نُشرت بعد المقترح. */
+  framework_change?: { state: "changed" | "removed"; version_no: number; note_ar: string } | null;
+}
+
+export interface ClosedProposal extends ProposalDetail {
+  id: string;
+  node_code: string | null;
+  created_at: string;
+}
+
+/** بطاقة إثبات مسار خطوة (C26): السبب والأرقام كما سُجلت، وما لم يُعرض. */
+export interface Justification {
+  proposal_ar: string;
+  why_ar: string;
+  reasons: { code: string; text_ar: string }[];
+  numbers: { key: string; label_ar: string; value: string; unit_ar: string | null; period: string | null; evidence_item_ids: string[] }[];
+  missing: { code: string; message_ar: string }[];
+  sources: { decision_record_id: string; evidence_item_ids: string[] };
+}
+
+export interface PositionHolder {
+  id: string;
+  user_name_ar: string;
+  starts_on: string;
+  ends_on: string | null;
+}
+
+export interface Persona {
+  id: string;
+  /** الشخص في الرسم المؤسسي. */
+  entry_id: string;
+  preferences:
+    | "***"
+    | {
+        depth: string | null;
+        max_lines: number | null;
+        red_green_figures: boolean | null;
+        comparisons: boolean | null;
+        legal_risks: boolean | null;
+        delivery_ar: string | null;
+        preferred_phrases_ar: string[];
+        avoided_phrases_ar: string[];
+      };
 }
 
 export interface BuildDetail {
   charter: { goal_ar: string };
   members: { key: string; name_ar: string; goal_ar: string; skills: string[]; invocation_reason: { text_ar: string } }[];
   stages: { id: string; name_ar: string; state: string }[];
-  dry_run: { total: number; within_targets: boolean; shares_percent: Record<string, string> } | null;
+  dry_run: {
+    total: number;
+    within_targets: boolean;
+    shares_percent: Record<string, string>;
+    unresolved?: string[];
+    cases?: { id: string; title_ar: string; source: "synthetic" | "historical"; outcome: string; rule_ar: string }[];
+  } | null;
 }
+
+/** ما يعتمده القارئ هو ما عُرض عليه: رقمه وبصمته، ومسودة تغيرت بعدهما يرفضها الخادم. */
+const sealOf = (draft?: { version: number; content_sha256: string }) => ({
+  version: draft?.version, content_sha256: draft?.content_sha256,
+});
 
 /** مسار البت القائم لكل نوع: قرار واحد لعنصر واحد، بصلاحيته وفصل مهامه في الخادم. */
 export function decisionOf(kind: WaitingKind, item: Waiting, decision: string, reason: string): [string, unknown] {
   const note = reason ? { note_ar: reason } : {};
+  const because = reason ? { reason_ar: reason } : {};
+  const verb = decision === "rejected" ? "reject" : "approve";
   switch (kind) {
     case "proposal":
       return [`/advisor/proposals/${item.id}/decision`, { decision, reason }];
@@ -222,9 +335,39 @@ export function decisionOf(kind: WaitingKind, item: Waiting, decision: string, r
     case "agent_notice":
       return [`/agent-notices/${item.id}/decision`, { decision, reason_ar: reason }];
     case "roi_entry":
-      return [`/measurement/entries/${item.id}/${decision === "approved" ? "approve" : "reject"}`, note];
+      return [`/measurement/entries/${item.id}/${verb}`, note];
     case "roi_reference":
-      return [`/measurement/references/${item.id}/${decision === "approved" ? "approve" : "reject"}`, note];
+      return [`/measurement/references/${item.id}/${verb}`, note];
+    case "series_link":
+      return [`/measurement/series-links/${item.id}/${verb}`, note];
+    case "no_model_statement":
+      return [`/measurement/no-model-statements/${item.id}/${verb}`, note];
+    case "zb_decision": {
+      const position = verb === "approve" && item.accountable_position_id
+        ? { accountable_position_id: item.accountable_position_id } : {};
+      return [`/zb/decisions/${item.id}/${verb}`, { path: item.path, ...note, ...position }];
+    }
+    case "maturity_policy":
+      return ["/maturity/policy/approve", sealOf(item.draft)];
+    case "rnd_policy":
+      return ["/rnd/policy/approve", sealOf(item.draft)];
+    case "register_matrix":
+      return ["/register/matrix/approve", sealOf(item.draft)];
+    case "siem_destination":
+      return ["/audit/siem/approve", sealOf(item.destination)];
+    case "lexicon":
+      return [`/org/lexicon/${item.id}/decision`, { decision: verb, ...because }];
+    case "lesson":
+      return [`/org/lessons/${item.id}/decision`, { decision: verb, ...because }];
+    case "persona":
+      return [`/org/personas/${item.id}/decision`,
+        verb === "approve" ? { decision: verb, approval_source: decision } : { decision: verb, ...because }];
+    case "position_link":
+      return [`/org/position-links/${item.id}/decision`, { decision: verb, ...note }];
+    case "position_ending":
+      return [`/org/position-endings/${item.id}/decision`, { decision: verb, ...note }];
+    case "reference_review":
+      return [`/references/${item.reference_id}/reviews/${item.id}/decision`, reason ? { decision, reason } : { decision }];
     default:
       throw new Error(`يُبت في ${kind} من شاشته`);
   }
@@ -242,5 +385,13 @@ export const cockpit = {
   agentCard: (id: string) => request<AgentCard>("GET", `/agents/${id}/performance`),
   agentStudies: (id: string) => request<Record<string, unknown>>("GET", `/rnd/agents/${id}/figures`),
   proposal: (id: string) => request<ProposalDetail>("GET", `/advisor/proposals/${id}`),
+  closedProposals: (offset: number) =>
+    request<{ items: ClosedProposal[]; total: number; limit: number; offset: number }>(
+      "GET", withQuery("/advisor/proposals", { status: "closed", limit: "20", offset: String(offset) })),
+  why: (id: string) => request<Justification>("GET", `/justification-cards/zb-decision/${id}`),
+  /** قراءة مدقَّقة: اسم المستخدم من قائمة الربط، لا من الصندوق. */
+  holders: (position: string, status: "pending" | "approved") =>
+    request<{ items: PositionHolder[] }>("GET", withQuery("/org/position-links", { position_id: position, status })),
+  personas: () => request<{ items: Persona[] }>("GET", "/org/personas?status=pending"),
   build: (id: string) => request<BuildDetail>("GET", `/studio/builds/${id}`),
 };

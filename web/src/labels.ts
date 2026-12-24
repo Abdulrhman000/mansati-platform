@@ -167,7 +167,32 @@ export const STUDY_FIGURES: Labels = {
   implemented: "مقترحات نُفّذت",
   proven: "أثر ثبت بالقياس",
 };
+export const STUDY_STATUS: Labels = {
+  open: "مفتوحة تنتظر حساب الأثر",
+  passed: "اجتازت الأثر الصافي",
+  dropped: "ساقطة",
+  closed: "مغلقة",
+};
+export const STUDY_VERDICT: Labels = { open: "لا حكم بعد", passed: "اجتاز", dropped: "سقط" };
+/** ما تقيسه ``value`` في كل إشارة، بوحدته. */
+export const SIGNAL_VALUES: Labels = {
+  drift: "زيادة نسبة الرفض أو التوقف (نقطة مئوية)",
+  framework_change: "البنود المتغيرة التي يعمل عليها (عدد)",
+  bottleneck: "الوحدات المنتظرة (عدد)",
+  peer: "الفرق في نسبة القبول عن الأعلى (نقطة مئوية)",
+};
+export const STUDY_UNMEASURED: Labels = { too_few_records: "السجلات دون الحد الأدنى", no_peer: "لا وكيل مماثلاً" };
+export const BUILD_STATUS: Labels = {
+  draft: "قيد التحرير",
+  tested: "جُرّبت ولم تُقدَّم",
+  submitted: "مقدمة تنتظر الموافقة",
+  rejected: "مرفوضة، وتُعدَّل ثم تُجرَّب",
+  deployed: "منشورة",
+};
+export const CASE_OUTCOMES: Labels = { auto: "تلقائي", review: "مراجعة بشرية", escalate: "تصعيد" };
+export const CASE_SOURCES: Labels = { synthetic: "حالة مصطنعة", historical: "من سجل الوكيل السابق" };
 export const STAGE_STATES: Labels = { done: "تمت", current: "جارية", pending: "لم تبدأ", rejected: "رُفضت" };
+export const PERSONA_DEPTHS: Labels = { brief: "موجز", detailed: "مفصل" };
 export const RECORD_KINDS: Labels = {
   unit: "وحدة",
   sop: "إجراء",

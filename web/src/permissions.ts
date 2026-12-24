@@ -35,7 +35,11 @@ export type Action =
   | "draft.review"
   | "zb.procedure.read"
   | "zb.ruleset.manage"
-  | "zb.ruleset.approve";
+  | "zb.ruleset.approve"
+  | "advisor.proposal.read"
+  | "rnd.study.read"
+  | "rnd.study.assess"
+  | "studio.design";
 
 const OWNER = "criterion_owner";
 const CONTRIBUTOR = "evidence_contributor";
@@ -72,6 +76,10 @@ export const ACTION_ROLES: Record<Action, readonly string[]> = {
   "zb.procedure.read": ["system_admin", OWNER, CONTRIBUTOR, REVIEWER],
   "zb.ruleset.manage": ["system_admin", OWNER],
   "zb.ruleset.approve": [REVIEWER],
+  "advisor.proposal.read": [OWNER, CONTRIBUTOR, REVIEWER],
+  "rnd.study.read": [OWNER, REVIEWER],
+  "rnd.study.assess": [OWNER],
+  "studio.design": ["system_admin", OWNER],
 };
 
 const holding = (info: SessionInfo, action: Action) =>
