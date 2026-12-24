@@ -100,7 +100,7 @@ def criteria(conn: Connection) -> list[str]:
 
 def page(
     conn: Connection, keys: Collection[str], status: str | None, framework_id: UUID | None,
-    limit: int, offset: int,
+    limit: int | None, offset: int,
 ) -> tuple[int, list[DraftRow]]:  # fmt: skip
     """(العدد، الصفحة) من مسودات المعايير ``keys``، الأحدث أولاً."""
     where = (

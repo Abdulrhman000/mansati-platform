@@ -15,6 +15,7 @@ from datetime import timedelta
 import psycopg
 import pytest
 
+from app.cockpit.api import CockpitService, Ports
 from app.drafting.api import run_gates
 from app.evidence.api import (
     EvidenceConflict,
@@ -780,3 +781,24 @@ def test_another_tenant_learns_and_changes_nothing(database, world, http):
         for table in ("conflicts", "conflict_sources", "conflict_decisions", "kpi_renames"):
             sql = f"SELECT count(*) FROM evidence.{table}"  # noqa: S608
             assert conn.execute(sql).fetchone()[0] == 0
+
+
+# --- صندوق الاعتماد (T-211) ---
+
+
+def test_the_inbox_offers_a_conflict_to_who_reads_all_of_it(database, world):
+    maker = person(world["org"], Role.EVIDENCE_CONTRIBUTOR)
+    clash(database, world, who=maker)
+    found = only(database, world)
+
+    def waiting(who):
+        groups = run(database, CockpitService(Ports(evidence=world["svc"])).inbox, who)["groups"]
+        return next(g for g in groups if g["kind"] == "evidence_conflict")
+
+    [item] = waiting(judge(world))["items"]
+    assert item["id"] == found["id"] and item["title_ar"] == NAME
+    assert waiting(judge(world, KEY))["total"] == 0  # لا يرى كل مصادره
+    assert waiting(person(world["org"], Role.CRITERION_OWNER))["total"] == 0
+    author = person(world["org"], Role.REVIEWER, user=maker.user_id)
+    mine = waiting(author)  # قدّم رقماً في التعارض، فيحسمه غيره
+    assert (mine["items"], mine["own"]) == ([], 1)

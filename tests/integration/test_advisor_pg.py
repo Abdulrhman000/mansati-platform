@@ -24,6 +24,8 @@ from app.agents import record as agent_record
 from app.agents.api import AgentDefinition, AgentRegistry, LoaderSettings, SkillCatalog
 from app.audit.events import EventBus, EventRegistry, EventSettings, dispatch_in
 from app.audit.jobs import JobWorker, Registry
+from app.cockpit.api import CockpitService
+from app.cockpit.api import Ports as CockpitPorts
 from app.engines import jobs as engine_jobs
 from app.framework.api import PUBLISHED_EVENT, FrameworkPublished
 from app.gap_engine.api import RUN_COMPLETED_EVENT, GapRunCompleted, gap_hub
@@ -787,3 +789,23 @@ def test_api_refuses_a_typed_benchmark_figure_and_unknown_places(
     assert http.post(path, json=where).json()["detail"]["code"] == "snapshot_too_large"
     http.app.state.advisor = None
     assert call(http, adv, "list").status_code == 503
+
+
+# --- صندوق الاعتماد (T-211) ---
+
+
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize("scope", ["tenant", KEY])
+def test_the_inbox_offers_open_proposals_to_their_deciders(
+    database, adv, proposed_advisor, role, scope
+):
+    detect(database, adv.world)
+    deliver(database, adv)
+    opened = box(database, adv)
+    assert opened
+    who = person(adv.org, role, scope)
+    groups = run(database, CockpitService(CockpitPorts(advisor=adv.service)).inbox, who)["groups"]
+    found = next(g for g in groups if g["kind"] == "proposal")
+    keys = [p for p in opened if scope == "tenant" or p["criterion_key"] == scope]
+    assert found["total"] == (len(keys) if role in DECIDERS else 0)
+    assert {i["id"] for i in found["items"]} <= {p["id"] for p in keys}

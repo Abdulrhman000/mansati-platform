@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -20,7 +21,15 @@ from app.drafting.base import Base, DraftInvalid
 from app.drafting.record import DraftRow
 from app.framework.api import Place, places
 from app.identity.api import display_names
-from app.policy.api import PermissionDenied, Subject, authorize, require
+from app.policy.api import (
+    Awaiting,
+    Deciding,
+    PermissionDenied,
+    Subject,
+    Verdict,
+    authorize,
+    require,
+)
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -38,6 +47,15 @@ def _place(row: DraftRow, place: Place) -> dict[str, Any]:
         "node_code": row.node_code,
         "node_title_ar": place.title_ar,
         "criterion_key": row.criterion_key,
+    }
+
+
+def _waiting(r: DraftRow, place: Place) -> dict[str, Any]:
+    return {
+        "id": str(r.id),
+        "title_ar": f"{place.framework_name_ar}: {r.node_code} {place.title_ar}",
+        "since": r.created_at.isoformat(),
+        "criterion_key": r.criterion_key,
     }
 
 
@@ -74,6 +92,21 @@ class Listing(Base):
                 for r in rows
             ]
         return {"total": total, "limit": size, "offset": offset, "items": items}
+
+    def awaiting(self, conn: Connection, subject: Subject) -> Awaiting:
+        """مسودات بانتظار المراجعة يبت فيها القارئ ولم يكتبها (صندوق الاعتماد، T-211)."""
+        out, may = Awaiting(), [Deciding(subject, a) for a in DECIDERS]
+        with tenant_scope(conn, subject.tenant_id):
+            keys = record.criteria(conn)
+            _, rows = record.page(conn, keys, "awaiting_review", None, None, 0)
+            where = places(conn, {r.node_id for r in rows})
+            for r in rows:
+                found = [d.verdict(r.criterion_key, partial(self._resource, subject,
+                                                            r.criterion_key), r.authors)
+                         for d in may]  # fmt: skip
+                verdict: Verdict = next((v for v in found if v != "no"), "no")
+                out.add(verdict, partial(_waiting, r, where[r.node_id]))
+        return out
 
     def _around(self, conn: Connection, subject: Subject, row: DraftRow) -> dict[str, Any]:
         names = display_names(conn, row.authors)

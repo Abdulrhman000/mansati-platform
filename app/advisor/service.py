@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid5
 
@@ -30,6 +31,7 @@ from app.advisor.lens import Lens, LensView, metric_key
 from app.advisor.record import ACTIVE, Decision, Draft, Proposal, ProposalNotFound
 from app.advisor.skills import NAMES_AR, SKILLS, activate
 from app.advisor.steps import Finding, Reference, SkillRun
+from app.advisor.texts import title
 from app.agents.api import AgentNotFound, LoadRejected, SkillManifest
 from app.audit.api import Actor, append
 from app.engines.api import EngineHub, canonical_json
@@ -45,7 +47,15 @@ from app.framework.api import (
 )
 from app.gap_engine.api import gap_hub
 from app.organization.api import unit_path
-from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
+from app.policy.api import (
+    Awaiting,
+    Deciding,
+    PermissionDenied,
+    Resource,
+    Subject,
+    authorize,
+    require,
+)
 from app.shared.tenancy import Connection, tenant_scope
 from app.studio.api import grants_of
 
@@ -89,6 +99,26 @@ class AdvisorService:
                     visible.append(p)
             items = self._views(conn, subject, visible[offset : offset + limit])
         return {"total": len(visible), "limit": limit, "offset": offset, "items": items}
+
+    def awaiting(self, conn: Connection, subject: Subject) -> Awaiting:
+        """المقترحات المفتوحة والمؤجلة التي يبت فيها الفاعل (صندوق الاعتماد، T-211)."""
+        self._human(subject)
+        self._contracts()
+        out, deciding = Awaiting(), Deciding(subject, "advisor.proposal.decide")
+        with tenant_scope(conn, subject.tenant_id):
+            for status in ACTIVE:
+                for p in record.search(conn, {"status": status}):
+                    verdict = deciding.verdict(
+                        (p.criterion_key, p.unit_id), partial(self._resource, conn, subject, p)
+                    )
+                    out.add(verdict, partial(self._waiting_item, p))  # fmt: skip
+        return out
+
+    @staticmethod
+    def _waiting_item(p: Proposal) -> dict[str, Any]:
+        return {"id": str(p.id), "title_ar": title(p.kind, p.code), "severity": p.severity,
+                "status": p.status, "since": p.created_at.isoformat(),
+                "criterion_key": p.criterion_key}  # fmt: skip
 
     def proposal(self, conn: Connection, subject: Subject, proposal_id: UUID) -> dict[str, Any]:
         self._human(subject)

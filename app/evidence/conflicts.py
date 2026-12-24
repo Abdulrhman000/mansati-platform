@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -39,7 +40,17 @@ from app.evidence.model import (
 )
 from app.evidence.record import Series
 from app.organization.api import approved_synonyms, number, position_exists, term_key, unit_path
-from app.policy.api import PermissionDenied, Resource, Subject, authorize, require, roles_with
+from app.policy.api import (
+    Awaiting,
+    Deciding,
+    PermissionDenied,
+    Resource,
+    Subject,
+    Verdict,
+    authorize,
+    require,
+    roles_with,
+)
 from app.shared.tenancy import Connection, tenant_scope
 
 RESOLVE = "evidence.conflict.resolve"
@@ -95,6 +106,12 @@ def _differences(kpis: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
+def _waiting_conflict(c: Conflict, seen: Sequence[Origin]) -> dict[str, Any]:
+    names = [o.entry.name_ar for o in seen]
+    return {"id": str(c.id), "title_ar": c.fact_ar if c.fact_ar in names else names[0],
+            "since": c.opened_at.isoformat()}  # fmt: skip
+
+
 class Conflicts(Base):
     def ensure_conflicts(self, conn: Connection, tenant_id: UUID) -> None:
         store.ensure(conn, tenant_id, self._clock())
@@ -119,6 +136,22 @@ class Conflicts(Base):
                     if (seen := self._visible(conn, subject, c))]  # fmt: skip
             items = [self._view(conn, subject, c, seen) for c, seen in mine[offset : offset + size]]
         return {"total": len(mine), "limit": size, "offset": offset, "items": items}
+
+    def awaiting_conflicts(self, conn: Connection, subject: Subject) -> Awaiting:
+        """التعارضات المفتوحة التي يحسمها الفاعل: له منحة على كل مصادرها ولم يقدّم رقماً فيها."""
+        out, deciding = Awaiting(), Deciding(subject, RESOLVE)
+        with tenant_scope(conn, subject.tenant_id):
+            for c in store.conflicts(conn, state="open"):
+                seen = self._visible(conn, subject, c)
+                found = {
+                    deciding.verdict((o.criterion_key, o.unit_id),
+                                     partial(self._resource, conn, subject, o.criterion_key,
+                                             o.unit_id), o.entry.submitters)
+                    for o in c.sources}  # fmt: skip
+                verdict: Verdict = "no" if "no" in found else "own" if "own" in found else "yes"
+                if len(seen) == len(c.sources):
+                    out.add(verdict, partial(_waiting_conflict, c, seen))
+        return out
 
     def get_conflict(self, conn: Connection, subject: Subject, conflict_id: UUID) -> dict[str, Any]:
         with tenant_scope(conn, subject.tenant_id):
