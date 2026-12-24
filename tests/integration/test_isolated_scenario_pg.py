@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+from datetime import UTC, datetime
 
 import pytest
 
@@ -18,6 +19,7 @@ from app.audit.export import verify_export
 from app.policy.api import Role
 from tests import file_samples as s
 from tests import framework_samples as f
+from tests import hostile_requests as h
 from tests import org_samples as o
 from tests.evidence_helpers import FW
 from tests.model_stub import ModelStub
@@ -199,3 +201,35 @@ def test_a_model_outage_suspends_drafting_alone_then_work_resumes(site, entity):
     assert "unavailable" in codes
     assert rows(site, "SELECT count(*) FROM audit.jobs WHERE status = 'dead'") == [(0,)]
     assert site.attempts() == ""
+
+
+@pytest.mark.parametrize(
+    ("text", "who"), [(h.NUL, "admin"), (h.SQL, "lead"), (h.SURROGATE, "reviewer")]
+)
+def test_hostile_text_on_every_route_is_refused_and_never_breaks_the_api(site, entity, text, who):
+    """DS-11.R002: لا خطأ داخلي، ولا أمر SQL ينفذ، ولا سطر سجل مزوّر، ولا صف قرار يحبس ما بعده."""
+    broken, sent = [], 0
+    for method, path, body in h.requests(text):
+        headers = {"Content-Type": "application/json"} if body else {}
+        status = entity[who].raw(method, path, body, headers)[0]
+        sent += 1
+        if status >= 500 and status != 503:  # 503 خدمة غير مضبوطة، برسالتها
+            broken.append((method, path, status))
+    assert sent > 100 and broken == []
+    site.alive()
+    chain_is_intact(entity)  # الجدول باقٍ وسلسلته سليمة
+    output = site.output()
+    assert "\nCRITICAL forged" not in output and "Traceback" not in output
+    assert "decision_log" not in output
+
+    def flushed():
+        """قرار جديد يصل القاعدة: لا صف قبله حبسه في المخزن."""
+        with site.database.owner_conn() as conn:
+            return conn.execute(
+                "SELECT count(*) FROM policy.decision_log WHERE tenant_id = %s AND decided_at > %s",
+                (site.tenant_id, last),
+            ).fetchone()[0]
+
+    last = datetime.now(UTC)
+    entity["admin"].ok("GET", "/org/units")
+    wait_for("كتابة سجل القرارات", flushed, 15)

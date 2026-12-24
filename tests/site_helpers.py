@@ -176,14 +176,18 @@ class Person:
 
     def send(self, method: str, path: str, body: Any = None, headers: dict[str, str] | None = None
              ) -> tuple[int, dict[str, str], bytes]:  # fmt: skip
-        sent = {CSRF_HEADER: self.csrf, **(headers or {})}
-        if self.cookies:
-            sent["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
-        data = body
+        sent, data = dict(headers or {}), body
         if body is not None and not isinstance(body, bytes):
             data, sent["Content-Type"] = json.dumps(body).encode(), "application/json"
         elif body is not None:
             sent["Content-Type"] = "application/octet-stream"
+        return self.raw(method, path, data, sent)
+
+    def raw(self, method: str, path: str, data: bytes | None, headers: dict[str, str]
+            ) -> tuple[int, dict[str, str], bytes]:  # fmt: skip
+        sent = {CSRF_HEADER: self.csrf, **headers}
+        if self.cookies:
+            sent["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
         link = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
         with contextlib.closing(link):
             link.request(method, path, data, sent)
