@@ -49,6 +49,12 @@ class SovereignApprovalSource(Protocol):
     def approved(self, tenant_id: UUID) -> frozenset[str]: ...
 
 
+class WorkLinks(Protocol):
+    """``AgentProcedures`` من ``app.studio.api``: الإجراء الذي بُني الوكيل على مساره المعتمد."""
+
+    def procedure_of(self, tenant_id: UUID, agent_id: UUID) -> UUID | None: ...
+
+
 class GatewayError(Exception):
     """رفض من البوابة برمز ثابت."""
 
@@ -83,7 +89,8 @@ class CallContext:
     actor: Actor = SYSTEM_ACTOR
     heartbeat: Callable[[], object] | None = field(default=None, compare=False)
     agent_id: UUID | None = None
-    """الوكيل أو الإجراء الذي يُستدعى النموذج لأجله، حين يعرفه المستدعي وحده (Q-332)."""
+    """الوكيل أو الإجراء الذي يُستدعى النموذج لأجله، حين يعرفه المستدعي وحده (Q-332). كل موضع في
+    ``app`` يذكر الحقلين صراحة ولو بـ ``None`` (اختبار ``test_model_links``)."""
     procedure_id: UUID | None = None
 
 

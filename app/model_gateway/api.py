@@ -4,7 +4,7 @@
 
     result = gateway.generate(
         "draft_subcriterion", messages, 2000, "internal", register,
-        ctx=CallContext(tenant_id, department_id=..., capability=..., heartbeat=job.extend_lease),
+        ctx=CallContext(tenant_id, agent_id=..., procedure_id=..., heartbeat=job.extend_lease),
     )
     if result.status == "drafting_pending":
         ...  # المسار الحتمي يستمر، ويُعاد إدراج الصياغة بعد result.retry_after
@@ -30,6 +30,7 @@ from app.model_gateway.interface import (
     LicenseStates,
     RoutingBlocked,
     SovereignApprovalSource,
+    WorkLinks,
 )
 from app.model_gateway.routing import ChainEntry, RoutingConfig, RoutingConfigError
 from app.model_gateway.usage import LinkedCall, Unattributed, linked_calls, model_ran, unattributed
@@ -60,4 +61,5 @@ __all__ = [
     "linked_calls",
     "model_ran",
     "unattributed",
+    "WorkLinks",
 ]

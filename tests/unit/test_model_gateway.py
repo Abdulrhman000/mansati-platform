@@ -101,6 +101,17 @@ class Approvals:
         return self.by_tenant.get(tenant_id, frozenset())
 
 
+class Links:
+    """الإجراء الذي بُني عليه الوكيل كما في سجل المصنع (T-205-link)."""
+
+    def __init__(self, procedure) -> None:
+        self.procedure, self.asked = procedure, []
+
+    def procedure_of(self, tenant_id, agent_id):
+        self.asked.append((tenant_id, agent_id))
+        return self.procedure
+
+
 class Scripted:
     """نقل يرد بقائمة مبرمجة: بايتات رد، أو ``AdapterError``."""
 
@@ -199,6 +210,7 @@ def test_confidential_never_reaches_hosted_public(classification):
 def test_the_link_is_what_the_caller_knows_on_every_record():
     """T-205-cost: يُكتب على النجاح والمنع معاً، ومن لا يعرف لا يُخمَّن له."""
     h, links = Harness(), {"agent_id": uuid.uuid4(), "procedure_id": uuid.uuid4()}
+    h.gateway._links = Links(links["procedure_id"])
     h.generate("confidential", **links)
     assert [(r.agent_id, r.procedure_id) for r in h.log.records] == [tuple(links.values())] * 2
     h.generate(department_id=uuid.uuid4())

@@ -87,9 +87,10 @@ class GatewayProposer:
                 f"<goal>{goal.replace('<', ' ').replace('>', ' ')}</goal>")  # fmt: skip
         messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": body}]
         try:
+            # لا وكيل قبل النشر، ومسودة مسار الإجراء لا يكتبها نموذج (``spec_recorded_only``)
+            ctx = CallContext(tenant_id, agent_id=None, procedure_id=None, heartbeat=heartbeat)
             result = self.gateway.generate(TASK_TYPE, messages, self.max_tokens, CLASSIFICATION,
-                                           None, ctx=CallContext(tenant_id,
-                                                                 heartbeat=heartbeat))  # fmt: skip
+                                           None, ctx=ctx)  # fmt: skip
         except GatewayError as exc:
             return Reply("refused", code=exc.reason)
         except TokenCapReached:
