@@ -408,13 +408,13 @@ class _Reader:
     def _coded(self, sheet: str, area: Mapping[str, str]) -> None:
         """أسطر برمز في العمود A: معايير الاختيار والجاهزية والنضج. وسطر ليس رمزاً ولا عنواناً معروفاً
         في الأداة يظهر ``unknown``."""
-        titles = self.map["titles"][sheet]
+        titles = tuple(self.map["titles"][sheet])
         for r in self.rows(sheet):
             code = self.text(sheet, f"A{r}")
             for column, kept in self.map["side_tables"].get(sheet, {}).items():
                 if (side := self.text(sheet, f"{column}{r}")) is not None and r > 6:
                     self.item("criteria", sheet, f"{column}{r}", column, side, reason=kept)
-            if code is None or code in titles:
+            if code is None or code.startswith(titles):
                 continue
             refs = [f"{c}{r}" for c in "BCDEFGHIJK"]
             value = _joined([None if self.cell(sheet, ref).formula is not None
