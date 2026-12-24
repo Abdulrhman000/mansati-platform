@@ -718,6 +718,74 @@ unit = "events"
 status = "تقدير"
 source = "أقصى عدد أحداث في ملف GET /audit/export الواحد؛ النطاق الأكبر يُطلب أجزاءً متتابعة يربطها prev_hash (C10، DS-11.R013، T-020) [تقدير]"
 
+# --- تصدير التدقيق إلى SIEM الجهة (C10، C13، CR-003؛ T-210) ---
+
+[audit.siem.batch_events]
+value = 500
+unit = "events"
+status = "تقدير"
+source = "أقصى عدد أحداث في الاتصال الواحد (C10، CR-003)؛ فشل الدفعة يعيدها كلها، فالمكرر بعد انقطاع لا يتجاوزها [تقدير]"
+
+[audit.siem.batch_bytes]
+value = 1048576
+unit = "bytes"
+status = "تقدير"
+source = "أقصى حجم للدفعة الواحدة، لتُرسل ضمن send_timeout_seconds على وصلة بطيئة [تقدير]"
+
+[audit.siem.max_message_bytes]
+value = 8192
+unit = "bytes"
+status = "تقدير"
+source = "أقصى طول رسالة syslog؛ RFC 5425 §4.3.1 يوصي المستقبل بقبول 8192 ويلزمه بـ 2048. ما يتجاوزه يُحذف منه نص الحدث الكامل ويُعلَن ذلك [تقدير]"
+
+[audit.siem.connect_timeout_seconds]
+value = 5
+unit = "seconds"
+status = "تقدير"
+source = "مهلة الاتصال بعنوان واحد من عناوين الوجهة [تقدير]"
+
+[audit.siem.send_timeout_seconds]
+value = 30
+unit = "seconds"
+status = "تقدير"
+source = "مهلة الدفعة كلها من الاتصال إلى الإغلاق؛ أقل بكثير من jobs.lease_seconds، وتحد انتظار بقية المهام لوجهة لا ترد [تقدير]"
+
+[audit.siem.backoff_base_seconds]
+value = 5
+unit = "seconds"
+status = "تقدير"
+source = "تراجع أسي بعد كل فشل متتال [تقدير]"
+
+[audit.siem.backoff_max_seconds]
+value = 300
+unit = "seconds"
+status = "تقدير"
+source = "سقف التراجع، وفاصل المحاولة التجريبية والقاطع مفتوح؛ هو أقصى تأخر للاستئناف بعد عودة الوجهة [تقدير]"
+
+[audit.siem.breaker_failures]
+value = 5
+unit = "failures"
+status = "تقدير"
+source = "عدد الإخفاقات المتتالية التي تفتح القاطع: بعدها حدث واحد للتجربة كل backoff_max_seconds [تقدير]"
+
+[audit.siem.report_interval_seconds]
+value = 900
+unit = "seconds"
+status = "تقدير"
+source = "أقل فاصل بين حدثي audit.siem_delivered؛ الواحد يجمع كل ما سُلّم منذ سابقه [تقدير]"
+
+[audit.siem.failure_report_interval_seconds]
+value = 3600
+unit = "seconds"
+status = "تقدير"
+source = "فاصل تكرار audit.siem_failed ما دام القاطع مفتوحاً [تقدير]"
+
+[audit.siem.dispatch_batch]
+value = 100
+unit = "tenants"
+status = "تقدير"
+source = "أقصى عدد جهات تُدرج لها مهمة تصدير في دورة العامل الواحدة (C13) [تقدير]"
+
 # --- بوابة النص والمدقق الرقمي (C7، T-109) ---
 # أقصى مسافة بين الرقم ووسم إسناده [[EV:<uuid>]] في الجملة نفسها (وحدة أو كلمة بينهما، مثل «5 أيام»).
 

@@ -218,6 +218,10 @@ class Decision:
 # أداء الوكلاء. و ``rnd.scan.run`` و ``rnd.study.read`` لمالك المعيار والمراجع، و
 # ``rnd.study.assess`` (أرقام الأثر الصافي بأدلتها) لمالك المعيار، فالمدير لا يقرأ الأدلة. لا شيء
 # منها لفاعل النظام [افتراض].
+# تصدير SIEM (C10، T-210؛ CR-003): الوجهة تستقبل السجل كاملاً بحقوله الشخصية، فيحررها مدير النظام
+# (``audit.siem.manage``) ويعتمدها المراجع غير من حررها (``audit.siem.approve``)، والحال لهما
+# (``audit.siem.read``). و ``audit.siem.stop`` للمدير وحده بلا معتمد: يقلّص ما يخرج، وفئته تدقيق
+# فيبقى بعد انتهاء الرخصة ما دام التصدير باقياً [افتراض، سؤال في وصف PR].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -256,6 +260,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.personal.read",
             "audit.verify",
             "audit.export",
+            "audit.siem.read",
+            "audit.siem.manage",
+            "audit.siem.stop",
             "org.read",
             "org.import",
             "org.manage",
@@ -321,6 +328,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "draft.read",
             "draft.review",
             "audit.read",
+            "audit.siem.read",
+            "audit.siem.approve",
             "studio.read",
             "studio.supervise",
             "advisor.proposal.read",
@@ -384,6 +393,7 @@ SEPARATION_OF_DUTIES = frozenset(
         "maturity.policy.approve",
         "rnd.policy.approve",
         "register.matrix.approve",
+        "audit.siem.approve",
     }
 )
 
@@ -437,6 +447,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "job.run.retention": Operation.RETENTION, "job.run.other": _W,
     "audit.read": Operation.AUDIT, "audit.personal.read": Operation.AUDIT,
     "audit.verify": Operation.AUDIT, "audit.export": Operation.EXPORT,
+    "audit.siem.read": Operation.AUDIT, "audit.siem.stop": Operation.AUDIT,
+    "audit.siem.manage": _W, "audit.siem.approve": _W,
 }  # fmt: skip
 # إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة: إيقاف وكيل منشور يبقى متاحاً في ``expired``
 # و ``clock_rollback`` و ``invalid`` (Q-165)، وفي الحالة غير المعروفة (Q-209): تعطّل خدمة الرخص لا
