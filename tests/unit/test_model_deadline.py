@@ -14,21 +14,27 @@ from app.model_gateway.transport import AdapterError, HttpTransport
 from tests.siem_receiver import Authority
 
 HEAD = b"HTTP/1.1 200 OK\r\nContent-Length: 8\r\n"
+BODY = b'{"a": 1}'
 
 
 @contextlib.contextmanager
 def server(chunks, pause, context=None):
     """يرسل ``chunks`` بفاصل ``pause`` ثانية لكل اتصال."""
     listener = socket.create_server(("127.0.0.1", 0))
+    listener.settimeout(0.1)  # على Linux لا يوقظ إغلاق المقبس ``accept`` في خيط آخر
+    stopped = threading.Event()
 
     def run():
-        with contextlib.suppress(OSError):
-            while True:
+        while not stopped.is_set():
+            with contextlib.suppress(TimeoutError):
                 conn, _ = listener.accept()
+                conn.settimeout(10)
                 with contextlib.suppress(OSError):
                     if context is not None:
                         conn = context.wrap_socket(conn, server_side=True)
-                    conn.recv(65536)
+                    got = b""  # الطلب كاملاً: إغلاق مقبس فيه ما لم يُقرأ يقطع الرد
+                    while not got.endswith(BODY) and (part := conn.recv(65536)):
+                        got += part
                     for chunk in chunks:
                         conn.sendall(chunk)
                         time.sleep(pause)
@@ -39,8 +45,10 @@ def server(chunks, pause, context=None):
     try:
         yield listener.getsockname()[1]
     finally:
+        stopped.set()
+        thread.join(15)
         listener.close()
-        thread.join(5)
+        assert not thread.is_alive()
 
 
 def ask(port, timeout, scheme="http"):
