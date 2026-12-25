@@ -24,7 +24,7 @@ import psycopg
 
 from app.audit.export import ExportKeyMissing, ExportSigner
 from app.audit.tenant_exit import deletion, export, store, verify_export
-from app.integration.store import FILES_DIR_ENV
+from app.integration.api import FILES_DIR_ENV
 from app.shared.config import ConfigError
 from app.shared.crypto import CryptoError, KeyConfigError, key_provider
 from app.shared.db import DbConfigError, DbSettings

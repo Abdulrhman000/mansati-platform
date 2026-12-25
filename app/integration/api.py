@@ -24,6 +24,7 @@ from app.integration.port import (
     ImportLimits,
 )
 from app.integration.store import (
+    FILES_DIR_ENV,
     AbsentFileStore,
     FileStore,
     ImportedFile,
@@ -37,6 +38,7 @@ __all__ = [
     "AbsentFileStore",
     "Book",
     "CAPABILITY",
+    "FILES_DIR_ENV",
     "IMPORTED_ACTION",
     "MESSAGES",
     "REJECTED_ACTION",
