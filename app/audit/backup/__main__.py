@@ -3,6 +3,7 @@
     python -m app.audit.backup create <مجلد النسخ>
     python -m app.audit.backup check <ملف النسخة>
     python -m app.audit.backup latest <مجلد النسخ>
+    python -m app.audit.backup prune <مجلد النسخ> [--apply]
     python -m app.audit.backup restore <ملف النسخة> --database <قاعدة فارغة> --files <مجلد فارغ>
 
 الاتصال من ``MANSATI_DB_*`` بدور المالك، والمفتاح من مزود المفاتيح، ومجلد الأدلة من
@@ -63,10 +64,26 @@ def _latest(directory: Path, provider: KeyProvider, now: datetime) -> int:
     return 0 if age <= limit else 1
 
 
+def _prune(options: argparse.Namespace, provider: KeyProvider, now: datetime) -> int:
+    days = load_defaults()["backup.retention_days"]
+    found = service.prune(options.path, provider, days, now, apply=options.apply,
+                          held=lambda: service.any_hold(DbSettings.from_env("owner")))  # fmt: skip
+    print(f"نسخ أقدم من {days.value} يوماً: {found.expired}، وحُذف منها {found.deleted}")
+    if found.kept_newest:
+        print("أحدث نسخة مضت مدتها أيضاً وبقيت: النسخ متوقف")
+    if found.unreadable:
+        print(f"ملفات نسخ لا تُفتح ولم تُمس: {found.unreadable}")
+    if found.refusal:
+        print(f"لا حذف: {found.refusal}")
+    return 1 if found.kept_newest or (options.apply and found.refusal) else 0
+
+
 def _run(options: argparse.Namespace) -> int:
     started, now, provider = time.monotonic(), datetime.now(UTC), key_provider()
     if options.command == "latest":
         return _latest(options.path, provider, now)
+    if options.command == "prune":
+        return _prune(options, provider, now)
     if options.command == "check":
         with options.path.open("rb") as handle:
             return _show("نسخة سليمة", service.check(handle, options.path, provider), started)
@@ -88,9 +105,11 @@ def _run(options: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="app.audit.backup", description="نسخ المنصة واستعادتها")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("create", "check", "latest", "restore"):
+    for name in ("create", "check", "latest", "prune", "restore"):
         command = commands.add_parser(name)
         command.add_argument("path", type=Path)
+        if name == "prune":
+            command.add_argument("--apply", action="store_true")
         if name == "restore":
             command.add_argument("--database", required=True)
             command.add_argument("--files", type=Path, required=True)

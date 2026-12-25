@@ -228,16 +228,23 @@ def store(tmp_path, monkeypatch):
     return store
 
 
+class NoDatabase:
+    """القفل وحده يصل إلى القاعدة في ``put``."""
+
+    def execute(self, query, params) -> None:
+        assert "pg_advisory_xact_lock" in query
+
+
 def test_store_writes_once_and_verifies_on_read(store):
     import hashlib
 
     data = s.pdf()
     sha = hashlib.sha256(data).hexdigest()
-    store.put(None, TENANT, sha, data)
+    store.put(NoDatabase(), TENANT, sha, data)
     path = store.path(TENANT, sha)
     assert path == store.root / str(TENANT) / sha[:2] / sha
     stamp = path.stat().st_mtime_ns
-    store.put(None, TENANT, sha, data)
+    store.put(NoDatabase(), TENANT, sha, data)
     assert path.stat().st_mtime_ns == stamp
     assert store.get(None, TENANT, sha) == data
 
@@ -251,7 +258,7 @@ def test_store_rejects_missing_unknown_format_and_wrong_hash(store):
         store.get(None, TENANT, "0" * 64)
     data = s.pdf()
     sha = hashlib.sha256(data).hexdigest()
-    store.put(None, TENANT, sha, data)
+    store.put(NoDatabase(), TENANT, sha, data)
     path = store.path(TENANT, sha)
     good = path.read_bytes()
     path.write_bytes(b"\x02" + good[1:])
@@ -268,7 +275,7 @@ def test_store_hash_check_after_decrypt(store, monkeypatch):
     from app.integration import store as store_module
     from app.shared.crypto import CryptoError
 
-    store.put(None, TENANT, "e" * 64, b"not matching")
+    store.put(NoDatabase(), TENANT, "e" * 64, b"not matching")
     with pytest.raises(CryptoError):
         store.get(None, TENANT, "e" * 64)
     assert store_module.FORMAT_V1 == b"\x01"

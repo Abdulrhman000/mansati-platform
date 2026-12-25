@@ -28,10 +28,12 @@ from app.integration.store import (
     FileStore,
     ImportedFile,
     ImportedFileNotFound,
+    file_lock,
 )
 from app.integration.tables import Book, Cell, Table
 
 __all__ = [
+    "file_lock",
     "AbsentFileStore",
     "Book",
     "CAPABILITY",

@@ -57,6 +57,7 @@ EXPECTED = {
         "agent.promotion.approve", "maturity.policy.manage", "maturity.delegation.withdraw",
         "register.matrix.read", "register.matrix.manage", "rnd.policy.manage",
         "audit.siem.read", "audit.siem.manage", "audit.siem.stop",
+        "audit.retention.read", "audit.retention.manage", "audit.retention.hold",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
@@ -91,6 +92,7 @@ EXPECTED = {
         "register.matrix.read", "register.matrix.approve",
         "rnd.policy.approve", "rnd.scan.run", "rnd.study.read",
         "audit.siem.read", "audit.siem.approve",
+        "audit.retention.read", "audit.retention.hold", "audit.retention.approve",
     },
 }  # fmt: skip
 

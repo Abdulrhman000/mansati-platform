@@ -36,3 +36,20 @@ def configure_engines(licensing: Any) -> None:
     jobs.configure(hub, licensing)
     radar.configure(hub, licensing)
     maturity_jobs.configure(licensing)  # فروق نسخة الإطار (T-209)
+
+
+class _Names:
+    """يجمع أسماء المشتركين وأنواعهم من دوال التركيب نفسها، بلا تسجيل في سجل العملية."""
+
+    def __init__(self) -> None:
+        self.found: dict[str, tuple[str, ...]] = {}
+
+    def subscribe(self, name: str, event_types: tuple[str, ...], handler: object) -> None:
+        self.found[name] = tuple(event_types)
+
+
+def streams() -> dict[str, tuple[str, ...]]:
+    """كل مشترك وأنواع أحداثه. الاحتفاظ (T-213-cont) لا يحذف حدثاً لم يصل أحدهم."""
+    names = _Names()
+    install(names)
+    return names.found

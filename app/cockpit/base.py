@@ -53,6 +53,7 @@ class Ports:
     holders: Any = None
     frameworks: Any = None
     siem: Any = None
+    retention: Any = None
 
 
 def section(read: Callable[[], dict[str, Any]], ready: object = True) -> dict[str, Any]:

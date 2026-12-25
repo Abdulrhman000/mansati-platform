@@ -41,6 +41,9 @@ from app.advisor.api import Ports as AdvisorPorts
 from app.advisor.routes import router as advisor_router
 from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
 from app.agents.routes import router as agents_router
+from app.audit.retention import runs as retention
+from app.audit.retention.awaiting import RetentionApprovals
+from app.audit.retention.routes import router as retention_router
 from app.audit.routes import router as audit_router
 from app.audit.siem.awaiting import SiemApprovals
 from app.audit.siem.routes import router as siem_router
@@ -102,6 +105,7 @@ from app.shared.db import DbSettings
 from app.studio.api import StudioService, StudioSettings, on_deployed
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
+from app.subscribers import streams
 from app.zero_bureaucracy.api import (
     BaselineService,
     RulesReviewService,
@@ -208,8 +212,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.cockpit = CockpitService(CockpitPorts(
             ledger=app.state.measurement, triage=app.state.zb_triage, rnd_policy=RndPolicyService(),
             knowledge=KnowledgeService(found["evidence"], knowledge),
-            holders=HolderService(knowledge), siem=SiemApprovals(), **found,
+            holders=HolderService(knowledge), siem=SiemApprovals(),
+            retention=RetentionApprovals(), **found,
         ))  # fmt: skip
+    retention.configure(streams)  # لا يُحذف حدث لم يصل مشتركيه (T-213-cont)
     writer = _decision_writer(app)
     try:
         yield
@@ -288,6 +294,7 @@ def create_app() -> FastAPI:
     app.include_router(agents_router)
     app.include_router(audit_router)
     app.include_router(siem_router)
+    app.include_router(retention_router)
     app.include_router(org_router)
     app.include_router(framework_router)
     app.include_router(library_router)

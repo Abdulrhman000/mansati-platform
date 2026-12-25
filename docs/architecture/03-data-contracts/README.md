@@ -167,6 +167,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `proposal` | 1.1.0 | `status` يقبل `closed` لبند حُذف، و `framework_change` اختياري (T-209-cont) | MINOR: توسيع enum وحقل اختياري؛ ومن يعد كل ما ليس `open` قراراً بشرياً يستثني `closed` |
 | `audit-event` | 1.49.0 | `audit.siem_delivered` و `audit.siem_failed` و `audit.siem_destination_saved` و `audit.siem_destination_approved` و `audit.siem_switched` (T-210، CR-003) | MINOR: توسيع enum |
 | `audit-event` | 1.50.0 | `backup.created` و `backup.restored` (T-213، ADR-005) | MINOR: توسيع enum |
+| `audit-event` | 1.51.0 | ثمانية أحداث للاحتفاظ والحجز القانوني والحذف (T-213-cont، ADR-005) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 
