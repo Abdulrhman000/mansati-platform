@@ -179,6 +179,15 @@ def decisions(conn: Connection, run_id: UUID) -> list[Decision]:
     return [Decision(*r) for r in rows.fetchall()]
 
 
+def pending(conn: Connection) -> dict[UUID, list[Decision]]:
+    """ما لم يُحسم من مسارات كل فرز، بمعرّف الفرز وبقراءة واحدة."""
+    found: dict[UUID, list[Decision]] = {}
+    rows = conn.execute(_DECISION + " WHERE status = 'pending' ORDER BY run_id, step_no")
+    for row in rows.fetchall():
+        found.setdefault(row[1], []).append(Decision(*row))
+    return found
+
+
 def decision(conn: Connection, decision_id: UUID) -> tuple[Decision, Run] | None:
     row = conn.execute(_DECISION + " WHERE id = %s", (decision_id,)).fetchone()
     if row is None:

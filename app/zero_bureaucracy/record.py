@@ -102,6 +102,15 @@ def content(conn: Connection, version_id: UUID) -> tuple[tuple[Step, ...], Figur
     ), figures.get(0, {}).get(VOLUME)  # fmt: skip
 
 
+def step_titles(conn: Connection, version_ids: Collection[UUID]) -> dict[tuple[UUID, int], str]:
+    """أسماء خطوات نسخ مجمّدة من صورتها، بمعرّف النسخة ورقم الخطوة."""
+    rows = conn.execute(
+        "SELECT version_id, step_no, title_ar FROM zero_bureaucracy.procedure_steps"
+        " WHERE version_id = ANY(%s)", (list(version_ids),)
+    )  # fmt: skip
+    return {(r[0], r[1]): r[2] for r in rows.fetchall()}
+
+
 def _tuple(items: list[Any] | None) -> tuple[Any, ...] | None:
     return None if items is None else tuple(items)
 

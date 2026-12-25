@@ -681,3 +681,29 @@ def test_a_newer_baseline_or_draft_rules_change_what_waits(http, ready, database
     assert ids(waiting(database, service, both, "rulesets")) == (set(), 1)
     [[item], _] = waiting(database, service, reviewer, "rulesets")
     assert item["title_ar"].endswith(str(draft["version"]))
+
+
+def test_the_inbox_reads_do_not_grow_with_the_procedures(http, ready, database, monkeypatch):
+    """قراءة إجراء إجراء جعلت الصندوق يطول بعدد الإجراءات (Q-351 البند 6)."""
+    a, _, doc = ready
+    service, reviewer = http.app.state.zb_triage, person(a, Role.REVIEWER)
+    triage(http, a, doc)
+    real, asked = psycopg.Connection.execute, []
+
+    def counted():
+        asked.clear()
+        with monkeypatch.context() as m:
+            m.setattr(
+                psycopg.Connection,
+                "execute",
+                lambda self, *x, **k: (asked.append(x[0]), real(self, *x, **k))[1],
+            )
+            _, total = waiting(database, service, reviewer, "decisions")
+        return total, len(asked)
+
+    one, before = counted()
+    for n in range(3):
+        more = frozen(http, a, t.eight_paths(f"PR-MORE-{n}"))
+        triage(http, a, more)
+    many, after = counted()
+    assert (many, after) == (one * 4, before)

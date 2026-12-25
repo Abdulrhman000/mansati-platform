@@ -59,20 +59,27 @@ from app.zero_bureaucracy.document import json_digest
 from app.zero_bureaucracy.hooks import path_changed
 from app.zero_bureaucracy.triage_record import Decision, Run, StoredRules
 from app.zero_bureaucracy.view import frozen_baseline, text_or_none
+from app.zero_bureaucracy.waiting import (
+    DECIDE,
+    NEEDS_ACCOUNTABLE,
+    accountable,
+    holding,
+    reference_chars,
+    steps_waiting,
+)
 
 PLATFORM_RULES = (
     Path(__file__).resolve().parents[2] / "config" / "zero_bureaucracy" / "ruleset-v2.json"
 )
 """نسخة المنصة الحالية، من ملف المالك (T-203). ``ruleset-v1.json`` باقية كما هي: من حفظها قبل v2
 يحمل محتواها في نسخته، وسجلات فرزه تُعاد منه."""
-RUN, DECIDE = "zb.triage.run", "zb.decision.approve"
+RUN = "zb.triage.run"
 RULES_MANAGE, RULES_APPROVE = "zb.ruleset.manage", "zb.ruleset.approve"
 RULES_SAVED, RULES_APPROVED = "zb.ruleset_saved", "zb.ruleset_approved"
 TRIAGED, RANKED = "zb.triaged", "zb.portfolio_ranked"
 APPROVED, REFUSED = "zb.decision_approved", "zb.decision_rejected"
 EVENTS = (RULES_SAVED, RULES_APPROVED, TRIAGED, RANKED, APPROVED, REFUSED)
 LADDER, MCDA = "triage.ladder", "triage.mcda"
-NEEDS_ACCOUNTABLE = frozenset({"eliminate", "merge"})
 
 
 def effective_paths(conn: Connection, procedure_id: UUID) -> list[dict[str, Any]]:
@@ -276,49 +283,17 @@ class TriageService(Audited):
 
     def awaiting(self, conn: Connection, subject: Subject) -> dict[str, Awaiting]:
         """مسارات آخر فرز على آخر خط أساس، ومسودة القواعد (صندوق الاعتماد، T-211-cont)."""
-        steps, rules, deciding = Awaiting(), Awaiting(), Deciding(subject, DECIDE)
+        rules = Awaiting()
         with tenant_scope(conn, subject.tenant_id):
             require_wired(*EVENTS)
-            latest = next(iter(reversed(store.rulesets(conn))), None)
+            history = store.rulesets(conn)
+            latest = history[-1] if history else None
             if latest is not None and not latest.approved:
                 place = partial(Resource, RESOURCE, subject.tenant_id)
                 rules.add(Deciding(subject, RULES_APPROVE).verdict(RESOURCE, place, latest.editors),
                           partial(_rules_waiting, latest))  # fmt: skip
-            for procedure_id, run in store.latest_runs(conn).items():
-                pending = [d for d in store.decisions(conn, run.id) if d.status == "pending"]
-                baseline = frozen_baseline(conn, subject.tenant_id, procedure_id)
-                if not pending or baseline is None or baseline["version"] != run.version:
-                    continue
-                row, sop = find(conn, procedure_id)
-                verdict = deciding.verdict(
-                    procedure_id, partial(resource_of, conn, subject, row, sop), [run.run_by]
-                )
-                for d in pending:
-                    steps.add(verdict, partial(self._step_waiting, conn, subject, d, run, sop,
-                                               baseline))  # fmt: skip
+            steps = steps_waiting(conn, subject, history, self._clock())
         return {"decisions": steps, "rulesets": rules}
-
-    def _step_waiting(
-        self, conn: Connection, subject: Subject, d: Decision, run: Run, sop: SopOutline | None,
-        baseline: Mapping[str, Any],
-    ) -> dict[str, Any]:  # fmt: skip
-        """``approval_blocked_ar``: ما يمنع الفاعل من اعتماد الحذف أو الدمج الآن، وله الرفض."""
-        step = next(s["title_ar"] for s in baseline["steps"] if s["step_no"] == d.step_no)
-        position, blocked, least = None, None, None
-        if d.path in NEEDS_ACCOUNTABLE:
-            try:
-                position = _accountable_of(conn, subject, d, run, sop)
-                _held_by(conn, subject, position, self._clock())
-            except ZbConflict as exc:
-                blocked = exc.message
-            least = _reference_chars(conn, run)
-            if least is None and blocked is None:
-                blocked = "طول مرجع الموافقة غير محدد في قواعد الفرز"
-        return {"id": str(d.id), "since": run.run_at.isoformat(), "path": d.path,
-                "title_ar": f"{baseline['title_ar']}، الخطوة {d.step_no}: {step}",
-                "accountable_position_id": text_or_none(position),
-                "reference_chars": None if least is None else int(Decimal(least)),
-                "approval_blocked_ar": blocked}  # fmt: skip
 
     @staticmethod
     def _decidable(
@@ -499,34 +474,20 @@ def _accountable_of(
     steps = [] if baseline is None else baseline["steps"]
     title = next((s["title_ar"] for s in steps if s["step_no"] == decision.step_no), None)
     held = None if sop is None else step_accountable(conn, sop.id, decision.step_no, title)
-    if held is None:
-        raise ZbConflict("accountable_missing", "الحذف والدمج يلزمهما صاحب A في RACI لهذه الخطوة؛ "
-                         "سجّله في دليل الإجراء أو راجعه")  # fmt: skip
-    return held
+    return accountable(held)
 
 
 def _held_by(conn: Connection, subject: Subject, position_id: UUID, now: datetime) -> UUID:
     """الربط المعتمد الذي يثبت أن المعتمِد هو صاحب A يوم القرار."""
-    held = holder_on(conn, position_id, local_day(conn, subject.tenant_id, now))
-    if held is None:
-        raise ZbConflict("accountable_vacant", "وظيفة صاحب A لهذه الخطوة شاغرة يوم القرار: لا "
-                         "مستخدم مربوط بها ربطاً معتمداً؛ سجّل الربط واعتمده أولاً")  # fmt: skip
-    if held.user_id != subject.user_id:
-        raise ZbConflict("not_the_holder", "اعتماد الحذف أو الدمج لصاحب A نفسه، وحسابك غير مربوط "
-                         "بوظيفته يوم القرار؛ لا تُسجل موافقة باسم غير صاحبها")  # fmt: skip
-    return held.id
+    day = local_day(conn, subject.tenant_id, now)
+    return holding(holder_on(conn, position_id, day), subject.user_id)
 
 
 def _cited(conn: Connection, run: Run, note: str | None) -> None:
     """مرجع موافقة صاحب A، بطول المرجع الأدنى في نسخة القواعد نفسها."""
-    least = _reference_chars(conn, run)
+    least = reference_chars(store.rulesets(conn), run)
     if note is None or least is None or len(note) < Decimal(least):
         raise ZbConflict("reference_missing", "مرجع موافقة صاحب A المكتوبة إلزامي (note_ar)")
-
-
-def _reference_chars(conn: Connection, run: Run) -> Any:
-    rules = next(r for r in store.rulesets(conn) if r.id == run.ruleset_id)
-    return rules.content["thresholds"]["reference_chars"]["value"]
 
 
 def _alternatives(conn: Connection, rules: StoredRules) -> list[dict[str, Any]]:
