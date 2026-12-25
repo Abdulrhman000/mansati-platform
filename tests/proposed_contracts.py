@@ -1404,3 +1404,43 @@ def without_backup_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-214-cont: agent-team-plan 1.4.0 ---
+
+WAITING_PROPOSAL = ROOT / ".pr" / "phase-b-isolation-fixes-contracts.md"
+
+
+def _waiting_change(folder: Path, *, add: bool) -> None:
+    def plan(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = schema["properties"]["proposal"]["properties"]
+        for name, body in _block(WAITING_PROPOSAL, "proposal-waiting").items():
+            fields.pop(name, None)
+            if add:
+                fields[name] = body
+
+    _edit(folder, "agent-team-plan", plan)
+    _clear()
+
+
+@pytest.fixture
+def waiting_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _waiting_change(folder, add=True)
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_waiting_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _waiting_change(folder, add=False)
+    yield folder
+    monkeypatch.undo()
+    _clear()

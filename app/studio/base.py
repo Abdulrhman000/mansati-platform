@@ -31,11 +31,13 @@ class StudioRejected(Exception):  # noqa: N818 - رفض بقرار لا خطأ
 class StudioSettings:
     max_members: int
     targets: dryrun.SafetyTargets
+    pending_retry_seconds: int = 300
 
     @classmethod
     def from_defaults(cls, settings: Mapping[str, Setting] | None = None) -> StudioSettings:
         s = load_defaults() if settings is None else settings
-        return cls(int(s["studio.team.max_members"].value), dryrun.SafetyTargets.from_defaults(s))
+        return cls(int(s["studio.team.max_members"].value), dryrun.SafetyTargets.from_defaults(s),
+                   int(s["drafting.pending_retry_seconds"].value))  # fmt: skip
 
 
 def utcnow() -> datetime:

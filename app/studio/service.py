@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -40,7 +40,7 @@ from app.studio import documents, dryrun, plan, record
 from app.studio.approval import ApprovalSteps
 from app.studio.base import StudioRejected, StudioSettings, utcnow, with_editor
 from app.studio.blueprints import Blueprint, classify, load
-from app.studio.jobs import ProposePayload
+from app.studio.jobs import ProposePayload, enqueue
 from app.studio.proposal import Gate, Heartbeat, Proposer, gateway_ready, overlay, parse
 from app.studio.record import Build
 from app.studio.spec import SOURCE as SPEC_SOURCE
@@ -54,8 +54,10 @@ EDITABLE = ("draft", "tested", "rejected")
 Enqueue = Callable[[Connection, UUID, ProposePayload, datetime], UUID]
 
 
-class ProposalPending(Exception):  # noqa: N818 - اسم الحالة
-    """كل محول متعذر الآن (A8): الطابور يعيد المهمة."""
+WAITING_AR = (
+    "المقترح ينتظر النموذج اللغوي لأنه متوقف الآن، ويُستأنف وحده حين يعود."
+    " يمكنك إكمال الميثاق يدوياً."
+)
 
 
 class StudioService(ApprovalSteps, SpecSteps, StudySteps):
@@ -339,7 +341,7 @@ class StudioService(ApprovalSteps, SpecSteps, StudySteps):
         reply = self.proposer.propose(tenant_id, blueprint, b.body["charter"]["goal_ar"],
                                       heartbeat=heartbeat)  # fmt: skip
         if reply.status == "drafting_pending":
-            raise ProposalPending(reply.message or "الصياغة معلقة مؤقتاً")
+            return self._proposal_waits(conn, tenant_id, payload, reply.retry_after)
         value: dict[str, Any] | None = None
         code: str | None = reply.code or "refused"
         if reply.status == "generated" and reply.text is not None:
@@ -353,6 +355,25 @@ class StudioService(ApprovalSteps, SpecSteps, StudySteps):
                                   value if ready else None, code, reply.invocation_id):  # fmt: skip
                 return "discarded"
         return "pending_review" if ready else str(code)
+
+    def _proposal_waits(
+        self, conn: Connection, tenant_id: UUID, payload: ProposePayload,
+        retry_after: datetime | None,
+    ) -> str:  # fmt: skip
+        """النموذج متوقف: المقترح يبقى ``queued`` برسالته وموعده، ومهمة لاحقة تكمله (A8)."""
+        now = self._clock()
+        until = max(
+            retry_after or now, now + timedelta(seconds=self.settings.pending_retry_seconds)
+        )
+        with tenant_scope(conn, tenant_id):
+            b = record.load(conn, payload.build_id, for_update=True)
+            if b.proposal is None or not _awaits(b, payload.proposal_id):
+                return "discarded"
+            proposal = {**b.proposal, "code": "drafting_pending", "message_ar": WAITING_AR,
+                        "retry_at": documents.stamp(until)}  # fmt: skip
+            record.save(conn, replace(b, proposal=proposal, updated_at=now))
+            enqueue(conn, tenant_id, payload, now, until)
+        return "waiting"
 
     def decide_proposal(
         self, conn: Connection, subject: Subject, build_id: UUID, accept: bool,
