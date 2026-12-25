@@ -12,7 +12,7 @@ from uuid import UUID
 from app.audit.api import Actor, append
 from app.evidence.api import CountedItem, counted_items, require_readable
 from app.organization.api import unit_path
-from app.policy.api import PermissionDenied, Resource, Subject, require
+from app.policy.api import PermissionDenied, Resource, Subject, Verdict, require
 from app.shared.contracts import load_schema
 from app.shared.tenancy import Connection, tenant_scope
 
@@ -106,6 +106,22 @@ def require_units(
         require(subject, action, Resource(ENTRY, subject.tenant_id,
                                           None if entry_id is None else str(entry_id),
                                           unit_path=path), context)  # fmt: skip
+
+
+def verdict(
+    conn: Connection, subject: Subject, units: Collection[UUID], author: UUID, *, reads: bool = True
+) -> Verdict:
+    """هل يقرر الفاعل قيد هذه الوحدات أو ربطها الآن؟ بشروط ``require_units`` نفسها (T-211)."""
+    try:
+        for action in (READ, APPROVE) if reads else (APPROVE,):
+            require_units(conn, subject, action, units)
+    except PermissionDenied:
+        return "no"
+    try:
+        require_units(conn, subject, APPROVE, units, author=author)
+    except PermissionDenied:
+        return "own"
+    return "yes"
 
 
 def cited(conn: Connection, subject: Subject, ids: Iterable[UUID]) -> dict[UUID, CountedItem]:

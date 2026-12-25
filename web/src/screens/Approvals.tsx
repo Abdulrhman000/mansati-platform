@@ -6,111 +6,85 @@ import { useCallback, useState } from "react";
 import { cockpit, decisionOf } from "../api/cockpit";
 import type { Waiting, WaitingGroup, WaitingKind } from "../api/cockpit";
 import { Loadable, useAction, useLoad } from "../components/async";
-import { Select, ShortId, TextArea } from "../components/pickers";
-import { AgentFigures, EntryPanel, EvidenceList } from "../components/proof";
+import { Pager, Select, TextArea } from "../components/pickers";
+import { EvidenceList } from "../components/proof";
 import { Latin, Link } from "../components/ui";
-import { SEVERITY, STAGE_STATES, labelOf } from "../labels";
+import { SEVERITY, labelOf } from "../labels";
 import { withQuery } from "../nav";
+import { can } from "../permissions";
+import { formatDateTime } from "../strings";
+import type { SessionInfo } from "../api/identity";
+import { Facts, FrameworkChange } from "./ApprovalFacts";
 
 /** ما له شاشة بت قائمة يُفتح فيها. */
-const PLACES: Partial<Record<WaitingKind, (id: string) => string>> = {
-  evidence: (id) => withQuery("/evidence", { item: id }),
-  evidence_conflict: (id) => withQuery("/evidence", { conflict: id }),
-  draft: (id) => withQuery("/reports", { draft: id }),
+const PLACES: Partial<Record<WaitingKind, (item: Waiting) => string>> = {
+  evidence: ({ id }) => withQuery("/evidence", { item: id }),
+  evidence_conflict: ({ id }) => withQuery("/evidence", { conflict: id }),
+  draft: ({ id }) => withQuery("/reports", { draft: id }),
+  zb_ruleset: () => "/zero-bureaucracy",
+  framework_draft: (i) => withQuery("/frameworks", { framework: i.framework_id, version: String(i.version_no) }),
 };
 const YES_NO: [string, string][] = [["approved", "اعتماد"], ["rejected", "رفض"]];
+const APPROVE_ONLY: [string, string][] = [["approved", "اعتماد"]];
 const CHOICES: Partial<Record<WaitingKind, [string, string][]>> = {
   proposal: [["accepted", "قبول"], ["rejected", "رفض"], ["deferred", "تأجيل"]],
   agent_notice: [["accepted", "قبول الاقتراح"], ["declined", "رده والإبقاء على الحال"]],
+  maturity_policy: APPROVE_ONLY,
+  rnd_policy: APPROVE_ONLY,
+  register_matrix: APPROVE_ONLY,
+  siem_destination: APPROVE_ONLY,
+  persona: [["owner", "اعتماد بموافقة صاحب الملف"], ["office", "اعتماد بموافقة مكتبه"], ["rejected", "رفض"]],
 };
+/** مسارها لا يقبل سبباً مع الاعتماد. */
+const PLAIN_APPROVAL: WaitingKind[] = ["lexicon", "lesson", "persona"];
 const ALWAYS_REASONED: WaitingKind[] = ["proposal", "agent_notice"];
 
-function ProposalFacts({ id }: { id: string }) {
-  const loaded = useLoad(useCallback(() => cockpit.proposal(id), [id]));
-  return (
-    <Loadable of={loaded}>
-      {(p) => (
-        <>
-          <p>{p.action_ar}</p>
-          <p>
-            سجل القرار <ShortId id={p.decision_record_id} />، المحرك <Latin>{p.engine_id}</Latin>
-          </p>
-          <EvidenceList ids={p.evidence_item_ids} />
-        </>
-      )}
-    </Loadable>
-  );
-}
-
-function BuildFacts({ id }: { id: string }) {
-  const loaded = useLoad(useCallback(() => cockpit.build(id), [id]));
-  return (
-    <Loadable of={loaded}>
-      {(b) => (
-        <>
-          <ul>
-            {b.members.map((m) => (
-              <li key={m.key}>
-                {m.name_ar}: {m.goal_ar} (<Latin>{m.skills.join(", ")}</Latin>). سبب استدعائه: {m.invocation_reason.text_ar}
-              </li>
-            ))}
-          </ul>
-          <ol aria-label="مراحل البناء">
-            {b.stages.map((s) => (
-              <li key={s.id}>
-                {s.name_ar}: {labelOf(STAGE_STATES, s.state)}
-              </li>
-            ))}
-          </ol>
-          {b.dry_run ? (
-            <p>
-              التشغيل الجاف: <Latin>{b.dry_run.total}</Latin> حالة، تلقائي{" "}
-              <Latin>{b.dry_run.shares_percent.auto}%</Latin>، مراجعة <Latin>{b.dry_run.shares_percent.review}%</Latin>،
-              تصعيد <Latin>{b.dry_run.shares_percent.escalate}%</Latin>.{" "}
-              {b.dry_run.within_targets ? "ضمن الحدود المعتمدة." : "خارج الحدود المعتمدة، فالاعتماد يلزمه سبب."}
-            </p>
-          ) : null}
-        </>
-      )}
-    </Loadable>
-  );
-}
-
-function AgentFacts({ id }: { id: string }) {
-  const loaded = useLoad(useCallback(() => cockpit.agentCard(id), [id]));
-  return <Loadable of={loaded}>{(card) => <AgentFigures card={card} />}</Loadable>;
-}
-
-function Facts({ kind, item }: { kind: WaitingKind; item: Waiting }) {
-  if (kind === "roi_entry") return <EntryPanel id={item.id} />;
-  if (kind === "proposal") return <ProposalFacts id={item.id} />;
-  if (kind === "agent_build") return <BuildFacts id={item.id} />;
-  if (item.agent_id) return <AgentFacts id={item.agent_id} />;
-  return <EvidenceList ids={item.evidence_item_ids ?? []} />;
-}
-
 function Decide({ kind, item, onDone }: { kind: WaitingKind; item: Waiting; onDone: () => void }) {
-  const choices = CHOICES[kind] ?? YES_NO;
+  const all = CHOICES[kind] ?? YES_NO;
+  const choices = item.approval_blocked_ar ? all.filter(([value]) => value === "rejected") : all;
+  const setting = all === APPROVE_ONLY;
   const [decision, setDecision] = useState("");
   const [reason, setReason] = useState("");
+  const [read, setRead] = useState(false);
+  const [seen, setSeen] = useState(false);
   const action = useAction();
-  const needed = ALWAYS_REASONED.includes(kind) || decision === "rejected" || item.within_targets === false;
+  const needed = ALWAYS_REASONED.includes(kind) || decision === "rejected" ||
+    (item.within_targets === false && item.role !== "supervisor");
+  const unseen = (kind === "persona" || Boolean(item.position_id)) && !seen && decision !== "" && decision !== "rejected";
+  const cites = item.reference_chars != null && decision === "approved";
+  const least = (cites && item.reference_chars) || 3;
+  const silent = setting || (PLAIN_APPROVAL.includes(kind) && decision !== "rejected");
+  const written = silent ? "" : reason.trim();
+  const short = !silent && (needed || cites) && written.length < least;
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         void action.run(async () => {
-          await cockpit.decide(...decisionOf(kind, item, decision, reason.trim()));
+          await cockpit.decide(...decisionOf(kind, item, decision, written));
           onDone();
           return null;
         });
       }}
     >
-      <Facts kind={kind} item={item} />
+      <Facts kind={kind} item={item} onSeen={() => setSeen(true)} />
       <Select label="القرار" value={decision} onChange={setDecision} options={choices} empty="اختر القرار" required />
-      <TextArea label={needed ? "السبب" : "السبب (اختياري)"} value={reason} onChange={setReason} maxLength={300}
-        required={needed} hint="من 3 أحرف إلى 300." />
-      <button type="submit" disabled={action.busy || !decision || (needed && reason.trim().length < 3)}>
+      {silent ? null : (
+        <TextArea label={cites ? "مرجع الموافقة المكتوبة" : needed ? "السبب" : "السبب (اختياري)"} value={reason}
+          onChange={setReason} maxLength={300} required={needed || cites} hint={`الطول من ${least} إلى 300 حرف.`} />
+      )}
+      {setting ? (
+        <>
+          <p className="hint">لا رفض في هذا المسار: ما لا توافق عليه يعدّله محرره بنسخة جديدة.</p>
+          <p>
+            <label>
+              <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} /> قرأت ما سبق كله
+            </label>
+          </p>
+        </>
+      ) : null}
+      {unseen ? <p className="note">اعرض البيان أعلاه قبل أن تعتمده.</p> : null}
+      <button type="submit" disabled={action.busy || !decision || short || unseen || (setting && !read)}>
         تسجيل القرار
       </button>
       {action.outcome}
@@ -126,12 +100,12 @@ function Item({ kind, item, onDone }: { kind: WaitingKind; item: Waiting; onDone
       <h3>{item.title_ar}</h3>
       {item.text_ar ? <p>{item.text_ar}</p> : null}
       <p className="hint">
-        ينتظر منذ <Latin>{item.since}</Latin>
+        ينتظر منذ <bdi>{formatDateTime(item.since)}</bdi>
         {item.severity ? `، الشدة: ${labelOf(SEVERITY, item.severity)}` : ""}
         {item.role ? `، قرارك فيه: ${item.role === "supervisor" ? "المشرف" : "الإدارة"}` : ""}
       </p>
       {place ? (
-        <Link to={place(item.id)}>افتحه للبت فيه</Link>
+        <Link to={place(item)}>افتحه للبت فيه</Link>
       ) : (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "إغلاق" : "عرض التفاصيل والبت"}
@@ -171,7 +145,56 @@ function Group({ group, onDone }: { group: WaitingGroup; onDone: () => void }) {
   );
 }
 
-export function Approvals() {
+/** قُرئ ولا شيء فيه للقارئ ولا من عمله: يُذكر باسمه في آخر الشاشة، فلا يدفن ما ينتظر. */
+const quiet = (g: WaitingGroup) => g.available && g.total === 0 && !g.own;
+
+function Quiet({ groups }: { groups: WaitingGroup[] }) {
+  if (groups.length === 0) return null;
+  return (
+    <section aria-labelledby="quiet-groups">
+      <h2 id="quiet-groups">لا شيء ينتظر قرارك في</h2>
+      <p>{groups.map((g) => g.title_ar).join("؛ ")}.</p>
+    </section>
+  );
+}
+
+/** ما أغلقه النظام لأن بنده حُذف من النسخة الجديدة: للعلم، ولا قرار عليه. */
+function ClosedProposals() {
+  const [open, setOpen] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const loaded = useLoad(useCallback(() => cockpit.closedProposals(offset), [offset]), open);
+  return (
+    <section aria-labelledby="closed-proposals">
+      <h2 id="closed-proposals">مقترحات أُغلقت لزوال بندها</h2>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "إخفاء" : "عرضها"}
+      </button>
+      {open ? (
+        <Loadable of={loaded}>
+          {(page) => (
+            <>
+              {page.total === 0 ? <p>لا مقترح أُغلق لهذا السبب فيما تقرؤه.</p> : null}
+              <ul className="cards">
+                {page.items.map((p) => (
+                  <li key={p.id} className="panel">
+                    <h3>
+                      {p.node_code ? <Latin>{p.node_code}</Latin> : null} {p.action_ar}
+                    </h3>
+                    <FrameworkChange of={p.framework_change} />
+                    <EvidenceList ids={p.evidence_item_ids} />
+                  </li>
+                ))}
+              </ul>
+              <Pager total={page.total} limit={page.limit} offset={page.offset} onMove={setOffset} />
+            </>
+          )}
+        </Loadable>
+      ) : null}
+    </section>
+  );
+}
+
+export function Approvals({ info }: { info: SessionInfo }) {
   const loaded = useLoad(cockpit.inbox);
   return (
     <>
@@ -179,13 +202,22 @@ export function Approvals() {
       <Loadable of={loaded}>
         {(data) => (
           <>
-            {data.groups.map((g) => (
+            {data.groups.filter((g) => !quiet(g)).map((g) => (
               <Group key={g.kind} group={g} onDone={loaded.reload} />
             ))}
-            <p className="hint">ليس في هذا الصندوق، ويُبت فيه من مساره: {data.not_covered_ar.join("؛ ")}.</p>
+            <Quiet groups={data.groups.filter(quiet)} />
+            <section aria-labelledby="not-covered">
+              <h2 id="not-covered">ما ليس في هذا الصندوق</h2>
+              <ul>
+                {data.not_covered_ar.map((text) => (
+                  <li key={text}>{text}.</li>
+                ))}
+              </ul>
+            </section>
           </>
         )}
       </Loadable>
+      {can(info, "advisor.proposal.read") ? <ClosedProposals /> : null}
     </>
   );
 }

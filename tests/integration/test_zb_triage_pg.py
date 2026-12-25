@@ -20,6 +20,7 @@ from app.zero_bureaucracy.api import TriageService, effective_paths
 from tests import org_samples as o
 from tests import zb_samples as z
 from tests import zb_triage_samples as t
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_organization_api_pg import _as, post
 from tests.integration.test_organization_api_pg import http as org_http  # noqa: F401
 from tests.integration.test_organization_pg import T0
@@ -611,3 +612,72 @@ def test_without_a_service_the_answer_is_503(http, orgs):  # noqa: F811
     http.app.state.zb_triage = None
     _as(http, orgs[0].admin())
     assert http.get("/zb/portfolio").status_code == 503
+
+
+# --- صندوق الاعتماد (T-211-cont) ---
+
+
+def test_pending_paths_wait_with_what_stops_their_approval(http, ready, database, orgs):  # noqa: F811
+    a, _, doc = ready
+    service = http.app.state.zb_triage
+    runner = Subject(uuid.uuid4(), a.id, frozenset(
+        {Grant(Role.EVIDENCE_CONTRIBUTOR), Grant(Role.REVIEWER)}))  # fmt: skip
+    _as(http, runner)
+    run = ok(http.post(f"/zb/procedures/{doc['id']}/triage", json=t.assessment(doc["version"])))
+    pending = {s["decision"]["id"]: s for s in run["steps"] if s["decision"]}
+    assert ids(waiting(database, service, runner, "decisions")) == (set(), len(pending))
+    assert waiting(database, service, person(orgs[1], Role.REVIEWER), "decisions") == ([], 0)
+    assert waiting(database, service, person(a, Role.EVIDENCE_CONTRIBUTOR), "decisions") == ([], 0)
+    reviewer = person(a, Role.REVIEWER)
+    [items, _] = waiting(database, service, reviewer, "decisions")
+    assert {i["id"]: i["path"] for i in items} == {
+        k: s["decision"]["path"] for k, s in pending.items()}  # fmt: skip
+    for item in items:  # بلا دليل إجراء لا صاحب A، فالحذف والدمج ممنوعان الآن
+        removes = item["path"] in ("eliminate", "merge")
+        assert (
+            (item["approval_blocked_ar"] is not None)
+            == removes
+            == (item["reference_chars"] is not None)
+        )
+    done = next(i for i in items if i["reference_chars"] is None)
+    _as(http, reviewer)
+    ok(http.post(f"/zb/decisions/{done['id']}/approve", json={"path": done["path"]}))
+    found, _ = ids(waiting(database, service, reviewer, "decisions"))
+    assert found == set(pending) - {done["id"]}
+
+
+def test_the_holder_gets_the_position_to_send(http, ready, database):
+    a, *_ = ready
+    service, holder = http.app.state.zb_triage, reviewer_user(database, a)
+    sop_run(http, a, pattern="WP-11")
+    [items, _] = waiting(database, service, holder, "decisions")
+    [item] = [i for i in items if i["reference_chars"]]
+    owner = accountable(database, a, 1)
+    assert item["accountable_position_id"] == owner and "شاغرة" in item["approval_blocked_ar"]
+    linked(http, a, owner, holder.user_id)
+    [items, _] = waiting(database, service, holder, "decisions")
+    [item] = [i for i in items if i["reference_chars"]]
+    assert item["approval_blocked_ar"] is None
+    [items, _] = waiting(database, service, person(a, Role.REVIEWER), "decisions")
+    assert next(i for i in items if i["reference_chars"])["approval_blocked_ar"]
+    _as(http, holder)
+    body = {"path": item["path"], "note_ar": NOTE, "accountable_position_id": owner}
+    ok(http.post(f"/zb/decisions/{item['id']}/approve", json=body))
+
+
+def test_a_newer_baseline_or_draft_rules_change_what_waits(http, ready, database):
+    a, _, doc = ready
+    service, reviewer = http.app.state.zb_triage, person(a, Role.REVIEWER)
+    triage(http, a, doc)
+    assert waiting(database, service, reviewer, "decisions")[0]
+    frozen(http, a, t.eight_paths())
+    assert waiting(database, service, reviewer, "decisions") == ([], 0)  # فُرز على خط أساس أقدم
+    both = Subject(uuid.uuid4(), a.id, frozenset(
+        {Grant(Role.SYSTEM_ADMIN), Grant(Role.REVIEWER)}))  # fmt: skip
+    _as(http, both)
+    now = http.get("/zb/rulesets").json()
+    draft = ok(http.post("/zb/rulesets", json={"content": now["content"],
+                                              "base_sha256": now["content_sha256"]}))  # fmt: skip
+    assert ids(waiting(database, service, both, "rulesets")) == (set(), 1)
+    [[item], _] = waiting(database, service, reviewer, "rulesets")
+    assert item["title_ar"].endswith(str(draft["version"]))

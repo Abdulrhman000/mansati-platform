@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -26,7 +27,7 @@ from app.organization import holders_record as store
 from app.organization.holders_record import Ending, Holder
 from app.organization.knowledge import KnowledgeConflict, KnowledgeSettings
 from app.organization.knowledge_content import KnowledgeInvalid, Reader
-from app.organization.record import OrgNotFound
+from app.organization.record import OrgNotFound, position_place
 from app.organization.service import (
     MASK,
     PERSONAL_READ,
@@ -35,7 +36,15 @@ from app.organization.service import (
     Outcome,
     audit_wired,
 )
-from app.policy.api import PermissionDenied, Resource, Subject, authorize, require
+from app.policy.api import (
+    Awaiting,
+    Deciding,
+    PermissionDenied,
+    Resource,
+    Subject,
+    authorize,
+    require,
+)
 from app.shared.tenancy import Connection, tenant_scope
 
 RESOURCE = "org_position_link"
@@ -212,6 +221,19 @@ class HolderService:
         return self._written(conn, subject, ip, "position_ending_decide", ending_id, END_DECIDED,
                              write)  # fmt: skip
 
+    def awaiting(self, conn: Connection, subject: Subject) -> dict[str, Awaiting]:
+        """الربط والإنهاء المعلقان اللذان يبت فيهما الفاعل (صندوق الاعتماد، T-211-cont): لا ما سجله
+        ولا ما يخص وظيفته. المستخدم المربوط لا يُسمى هنا: يُقرأ من قائمة الربط فيُدقَّق كشفه."""
+        links, ends, deciding = Awaiting(), Awaiting(), Deciding(subject, APPROVE)
+        with tenant_scope(conn, subject.tenant_id):
+            for h, e in store.pending(conn):
+                by = h.created_by if e is None else e.created_by
+                verdict = deciding.verdict(RESOURCE, partial(_resource, subject), [by])
+                if verdict == "yes" and h.user_id == subject.user_id:
+                    verdict = "own"
+                (links if e is None else ends).add(verdict, partial(_waiting, conn, h, e))
+        return {"links": links, "endings": ends}
+
     def _written(
         self, conn: Connection, subject: Subject, ip: str | None, operation: str,
         given: UUID | None, event: str, write: Callable[[], Written],
@@ -297,6 +319,18 @@ class HolderService:
             resource_id=None if row_id is None else str(row_id),
             details=details, outcome=outcome, now=self._clock(),
         )  # fmt: skip
+
+
+def _waiting(conn: Connection, h: Holder, e: Ending | None) -> dict[str, Any]:
+    place = position_place(conn, h.position_id)
+    until = "بلا نهاية مسجلة" if h.ends_on is None else f"إلى {h.ends_on.isoformat()}"
+    text = f"من {h.starts_on.isoformat()} {until}"
+    if e is not None:
+        text = f"{text}. النهاية المقترحة {e.ends_on.isoformat()}"
+    row = h if e is None else e
+    return {"id": str(row.id), "since": row.created_at.isoformat(), "link_id": str(h.id),
+            "title_ar": "وظيفة" if place is None else place.name_ar, "text_ar": text,
+            "position_id": str(h.position_id)}  # fmt: skip
 
 
 def _wired() -> None:

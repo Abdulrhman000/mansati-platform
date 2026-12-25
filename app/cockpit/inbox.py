@@ -21,20 +21,43 @@ KINDS = {
     "agent_build": "فرق وكلاء بانتظار الاعتماد", "promotion_request": "طلبات ترقية وكلاء",
     "agent_notice": "اقتراحات تخفيض أو إيقاف وكلاء", "roi_entry": "قيود وفر بانتظار الاعتماد",
     "roi_reference": "مراجع قياس بانتظار الاعتماد",
+    "series_link": "ربط سلاسل المؤشرات بالإجراءات",
+    "no_model_statement": "إقرارات عدم استعمال نموذج",
+    "zb_decision": "مسارات خطوات الإجراءات", "zb_ruleset": "قواعد الفرز",
+    "maturity_policy": "سياسة نضج الوكلاء", "rnd_policy": "سياسة البحث والتطوير",
+    "register_matrix": "مصفوفة السجل", "lexicon": "مصطلحات القاموس المؤسسي",
+    "lesson": "الدروس المستفادة", "persona": "الملفات القيادية",
+    "position_link": "ربط المستخدمين بوظائفهم", "position_ending": "إنهاء ربط وظيفي",
+    "reference_review": "طبعات جديدة للمراجع", "framework_draft": "أطر جاهزة للنشر",
+    "siem_destination": "وجهة تصدير سجل التدقيق",
 }  # fmt: skip
 NOT_COVERED = [
-    "قرارات مسارات التصفير وقواعد الفرز", "سياسات النضج والبحث والتطوير ومصفوفة السجل",
-    "روابط سلاسل المؤشرات وإقرارات عدم استعمال نموذج", "القاموس والدروس والملفات القيادية",
-    "ربط المستخدمين بوظائفهم", "مراجعات المراجع ونشر الأطر", "وجهة تصدير سجل التدقيق",
-]  # fmt: skip
+    "تجميد خط أساس إجراء: مسودته بلا علامة تقديم فلا يُعرف أن محررها انتهى، ولا شاشة له بعد",
+    "نشر فريق وكلاء اكتملت موافقاته: تنفيذ لا قرار، ولا شاشة له بعد",
+    "تكييف خطة فريق كتبه نموذج: قبوله لمحرر الخطة قبل تقديمها، ولا شاشة له بعد",
+    "مراجعة بنود إطار مستخرجة من دليله: عمل على المسودة في شاشة الأطر، وتظهر هنا حين تصلح للنشر",
+    "تأكيد دليل أُوقف احتسابه بعد تغيّر بنده: من شاشة الدليل نفسه",
+    "الروابط المقترحة بين البنود، وجوانب كفاءة المؤشر التي يحكم فيها إنسان: من نتائج شاشة الفجوات",
+    "دراسات البحث والتطوير: طلب البناء والإغلاق من شاشتها، وإدخال أرقام الأثر بلا شاشة بعد",
+]
+"""ما ينتظر إنساناً وليس قرار معتمد مستقل، بسببه ومكانه."""
 
 
 def inbox(ports: Ports, conn: Connection, subject: Subject) -> dict[str, Any]:
     def one(service: Any, name: str = "awaiting") -> Callable[[], Awaiting]:
         return lambda: getattr(service, name)(conn, subject)
 
+    read_once: dict[int, dict[str, Awaiting]] = {}
+
     def part(service: Any, key: str) -> Callable[[], Awaiting]:
-        return lambda: service.awaiting(conn, subject)[key]
+        """قسم من قراءة واحدة لخدمة ترد أنواعاً عدة."""
+
+        def read() -> Awaiting:
+            if id(service) not in read_once:
+                read_once[id(service)] = service.awaiting(conn, subject)
+            return read_once[id(service)][key]
+
+        return read
 
     p = ports
     sources: dict[str, tuple[Any, Callable[[], Awaiting]]] = {
@@ -47,6 +70,19 @@ def inbox(ports: Ports, conn: Connection, subject: Subject) -> dict[str, Any]:
         "agent_notice": (p.maturity, part(p.maturity, "notices")),
         "roi_entry": (p.ledger, part(p.ledger, "entries")),
         "roi_reference": (p.ledger, part(p.ledger, "references")),
+        "series_link": (p.ledger, part(p.ledger, "series_links")),
+        "no_model_statement": (p.ledger, part(p.ledger, "statements")),
+        "zb_decision": (p.triage, part(p.triage, "decisions")),
+        "zb_ruleset": (p.triage, part(p.triage, "rulesets")),
+        "maturity_policy": (p.maturity_policy, one(p.maturity_policy)),
+        "rnd_policy": (p.rnd_policy, one(p.rnd_policy)),
+        "register_matrix": (p.register, one(p.register)),
+        **{k: (p.knowledge, part(p.knowledge, k)) for k in ("lexicon", "lesson", "persona")},
+        "position_link": (p.holders, part(p.holders, "links")),
+        "position_ending": (p.holders, part(p.holders, "endings")),
+        "reference_review": (p.frameworks, part(p.frameworks, "reviews")),
+        "framework_draft": (p.frameworks, part(p.frameworks, "drafts")),
+        "siem_destination": (p.siem, one(p.siem)),
     }  # fmt: skip
     groups = [{"kind": kind, "title_ar": KINDS[kind], "total": None, "own": 0, "items": [],
                **section(lambda read=read: _shown(read()), service)}  # type: ignore[misc]

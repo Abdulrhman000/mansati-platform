@@ -25,6 +25,7 @@ from app.policy.api import (
 from app.shared.tenancy import Connection, tenant_scope
 from app.studio import documents, record
 from app.studio.base import StudioBase, StudioRejected, with_editor
+from app.studio.hooks import deployed
 from app.studio.record import Build
 
 
@@ -148,14 +149,11 @@ class ApprovalSteps(StudioBase):
                 now = self._clock()
                 done = replace(b, status="deployed", deployed_by=subject.user_id, deployed_at=now,
                                updated_at=now, agent_ids=agents)  # fmt: skip
-                return self._save(
-                    conn,
-                    subject,
-                    done,
-                    "studio.deployed",
-                    {"agents": sorted(agents.values()), "seal": b.seal},
-                    ip,
-                )
+                shown = self._save(conn, subject, done, "studio.deployed",
+                                   {"agents": sorted(agents.values()), "seal": b.seal},
+                                   ip)  # fmt: skip
+                deployed(conn, subject, b.id)
+                return shown
         except AgentRejected as exc:
             with tenant_scope(conn, subject.tenant_id):
                 self._audit(conn, subject, ip, "studio.deploy_rejected", build_id,

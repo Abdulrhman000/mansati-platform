@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -27,7 +28,7 @@ from app.measurement.base import (
     require_units,
     require_wired,
 )
-from app.policy.api import Subject
+from app.policy.api import Awaiting, Subject
 from app.shared.tenancy import Connection, tenant_scope
 
 RESOURCE = "roi_series"
@@ -65,6 +66,16 @@ class SeriesLink:
 def _one(conn: Connection, link_id: UUID) -> SeriesLink | None:
     row = conn.execute(_SELECT + " WHERE id = %s", (link_id,)).fetchone()
     return None if row is None else SeriesLink(*row)
+
+
+def _waiting(conn: Connection, subject: Subject, link: SeriesLink) -> dict[str, Any]:
+    series = kpi_series(conn, link.series_id)
+    role = "زمن الإجراء" if link.role == "duration" else "عدد معاملات الإجراء"
+    return {"id": str(link.id), "since": link.created_at.isoformat(),
+            "title_ar": sources.procedure_title(conn, subject, link.procedure_id),
+            "text_ar": f"سلسلة مؤشر تُعتمد مصدراً لـ{role}، ويُحسب بها وفره",
+            "evidence_item_ids": [] if series is None
+            else [str(i) for i in series.evidence_item_ids]}  # fmt: skip
 
 
 class SeriesLinks(Audited):
@@ -135,6 +146,17 @@ class SeriesLinks(Audited):
         except REJECTIONS as exc:
             self._refused(conn, subject, ip, f"series_{status}", RESOURCE, link_id, exc)
             raise
+
+    @staticmethod
+    def links_awaiting(conn: Connection, subject: Subject) -> Awaiting:
+        """الربط المعلق الذي يبت فيه الفاعل. ``conn`` داخل ``tenant_scope``."""
+        out = Awaiting()
+        for row in conn.execute(_SELECT + " WHERE status = 'pending' ORDER BY created_at, id"):
+            found = SeriesLink(*row)
+            units = sources.procedure_units(conn, subject, found.procedure_id)
+            out.add(base.verdict(conn, subject, units, found.created_by, reads=False),
+                    partial(_waiting, conn, subject, found))  # fmt: skip
+        return out
 
     @staticmethod
     def _fits(conn: Connection, subject: Subject, series_id: UUID, role: str) -> None:

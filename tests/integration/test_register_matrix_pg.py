@@ -19,6 +19,7 @@ from app.policy.api import Grant, Role, Subject
 from app.register.api import MatrixService, choose, tenant_matrix
 from app.reports.premium.templates import templates
 from tests.evidence_helpers import person as licensed
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_drafting_pg import approved, body, drafting, owner, work, world  # noqa: F401
 from tests.integration.test_evidence_pg import run
 from tests.integration.test_organization_api_pg import _as
@@ -368,3 +369,47 @@ def test_before_the_contract_a_draft_does_not_name_the_source(
     service, _, _ = drafting(database, world)
     doc = run(database, service.request, owner(world), body(world))["draft"]
     assert doc["register_matrix_version"] and "register_matrix_source" not in doc
+
+
+# --- صندوق الاعتماد (T-211-cont) ---
+
+
+def test_a_draft_matrix_waits_for_another_person_with_what_it_changes(
+    http, orgs, staff, register_contracts, database
+):
+    a, service = orgs[0], http.app.state.register
+    both = someone(database, a, ADMIN, REVIEWER)
+    _as(http, both)
+    draft = save(http, edited(read(http)))
+    assert ids(waiting(database, service, both)) == (set(), 1)
+    assert waiting(database, service, staff[0]) == ([], 0)  # لا يعتمد
+    assert waiting(database, service, person(orgs[1], REVIEWER)) == ([], 0)
+    [[item], own] = waiting(database, service, staff[1])
+    shown = item["draft"]
+    assert (own, shown["against_ar"]) == (0, "نسخة المنصة")
+    assert {k: shown[k] for k in ("version", "content_sha256")} == {
+        k: draft[k] for k in ("version", "content_sha256")}  # fmt: skip
+    [change] = shown["changes"]
+    assert change["path"] == "audiences.top_leadership.opening_ar"
+    assert change["after"].startswith("ابدأ بالقرار المطلوب") and change["before"]
+    _as(http, staff[1])
+    done = ok(approve(http, shown))
+    assert waiting(database, service, staff[1]) == ([], 0)
+    _as(http, staff[0])
+    save(http, edited(done, "ابدأ بالنتيجة ثم القرار"))
+    [[item], _] = waiting(database, service, staff[1])
+    assert item["draft"]["against_ar"] == "النسخة المعتمدة 1"
+
+
+def test_a_removed_cell_is_named_by_its_audience_and_situation(
+    http, orgs, staff, register_contracts, database
+):
+    _as(http, staff[0])
+    content = copy.deepcopy(read(http)["content"])
+    moved = content["cells"][0]
+    moved["stance_ar"] = "موقف آخر"
+    r = http.post(PATH, json={"content": content, "base_sha256": None})
+    assert r.status_code == 200, r.json()
+    [[item], _] = waiting(database, http.app.state.register, staff[1])
+    name = f"cells.{moved['audience']}.{moved['situation']}.stance_ar"
+    assert [c["path"] for c in item["draft"]["changes"]] == [name]

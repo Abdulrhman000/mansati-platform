@@ -23,6 +23,7 @@ class StoredPolicy:
     content_sha256: str
     editors: tuple[UUID, ...]
     approved_at: datetime | None
+    updated_at: datetime
 
 
 @dataclass(frozen=True)
@@ -102,10 +103,10 @@ RND_POLICIES: PolicyTable = "maturity.rnd_policies"
 
 def policies(conn: Connection, table: PolicyTable = POLICIES) -> list[StoredPolicy]:
     rows = conn.execute(
-        "SELECT version, status, content, content_sha256, editors, approved_at"  # noqa: S608
-        f" FROM {table} ORDER BY version"
+        "SELECT version, status, content, content_sha256, editors, approved_at,"  # noqa: S608
+        f" updated_at FROM {table} ORDER BY version"
     ).fetchall()
-    return [StoredPolicy(r[0], r[1], r[2], r[3], tuple(r[4]), r[5]) for r in rows]
+    return [StoredPolicy(r[0], r[1], r[2], r[3], tuple(r[4]), r[5], r[6]) for r in rows]
 
 
 def save_policy(

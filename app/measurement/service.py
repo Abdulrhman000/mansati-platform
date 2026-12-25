@@ -492,7 +492,7 @@ class LedgerService(SeriesLinks, NoModelStatements):
                 if e.status == "pending":
                     key = (frozenset(e.unit_ids), e.created_by == subject.user_id)
                     if key not in seen:
-                        seen[key] = self._verdict(conn, subject, e)
+                        seen[key] = base.verdict(conn, subject, e.unit_ids, e.created_by)
                     entries.add(seen[key], partial(view.entry_waiting, e))
             deciding = Deciding(subject, REF_APPROVE)
             place = partial(Resource, REFERENCE, subject.tenant_id)
@@ -500,20 +500,9 @@ class LedgerService(SeriesLinks, NoModelStatements):
                 if r.status == "pending":
                     references.add(deciding.verdict(REFERENCE, place, [r.created_by]),
                                    partial(view.reference_waiting, r))  # fmt: skip
-        return {"entries": entries, "references": references}
-
-    @staticmethod
-    def _verdict(conn: Connection, subject: Subject, e: RoiEntry) -> Verdict:
-        try:
-            require_units(conn, subject, READ, e.unit_ids)
-            require_units(conn, subject, APPROVE, e.unit_ids)
-        except PermissionDenied:
-            return "no"
-        try:
-            require_units(conn, subject, APPROVE, e.unit_ids, author=e.created_by)
-        except PermissionDenied:
-            return "own"
-        return "yes"
+            return {"entries": entries, "references": references,
+                    "series_links": self.links_awaiting(conn, subject),
+                    "statements": self.statements_awaiting(conn, subject)}  # fmt: skip
 
     def summary(
         self, conn: Connection, subject: Subject, first: date, last: date

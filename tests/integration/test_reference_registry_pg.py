@@ -17,6 +17,7 @@ from app.framework.registry import default_registry
 from app.identity import users
 from app.policy.api import Role, Subject
 from tests.evidence_helpers import person
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_auth_pg import _org
 from tests.integration.test_framework_api_pg import _as, http  # noqa: F401
 from tests.integration.test_framework_pg import audits, run, service
@@ -238,3 +239,23 @@ def test_a_review_falls_on_the_day_of_the_tenant(database, http, org, reference_
     http.app.state.frameworks._clock = lambda: datetime(2027, 12, 31, 21, 30, tzinfo=UTC)
     assert racer(http)["review_due"] is True
     assert "kpi-racer" in http.get("/references").json()["review_due"]
+
+
+# --- صندوق الاعتماد (T-211-cont) ---
+
+
+def test_a_new_edition_waits_for_another_admin(database, http, org, reference_contracts):
+    service, admin, other = http.app.state.frameworks, org.admin(), second_admin(database, org)
+    _as(http, admin)
+    assert post(http, SAME).status_code == 201  # لا تغيير: لا قرار بعده
+    assert waiting(database, service, other, "reviews") == ([], 0)
+    made = post(http, NEW).json()
+    assert ids(waiting(database, service, admin, "reviews")) == (set(), 1)
+    assert waiting(database, service, person(org, Role.REVIEWER), "reviews") == ([], 0)
+    [[item], _] = waiting(database, service, other, "reviews")
+    assert item["source_url"] == LINK and item["reference_id"] == "kpi-racer"
+    assert "2025" in item["text_ar"] and "2027" in item["text_ar"]
+    assert item["approval_blocked_ar"] is None and made
+    _as(http, other)
+    assert settle(http, item["id"]).status_code == 200
+    assert waiting(database, service, other, "reviews") == ([], 0)

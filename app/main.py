@@ -42,6 +42,7 @@ from app.advisor.routes import router as advisor_router
 from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
 from app.agents.routes import router as agents_router
 from app.audit.routes import router as audit_router
+from app.audit.siem.awaiting import SiemApprovals
 from app.audit.siem.routes import router as siem_router
 from app.cockpit.api import CockpitService
 from app.cockpit.api import Ports as CockpitPorts
@@ -73,12 +74,14 @@ from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
 from app.identity.tenant_routes import router as tenant_router
 from app.integration.api import ConnectorError, FileImport, FileStore, ImportLimits
-from app.maturity.api import MaturityService, PolicyService
+from app.maturity.api import MaturityService, PolicyService, RndPolicyService
 from app.maturity.routes import router as maturity_router
 from app.measurement.api import LedgerService, RoiSettings
 from app.measurement.routes import router as measurement_router
 from app.organization.api import OrgService, OrgSettings
+from app.organization.holders import HolderService
 from app.organization.holders_routes import router as holders_router
+from app.organization.knowledge import KnowledgeService, KnowledgeSettings
 from app.organization.knowledge_routes import router as knowledge_router
 from app.organization.reconciliation_routes import router as reconciliation_router
 from app.organization.routes import router as org_router
@@ -95,7 +98,7 @@ from app.reports.premium.routes import router as reports_router
 from app.reports.premium.service import ReportService
 from app.reports.premium.sources import Sources
 from app.shared.db import DbSettings
-from app.studio.api import StudioService, StudioSettings
+from app.studio.api import StudioService, StudioSettings, on_deployed
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
 from app.zero_bureaucracy.api import (
@@ -154,6 +157,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "maturity", None) is None:
         app.state.maturity, app.state.maturity_policy = MaturityService(), PolicyService()
     on_path_change("maturity", app.state.maturity.path_changed)  # مسار زال: تنبيه المشرف (Q-335)
+    on_deployed("maturity", app.state.maturity.agent_replaced)  # نُشر بديل: اقتراح (Q-347)
     if getattr(app.state, "register", None) is None:
         app.state.register = MatrixService(_Markets(app))
     if getattr(app.state, "library", None) is None:
@@ -198,8 +202,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "cockpit", None) is None:
         found = {name: getattr(app.state, name, None)
                  for name in ("gaps", "agents", "evidence", "advisor", "maturity", "studio",
-                              "drafting")}  # fmt: skip
-        app.state.cockpit = CockpitService(CockpitPorts(ledger=app.state.measurement, **found))
+                              "drafting", "maturity_policy", "register", "frameworks")}  # fmt: skip
+        knowledge = KnowledgeSettings.from_defaults()
+        app.state.cockpit = CockpitService(CockpitPorts(
+            ledger=app.state.measurement, triage=app.state.zb_triage, rnd_policy=RndPolicyService(),
+            knowledge=KnowledgeService(found["evidence"], knowledge),
+            holders=HolderService(knowledge), siem=SiemApprovals(), **found,
+        ))  # fmt: skip
     writer = _decision_writer(app)
     try:
         yield

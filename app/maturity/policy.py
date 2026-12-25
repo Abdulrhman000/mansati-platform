@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +39,8 @@ from app.maturity.base import (
 )
 from app.maturity.record import POLICIES, RND_POLICIES, PolicyTable, StoredPolicy
 from app.maturity.schedules import ensure_rnd_schedule, ensure_schedules
-from app.policy.api import Resource, Subject, require
+from app.policy.api import Awaiting, Deciding, Resource, Subject, require
+from app.shared.changes import draft_waiting
 from app.shared.tenancy import Connection, tenant_scope
 
 _CONFIG = Path(__file__).resolve().parents[2] / "config" / "maturity"
@@ -65,6 +67,7 @@ class PolicyService(Audited):
     manage, approve = POLICY_MANAGE, POLICY_APPROVE
     saved, approved = POLICY_SAVED, POLICY_APPROVED
     prefix = ""
+    title = "أوزان درجة النضج وعتباتها"
     schedule = staticmethod(ensure_schedules)
 
     @property
@@ -107,6 +110,25 @@ class PolicyService(Audited):
             self._refused(conn, subject, ip, f"{self.prefix}policy_save", self.target, exc)
             raise
 
+    def awaiting(self, conn: Connection, subject: Subject) -> Awaiting:
+        """المسودة إن انتظرت الفاعل (صندوق الاعتماد)، بفرقها عن آخر نسخة معتمدة."""
+        out = Awaiting()
+        with tenant_scope(conn, subject.tenant_id):
+            require_wired(self.saved, self.approved)
+            history = record.policies(conn, self.table)
+            if history and history[-1].status == "draft":
+                last, held = history[-1], approved_policy(conn, self.table)
+                out.add(
+                    Deciding(subject, self.approve).verdict(
+                        self.resource, partial(Resource, self.resource, subject.tenant_id),
+                        last.editors),
+                    partial(draft_waiting, self.title, last.version, last.content_sha256,
+                            last.updated_at, None if held is None else held.content, last.content,
+                            "لا نسخة معتمدة قبلها" if held is None
+                            else f"النسخة المعتمدة {held.version}"),
+                )  # fmt: skip
+        return out
+
     def approve_policy(
         self, conn: Connection, subject: Subject, body: Mapping[str, Any], ip: str | None = None
     ) -> dict[str, Any]:
@@ -145,6 +167,7 @@ class RndPolicyService(PolicyService):
     model = RndPolicy
     platform = RND_PLATFORM
     prefix = "rnd_"
+    title = "عتبات البحث والتطوير"
     manage, approve = RND_POLICY_MANAGE, RND_POLICY_APPROVE
     saved, approved = RND_POLICY_SAVED, RND_POLICY_APPROVED
     schedule = staticmethod(ensure_rnd_schedule)

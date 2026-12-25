@@ -12,11 +12,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
+from app.audit.siem.awaiting import SiemApprovals
 from app.cockpit.api import CockpitService, Ports
+from app.cockpit.inbox import KINDS
 from app.engines.api import v1_hub
 from app.main import create_app
+from app.maturity.api import PolicyService, RndPolicyService
+from app.measurement.api import LedgerService, RoiSettings
 from app.organization.api import current_graph
+from app.organization.holders import HolderService
+from app.organization.knowledge import KnowledgeService, KnowledgeSettings
 from app.policy.api import Grant, Role, Subject
+from app.register.api import MatrixService
+from app.zero_bureaucracy.api import TriageService
 from tests.evidence_helpers import KEY, T0, person
 from tests.integration.test_evidence_cont_pg import publish_next
 from tests.integration.test_evidence_pg import approved, run, upload
@@ -204,7 +212,7 @@ def test_permission_matrix(cockpit, role):
             "requirement_ids": [requirement(cockpit)]}  # fmt: skip
     get(cockpit, WHAT_IF, who, 200 if role in READERS else 403, body)
     groups = {g["kind"]: g for g in get(cockpit, "/cockpit/inbox", who)["groups"]}
-    assert len(groups) == 9 and groups["roi_entry"]["available"] is False
+    assert set(groups) == set(KINDS) and groups["roi_entry"]["available"] is False
 
 
 def test_another_tenant_gets_nothing_of_this_one(cockpit):
@@ -312,3 +320,31 @@ def test_the_submitter_is_told_someone_else_decides(cockpit):
     assert (group["items"], group["own"]) == ([], 1)
     reviewer = person(cockpit.org, Role.REVIEWER)
     assert get(cockpit, "/cockpit/inbox", reviewer)["groups"][0]["total"] == 1
+
+
+COVERED = {"no_model_statement", "series_link", "zb_decision", "zb_ruleset", "maturity_policy",
+           "rnd_policy", "register_matrix", "lexicon", "lesson", "persona", "position_link",
+           "position_ending", "siem_destination", "roi_entry", "roi_reference"}  # fmt: skip
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_every_added_kind_answers_every_role_with_nothing_when_nothing_waits(cockpit, role):
+    knowledge = KnowledgeSettings.from_defaults()
+    cockpit.app.state.cockpit = CockpitService(
+        Ports(
+            ledger=LedgerService(RoiSettings.from_defaults()),
+            triage=TriageService(50),
+            maturity_policy=PolicyService(),
+            rnd_policy=RndPolicyService(),
+            register=MatrixService(None),
+            knowledge=KnowledgeService(cockpit.world["svc"], knowledge),
+            holders=HolderService(knowledge),
+            siem=SiemApprovals(),
+        )
+    )  # type: ignore[arg-type]
+    found = get(cockpit, "/cockpit/inbox", person(cockpit.org, role))
+    groups = {g["kind"]: g for g in found["groups"]}
+    for kind in COVERED:
+        shown = groups[kind]
+        assert (shown["available"], shown["total"], shown["own"]) == (True, 0, 0), shown
+    assert found["not_covered_ar"]

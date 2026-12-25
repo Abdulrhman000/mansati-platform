@@ -20,6 +20,7 @@ import json
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -36,7 +37,7 @@ from app.engines.api import (
 )
 from app.identity.api import local_day
 from app.organization.api import SopOutline, holder_on, step_accountable
-from app.policy.api import Resource, Subject, require
+from app.policy.api import Awaiting, Deciding, Resource, Subject, require
 from app.shared.tenancy import Connection, tenant_scope
 from app.zero_bureaucracy import record
 from app.zero_bureaucracy import triage_record as store
@@ -273,6 +274,52 @@ class TriageService(Audited):
             self._rejected(conn, subject, ip, name, procedure_id, exc)
             raise
 
+    def awaiting(self, conn: Connection, subject: Subject) -> dict[str, Awaiting]:
+        """مسارات آخر فرز على آخر خط أساس، ومسودة القواعد (صندوق الاعتماد، T-211-cont)."""
+        steps, rules, deciding = Awaiting(), Awaiting(), Deciding(subject, DECIDE)
+        with tenant_scope(conn, subject.tenant_id):
+            require_wired(*EVENTS)
+            latest = next(iter(reversed(store.rulesets(conn))), None)
+            if latest is not None and not latest.approved:
+                place = partial(Resource, RESOURCE, subject.tenant_id)
+                rules.add(Deciding(subject, RULES_APPROVE).verdict(RESOURCE, place, latest.editors),
+                          partial(_rules_waiting, latest))  # fmt: skip
+            for procedure_id, run in store.latest_runs(conn).items():
+                pending = [d for d in store.decisions(conn, run.id) if d.status == "pending"]
+                baseline = frozen_baseline(conn, subject.tenant_id, procedure_id)
+                if not pending or baseline is None or baseline["version"] != run.version:
+                    continue
+                row, sop = find(conn, procedure_id)
+                verdict = deciding.verdict(
+                    procedure_id, partial(resource_of, conn, subject, row, sop), [run.run_by]
+                )
+                for d in pending:
+                    steps.add(verdict, partial(self._step_waiting, conn, subject, d, run, sop,
+                                               baseline))  # fmt: skip
+        return {"decisions": steps, "rulesets": rules}
+
+    def _step_waiting(
+        self, conn: Connection, subject: Subject, d: Decision, run: Run, sop: SopOutline | None,
+        baseline: Mapping[str, Any],
+    ) -> dict[str, Any]:  # fmt: skip
+        """``approval_blocked_ar``: ما يمنع الفاعل من اعتماد الحذف أو الدمج الآن، وله الرفض."""
+        step = next(s["title_ar"] for s in baseline["steps"] if s["step_no"] == d.step_no)
+        position, blocked, least = None, None, None
+        if d.path in NEEDS_ACCOUNTABLE:
+            try:
+                position = _accountable_of(conn, subject, d, run, sop)
+                _held_by(conn, subject, position, self._clock())
+            except ZbConflict as exc:
+                blocked = exc.message
+            least = _reference_chars(conn, run)
+            if least is None and blocked is None:
+                blocked = "طول مرجع الموافقة غير محدد في قواعد الفرز"
+        return {"id": str(d.id), "since": run.run_at.isoformat(), "path": d.path,
+                "title_ar": f"{baseline['title_ar']}، الخطوة {d.step_no}: {step}",
+                "accountable_position_id": text_or_none(position),
+                "reference_chars": None if least is None else int(Decimal(least)),
+                "approval_blocked_ar": blocked}  # fmt: skip
+
     @staticmethod
     def _decidable(
         conn: Connection, subject: Subject, decision: Decision, run: Run, body: Mapping[str, Any]
@@ -428,11 +475,26 @@ def _current_rules(conn: Connection) -> StoredRules:
     return approved[-1]
 
 
+def _rules_waiting(r: StoredRules) -> dict[str, Any]:
+    return {"id": str(r.id), "title_ar": f"قواعد الفرز، النسخة {r.version}",
+            "since": r.updated_at.isoformat()}  # fmt: skip
+
+
 def _accountable(
     conn: Connection, subject: Subject, decision: Decision, run: Run, sop: SopOutline | None,
     body: Mapping[str, Any],
 ) -> UUID:  # fmt: skip
-    """صاحب A الحالي لخطوة الدليل، كما سماه المعتمِد. خطوة تغيّر اسمها بعد التجميد ليست خطوته."""
+    """صاحب A للخطوة كما سماه المعتمِد."""
+    held = _accountable_of(conn, subject, decision, run, sop)
+    if body.get("accountable_position_id") != str(held):
+        raise ZbConflict("not_the_accountable", "الوظيفة المرسلة ليست صاحب A لهذه الخطوة")
+    return held
+
+
+def _accountable_of(
+    conn: Connection, subject: Subject, decision: Decision, run: Run, sop: SopOutline | None
+) -> UUID:
+    """صاحب A الحالي لخطوة الدليل. خطوة تغيّر اسمها بعد التجميد ليست خطوته."""
     baseline = frozen_baseline(conn, subject.tenant_id, run.procedure_id, run.version)
     steps = [] if baseline is None else baseline["steps"]
     title = next((s["title_ar"] for s in steps if s["step_no"] == decision.step_no), None)
@@ -440,8 +502,6 @@ def _accountable(
     if held is None:
         raise ZbConflict("accountable_missing", "الحذف والدمج يلزمهما صاحب A في RACI لهذه الخطوة؛ "
                          "سجّله في دليل الإجراء أو راجعه")  # fmt: skip
-    if body.get("accountable_position_id") != str(held):
-        raise ZbConflict("not_the_accountable", "الوظيفة المرسلة ليست صاحب A لهذه الخطوة")
     return held
 
 
@@ -459,10 +519,14 @@ def _held_by(conn: Connection, subject: Subject, position_id: UUID, now: datetim
 
 def _cited(conn: Connection, run: Run, note: str | None) -> None:
     """مرجع موافقة صاحب A، بطول المرجع الأدنى في نسخة القواعد نفسها."""
-    rules = next(r for r in store.rulesets(conn) if r.id == run.ruleset_id)
-    least = rules.content["thresholds"]["reference_chars"]["value"]
+    least = _reference_chars(conn, run)
     if note is None or least is None or len(note) < Decimal(least):
         raise ZbConflict("reference_missing", "مرجع موافقة صاحب A المكتوبة إلزامي (note_ar)")
+
+
+def _reference_chars(conn: Connection, run: Run) -> Any:
+    rules = next(r for r in store.rulesets(conn) if r.id == run.ruleset_id)
+    return rules.content["thresholds"]["reference_chars"]["value"]
 
 
 def _alternatives(conn: Connection, rules: StoredRules) -> list[dict[str, Any]]:

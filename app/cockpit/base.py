@@ -13,12 +13,14 @@ from app.gap_engine.api import GapConflict, GapService
 from app.maturity.api import MaturityConflict, MaturityService
 from app.measurement.api import LedgerService, RoiConflict
 from app.policy.api import PermissionDenied
+from app.register.api import MatrixConflict
 from app.studio.api import StudioRejected, StudioService
+from app.zero_bureaucracy.api import ZbConflict
 
 NOT_PERMITTED = "ليس في صلاحيتك أو نطاقك، فلا يُعرض هنا"
 NOT_READY = "الخدمة غير مهيأة في هذا التثبيت"
-CONFLICTS = (AdvisorRejected, EvidenceConflict, GapConflict, MaturityConflict, RoiConflict,
-             StudioRejected)  # fmt: skip
+CONFLICTS = (AdvisorRejected, EvidenceConflict, GapConflict, MatrixConflict, MaturityConflict,
+             RoiConflict, StudioRejected, ZbConflict)  # fmt: skip
 
 
 class CockpitInvalid(ValueError):  # noqa: N818 - اسم الحالة
@@ -33,7 +35,7 @@ class CockpitConflict(CockpitInvalid):
 
 @dataclass(frozen=True)
 class Ports:
-    """خدمات السياقات المالكة كما هي، بصلاحياتها. ``drafting`` لا يصدّرها سياقها فتُمرَّر."""
+    """خدمات السياقات المالكة كما هي، بصلاحياتها. ما لا يصدّره سياقه نوعه ``Any`` ويمرره ``main``."""
 
     ledger: LedgerService | None = None
     gaps: GapService | None = None
@@ -43,6 +45,14 @@ class Ports:
     maturity: MaturityService | None = None
     studio: StudioService | None = None
     drafting: Any = None
+    triage: Any = None
+    maturity_policy: Any = None
+    rnd_policy: Any = None
+    register: Any = None
+    knowledge: Any = None
+    holders: Any = None
+    frameworks: Any = None
+    siem: Any = None
 
 
 def section(read: Callable[[], dict[str, Any]], ready: object = True) -> dict[str, Any]:

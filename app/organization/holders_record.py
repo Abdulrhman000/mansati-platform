@@ -122,6 +122,14 @@ def insert_holder(
     )
 
 
+def pending(conn: Connection) -> list[tuple[Holder, Ending | None]]:
+    """ما ينتظر القرار، الأقدم أولاً: ربط جديد بلا إنهاء، أو إنهاء مع ربطه."""
+    links = [Holder(*r) for r in conn.execute(_HOLDER + " WHERE h.status = 'pending'").fetchall()]
+    ends = [Ending(*r) for r in conn.execute(_ENDING + " WHERE status = 'pending'").fetchall()]
+    held = [(h, e) for e in ends if (h := holder(conn, e.holder_id)) is not None]
+    return [*((h, None) for h in links), *held]
+
+
 def ending(conn: Connection, ending_id: UUID) -> Ending | None:
     row = conn.execute(_ENDING + " WHERE id = %s", (ending_id,)).fetchone()
     return None if row is None else Ending(*row)

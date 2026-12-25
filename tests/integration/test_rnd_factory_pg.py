@@ -13,7 +13,9 @@ import pytest
 
 from app.maturity.api import RndFactory
 from app.shared.contracts import validate
-from app.studio.api import procedure_of
+from app.studio import hooks
+from app.studio.api import on_deployed, procedure_of
+from tests.inbox_helpers import ids, waiting
 from tests.integration.test_agent_spec_pg import edit, step
 from tests.integration.test_maturity_pg import _as, plain
 from tests.integration.test_rnd_signals_pg import (  # noqa: F401
@@ -109,6 +111,73 @@ class Passed:
 @pytest.fixture
 def passed(studied, rnd_factory_contracts):
     return Passed(studied)
+
+
+# --- اقتراح إيقاف الوكيل القديم بعد نشر بديله (Q-347 البند 2) ---
+
+
+@pytest.fixture
+def replaced(passed):
+    on_deployed("maturity", passed.desk.http.app.state.maturity.agent_replaced)
+    passed.done = passed.deployed()
+    yield passed
+    hooks._hooks.pop("maturity", None)
+
+
+def test_a_deployed_replacement_only_suggests_stopping_the_old_agent(replaced):
+    desk, build = replaced.desk, replaced.done
+    assert desk.level()[3] == "deployed"  # لم يتغير
+    [notice] = desk.card()["notices"]
+    assert (notice["cause"], notice["code"], notice["proposal"], notice["cause_ref"]) == (
+        "agent_replaced", "replacement_deployed", "suspend", build["id"])  # fmt: skip
+    assert "لم يتغير الوكيل" in notice["text_ar"]
+    raised = audits(replaced.lab.db, replaced.lab.org, "maturity.notice_raised")[-1]
+    assert raised["details"]["cause_ref"] == build["id"]
+    service, db = desk.http.app.state.maturity, replaced.lab.db
+    assert ids(waiting(db, service, desk.supervisor, "notices")) == ({notice["id"]}, 0)
+    assert waiting(db, service, replaced.boss, "notices") == ([], 0)  # مشرف الجديد ليس صاحبه
+    ok(desk.notice(notice, who=replaced.boss), 404)
+    assert ok(desk.notice(notice))["status"] == "accepted"
+    assert desk.level()[3] == "suspended"
+    [stopped] = audits(replaced.lab.db, replaced.lab.org, "agent.suspended")
+    assert stopped["details"]["notice_id"] == notice["id"]
+
+
+def test_the_supervisor_may_keep_both(replaced):
+    [notice] = replaced.desk.card()["notices"]
+    assert ok(replaced.desk.notice(notice, "declined"))["status"] == "declined"
+    assert replaced.desk.level()[3] == "deployed"
+    service = replaced.desk.http.app.state.maturity
+    with replaced.lab.db.app_scope(replaced.lab.org.id) as conn:  # البديل نفسه لا يُقترح مرتين
+        service.agent_replaced(conn, replaced.boss, uuid.UUID(replaced.done["id"]))
+    assert len(replaced.desk.card()["notices"]) == 1
+
+
+def test_the_old_agent_is_not_stopped_once_its_replacement_is(replaced):
+    new = replaced.done["members"][0]["agent_id"]
+    replaced.desk.execute("UPDATE agents.agent_definitions SET status = 'suspended'"
+                          " WHERE id = %s", (new,))  # fmt: skip
+    [notice] = replaced.desk.card()["notices"]
+    assert refused(replaced.desk.notice(notice)) == "replacement_not_deployed"
+    assert replaced.desk.level()[3] == "deployed"
+
+
+def test_no_suggestion_for_a_suspended_agent_or_a_build_without_one(passed):
+    service, lab = passed.desk.http.app.state.maturity, passed.lab
+    build = passed.deployed()  # بلا خطاف: لا اقتراح
+    passed.desk.execute("UPDATE agents.agent_definitions SET status = 'suspended'"
+                        " WHERE id = %s", (passed.desk.agent,))  # fmt: skip
+    with lab.db.app_scope(lab.org.id) as conn:
+        for build_id in (build["id"], str(uuid.uuid4())):
+            service.agent_replaced(conn, passed.boss, uuid.UUID(build_id))
+        assert conn.execute("SELECT count(*) FROM maturity.notices").fetchone() == (0,)
+    with pytest.raises(psycopg.errors.CheckViolation, match="notices_replaced_suspends"):
+        passed.desk.execute(
+            "INSERT INTO maturity.notices (tenant_id, id, agent_id, cause, cause_ref, detail_code,"
+            " proposal, from_level, raised_at) VALUES (%s, gen_random_uuid(), %s, 'agent_replaced',"
+            " gen_random_uuid(), 'replacement_deployed', 'demote', 'L1', now())",
+            (lab.org.id, passed.desk.agent),
+        )
 
 
 # --- من الدراسة إلى مسودة ---
