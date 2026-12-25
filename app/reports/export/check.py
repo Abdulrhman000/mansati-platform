@@ -22,7 +22,7 @@ from uuid import UUID
 
 from lxml import etree
 
-from app.drafting.api import NOT_USABLE, EvidenceLookup, NumericAuditor
+from app.drafting.api import NOT_USABLE, EvidenceLookup, NumericAuditor, find_numbers
 from app.reports.export.docx import REF_STYLE, W
 from app.reports.export.ooxml import clean
 from app.reports.export.xlsx import S, defuse
@@ -172,7 +172,7 @@ class FileCheck:
         return out
 
     def _audit(self, lines: list[str]) -> list[Problem]:
-        text = "\n".join(line for line in lines if _DIGIT.search(line))
+        text = "\n".join(line for line in lines if _DIGIT.search(line) or find_numbers(line))
         if not text:
             return []
         report = NumericAuditor.from_defaults(self._lookup).audit(self._tenant, text)

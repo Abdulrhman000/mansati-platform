@@ -18,6 +18,7 @@ from uuid import UUID
 
 from app.advisor.api import AdvisorService
 from app.drafting.api import (
+    PC_IN_WORDS,
     EvidenceLookup,
     GateOutcome,
     MarketNotSet,
@@ -199,9 +200,10 @@ class CardService:
                     draft.lacks("not_provable", n.key, reason)
                 continue
             lines.append(line)
+            checked = all(f.code == PC_IN_WORDS for f in found.findings)
             shown.append({"key": n.key, "label_ar": labels[n.key], "value": n.value,
                           "unit_ar": n.unit_ar or None, "period": n.period,
-                          "evidence_item_ids": list(n.evidence), "checked": not found.findings,
+                          "evidence_item_ids": list(n.evidence), "checked": checked,
                           })  # fmt: skip
         return shown, lines
 

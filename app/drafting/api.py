@@ -32,6 +32,7 @@ from app.drafting.text_gate.gate import GateReport, default_gate
 from app.drafting.text_gate.numbers import MARKER, NumberToken, find_numbers
 from app.drafting.text_gate.numeric_names import load_names
 from app.drafting.text_gate.provenance import (
+    PC_IN_WORDS,
     EvidenceFacts,
     EvidenceLookup,
     NumberFinding,
@@ -58,6 +59,7 @@ __all__ = [
     "NumericAuditor",
     "TenantMarkets",
     "check_text",
+    "PC_IN_WORDS",
     "find_numbers",
     "number_reason",
     "run_gates",
@@ -94,6 +96,7 @@ _PC_MESSAGES = {
     "PC-004": "الدليل المُسنَد إليه غير معتمد",
     "PC-005": "الدليل معتمد بلا قيم مهيكلة: طابِق الرقم بالدليل يدوياً",
     "PC-006": "قيمة الرقم لا تطابق قيم الدليل",
+    "PC-007": "عدد مكتوب بالحروف: تأكد من مصدره، أو اكتبه رقماً وأسنده إلى دليله",
 }
 
 NOT_USABLE = {

@@ -6,8 +6,10 @@
 
 الاستثناء الوحيد رقم بند القائمة في أول السطر (``1. ``، ``2) ``)، ويُعاد مع نوعه ليراه المراجع.
 كل رقم بصورة أخرى (``９９`` و ``⁹⁹`` و ``⑨`` و ``½`` و ``Ⅸ`` وأرقام اللغات الأخرى) رقم أيضاً بقيمة
-فارغة لا تطابق دليلاً (T-214)؛ وأس المساحة والحجم (``م²`` و ``م³``) ليس رقماً. **العدد المكتوب
-بالحروف لا يُرصد.**
+فارغة لا تطابق دليلاً (T-214)؛ وأس المساحة والحجم (``م²`` و ``م³``) ليس رقماً.
+
+**العدد المكتوب بالحروف** (T-214-cont، ``number_words.py``): النسبة منه («تسعون في المئة») رقم
+كغيرها، وبقيته في ``find_number_words`` تنبيهاً للمراجع. واسم الشهر يُقرأ بصور العرض العربية أيضاً.
 
 وسوم الإسناد ``[[EV:…]]`` و ``[[DR:…]]`` و ``[[CL:…]]`` تُحجب قبل الرصد فلا تُعد أرقامها أرقاماً.
 """
@@ -18,6 +20,9 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
+
+from app.drafting.text_gate.normalize import plain_letters
+from app.drafting.text_gate.number_words import scan
 
 NumberKind = Literal["number", "percent", "date", "list_marker"]
 MARKER = re.compile(r"\[\[(EV|DR|CL):([^\]\n]{0,64})\]\]")
@@ -90,10 +95,11 @@ def find_numbers(text: str) -> list[NumberToken]:
     """كل رقم في النص بإزاحته في النص الأصلي، بعد حجب وسوم الإسناد."""
     masked = mask_markers(text)
     tokens = _other_forms(masked)
-    for match in _TOKEN.finditer(masked):
-        start, end = match.span()
+    view = plain_letters(masked)
+    for match in _TOKEN.finditer(view.text):
+        start, end = view.span(*match.span())
         if match["list"]:
-            start = end - len(match["list"].lstrip(" \t"))
+            start, end = view.span(match.end() - len(match["list"].lstrip(" \t")), match.end())
             tokens.append(NumberToken(start, end, text[start:end], "list_marker", ""))
         elif match["tdate"] or match["ndate"]:
             tokens.append(NumberToken(start, end, text[start:end], "date", _date_value(match)))
@@ -101,4 +107,12 @@ def find_numbers(text: str) -> list[NumberToken]:
             kind: NumberKind = "percent" if match["pre"] or match["post"] else "number"
             body = match["num"].strip("%٪ \t")
             tokens.append(NumberToken(start, end, text[start:end], kind, canonical(body)))
+    tokens += [NumberToken(w.start, w.end, text[w.start : w.end], "percent", w.value)
+               for w in scan(masked)[0]]  # fmt: skip
     return sorted(tokens, key=lambda t: t.start)
+
+
+def find_number_words(text: str) -> list[NumberToken]:
+    """الأعداد المكتوبة بالحروف التي ليست نسبة: تنبيه للمراجع لا رقم يُحجب."""
+    return [NumberToken(w.start, w.end, text[w.start : w.end], "number", w.value)
+            for w in scan(mask_markers(text))[1]]  # fmt: skip
