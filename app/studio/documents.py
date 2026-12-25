@@ -164,6 +164,14 @@ def _text(value: UUID | None) -> str | None:
     return None if value is None else str(value)
 
 
+def _proposal(value: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """رسالة الانتظار وموعده بعد أن يضمهما العقد (1.4.0 المقترح)؛ وقبله ``code`` وحده."""
+    if value is None:
+        return None
+    known = load_schema(PLAN)["properties"]["proposal"]["properties"]
+    return {k: v for k, v in value.items() if k in known}
+
+
 def view(
     tenant_id: UUID, b: Build, approvals: Sequence[Approval],
     spec: Mapping[str, Any] | None = None, study: Mapping[str, Any] | None = None,
@@ -175,7 +183,7 @@ def view(
         "charter": b.body["charter"],
         "members": [_member_view(m, agents.get(m["key"])) for m in b.body["members"]],
         "deferred": b.body["deferred"], "dry_run": b.body["dry_run"],
-        "proposal": b.proposal, "stages": stages(b, approvals),
+        "proposal": _proposal(b.proposal), "stages": stages(b, approvals),
         "approvals": [{"kind": a.kind, "decision": a.decision, "reason": a.reason,
                        "decided_by": str(a.decided_by), "decided_at": stamp(a.decided_at)}
                       for a in approvals],

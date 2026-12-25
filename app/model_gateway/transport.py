@@ -4,8 +4,9 @@
 - **HTTPS فقط**، عدا محول ``local`` صرّح إعداده بـ ``allow_insecure_http`` (شبكة داخلية معزولة).
 - **لا تحويل:** رد 3xx يُرفض (``redirect_refused``) ولا يُتبع إلى عنوان آخر.
 - **لا وكيل من البيئة:** ``HTTP_PROXY`` وأخواته تُهمل، فلا يخرج الطلب عبر وسيط لم يُعدّ في التوجيه.
-- **مهلة** لكل طلب من ``task_types.*.timeout_seconds``: على كل قراءة من المقبس وعلى قراءة متن الرد
-  كله، فخدمة تقطّر ردها بايتاً بايتاً تنتهي ``timeout`` (T-214)؛ و**حد لحجم الرد**
+- **مهلة** لكل طلب من ``task_types.*.timeout_seconds``: مهلة واحدة للاتصال
+  والإرسال والترويسات والمتن معاً، فخدمة تقطّر ترويساتها أو متنها تنتهي ``timeout`` (T-214،
+  T-214-cont). خارجها: حل الاسم في النظام، ومصافحة TLS مقطّرة (مهلتها لكل قراءة)؛ و**حد لحجم الرد**
   (``model_gateway.http.max_response_bytes``)؛ ما زاد فشل مغلق دون تحليل.
 - **كل عطل من الخدمة** (قطع، أو رد ليس HTTP، أو JSON مشوه أو مفرط التداخل) ``AdapterError``، فيُعد في
   القاطع وتُعلَّق الصياغة ولا تموت مهمتها.
@@ -17,11 +18,14 @@
 from __future__ import annotations
 
 import http.client
+import io
 import json
+import socket
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any, Protocol
 
 
@@ -49,9 +53,72 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def _remaining(deadline: float) -> float:
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError("انتهت مهلة الطلب")
+    return left
+
+
+class _TimedReader(io.RawIOBase):
+    """يقرأ من المقبس بما بقي من مهلة الطلب، لا بمهلة جديدة لكل قراءة."""
+
+    def __init__(self, sock: socket.socket, deadline: float) -> None:
+        self._sock, self._deadline = sock, deadline
+        self._raw = sock.makefile("rb", buffering=0)
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int | None:
+        self._sock.settimeout(_remaining(self._deadline))
+        return self._raw.readinto(buffer)
+
+    def close(self) -> None:
+        self._raw.close()
+        super().close()
+
+
+class _TimedResponse(http.client.HTTPResponse):
+    def __init__(self, sock: socket.socket, *args: Any, deadline: float, **kwargs: Any) -> None:
+        super().__init__(sock, *args, **kwargs)
+        self.fp.close()
+        self.fp = io.BufferedReader(_TimedReader(sock, deadline))
+
+
+class _TimedConnection(http.client.HTTPConnection):
+    """مهلة الطلب تبدأ عند إنشاء الاتصال (اتصال جديد لكل طلب في ``urllib``)."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._deadline = time.monotonic() + kwargs["timeout"]
+        self.response_class = partial(  # type: ignore[assignment]
+            _TimedResponse, deadline=self._deadline)  # fmt: skip
+
+    def connect(self) -> None:
+        super().connect()
+        self.sock.settimeout(_remaining(self._deadline))
+
+
+class _TimedHttpsConnection(_TimedConnection, http.client.HTTPSConnection):
+    pass
+
+
+class _TimedHttp(urllib.request.HTTPHandler):
+    def http_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(_TimedConnection, req)
+
+
+class _TimedHttps(urllib.request.HTTPSHandler):
+    def https_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(_TimedHttpsConnection, req)
+
+
 def default_opener() -> Opener:
-    """بلا تحويل، وبلا وكيل من متغيرات البيئة."""
-    opener: Opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+    """بلا تحويل، وبلا وكيل من متغيرات البيئة، وبمهلة واحدة للطلب كله."""
+    opener: Opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _NoRedirect, _TimedHttp, _TimedHttps
+    )
     return opener
 
 

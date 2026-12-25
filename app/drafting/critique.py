@@ -21,7 +21,7 @@ from typing import Any
 from app.drafting.output import MAX_SUMMARY, MAX_TEXT, OutputInvalid, framed, json_object
 from app.drafting.text_gate.gate import TextGate
 from app.drafting.text_gate.judgement import split_sentences
-from app.drafting.text_gate.numbers import MARKER, find_numbers
+from app.drafting.text_gate.numbers import MARKER, find_number_words, find_numbers
 
 VERSION = 1
 """إصدار الموجّه؛ يزيد بكل تغيير فيه، ويُحفظ مع كل نقد."""
@@ -172,7 +172,8 @@ def _markers(text: str) -> list[str]:
 
 def _numbers(text: str) -> list[tuple[str, str]]:
     """بترتيبها: «من 70 إلى 82» غير «من 82 إلى 70» ولو كان الرقمان مسندين."""
-    return [(t.kind, t.value) for t in find_numbers(text)]
+    return [(t.kind, t.value) for t in find_numbers(text)] + [
+        ("words", t.value or t.text) for t in find_number_words(text)]  # fmt: skip
 
 
 def _suggestion(
