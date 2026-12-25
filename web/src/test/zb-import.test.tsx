@@ -58,7 +58,9 @@ const NEWER = notice({
     { field: "ranking.risk", label_ar: "معيار الترتيب «المخاطر»", state: "own", source_only: true, changes: [] },
   ],
 });
-const REVIEWER = sessionOf(as("reviewer"));
+/** قائمة الإجراءات فوق القواعد في الشاشة نفسها؛ اختبارها في ``zb-procedures.test.tsx``. */
+const PROCEDURES = { "GET /zb/procedures": ok({ total: 0, limit: 20, offset: 0, items: [] }) };
+const REVIEWER = { ...sessionOf(as("reviewer")), ...PROCEDURES };
 const ADMIN = sessionOf(as("system_admin"));
 const tool = () => new File(["x"], "أداة.xlsx");
 const choose = async (user: ReturnType<typeof userEvent.setup>, file = tool()) => {

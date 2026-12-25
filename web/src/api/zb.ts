@@ -79,7 +79,71 @@ export interface Adopted extends Review {
   moved: { phrase: string; before: number; after: number }[];
 }
 
+/** رقم بوسمه: مقيس، أو تقدير بثقته، أو ناقص بلا قيمة. */
+export interface TaggedFigure {
+  value: number | null;
+  unit_ar: string;
+  basis: "measured" | "estimated" | "missing";
+  label_ar: string;
+  source_ar?: string;
+  method_ar?: string;
+  inputs?: Record<string, unknown>;
+}
+
+export interface ProcedureStep {
+  step_no: number;
+  title_ar: string | null;
+  step_type_ar: string | null;
+  performer_ar?: string;
+  /** ``null``: لم تُحصر. */
+  documents: { name_ar: string; holder_ar: string | null }[] | null;
+  approvals: { approver_ar: string; decides: boolean | null }[] | null;
+  data_fields: { name_ar: string; source_ar: string | null }[] | null;
+  processing_minutes: TaggedFigure;
+  waiting_minutes: TaggedFigure;
+  repetitions: TaggedFigure;
+}
+
+interface VersionMark {
+  version: number;
+  status: "draft" | "frozen";
+  frozen_at: string | null;
+}
+
+export interface ProcedureDoc {
+  id: string;
+  version: number;
+  status: "draft" | "frozen";
+  annual_volume: TaggedFigure;
+  steps: ProcedureStep[];
+  /** تغيّر دليل الإجراء بعد حفظ المسودة. */
+  sop_changed: boolean;
+  content_sha256: string;
+  frozen_at: string | null;
+  versions: VersionMark[];
+}
+
+export interface ProcedurePage {
+  total: number;
+  limit: number;
+  offset: number;
+  items: { id: string; code: string; title_ar: string | null; versions: VersionMark[] }[];
+}
+
+export interface Triage {
+  baseline_version: number;
+  steps: { step_no: number; decision: { id: string; path: string; status: string } | null }[];
+}
+
+const procedureAt = (id: string) => `/zb/procedures/${id}`;
+
 export const zb = {
+  procedures: (offset: number) =>
+    request<ProcedurePage>("GET", withQuery("/zb/procedures", { offset: String(offset) })),
+  procedure: (id: string) => request<ProcedureDoc>("GET", procedureAt(id)),
+  freeze: (id: string, seen: { version: number; content_sha256: string }) =>
+    request<ProcedureDoc>("POST", `${procedureAt(id)}/freeze`, seen),
+  triage: (id: string) => request<Triage>("GET", `${procedureAt(id)}/triage`),
   review: () => request<Review>("GET", "/zb/rulesets/review"),
   importTool: (file: File, base: string | null) =>
     request<{ version: number }>("POST", withQuery("/zb/import-tool", { base_sha256: base }), file),
