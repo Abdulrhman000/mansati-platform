@@ -11,6 +11,7 @@ import threading
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -22,6 +23,7 @@ from app.audit.backup import service, state
 from app.audit.backup.archive import BackupError
 from app.integration.api import FileStore
 from app.shared import keyring, migrate
+from app.shared.config import Setting
 from app.shared.crypto import LocalFileProvider, add_local_key, key_provider
 from app.shared.tenancy import tenant_scope
 from tests.backup_helpers import T0, Source, empty_database, fill
@@ -333,7 +335,7 @@ def test_files_without_a_folder_are_refused(source, tmp_path):
 
 
 def test_every_encrypted_column_is_checked_with_the_label_that_opens_it(source):
-    """عمود مشفر جديد باسم بيانات مرتبطة مختلف يُضاف إلى ``state._LABELS``."""
+    """عمود مشفر جديد باسم بيانات مرتبطة مختلف يُضاف إلى ``state.LABELS``."""
     from app.audit.events import outbox
     from app.audit.siem import destination
     from app.drafting import critique_record, record
@@ -354,7 +356,7 @@ def test_every_encrypted_column_is_checked_with_the_label_that_opens_it(source):
     with source.db.connect() as conn:
         names = {f"{t.full}.{c}" for t in state.tables(conn) for c in t.columns
                  if c.endswith("_enc")}  # fmt: skip
-        assert {state._LABELS.get(n, n.removesuffix("_enc")) for n in names} == known
+        assert {state.LABELS.get(n, n.removesuffix("_enc")) for n in names} == known
         with conn.transaction():
             facts = state.inspect(conn, state.tables(conn), key_provider())
     assert facts["fields"]["identity.users.mfa_secret_enc"] == [2, 0]
@@ -444,3 +446,75 @@ def test_a_manifest_that_does_not_match_its_rows_is_refused(tmp_path):
         (tmp_path / "a").write_bytes(out.getvalue())
         with (tmp_path / "a").open("rb") as handle:
             service.check(handle, tmp_path / "a", key_provider())
+
+
+# --- انتهاء النسخ (T-213-cont) ---
+
+
+def _days(status="قرار"):
+    return Setting("backup.retention_days", 35, "days", status, "اختبار")
+
+
+def _aged(source, folder, *ages):
+    return [backup(source, folder, now=NOW - timedelta(days=age)).path for age in ages]
+
+
+def prune(folder, *, apply=True, days=None, held=False):
+    return service.prune(folder, key_provider(), days or _days(), NOW, apply=apply,
+                         held=lambda: held)  # fmt: skip
+
+
+def test_prune_deletes_only_backups_past_the_decided_period(source, tmp_path):
+    old, edge, new = _aged(source, tmp_path, 36, 35, 1)
+    (tmp_path / "x.mbak").write_bytes(b"x")
+    (tmp_path / "note.txt").write_text("x")
+    listed = prune(tmp_path, apply=False)
+    assert (listed.expired, listed.deleted, listed.unreadable) == (1, 0, 1) and old.exists()
+    assert prune(tmp_path).deleted == 1
+    left = {p.name for p in tmp_path.iterdir() if p.is_file()}
+    assert left == {edge.name, new.name, "x.mbak", "note.txt"}
+
+
+@pytest.mark.parametrize("why", ["assumed", "held"])
+def test_prune_deletes_nothing_without_a_decision_or_under_a_hold(source, tmp_path, why):
+    paths = _aged(source, tmp_path, 40, 1)
+    done = prune(tmp_path, days=_days("تقدير" if why == "assumed" else "قرار"), held=why == "held")
+    assert (done.expired, done.deleted) == (1, 0) and done.refusal
+    assert all(p.exists() for p in paths)
+
+
+def test_prune_keeps_the_newest_even_when_it_is_old(source, tmp_path):
+    older, newest = _aged(source, tmp_path, 60, 50)
+    done = prune(tmp_path)
+    assert (done.deleted, done.kept_newest) == (1, True)
+    assert newest.exists() and not older.exists()
+
+
+def test_prune_checks_the_newest_fully_before_deleting_the_older(source, tmp_path):
+    older, newest = _aged(source, tmp_path, 60, 1)
+    data = bytearray(newest.read_bytes())
+    data[-20] ^= 1  # ترويسته وأول سجل سليمان
+    newest.write_bytes(bytes(data))
+    with pytest.raises(BackupError):
+        prune(tmp_path)
+    assert older.exists()
+
+
+def test_the_prune_command_lists_and_refuses_with_the_shipped_setting(
+        source, tmp_path, monkeypatch, capsys):  # fmt: skip
+    _env(monkeypatch, source.db, source.files)
+    now = datetime.now(UTC)
+    paths = [backup(source, tmp_path, now=now - timedelta(days=d)).path for d in (60, 0)]
+    assert cli.main(["prune", str(tmp_path)]) == 0
+    assert cli.main(["prune", str(tmp_path), "--apply"]) == 1
+    out = capsys.readouterr().out
+    assert "ليست قراراً" in out and all(p.exists() for p in paths)
+
+
+def test_any_active_hold_of_any_tenant_is_seen(source, tmp_path):
+    assert service.any_hold(source.db) is False
+    with source.db.connect() as conn, tenant_scope(conn, source.tenants[1]):
+        conn.execute("INSERT INTO audit.retention_holds (tenant_id, id, reason_ar, placed_by,"
+                     " placed_at) VALUES (%s, %s, 'س', %s, now())",
+                     (source.tenants[1], uuid4(), uuid4()))  # fmt: skip
+    assert service.any_hold(source.db) is True

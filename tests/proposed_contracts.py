@@ -1404,3 +1404,31 @@ def without_backup_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-213-cont: أحداث الاحتفاظ ---
+
+RETENTION_PROPOSAL = ROOT / ".pr" / "phase-b-retention-contracts.md"
+
+
+@pytest.fixture
+def retention_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(RETENTION_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_retention_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(RETENTION_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
+from app.audit.retention.awaiting import RetentionApprovals
 from app.audit.siem.awaiting import SiemApprovals
 from app.cockpit.api import CockpitService, Ports
 from app.cockpit.inbox import KINDS
@@ -324,7 +325,8 @@ def test_the_submitter_is_told_someone_else_decides(cockpit):
 
 COVERED = {"no_model_statement", "series_link", "zb_decision", "zb_ruleset", "maturity_policy",
            "rnd_policy", "register_matrix", "lexicon", "lesson", "persona", "position_link",
-           "position_ending", "siem_destination", "roi_entry", "roi_reference"}  # fmt: skip
+           "position_ending", "siem_destination", "roi_entry", "roi_reference",
+           "retention_policy", "retention_run"}  # fmt: skip
 
 
 @pytest.mark.parametrize("role", list(Role))
@@ -340,6 +342,7 @@ def test_every_added_kind_answers_every_role_with_nothing_when_nothing_waits(coc
             knowledge=KnowledgeService(cockpit.world["svc"], knowledge),
             holders=HolderService(knowledge),
             siem=SiemApprovals(),
+            retention=RetentionApprovals(),
         )
     )  # type: ignore[arg-type]
     found = get(cockpit, "/cockpit/inbox", person(cockpit.org, role))
