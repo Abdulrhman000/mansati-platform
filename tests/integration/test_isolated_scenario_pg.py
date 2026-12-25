@@ -32,6 +32,9 @@ PAUSED = "معلقة"
 @pytest.fixture(scope="module")
 def site(database, tmp_path_factory):
     folder = tmp_path_factory.mktemp("site")
+    with database.owner_conn() as conn:  # القاعدة مشتركة: مهام الملفات السابقة تسبق مهام السيناريو
+        conn.execute("DELETE FROM audit.event_inbox; DELETE FROM audit.event_cursors;"
+                     "DELETE FROM audit.domain_events; DELETE FROM audit.jobs")  # fmt: skip
     with ModelStub() as model:
         built = build(database, folder, model)
         try:
