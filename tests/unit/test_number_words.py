@@ -181,7 +181,7 @@ def test_a_long_text_is_scanned_in_linear_time():
 
 
 def test_presentation_forms_do_not_hide_a_phrase_or_a_number():
-    plain = "الحل مضمون مئة بالمئة"
+    plain = "الحل مضمون مئة بالمئة"  # claims-check: allow
     text = shaped(plain)
     assert text != plain and normalize(text, loose=True).text == normalize(plain, loose=True).text
     [token] = [t for t in find_numbers(text) if t.kind == "percent"]
@@ -214,4 +214,5 @@ def test_legitimate_signs_are_neither_blocked_nor_flagged(sign):
 
 
 def test_dropped_marks_never_join_two_numerals():
-    assert [t.value for t in find_numbers("9\u200f9 و 5ـ6")] == ["9", "9", "5", "6"]
+    found = find_numbers("9\u200f9 و 5ـ6")
+    assert [(t.text, t.value) for t in found] == [(v, v) for v in ("9", "9", "5", "6")]

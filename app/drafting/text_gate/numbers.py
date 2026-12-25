@@ -97,9 +97,9 @@ def find_numbers(text: str) -> list[NumberToken]:
     tokens = _other_forms(masked)
     view = plain_letters(masked)
     for match in _TOKEN.finditer(view.text):
-        start, end = view.span(*match.span())
+        start, end = view.origin[match.start()], view.origin[match.end() - 1] + 1
         if match["list"]:
-            start, end = view.span(match.end() - len(match["list"].lstrip(" \t")), match.end())
+            start = view.origin[match.end() - len(match["list"].lstrip(" \t"))]
             tokens.append(NumberToken(start, end, text[start:end], "list_marker", ""))
         elif match["tdate"] or match["ndate"]:
             tokens.append(NumberToken(start, end, text[start:end], "date", _date_value(match)))
