@@ -222,6 +222,9 @@ class Decision:
 # (``audit.siem.manage``) ويعتمدها المراجع غير من حررها (``audit.siem.approve``)، والحال لهما
 # (``audit.siem.read``). و ``audit.siem.stop`` للمدير وحده بلا معتمد: يقلّص ما يخرج، وفئته تدقيق
 # فيبقى بعد انتهاء الرخصة ما دام التصدير باقياً [افتراض، سؤال في وصف PR].
+# الاحتفاظ (C12، T-213-cont): مدير النظام يحرر المدد ويطلب المعاينة (``audit.retention.manage``)،
+# والمراجع يعتمد المدد والحذف ورفع الحجز (``audit.retention.approve``)، لا ما حرره أو طلبه أو وضعه.
+# و ``audit.retention.hold`` لهما: الحجز يمنع الحذف، وفئته تدقيق فيبقى بعد انتهاء الرخصة [افتراض].
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -263,6 +266,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.siem.read",
             "audit.siem.manage",
             "audit.siem.stop",
+            "audit.retention.read",
+            "audit.retention.manage",
+            "audit.retention.hold",
             "org.read",
             "org.import",
             "org.manage",
@@ -330,6 +336,9 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.read",
             "audit.siem.read",
             "audit.siem.approve",
+            "audit.retention.read",
+            "audit.retention.hold",
+            "audit.retention.approve",
             "studio.read",
             "studio.supervise",
             "advisor.proposal.read",
@@ -396,6 +405,7 @@ SEPARATION_OF_DUTIES = frozenset(
         "studio.approve",
         "studio.supervise",
         "audit.siem.approve",
+        "audit.retention.approve",
     }
 )
 
@@ -451,6 +461,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "audit.verify": Operation.AUDIT, "audit.export": Operation.EXPORT,
     "audit.siem.read": Operation.AUDIT, "audit.siem.stop": Operation.AUDIT,
     "audit.siem.manage": _W, "audit.siem.approve": _W,
+    "audit.retention.read": Operation.AUDIT, "audit.retention.hold": Operation.AUDIT,
+    "audit.retention.manage": _W, "audit.retention.approve": _W,
 }  # fmt: skip
 # إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة: إيقاف وكيل منشور يبقى متاحاً في ``expired``
 # و ``clock_rollback`` و ``invalid`` (Q-165)، وفي الحالة غير المعروفة (Q-209): تعطّل خدمة الرخص لا

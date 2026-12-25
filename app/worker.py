@@ -11,6 +11,7 @@ Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api
 ومهمة ``drafting.generate`` (T-111) بخدمة الصياغة وبوابة النماذج، بالطريقة نفسها.
 ومهمتا ``maturity.watch_delegations`` و ``maturity.score_agents`` بجدول لكل جهة (T-208-cont).
 وتصدير أحداث التدقيق إلى SIEM الجهة (``audit.siem_deliver``، T-210).
+والحذف المعتمد لما مضت مدته، دفعات (``audit.retention_delete``، T-213-cont).
 ومهمة ``engines.run`` والمشتركون في الأحداث من ``app/subscribers.py`` (T-108).
 إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
 ``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
@@ -120,6 +121,9 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
     licensing = LicenseService.from_env()  # الرخصة لكل مهمة بفئتها (Q-71)
     subscribers.install(EVENTS)  # كل مشترك في مكان واحد (Q-206)
     subscribers.configure_engines(licensing)  # مهمة engines.run (Q-150)
+    from app.audit.retention import runs as retention
+
+    retention.configure(subscribers.streams)  # الحذف المعتمد بعد مدته (T-213-cont)
     log_settings = decision_log.WriterSettings.from_defaults()
     pre_steps = [
         dispatch_in(BUS, REGISTRY, settings),

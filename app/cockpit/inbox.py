@@ -30,6 +30,8 @@ KINDS = {
     "position_link": "ربط المستخدمين بوظائفهم", "position_ending": "إنهاء ربط وظيفي",
     "reference_review": "طبعات جديدة للمراجع", "framework_draft": "أطر جاهزة للنشر",
     "siem_destination": "وجهة تصدير سجل التدقيق",
+    "retention_policy": "مدد الاحتفاظ بالبيانات",
+    "retention_run": "حذف بيانات مضت مدتها",
 }  # fmt: skip
 NOT_COVERED = [
     "تجميد خط أساس إجراء: مسودته بلا علامة تقديم فلا يُعرف أن محررها انتهى، ولا شاشة له بعد",
@@ -83,6 +85,8 @@ def inbox(ports: Ports, conn: Connection, subject: Subject) -> dict[str, Any]:
         "reference_review": (p.frameworks, part(p.frameworks, "reviews")),
         "framework_draft": (p.frameworks, part(p.frameworks, "drafts")),
         "siem_destination": (p.siem, one(p.siem)),
+        "retention_policy": (p.retention, part(p.retention, "policies")),
+        "retention_run": (p.retention, part(p.retention, "runs")),
     }  # fmt: skip
     groups = [{"kind": kind, "title_ar": KINDS[kind], "total": None, "own": 0, "items": [],
                **section(lambda read=read: _shown(read()), service)}  # type: ignore[misc]

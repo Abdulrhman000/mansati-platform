@@ -67,6 +67,12 @@ def _aad(tenant_id: UUID, sha256: str) -> bytes:
     return f"mansati:file:v1|{tenant_id}|{sha256}".encode()
 
 
+def file_lock(conn: Connection, tenant_id: UUID, sha256: str) -> None:
+    """حتى نهاية المعاملة: لا يُمحى ملف (الاحتفاظ، T-213-cont) بين وضعه وكتابة سجله."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('file:' || %s || ':' || %s, 0))",
+                 (str(tenant_id), sha256))  # fmt: skip
+
+
 class FileStore:
     def __init__(self, root: Path, provider: KeyProvider | None = None) -> None:
         self.root = root
@@ -86,6 +92,7 @@ class FileStore:
         return data_key(conn, tenant_id, self._provider or key_provider())
 
     def put(self, conn: Connection, tenant_id: UUID, sha256: str, data: bytes) -> None:
+        file_lock(conn, tenant_id, sha256)
         target = self.path(tenant_id, sha256)
         if target.exists():
             return
