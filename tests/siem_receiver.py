@@ -27,6 +27,13 @@ ADDRESS = "10.20.30.40"
 PEM = serialization.Encoding.PEM
 
 
+_CA_USAGE = x509.KeyUsage(
+    digital_signature=False, content_commitment=False, key_encipherment=False,
+    data_encipherment=False, key_agreement=False, key_cert_sign=True, crl_sign=True,
+    encipher_only=False, decipher_only=False,
+)  # fmt: skip
+
+
 class Authority:
     def __init__(self, name: str = "test authority") -> None:
         self.key = ec.generate_private_key(ec.SECP256R1())
@@ -37,6 +44,9 @@ class Authority:
             .public_key(self.key.public_key()).serial_number(x509.random_serial_number())
             .not_valid_before(now - timedelta(days=30)).not_valid_after(now + timedelta(days=30))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(self.key.public_key()),
+                           critical=False)
+            .add_extension(_CA_USAGE, critical=True)
             .sign(self.key, hashes.SHA256())
         )  # fmt: skip
         self.pem = self.certificate.public_bytes(PEM).decode()
@@ -58,6 +68,8 @@ class Authority:
             .not_valid_before(now - timedelta(days=25)).not_valid_after(now + timedelta(days=days))
             .add_extension(x509.SubjectAlternativeName([alt]), critical=False)
             .add_extension(x509.ExtendedKeyUsage([usage]), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
+                self.key.public_key()), critical=False)
             .sign(self.key, hashes.SHA256())
         )  # fmt: skip
         private = key.private_bytes(PEM, serialization.PrivateFormat.PKCS8,

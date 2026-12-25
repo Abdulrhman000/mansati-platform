@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta
 
 import psycopg
 import pytest
@@ -23,6 +24,7 @@ from app.policy.api import Grant, PermissionDenied, Role, Subject
 from app.shared.keyring import decrypt_json
 from tests import framework_samples as f
 from tests.integration.test_framework_pg import (
+    T0,
     FakeExtractor,
     audits,
     docx,
@@ -229,10 +231,7 @@ def test_extraction_outcomes(database, tmp_path, orgs, framework_cont):  # noqa:
     pending = service(tmp_path, FakeExtractor(status="pending"))
     fid = framework(pending, "OUT")
     run(database, pending.extract_document, a.admin(), fid, docx(["x"]), "d.docx")
-    assert drain(database, a, pending) == ["retry"]  # معلق: إعادة بتراجع الطابور (A8)
-    with database.app_scope(a.id) as conn:
-        conn.execute("UPDATE audit.jobs SET run_at = now() - interval '1 minute'"
-                     " WHERE tenant_id = %s AND status = 'queued'", (a.id,))  # fmt: skip
+    assert drain(database, a, pending) == ["succeeded"]  # معلق: مهمة لاحقة تنتظر النموذج (A8)
     cases = [
         (FakeExtractor(status="refused", code="no_eligible_adapter"), "no_eligible_adapter", 0),
         (FakeExtractor(text="ليس JSON"), "invalid_proposal", 1),
@@ -282,6 +281,124 @@ def test_extraction_outcomes(database, tmp_path, orgs, framework_cont):  # noqa:
     with pytest.raises(ExtractionUnavailable):
         run(database, without.run_extraction, a.id, _payload(database, a, job_id),
             job_id=job_id)  # fmt: skip
+
+
+def _jobs(database, org):
+    with database.app_scope(org.id) as conn:
+        return conn.execute("SELECT id, status, run_at FROM audit.jobs"
+                            " WHERE job_type = 'framework.extract_document'"
+                            " ORDER BY run_at, created_at").fetchall()  # fmt: skip
+
+
+def _state(database, svc, org, fid):
+    return run(database, svc.get, org.admin(), fid)["extraction"]
+
+
+def _framework(database, svc, org, code):
+    made = run(database, svc.create, org.admin(), code, "custom", "إطار")
+    return uuid.UUID(made["framework"]["id"])
+
+
+def test_a_long_outage_keeps_one_extraction_waiting_then_finishes_it(
+    database, tmp_path, orgs, framework_cont  # noqa: F811
+):  # fmt: skip
+    """T-214-cont (A8): انتظار أطول من حد المحاولات، بلا ضياع ولا تكرار ولا نسخ للنص."""
+    a, b = orgs
+    down = FakeExtractor(status="pending")
+    svc = service(tmp_path, down)
+    fid = _framework(database, svc, a, "WAIT")
+    assert _state(database, svc, a, fid) is None
+    out = run(database, svc.extract_document, a.admin(), fid, docx(["نص سري للوثيقة"]), "d.docx")
+    assert _state(database, svc, a, fid)["status"] == "queued"
+    for n in range(1, 8):  # حد المحاولات خمس
+        assert drain(database, a, svc) == ["succeeded"]
+        [later] = [j for j in _jobs(database, a) if j[1] == "queued"]
+        assert later[2] == T0 + timedelta(seconds=300) and len(down.calls) == n
+        payload = _payload(database, a, later[0])
+        assert payload.text is None and str(payload.extraction_id) == out["job_id"]
+    shown = _state(database, svc, a, fid)
+    assert shown["status"] == "waiting" and "ينتظر النموذج" in shown["message_ar"]
+    assert shown["job_id"] == out["job_id"]
+    assert datetime.fromisoformat(shown["retry_at"]) == later[2]
+    with database.owner_conn() as conn:  # النص مشفر، وصف واحد
+        [(blob,)] = conn.execute("SELECT text_enc FROM framework.extractions WHERE tenant_id = %s",
+                                 (a.id,)).fetchall()  # fmt: skip
+        assert "نص سري".encode() not in bytes(blob)
+    with database.app_scope(b.id) as conn:
+        assert conn.execute("SELECT count(*) FROM framework.extractions").fetchone() == (0,)
+    assert audits(database, a, "framework.extraction_failed") == []
+
+    svc.extractor = back = FakeExtractor()
+    assert drain(database, a, svc) == ["succeeded"]
+    assert back.calls[0][0] == down.calls[0][0] == "نص سري للوثيقة"
+    assert _state(database, svc, a, fid)["status"] == "extracted"
+    ((_, details),) = audits(database, a, "framework.extracted")
+    assert details["job_id"] == out["job_id"] and details["nodes"] == 3
+    with database.app_scope(a.id) as conn:
+        kept = conn.execute("SELECT count(text_enc) FROM framework.extractions").fetchone()
+    assert kept == (0,) and drain(database, a, svc) == []
+
+
+def test_a_waiting_extraction_is_cancelled_by_a_new_file_or_by_hand(
+    database, tmp_path, orgs, framework_cont  # noqa: F811
+):  # fmt: skip
+    a, _ = orgs
+    svc = service(tmp_path, FakeExtractor(status="pending"))
+    fid = _framework(database, svc, a, "CAN")
+    first = run(database, svc.extract_document, a.admin(), fid, docx(["أ"]), "a.docx")
+    drain(database, a, svc)
+    second = run(database, svc.extract_document, a.admin(), fid, docx(["ب"]), "b.docx")
+    [(outcome, details)] = audits(database, a, "framework.extraction_failed")
+    assert (outcome, details["code"], details["job_id"]) == (
+        "failure", "superseded", first["job_id"])  # fmt: skip
+    assert drain(database, a, svc) == ["succeeded", "succeeded"]
+    assert [c[0] for c in svc.extractor.calls] == ["أ", "ب"]  # الملغى لا يعود إلى النموذج
+    run(database, svc.add_node, a.admin(), fid,
+        {"code": "9", "title_ar": "بند بشري", "kind": "محور", "weight": 100})  # fmt: skip
+    svc.extractor = back = FakeExtractor()
+    assert drain(database, a, svc) == ["succeeded"] and back.calls == []
+    state = _state(database, svc, a, fid)
+    assert (state["status"], state["code"], state["job_id"]) == (
+        "failed", "draft_not_empty", second["job_id"])  # fmt: skip
+    assert len(audits(database, a, "framework.extraction_failed")) == 2
+
+
+def test_a_file_that_replaces_another_while_the_model_works_wins(
+    database, tmp_path, orgs, framework_cont  # noqa: F811
+):  # fmt: skip
+    a, _ = orgs
+    svc = service(tmp_path)
+    fid = _framework(database, svc, a, "RACE")
+
+    class Slow(FakeExtractor):
+        def propose(self, *args, **kwargs):
+            if not self.calls:
+                run(database, svc.extract_document, a.admin(), fid, docx(["ب"]), "b.docx")
+            return super().propose(*args, **kwargs)
+
+    svc.extractor = Slow()
+    run(database, svc.extract_document, a.admin(), fid, docx(["أ"]), "a.docx")
+    assert drain(database, a, svc) == ["succeeded"]
+    assert audits(database, a, "framework.extracted") == []  # نتيجة الأول لا تُكتب
+    assert drain(database, a, svc) == ["succeeded"]
+    ((_, details),) = audits(database, a, "framework.extracted")
+    assert details["job_id"] == _state(database, svc, a, fid)["job_id"]
+
+
+def test_a_job_queued_before_the_table_existed_still_runs(
+    database, tmp_path, orgs, framework_cont  # noqa: F811
+):  # fmt: skip
+    a, _ = orgs
+    svc = service(tmp_path, FakeExtractor(status="pending"))
+    fid = _framework(database, svc, a, "OLD")
+    out = run(database, svc.extract_document, a.admin(), fid, docx(["أ"]), "a.docx")
+    with database.owner_conn() as conn:
+        conn.execute("DELETE FROM framework.extractions WHERE tenant_id = %s", (a.id,))
+    assert drain(database, a, svc) == ["succeeded"]
+    assert _state(database, svc, a, fid)["job_id"] == out["job_id"]
+    svc.extractor = FakeExtractor()
+    assert drain(database, a, svc) == ["succeeded"]
+    assert _state(database, svc, a, fid)["status"] == "extracted"
 
 
 def test_a_dead_extraction_job_is_audited_as_failed(database, tmp_path, orgs, framework_cont):  # noqa: F811

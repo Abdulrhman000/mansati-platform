@@ -37,7 +37,7 @@ import hashlib
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any, Literal
@@ -45,12 +45,12 @@ from uuid import UUID
 
 import psycopg
 
-from app.audit.api import Actor, append, enqueue_job, publish_event
-from app.framework import clauses, record, reviews
+from app.audit.api import Actor, append, publish_event
+from app.framework import clauses, extraction_record, jobs, record, reviews
 from app.framework.events import PUBLISHED_EVENT, FrameworkPublished
 from app.framework.extract import Extractor, Heartbeat, parse_proposal
 from app.framework.issues import Issue
-from app.framework.jobs import JOB_TYPE, ExtractPayload
+from app.framework.jobs import ExtractPayload
 from app.framework.model import (
     FRAMEWORK_CODE,
     FRAMEWORK_TYPES,
@@ -101,10 +101,11 @@ class FrameworkSettings:
     max_reported_errors: int
     max_document_chars: int
     max_tokens: int
+    pending_retry_seconds: int = 300
 
     def __post_init__(self) -> None:
         if min(self.max_depth, self.max_reported_errors, self.max_document_chars,
-               self.max_tokens) < 1:  # fmt: skip
+               self.max_tokens, self.pending_retry_seconds) < 1:  # fmt: skip
             raise ValueError("إعدادات الأطر framework.* يجب أن تكون موجبة")
 
     @classmethod
@@ -113,7 +114,8 @@ class FrameworkSettings:
         return cls(int(s["framework.structure.max_depth"].value),
                    int(s["framework.import.max_reported_errors"].value),
                    int(s["framework.document.max_chars"].value),
-                   int(s["framework.document.max_tokens"].value))  # fmt: skip
+                   int(s["framework.document.max_tokens"].value),
+                   int(s["drafting.pending_retry_seconds"].value))  # fmt: skip
 
 
 class FrameworkInvalid(Exception):  # noqa: N818 - رفض بقرار لا خطأ
@@ -151,7 +153,7 @@ def enqueue_extraction(
     conn: Connection, tenant_id: UUID, payload: ExtractPayload, now: datetime
 ) -> UUID:
     """المنفذ الفعلي: طابور المهام على PostgreSQL (C13)."""
-    return enqueue_job(conn, tenant_id, JOB_TYPE, payload, now=now)
+    return jobs.enqueue(conn, tenant_id, payload, now)
 
 
 """``enabled_packs`` الفعلية للمستأجر (الرخصة ∩ الباقة، C15) داخل ``tenant_scope``."""
@@ -167,14 +169,6 @@ def valid_packs(max_depth: int, root: Path = PACKS_DIR) -> dict[str, Pack]:
 
 class ExtractionUnavailable(Exception):  # noqa: N818
     """لا مستخرج مهيأ (بوابة النماذج أو نوع المهمة غير موصول)."""
-
-
-class ExtractionPending(Exception):  # noqa: N818
-    """تعذّر كل محول الآن (A8): الرسالة للمستخدم وموعد الإعادة."""
-
-    def __init__(self, message: str, retry_after: datetime | None) -> None:
-        super().__init__(message)
-        self.message, self.retry_after = message, retry_after
 
 
 def utcnow() -> datetime:
@@ -778,7 +772,14 @@ class FrameworkService:
             payload = ExtractPayload(framework_id=framework_id, file_id=stored.id,
                                      classification=classification, text=text,  # type: ignore[arg-type]
                                      requested_by=subject.user_id, ip=ip)  # fmt: skip
+            previous = extraction_record.latest(conn, framework_id)
+            if previous is not None and previous.open:
+                extraction_record.close(conn, previous.id, now, "superseded")
+                self._audit(conn, subject, ip, EXTRACTION_FAILED, framework_id,
+                            {"code": "superseded", "errors": 0, "job_id": str(previous.id),
+                             "file_id": str(previous.file_id)}, now, "failure")  # fmt: skip
             job_id = self.queue(conn, subject.tenant_id, payload, now)
+            extraction_record.insert(conn, subject.tenant_id, job_id, framework_id, stored.id, now)
             self._audit(conn, subject, ip, EXTRACTION_QUEUED, framework_id,
                         {"file_id": str(stored.id), "job_id": str(job_id),
                          "classification": classification}, now)  # fmt: skip
@@ -790,29 +791,47 @@ class FrameworkService:
         heartbeat: Heartbeat | None = None,
     ) -> str:  # fmt: skip
         """تنفيذ المهمة في العامل: مقترح النموذج ← مسودة عقدها ``llm_assisted`` بحالة ``pending``.
-        «معلق» يرفع ``ExtractionPending`` فيعيد الطابور المحاولة؛ وما سواه نتيجة نهائية تُعاد
-        (``extracted`` أو رمز الإخفاق المُدقَّق)."""
+        «معلق» يُدرج مهمة لاحقة ويعيد ``waiting`` (A8)؛ وما سواه نتيجة نهائية (``extracted`` أو رمز
+        الإخفاق المُدقَّق). ما أُلغي أو سبقه تحرير بشري ينتهي قبل استدعاء النموذج."""
         if self.extractor is None:
             raise ExtractionUnavailable("لا مستخرج مهيأ في العامل")
         subject = Subject(payload.requested_by, tenant_id)
         with tenant_scope(conn, tenant_id):
             fw = record.framework(conn, payload.framework_id)
-        proposal = self.extractor.propose(payload.text, fw.framework_type, payload.classification,
+            first = payload.extraction_id or job_id
+            row = extraction_record.get(conn, first)
+            if row is not None and not row.open:
+                return row.status
+            # بلا قفل: المعاملة تبقى مفتوحة والنموذج يعمل، والفحص الملزم بعده تحت القفل
+            if any(v.status == "draft" and record.nodes(conn, v.id)
+                   for v in record.versions(conn, fw.id)):  # fmt: skip
+                return self._extraction_failed(conn, subject, payload, first, "draft_not_empty")
+            text = extraction_record.text(conn, tenant_id, first) or payload.text
+            if text is None:
+                return self._extraction_failed(conn, subject, payload, first, "text_missing")
+        proposal = self.extractor.propose(text, fw.framework_type, payload.classification,
                                           tenant_id, heartbeat=heartbeat)  # fmt: skip
+        if row is None:  # مهمة أُدرجت قبل جدول الاستخراج
+            with tenant_scope(conn, tenant_id):
+                if not extraction_record.insert(conn, tenant_id, first, fw.id, payload.file_id,
+                                                self._clock()):  # fmt: skip
+                    return self._extraction_failed(conn, subject, payload, first, "superseded")
         if proposal.status == "drafting_pending":
-            raise ExtractionPending(proposal.message or "الاستخراج معلق مؤقتاً",
-                                    proposal.retry_after)  # fmt: skip
+            return self._extraction_waits(conn, tenant_id, payload, first, text,
+                                          proposal.retry_after)  # fmt: skip
         if proposal.status != "generated" or proposal.text is None:
-            return self._extraction_failed(conn, subject, payload, job_id,
+            return self._extraction_failed(conn, subject, payload, first,
                                            proposal.code or "refused")  # fmt: skip
         nodes, issues = parse_proposal(proposal.text, self.settings.max_depth)
         if issues:
-            return self._extraction_failed(conn, subject, payload, job_id, "invalid_proposal",
+            return self._extraction_failed(conn, subject, payload, first, "invalid_proposal",
                                            len(issues))  # fmt: skip
         now = self._clock()
         try:
             with _guarded(conn, tenant_id):
                 conn.execute(record.LOCK, (str(tenant_id),))
+                if not extraction_record.close(conn, first, now, "extracted"):
+                    return "superseded"  # حل محله طلب أحدث والنموذج يعمل
                 current = self._replaceable(conn, payload.framework_id)
                 versions = record.versions(conn, payload.framework_id)
                 name_ar = current.name_ar if current else versions[-1].name_ar
@@ -821,13 +840,30 @@ class FrameworkService:
                 ver = self._write(conn, subject, fw, fw.code, fw.framework_type, draft, "document",
                                   payload.file_id, now, llm=True, current=current)  # fmt: skip
                 details = {"file_id": str(payload.file_id), "version_no": ver.version_no,
-                           "nodes": len(nodes), "job_id": str(job_id),
+                           "nodes": len(nodes), "job_id": str(first),
                            "invocation_id": None if proposal.invocation_id is None
                            else str(proposal.invocation_id)}  # fmt: skip
                 self._audit(conn, subject, payload.ip, "framework.extracted", fw.id, details, now)
         except FrameworkConflict as exc:
-            return self._extraction_failed(conn, subject, payload, job_id, exc.code)
+            return self._extraction_failed(conn, subject, payload, first, exc.code)
         return "extracted"
+
+    def _extraction_waits(
+        self, conn: Connection, tenant_id: UUID, payload: ExtractPayload, first: UUID, text: str,
+        retry_after: datetime | None,
+    ) -> str:  # fmt: skip
+        """النموذج متوقف: موعد لاحق لا يسبق ``drafting.pending_retry_seconds``، فلا يتكرر الاستدعاء
+        أسرع من ذلك ولا يحجز العامل عن غيره."""
+        now = self._clock()
+        until = max(
+            retry_after or now, now + timedelta(seconds=self.settings.pending_retry_seconds)
+        )
+        with tenant_scope(conn, tenant_id):
+            if not extraction_record.wait(conn, tenant_id, first, now, until, text):
+                return "superseded"
+            later = payload.model_copy(update={"text": None, "extraction_id": first})
+            jobs.enqueue(conn, tenant_id, later, now, until)
+        return "waiting"
 
     def _extraction_failed(
         self, conn: Connection, subject: Subject, payload: ExtractPayload, job_id: UUID,
@@ -835,6 +871,9 @@ class FrameworkService:
     ) -> str:  # fmt: skip
         """نتيجة نهائية بلا كتابة: تُدقَّق برمزها، والمهمة تنتهي بلا إعادة."""
         with tenant_scope(conn, subject.tenant_id):
+            if (row := extraction_record.get(conn, job_id)) is not None and not row.open:
+                return row.status  # انتهى بطلب أحدث، وحدثه مكتوب
+            extraction_record.close(conn, job_id, self._clock(), "failed", code)
             self._audit(conn, subject, payload.ip, EXTRACTION_FAILED, payload.framework_id,
                         {"code": code, "errors": errors, "job_id": str(job_id),
                          "file_id": str(payload.file_id)}, self._clock(), "failure")  # fmt: skip
@@ -948,7 +987,9 @@ class FrameworkService:
         return issues + review_pending(draft.nodes)
 
     def _summary(self, conn: Connection, fw: record.Framework) -> dict[str, Any]:
-        return {**_fw(fw), "versions": [v.summary() for v in record.versions(conn, fw.id)]}
+        found = extraction_record.latest(conn, fw.id)
+        return {**_fw(fw), "versions": [v.summary() for v in record.versions(conn, fw.id)],
+                "extraction": None if found is None else found.document()}  # fmt: skip
 
     @staticmethod
     def _resource(subject: Subject, framework_id: UUID) -> Resource:

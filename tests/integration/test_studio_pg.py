@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import psycopg
@@ -35,7 +35,6 @@ from app.shared.contracts import validate
 from app.studio import jobs, record
 from app.studio.api import (
     BuildNotFound,
-    ProposalPending,
     StudioRejected,
     StudioService,
     StudioSettings,
@@ -58,7 +57,9 @@ from tests.proposed_contracts import (  # noqa: F401
     rnd_contracts,
     rnd_factory_contracts,
     spec_contracts,
+    waiting_contracts,
     without_studio_contracts,
+    without_waiting_contracts,
     zb_contracts,
 )
 from tests.studio_helpers import GOAL, FakeProposer, charter_json
@@ -722,8 +723,14 @@ def test_proposal_pending_superseded_and_unconfigured(database, cast, proposed_s
     run(database, c.studio.supervise, c.supervisor, build, "rejected", "غير واضح")
     run(database, c.studio.request_proposal, c.designer, build)  # على مرفوضة
     first = claim(database, c.org)
-    with pytest.raises(ProposalPending):
-        work(database, c, first, FakeProposer(status="drafting_pending"))
+    waiting = FakeProposer(status="drafting_pending")
+    for _ in range(7):  # أكثر من حد المحاولات: لا تموت، ومهمة واحدة لاحقة لكل انتظار
+        assert work(database, c, first, waiting) == "waiting"
+        assert claim(database, c.org) == first
+    shown = run(database, c.studio.get, c.designer, build)["proposal"]
+    assert (shown["status"], shown["code"]) == ("queued", "drafting_pending")
+    assert len(audits(database, c.org, "studio.proposal_queued")) == 1
+    assert audits(database, c.org, "studio.proposal_failed") == []
     run(database, c.studio.request_proposal, c.designer, build)
     second, fake = claim(database, c.org), FakeProposer()
     assert work(database, c, first, fake) == "discarded" and fake.goals == []
@@ -743,6 +750,39 @@ def test_proposal_pending_superseded_and_unconfigured(database, cast, proposed_s
     for call in (lambda: run(database, c.studio.request_proposal, c.designer, build),
                  lambda: run(database, c.studio.run_proposal, c.org.id, second)):  # fmt: skip
         assert rejected(call).kind == "unavailable"
+
+
+@pytest.mark.parametrize("merged", [True, False])
+def test_a_waiting_proposal_shows_its_state_and_finishes_when_the_model_is_back(
+    database, cast, proposed_studio, request, merged
+):
+    """T-214-cont (A8): الرسالة والموعد بعد ضم العقد، والرمز وحده قبله، ونتيجة واحدة."""
+    request.getfixturevalue("waiting_contracts" if merged else "without_waiting_contracts")
+    c = cast
+    build = submitted(database, c)
+    run(database, c.studio.supervise, c.supervisor, build, "rejected", "غير واضح")
+    run(database, c.studio.request_proposal, c.designer, build)
+    payload, before = claim(database, c.org), datetime.now(UTC)
+    for _ in range(3):
+        assert work(database, c, payload, FakeProposer(status="drafting_pending")) == "waiting"
+    shown = run(database, c.studio.get, c.designer, build)["proposal"]
+    assert (shown["status"], shown["code"]) == ("queued", "drafting_pending")
+    if merged:
+        assert "ينتظر النموذج" in shown["message_ar"]
+        assert datetime.fromisoformat(shown["retry_at"]) > before
+    else:
+        assert not {"message_ar", "retry_at"} & set(shown)
+    with database.app_scope(c.org.id) as conn:
+        runs = conn.execute("SELECT run_at - created_at FROM audit.jobs WHERE job_type = %s"
+                            " ORDER BY created_at DESC, run_at DESC LIMIT 1",
+                            (jobs.JOB_TYPE,)).fetchone()  # fmt: skip
+    assert runs[0] >= timedelta(seconds=290)
+    fake = FakeProposer()
+    assert work(database, c, claim(database, c.org), fake) == "pending_review"
+    assert len(fake.goals) == 1 and len(audits(database, c.org, "studio.proposal_ready")) == 1
+    done = run(database, c.studio.get, c.designer, build)["proposal"]
+    assert done["code"] is None and not {"message_ar", "retry_at"} & set(done)
+    assert work(database, c, payload, fake) == "discarded" and len(fake.goals) == 1
 
 
 # --- الواجهة ---

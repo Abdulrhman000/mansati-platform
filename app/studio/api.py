@@ -16,7 +16,7 @@ from app.studio.record import (
     replacement,
     study_builds,
 )
-from app.studio.service import ProposalPending, StudioService, grants_of
+from app.studio.service import StudioService, grants_of
 from app.studio.study_steps import StudyRequest
 
 __all__ = [
@@ -30,7 +30,6 @@ __all__ = [
     "LibraryPassage",
     "LibraryPort",
     "Origin",
-    "ProposalPending",
     "Replacement",
     "StudioRejected",
     "StudioService",

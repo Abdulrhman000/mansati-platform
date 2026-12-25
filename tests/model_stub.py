@@ -28,8 +28,8 @@ def completion(content: Any) -> bytes:
     return json.dumps({"choices": [{"message": {"content": text}}], "usage": usage}).encode()
 
 
-FAULTS = ("slow", "drip", "refuse_reply", "reset", "cut", "cut_chunk", "not_http", "html",
-          "half_json", "deep", "empty", "http_500", "wrong_shape")  # fmt: skip
+FAULTS = ("slow", "drip", "drip_head", "refuse_reply", "reset", "cut", "cut_chunk", "not_http",
+          "html", "half_json", "deep", "empty", "http_500", "wrong_shape")  # fmt: skip
 """أعطال الخدمة وهي قائمة: بطء، وتقطير، وإغلاق بلا رد، وقطع، ورد ناقص أو مشوه."""
 
 
@@ -103,6 +103,14 @@ class ModelStub:
                 if self.hold.is_set():
                     return None
                 http.wfile.write(b" ")
+                http.wfile.flush()
+                time.sleep(self.drip_seconds)
+        elif mode == "drip_head":  # ترويسات بلا نهاية، كل سطر قبل مهلة المقبس
+            http.wfile.write(b"HTTP/1.1 200 OK\r\n")
+            for n in range(90):
+                if self.hold.is_set():
+                    return None
+                http.wfile.write(f"X-{n}: 1\r\n".encode())
                 http.wfile.flush()
                 time.sleep(self.drip_seconds)
         elif mode == "reset":

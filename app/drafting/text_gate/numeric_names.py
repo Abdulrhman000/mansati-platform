@@ -20,6 +20,7 @@ from typing import Any
 
 import yaml
 
+from app.drafting.text_gate.normalize import plain_letters
 from app.drafting.text_gate.ruleset import CONFIG_DIR, RulesetError, _UniqueKeyLoader
 
 NAMES_PATH = CONFIG_DIR / "numeric-names.yaml"
@@ -42,7 +43,8 @@ class NumericNames:
         """مديات الأسماء المستثناة في النص الأصلي (بلا السابقة المتصلة)."""
         if self._regex is None:
             return []
-        return [m.span("name") for m in self._regex.finditer(text)]
+        view = plain_letters(text)
+        return [view.span(*m.span("name")) for m in self._regex.finditer(view.text)]
 
 
 def fold(name: str) -> str:

@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import urllib.request
 from collections.abc import Callable
@@ -67,6 +68,8 @@ class UrllibTransport:
                 body = response.read(MAX_RESPONSE_BYTES + 1)
         except OSError as exc:
             raise OidcError("idp_unavailable") from exc
+        except (http.client.HTTPException, ValueError) as exc:  # رد ليس HTTP، أو عنوان غير صالح
+            raise OidcError("idp_bad_response") from exc
         if len(body) > MAX_RESPONSE_BYTES:
             raise OidcError("idp_response_too_large")
         return _json_object(body)
@@ -88,7 +91,7 @@ class UrllibTransport:
 def _json_object(body: bytes) -> dict[str, Any]:
     try:
         value = json.loads(body)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise OidcError("idp_bad_response") from exc
     if not isinstance(value, dict):
         raise OidcError("idp_bad_response")

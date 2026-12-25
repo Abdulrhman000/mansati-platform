@@ -42,7 +42,6 @@ from fastapi import APIRouter, Body, Header, HTTPException, Query, Request, Resp
 from app.framework.record import FrameworkNotFound
 from app.framework.reviews import ReviewRejected
 from app.framework.service import (
-    ExtractionPending,
     ExtractionUnavailable,
     FrameworkConflict,
     FrameworkInvalid,
@@ -98,10 +97,6 @@ def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail) from exc
     except ExtractionUnavailable as exc:
         raise HTTPException(_503, {"code": "extraction_unavailable", "message": str(exc)}) from exc
-    except ExtractionPending as exc:
-        retry = None if exc.retry_after is None else exc.retry_after.isoformat()
-        detail = {"code": "drafting_pending", "message": exc.message, "retry_after": retry}
-        raise HTTPException(_503, detail) from exc
 
 
 @router.get("/frameworks")

@@ -1,5 +1,6 @@
 """مهمة مقترح الميثاق على طابور المهام (C22، C13، C9؛ T-114، على نمط Q-263): الطلب يُدرجها ولا
-يستدعي نموذجاً، والعامل ينفذها. «معلق» يعيد المحاولة بتراجع الطابور (A8)، وما سواه نتيجة نهائية.
+يستدعي نموذجاً، والعامل ينفذها. «معلق» ينتظر النموذج بمهمة لاحقة بلا حد محاولات (A8، Q-352)، وما
+سواه نتيجة نهائية.
 وموت المهمة لأي سبب يغلق المقترح ``failed`` بالرمز ``job_failed`` (T-118)."""
 
 from __future__ import annotations
@@ -47,8 +48,11 @@ def handle(ctx: Any, payload: ProposePayload) -> None:
     _provider().run_proposal(ctx.conn, ctx.tenant_id, payload, heartbeat=ctx.extend_lease)
 
 
-def enqueue(conn: Connection, tenant_id: UUID, payload: ProposePayload, now: datetime) -> UUID:
-    return enqueue_job(conn, tenant_id, JOB_TYPE, payload, now=now)
+def enqueue(
+    conn: Connection, tenant_id: UUID, payload: ProposePayload, now: datetime,
+    run_at: datetime | None = None,
+) -> UUID:  # fmt: skip
+    return enqueue_job(conn, tenant_id, JOB_TYPE, payload, now=now, run_at=run_at)
 
 
 def dead_proposal(dead: DeadJob) -> None:

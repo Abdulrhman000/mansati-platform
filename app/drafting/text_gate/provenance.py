@@ -4,7 +4,7 @@ CLAUDE.md §3.1، DS-01.R004 (الرقم غير الناتج عن محرك يُ�
 
 كل رقم في النص يتبعه وسم ``[[EV:<uuid>]]`` (عقد draft-section: «بعد كل رقم»): قبل الرقم التالي،
 وقبل نهاية الجملة، وفي حدود ``text_gate.citation_max_gap_chars`` محرفاً. وسوم متتالية تُسند
-الرقم نفسه إلى أكثر من دليل، وكلها يجب أن تكون معتمدة. الأحكام (كلها تحجب إلا PC-005):
+الرقم نفسه إلى أكثر من دليل، وكلها يجب أن تكون معتمدة. الأحكام (كلها تحجب إلا PC-005 و PC-007):
 
 - ``PC-001`` رقم بلا وسم إسناد.
 - ``PC-002`` وسم ``EV`` ليس معرّفاً صالحاً.
@@ -12,6 +12,8 @@ CLAUDE.md §3.1، DS-01.R004 (الرقم غير الناتج عن محرك يُ�
 - ``PC-004`` الدليل ليس ``approved``، أو الرقم نفسه محل تعارض بين مصدرين أو خسر قراره (``refused``).
 - ``PC-005`` الدليل معتمد بلا قيم مهيكلة (ملف)، فالقيمة لا تُطابَق آلياً: مراجعة بشرية.
 - ``PC-006`` قيمة الرقم لا تطابق قيم الدليل بعد التطبيع.
+- ``PC-007`` عدد مكتوب بالحروف ليس نسبة، ولا يسنده وسم إلى دليل معتمد يطابقه: تنبيه لا يحجب
+  (T-214-cont). والنسبة المكتوبة بالحروف رقم كغيرها.
 
 وسم ``[[DR:…]]`` لا يكفي لإسناد رقم: القاعدة الصلبة تطلب دليلاً معتمداً (Q-232).
 **الأسماء ذات الأرقام (Q-231):** رقم يقع كله داخل اسم من ``config/text_gate/numeric-names.yaml``
@@ -28,7 +30,12 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 from uuid import UUID
 
-from app.drafting.text_gate.numbers import MARKER, NumberToken, find_numbers
+from app.drafting.text_gate.numbers import (
+    MARKER,
+    NumberToken,
+    find_number_words,
+    find_numbers,
+)
 from app.drafting.text_gate.numeric_names import NumericNames, load_names
 from app.shared.config import Setting, load_defaults
 
@@ -38,6 +45,8 @@ PC_UNKNOWN = "PC-003"
 PC_NOT_APPROVED = "PC-004"
 PC_VALUE_UNVERIFIED = "PC-005"
 PC_MISMATCH = "PC-006"
+PC_IN_WORDS = "PC-007"
+MAX_NUMBER_TEXT = 50  # عقد draft-section
 GAP_SETTING = "text_gate.citation_max_gap_chars"
 _SENTENCE_END = re.compile(r"[.!?؟؛\n]")
 
@@ -97,7 +106,7 @@ class ProvenanceReport:
 def _finding(
     code: str, token: NumberToken, evidence: UUID | None = None, status: str | None = None
 ) -> NumberFinding:
-    warn = code == PC_VALUE_UNVERIFIED
+    warn = code in (PC_VALUE_UNVERIFIED, PC_IN_WORDS)
     return NumberFinding(code, token.start, token.end, token.text, evidence,
                          "warn" if warn else "block", warn, status)  # fmt: skip
 
@@ -144,7 +153,11 @@ class NumericAuditor:
                 continue
             limit = tokens[index + 1].start if index + 1 < len(tokens) else len(text)
             bound.append((token, [m.group(2) for m in self._markers(text, token, limit)]))
-        wanted = {UUID(raw) for _, raws in bound for raw in raws if _is_uuid(raw)}
+        worded: list[tuple[NumberToken, list[str]]] = []
+        for token in find_number_words(text):
+            limit = next((t.start for t in tokens if t.start >= token.end), len(text))
+            worded.append((token, [m.group(2) for m in self._markers(text, token, limit)]))
+        wanted = {UUID(raw) for _, raws in [*bound, *worded] for raw in raws if _is_uuid(raw)}
         facts = self._lookup.facts(tenant_id, wanted) if wanted else {}
         citations: list[Citation] = []
         findings: list[NumberFinding] = []
@@ -164,7 +177,15 @@ class NumericAuditor:
                         why = known.refused.get(token.value, known.status)
                     findings.append(_finding(code, token, evidence, why))
                 verified = code in (None, PC_VALUE_UNVERIFIED)
-                citations.append(Citation(token.text, token.start, evidence, verified))
+                citations.append(
+                    Citation(token.text[:MAX_NUMBER_TEXT], token.start, evidence, verified)
+                )
+        for token, raws in worded:
+            proved = [_is_uuid(raw) and _verdict(token, facts.get(UUID(raw))) is None
+                      for raw in raws]  # fmt: skip
+            if not proved or not all(proved):
+                findings.append(_finding(PC_IN_WORDS, token))
+        findings.sort(key=lambda f: f.start)
         return ProvenanceReport(tuple(tokens), tuple(citations), tuple(findings), tuple(exempted))
 
 
