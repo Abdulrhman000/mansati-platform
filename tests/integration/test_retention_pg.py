@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import threading
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -89,8 +89,9 @@ def test_expired_goes_unexpired_stays_and_the_deletion_is_logged(bench, other, n
 
 
 def test_the_age_boundary_is_the_approved_number_of_days(bench):
-    kept = bench.seed("model_invocations", NOW - timedelta(days=DAYS) + timedelta(minutes=30))
-    gone = bench.seed("model_invocations", NOW - timedelta(days=DAYS, minutes=1))
+    now = datetime.now(UTC)  # لا ``NOW``: وقت استيراد الملف، والمجموعة الكاملة قد تطول أكثر من ساعة
+    kept = bench.seed("model_invocations", now - timedelta(days=DAYS) + timedelta(minutes=30))
+    gone = bench.seed("model_invocations", now - timedelta(days=DAYS, minutes=1))
     bench.period(model_invocations=DAYS)
     bench.delete()
     assert bench.ids("model_invocations") & {kept, gone} == {kept}
