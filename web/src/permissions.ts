@@ -39,7 +39,11 @@ export type Action =
   | "advisor.proposal.read"
   | "rnd.study.read"
   | "rnd.study.assess"
-  | "studio.design";
+  | "studio.read"
+  | "studio.design"
+  | "agent.register"
+  | "agent.manage"
+  | "zb.baseline.freeze";
 
 const OWNER = "criterion_owner";
 const CONTRIBUTOR = "evidence_contributor";
@@ -79,7 +83,11 @@ export const ACTION_ROLES: Record<Action, readonly string[]> = {
   "advisor.proposal.read": [OWNER, CONTRIBUTOR, REVIEWER],
   "rnd.study.read": [OWNER, REVIEWER],
   "rnd.study.assess": [OWNER],
+  "studio.read": ["system_admin", OWNER, REVIEWER],
   "studio.design": ["system_admin", OWNER],
+  "agent.register": ["system_admin"],
+  "agent.manage": ["system_admin"],
+  "zb.baseline.freeze": [REVIEWER],
 };
 
 const holding = (info: SessionInfo, action: Action) =>

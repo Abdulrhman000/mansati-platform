@@ -7,8 +7,9 @@ import { organization } from "../api/organization";
 import { Loadable, useLoad } from "../components/async";
 import { ShortId } from "../components/pickers";
 import { AgentFigures, EntryPanel, EvidenceList } from "../components/proof";
-import { Latin } from "../components/ui";
+import { Latin, Link } from "../components/ui";
 import { PERSONA_DEPTHS, STAGE_STATES, labelOf } from "../labels";
+import { withQuery } from "../nav";
 import { formatDateTime } from "../strings";
 
 export function FrameworkChange({ of }: { of?: { version_no: number; note_ar: string } | null | undefined }) {
@@ -43,6 +44,8 @@ function BuildFacts({ id }: { id: string }) {
     <Loadable of={loaded}>
       {(b) => (
         <>
+          {b.charter.llm_assisted ? <p><span className="tag medium">نص الخطة كتبه نموذج وقبله إنسان</span></p> : null}
+          <p><Link to={withQuery("/studio", { build: id })}>اقرأ الخطة كاملة في الاستوديو</Link></p>
           <ul>
             {b.members.map((m) => (
               <li key={m.key}>

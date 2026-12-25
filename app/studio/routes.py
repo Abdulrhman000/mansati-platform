@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.agents.api import AgentRejected
 from app.identity.api import ConnDep, SubjectDep, client_ip
@@ -98,7 +98,17 @@ class DecisionBody(_Body):
 
 
 class ProposalDecision(_Body):
+    """``text``: نص المقترح كما عدّله القارئ قبل قبوله؛ وبلا ``text`` يُقبل كما كتبه النموذج."""
+
     accept: bool
+    proposal_id: UUID | None = None
+    text: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _edited_is_accepted(self) -> ProposalDecision:
+        if self.text is not None and not self.accept:
+            raise ValueError("النص المعدّل مع القبول وحده")
+        return self
 
 
 def _call(request: Request, name: str, *args: Any, **kwargs: Any) -> Any:
@@ -123,6 +133,14 @@ def _call(request: Request, name: str, *args: Any, **kwargs: Any) -> Any:
 @router.get("/reference")
 def reference(request: Request, subject: SubjectDep) -> dict[str, Any]:
     out: dict[str, Any] = _call(request, "reference", subject)
+    return out
+
+
+@router.get("/supervisors")
+def supervisors(
+    request: Request, subject: SubjectDep, conn: ConnDep, unit_id: UUID | None = None
+) -> dict[str, Any]:
+    out: dict[str, Any] = _call(request, "supervisors", conn, subject, unit_id, client_ip(request))
     return out
 
 
@@ -217,7 +235,8 @@ def decide_proposal(
     request: Request, subject: SubjectDep, conn: ConnDep, build_id: UUID, body: ProposalDecision
 ) -> dict[str, Any]:
     out: dict[str, Any] = _call(request, "decide_proposal", conn, subject, build_id, body.accept,
-                                client_ip(request))  # fmt: skip
+                                client_ip(request), proposal_id=body.proposal_id,
+                                text=body.text)  # fmt: skip
     return out
 
 

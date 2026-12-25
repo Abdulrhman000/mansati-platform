@@ -127,6 +127,7 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/reports/zb-portfolio",
         "/reports/zb-portfolio/proof",
         "/studio/reference",
+        "/studio/supervisors",
         "/studio/builds",
         "/studio/builds/{build_id}",
         "/studio/builds/{build_id}/dry-run",

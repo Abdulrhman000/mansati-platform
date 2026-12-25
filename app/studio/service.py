@@ -41,7 +41,17 @@ from app.studio.approval import ApprovalSteps
 from app.studio.base import StudioRejected, StudioSettings, utcnow, with_editor
 from app.studio.blueprints import Blueprint, classify, load
 from app.studio.jobs import ProposePayload, enqueue
-from app.studio.proposal import Gate, Heartbeat, Proposer, gateway_ready, overlay, parse
+from app.studio.people import PeopleSteps
+from app.studio.proposal import (
+    REFUSED_TEXT,
+    Gate,
+    Heartbeat,
+    Proposer,
+    adapted,
+    gateway_ready,
+    overlay,
+    parse,
+)
 from app.studio.record import Build
 from app.studio.spec import SOURCE as SPEC_SOURCE
 from app.studio.spec import missing as unfilled
@@ -60,7 +70,7 @@ WAITING_AR = (
 )
 
 
-class StudioService(ApprovalSteps, SpecSteps, StudySteps):
+class StudioService(ApprovalSteps, SpecSteps, StudySteps, PeopleSteps):
     def __init__(
         self, registry: AgentRegistry, settings: StudioSettings, *,
         gaps: GapService | None = None, org: OrgService | None = None,
@@ -86,6 +96,7 @@ class StudioService(ApprovalSteps, SpecSteps, StudySteps):
                          "subtasks": [t.model_dump() for t in b.domain.subtasks],
                          "references": plan.reference_docs([r.grant() for r in
                                                             b.domain.references]),
+                         "skills": [] if b.domain.team is None else list(b.domain.team.micro),
                          "specialists": _specialists(b)}
                         for b in self.blueprints.values()],
             "case_decisions": documents.decision_options(),
@@ -377,28 +388,48 @@ class StudioService(ApprovalSteps, SpecSteps, StudySteps):
 
     def decide_proposal(
         self, conn: Connection, subject: Subject, build_id: UUID, accept: bool,
-        ip: str | None = None,
+        ip: str | None = None, *, text: Mapping[str, Any] | None = None,
+        proposal_id: UUID | None = None,
     ) -> dict[str, Any]:  # fmt: skip
+        """``text``: نص المقترح بعد تعديل القارئ، بشروط نص النموذج نفسها. و ``proposal_id``: ما
+        قرأه، فمقترح أحدث منه لا يُقبل به."""
         self._design(subject)
         with tenant_scope(conn, subject.tenant_id):
             b = self._editable(conn, build_id)
             if b.proposal is None or b.proposal["status"] != "pending_review":
                 raise StudioRejected("no_proposal", "لا مقترح بانتظار قرارك")
+            if proposal_id is not None and b.proposal["id"] != str(proposal_id):
+                raise StudioRejected("proposal_changed", "وصل مقترح أحدث مما قرأته؛ اقرأه أولاً")
             status = "accepted" if accept else "rejected"
+            taken = b.proposal["text"]
+            if accept and text is not None:
+                taken = self._adapted(subject, b, text)
             changed = replace(b, proposal={**b.proposal, "status": status},
                               updated_at=self._clock())  # fmt: skip
             if accept:
-                body = {**b.body, "overlay": overlay(b.body["overlay"] or {}, b.proposal["text"]),
-                        "subtasks": b.proposal["text"]["subtasks"]}  # fmt: skip
+                body = {**b.body, "overlay": overlay(b.body["overlay"] or {}, taken),
+                        "subtasks": taken["subtasks"]}  # fmt: skip
                 changed = self._draft(changed, body, self._blueprint(b.domain), subject)
             return self._save(
                 conn,
                 subject,
                 changed,
                 "studio.proposal_decided",
-                {"proposal_id": b.proposal["id"], "decision": status},
+                {"proposal_id": b.proposal["id"], "decision": status,
+                 "edited": accept and taken != b.proposal["text"]},
                 ip,
-            )
+            )  # fmt: skip
+
+    def _adapted(self, subject: Subject, b: Build, text: Mapping[str, Any]) -> dict[str, Any]:
+        value, code = adapted(text, self._blueprint(b.domain))
+        if value is not None and code is None:
+            if self.gate is None:
+                raise StudioRejected("unavailable", "بوابة النص غير مهيأة", "unavailable")
+            code = self.gate(subject.tenant_id, _joined(value))
+        if value is None or code is not None:
+            code = code or "invalid_proposal"
+            raise StudioRejected(code, REFUSED_TEXT[code], "invalid")
+        return value
 
     # --- الداخل ---
 

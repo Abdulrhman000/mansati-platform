@@ -356,6 +356,21 @@ def step_accountable(
     return None if row is None else row[0]
 
 
+def step_accountables(
+    conn: Connection, sop_ids: Collection[UUID]
+) -> dict[tuple[UUID, int, str], UUID]:
+    """مثل ``step_accountable`` لأدلة كثيرة بقراءة واحدة (صندوق الاعتماد، T-211-studio): الدليل ورقم
+    الخطوة واسمها ← وظيفة A التي لا تنتظر المراجعة."""
+    rows = conn.execute(
+        "SELECT st.sop_id, st.step_no, st.title_ar, r.position_id FROM organization.sop_steps st"
+        " JOIN organization.raci_assignments r"
+        " ON r.tenant_id = st.tenant_id AND r.step_id = st.id AND r.role = 'A'"
+        " WHERE st.sop_id = ANY(%s) AND NOT r.needs_review",
+        (list(sop_ids),),
+    ).fetchall()
+    return {(r[0], r[1], r[2]): r[3] for r in rows}
+
+
 def position_exists(conn: Connection, position_id: UUID) -> bool:
     """هل الوظيفة في هيكل المستأجر الحالي؟ (مالك المؤشر في قرار التعارض، T-116-cont)."""
     sql = "SELECT 1 FROM organization.positions WHERE id = %s"

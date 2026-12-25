@@ -102,7 +102,7 @@ from app.reports.premium.service import ReportService
 from app.reports.premium.sources import Sources
 from app.shared import http_errors
 from app.shared.db import DbSettings
-from app.studio.api import StudioService, StudioSettings, on_deployed
+from app.studio.api import StudioService, StudioSettings, on_deployed, text_gate
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
 from app.subscribers import streams
@@ -178,6 +178,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.studio = StudioService(
             app.state.agents, StudioSettings.from_defaults(), org=app.state.org,
             gaps=getattr(app.state, "gaps", None), queue=enqueue_proposal,
+            gate=text_gate(_Markets(app)),  # نص مقترح عدّله إنسان؛ ونص النموذج يفحصه العامل
         )  # fmt: skip
     if getattr(app.state, "advisor", None) is None and getattr(app.state, "gaps", None):
         if app.state.org is not None:

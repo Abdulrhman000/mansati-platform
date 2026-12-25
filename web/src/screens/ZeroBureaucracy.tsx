@@ -8,9 +8,10 @@ import { zb } from "../api/zb";
 import type { Review } from "../api/zb";
 import { Loadable, useAction, useLoad } from "../components/async";
 import { Field, Latin } from "../components/ui";
-import { canForTenant } from "../permissions";
+import { can, canForTenant } from "../permissions";
 import { formatDateTime } from "../strings";
 import { PlatformUpdate } from "./ZbPlatform";
+import { ZbProcedures } from "./ZbProcedures";
 import { ChangesTable, ToolAccountView } from "./ZbRules";
 
 function ImportForm({ review, onDone }: { review: Review; onDone: () => void }) {
@@ -124,7 +125,9 @@ export function ZeroBureaucracy({ info }: { info: SessionInfo }) {
   };
   return (
     <>
-      <h1>تصفير البيروقراطية: القواعد</h1>
+      <h1>تصفير البيروقراطية</h1>
+      {can(info, "zb.procedure.read") ? <ZbProcedures info={info} /> : null}
+      <h2>قواعد الفرز</h2>
       {!reads ? <p>تُقرأ القواعد بصلاحية على الجهة كلها، ومنحك على نطاق أضيق.</p> : (
         <>
           {manages ? <Loadable of={notice}>{(data) => <PlatformUpdate notice={data} onDone={again} />}</Loadable> : null}

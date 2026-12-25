@@ -303,7 +303,7 @@ export interface Persona {
 }
 
 export interface BuildDetail {
-  charter: { goal_ar: string };
+  charter: { goal_ar: string; llm_assisted?: boolean };
   members: { key: string; name_ar: string; goal_ar: string; skills: string[]; invocation_reason: { text_ar: string } }[];
   stages: { id: string; name_ar: string; state: string }[];
   dry_run: {
