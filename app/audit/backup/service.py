@@ -17,9 +17,9 @@ import json
 import os
 import shutil
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, BinaryIO
 from uuid import UUID, uuid4
@@ -31,6 +31,7 @@ from app.audit.backup import state
 from app.audit.backup.archive import BackupError
 from app.audit.log import Actor, append
 from app.shared import migrate
+from app.shared.config import Setting
 from app.shared.contracts import load_schema
 from app.shared.crypto import CryptoError, KeyProvider
 from app.shared.db import DbSettings
@@ -239,10 +240,9 @@ def check(handle: BinaryIO, path: Path, provider: KeyProvider) -> Report:
                   path)  # fmt: skip
 
 
-def newest(directory: Path, provider: KeyProvider) -> tuple[ar.Header | None, int]:
-    """أحدث نسخة في المجلد، وعدد ما لا يُفتح فيه. الوقت من ترويسة أثبتها فتح أول سجل.
-
-    فحص سريع للعمر؛ سلامة الملف كله لـ ``check``."""
+def _dated(directory: Path, provider: KeyProvider) -> tuple[list[tuple[Path, ar.Header]], int]:
+    """النسخ من الأقدم إلى الأحدث، وعدد ما لا يُفتح. الوقت من ترويسة أثبتها فتح أول سجل، لا من اسم
+    الملف. فحص سريع؛ سلامة الملف كله لـ ``check``."""
     found, unreadable = [], 0
     for path in directory.glob(f"*{SUFFIX}"):
         with path.open("rb") as handle:
@@ -252,8 +252,56 @@ def newest(directory: Path, provider: KeyProvider) -> tuple[ar.Header | None, in
             except BackupError:
                 unreadable += 1
             else:
-                found.append(header)
-    return max(found, key=lambda h: h.created_at, default=None), unreadable
+                found.append((path, header))
+    return sorted(found, key=lambda f: f[1].created_at), unreadable
+
+
+def newest(directory: Path, provider: KeyProvider) -> tuple[ar.Header | None, int]:
+    """أحدث نسخة في المجلد، وعدد ما لا يُفتح فيه."""
+    found, unreadable = _dated(directory, provider)
+    return (found[-1][1] if found else None), unreadable
+
+
+@dataclass(frozen=True)
+class Pruned:
+    expired: int
+    deleted: int
+    kept_newest: bool
+    unreadable: int
+    refusal: str | None
+
+
+def prune(directory: Path, provider: KeyProvider, days: Setting, now: datetime, *, apply: bool,
+          held: Callable[[], bool]) -> Pruned:  # fmt: skip
+    """النسخ التي مضت مدتها. ``apply`` يحذفها، ولا يحذف شيئاً ما لم تكن المدة قراراً مسجلاً في
+    الإعداد، أو مع حجز قانوني قائم لأي جهة: قد تكون النسخة آخر أثر لما حُذف قبله.
+
+    أحدث نسخة تبقى دائماً، وتُفحص كاملة قبل حذف ما هو أقدم منها. وما لا يُفتح لا يُحذف ولا يُحسب."""
+    found, unreadable = _dated(directory, provider)
+    limit = now - timedelta(days=days.value)
+    expired = [path for path, header in found if header.created_at < limit]
+    newest_too = bool(found) and found[-1][0] in expired
+    if newest_too:
+        expired.remove(found[-1][0])
+    refusal = None
+    if days.status != "قرار":
+        refusal = "مدة النسخ ليست قراراً مسجلاً بعد"
+    elif apply and expired and held():
+        refusal = "حجز قانوني قائم"
+    if apply and expired and refusal is None:
+        with found[-1][0].open("rb") as handle:
+            check(handle, found[-1][0], provider)
+        for path in expired:
+            path.unlink()
+    deleted = len(expired) if apply and refusal is None else 0
+    return Pruned(len(expired), deleted, newest_too, unreadable, refusal)
+
+
+def any_hold(db: DbSettings) -> bool:
+    with db.connect() as conn:
+        query = "SELECT EXISTS (SELECT 1 FROM audit.retention_holds WHERE released_at IS NULL)"
+        row = conn.execute(query).fetchone()
+    return row is None or bool(row[0])
 
 
 # --- الاستعادة ---
