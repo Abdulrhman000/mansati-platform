@@ -33,6 +33,7 @@ from app.policy.authorize import (
 )
 from app.policy.bundle import load_bundle
 from app.policy.opa import DATA_PATH, OpaEngine, OpaSettings
+from tests.conftest import DEFAULT_TEST_OPA_DECISION_TIMEOUT_MS
 from tests.policy_reference import legacy_authorize
 
 URL = os.environ.get("MANSATI_TEST_OPA_URL", "").rstrip("/")
@@ -70,8 +71,10 @@ def _http(method: str, path: str, body: Any = None) -> Any:
 
 
 def _engine(**overrides: Any) -> OpaEngine:
+    """مهلة الاختبار لا مهلة الإنتاج (Q-193): هنا يُختبر القرار، والمهلة لها اختبارها الحتمي."""
     base = OpaSettings.from_env({"MANSATI_OPA_URL": URL})
-    return OpaEngine(OpaSettings(**{**base.__dict__, **overrides}))
+    wide = {"decision_timeout_seconds": DEFAULT_TEST_OPA_DECISION_TIMEOUT_MS / 1000}
+    return OpaEngine(OpaSettings(**{**base.__dict__, **wide, **overrides}))
 
 
 @pytest.fixture
