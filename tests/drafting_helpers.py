@@ -16,6 +16,7 @@ from app.evidence.api import LedgerLookup
 from app.identity.api import TenantMarkets
 from app.model_gateway.caps import ConfigCapSource
 from app.model_gateway.routing import parse_routing
+from app.model_gateway.transport import HttpTransport
 from tests.evidence_helpers import T0
 from tests.integration.test_events_pg import JOBS, LICENCE, Clock, drain
 from tests.unit.test_model_gateway import CHAIN_PUB_LOCAL, Harness, Scripted
@@ -65,19 +66,26 @@ def output(context, **changes):
     }  # fmt: skip
 
 
-def _routing():
-    """توجيه الاختبار، ومعه نوع الناقد بسلسلة الصياغة نفسها."""
+def _routing(endpoint=None, timeout=30):
+    """توجيه الاختبار، ومعه نوع الناقد بسلسلة الصياغة نفسها. ``endpoint`` عنوان المحول المحلي."""
     doc = document()
+    if endpoint is not None:
+        doc["adapters"]["local"]["endpoint"] = endpoint
+    doc["task_types"]["draft_subcriterion"]["timeout_seconds"] = timeout
     route = doc["task_types"]["draft_subcriterion"]
     route["fallback_chain"] = CHAIN_PUB_LOCAL
     doc["task_types"][CRITIC_TASK] = copy.deepcopy(route)
     return parse_routing(doc, "development")
 
 
-def drafting(database, world, reply=output, critic=None, **ports):
-    """يعيد (الخدمة، النقل المحلي، حزمة البوابة)."""
-    model = Model(reply, critic)
-    config = _routing()
+def drafting(database, world, reply=output, critic=None, stub=None, **ports):
+    """يعيد (الخدمة، النقل المحلي، حزمة البوابة). ``stub`` (``ModelStub``) يحل محل النقل المبرمج
+    بنقل HTTP الحقيقي إلى خادم قائم، بمهلة ثانية واحدة."""
+    if stub is None:
+        model, config = Model(reply, critic), _routing()
+    else:
+        model = HttpTransport(max_response_bytes=10**6, allow_insecure_http=True)
+        config = _routing(stub.endpoint, 1)
     caps = ConfigCapSource(timedelta(hours=24), 10**6, 10**6, 10**6)
     harness = Harness(config, caps=caps, local=model, pub=Scripted(ok_body("{}")))
     wired = {"org": world.get("org_service"), "gaps": world.get("gaps"),

@@ -4,8 +4,11 @@
 - **HTTPS فقط**، عدا محول ``local`` صرّح إعداده بـ ``allow_insecure_http`` (شبكة داخلية معزولة).
 - **لا تحويل:** رد 3xx يُرفض (``redirect_refused``) ولا يُتبع إلى عنوان آخر.
 - **لا وكيل من البيئة:** ``HTTP_PROXY`` وأخواته تُهمل، فلا يخرج الطلب عبر وسيط لم يُعدّ في التوجيه.
-- **مهلة** لكل طلب من ``task_types.*.timeout_seconds``، و**حد لحجم الرد**
+- **مهلة** لكل طلب من ``task_types.*.timeout_seconds``: على كل قراءة من المقبس وعلى قراءة متن الرد
+  كله، فخدمة تقطّر ردها بايتاً بايتاً تنتهي ``timeout`` (T-214)؛ و**حد لحجم الرد**
   (``model_gateway.http.max_response_bytes``)؛ ما زاد فشل مغلق دون تحليل.
+- **كل عطل من الخدمة** (قطع، أو رد ليس HTTP، أو JSON مشوه أو مفرط التداخل) ``AdapterError``، فيُعد في
+  القاطع وتُعلَّق الصياغة ولا تموت مهمتها.
 - **الأخطاء** ``AdapterError`` برمز ثابت قصير؛ لا يحمل نص الطلب ولا الرد ولا الترويسات (المفتاح).
 
 النقل يُحقن في المحول، فالاختبارات لا تمس الشبكة؛ و ``HttpTransport`` نفسه يقبل ``opener`` محقوناً.
@@ -13,10 +16,12 @@
 
 from __future__ import annotations
 
+import http.client
 import json
+import time
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 
 
@@ -57,12 +62,14 @@ class HttpTransport:
         max_response_bytes: int,
         allow_insecure_http: bool = False,
         opener: Opener | None = None,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         if max_response_bytes < 1:
             raise ValueError("حد حجم الرد يجب أن يكون موجباً")
         self.max_response_bytes = max_response_bytes
         self.allow_insecure_http = allow_insecure_http
         self._opener = opener if opener is not None else default_opener()
+        self._monotonic = monotonic
 
     def _check_url(self, url: str) -> None:
         if url.startswith("https://"):
@@ -81,9 +88,10 @@ class HttpTransport:
         request.add_header("Accept", "application/json")
         for name, value in headers.items():
             request.add_header(name, value)
+        deadline = self._monotonic() + timeout
         try:
             with self._opener.open(request, timeout=timeout) as response:
-                payload = response.read(self.max_response_bytes + 1)
+                payload = self._read(response, deadline)
         except urllib.error.HTTPError as exc:
             exc.close()
             code = "redirect_refused" if 300 <= exc.code < 400 else f"http_{exc.code}"
@@ -94,17 +102,32 @@ class HttpTransport:
             if isinstance(exc.reason, TimeoutError):
                 raise AdapterError("timeout", timeout=True) from None
             raise AdapterError("unavailable") from None
-        except OSError:
+        except (OSError, http.client.HTTPException):  # قطع أثناء الرد، أو رد ليس HTTP
             raise AdapterError("unavailable") from None
         if len(payload) > self.max_response_bytes:
             raise AdapterError("response_too_large")
         return parse_json_object(payload)
 
+    def _read(self, response: Any, deadline: float) -> bytes:
+        """المتن حتى نهايته أو حتى بايت واحد فوق الحد. ``read1`` تعود بما وصل، فتُفحص المهلة بعد كل
+        قراءة؛ والقراءة الأخيرة نفسها لا تتجاوز مهلة المقبس."""
+        parts: list[bytes] = []
+        left = self.max_response_bytes + 1
+        while left > 0:
+            part = response.read1(left)
+            if not part:
+                break
+            parts.append(part)
+            left -= len(part)
+            if self._monotonic() > deadline:
+                raise TimeoutError
+        return b"".join(parts)
+
 
 def parse_json_object(payload: bytes) -> dict[str, Any]:
     try:
         value = json.loads(payload)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise AdapterError("bad_response") from None
     if not isinstance(value, dict):
         raise AdapterError("bad_response")

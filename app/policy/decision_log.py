@@ -60,13 +60,15 @@ def wired() -> bool:
 def input_hash(document: Mapping[str, Any]) -> str:
     """SHA-256 على JSON قانوني للمدخل (مفاتيح مرتبة، بلا مسافات): المدخل نفسه ← البصمة نفسها."""
     canonical = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return hashlib.sha256(canonical.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def _bounded(value: str | None) -> str | None:
-    if value is None or len(value) <= MAX_ID:
+    """المعرّف، أو بصمته إن طال أو حمل محرفاً لا يُطبع. NUL من مسار الطلب ترفضه القاعدة، فيعود الصف
+    إلى رأس المخزن في كل دورة ويحبس ما بعده حتى يمتلئ ويُرفض كل طلب (T-214)."""
+    if value is None or (len(value) <= MAX_ID and value.isprintable()):
         return value
-    return "sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()
+    return "sha256:" + hashlib.sha256(value.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 @dataclass(frozen=True)

@@ -83,6 +83,8 @@ def _text(value: Any, name: str, limit: int, *, line: bool = False) -> str:
     text = value.strip() if isinstance(value, str) else ""
     if not text or len(text) > limit:
         raise OutputInvalid(f"{name}: نص مطلوب لا يتجاوز {limit} محرفاً")
+    if any(c == "\x00" or "\ud800" <= c <= "\udfff" for c in text):
+        raise OutputInvalid(f"{name}: محرف لا يُحفظ في نص")  # القاعدة وUTF-8 يرفضانه
     if line and "\n" in text:
         raise OutputInvalid(f"{name}: سطر واحد")
     return text
@@ -118,7 +120,7 @@ def json_object(raw: str) -> Mapping[str, Any]:
     start, end = raw.find("{"), raw.rfind("}")
     try:
         data = json.loads(raw[start : end + 1])
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise OutputInvalid("المخرج ليس كائن JSON") from exc
     if start < 0 or not isinstance(data, Mapping):
         raise OutputInvalid("المخرج ليس كائن JSON")

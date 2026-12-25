@@ -5,6 +5,10 @@
 (``2026/12/11`` و ``11-12-2026`` و ``30 ديسمبر 2015``) فلا يُعد ثلاثة أرقام.
 
 الاستثناء الوحيد رقم بند القائمة في أول السطر (``1. ``، ``2) ``)، ويُعاد مع نوعه ليراه المراجع.
+كل رقم بصورة أخرى (``９９`` و ``⁹⁹`` و ``⑨`` و ``½`` و ``Ⅸ`` وأرقام اللغات الأخرى) رقم أيضاً بقيمة
+فارغة لا تطابق دليلاً (T-214)؛ وأس المساحة والحجم (``م²`` و ``م³``) ليس رقماً. **العدد المكتوب
+بالحروف لا يُرصد.**
+
 وسوم الإسناد ``[[EV:…]]`` و ``[[DR:…]]`` و ``[[CL:…]]`` تُحجب قبل الرصد فلا تُعد أرقامها أرقاماً.
 """
 
@@ -31,6 +35,10 @@ _TOKEN = re.compile(
     rf"|(?P<num>(?P<pre>[%٪]\s?)?{_D}+(?:[,٬]{_D}{{3}})*(?:[.٫]{_D}+)?(?P<post>\s?[%٪])?)"
 )
 _TRANSLATE = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "01234567890123456789.", ",٬%٪ \t")
+
+
+_KNOWN = re.compile(_D)
+_EXPONENT = re.compile(r"(?<=[مm])[²³]")
 
 
 @dataclass(frozen=True)
@@ -64,10 +72,25 @@ def _date_value(match: re.Match[str]) -> str:
     return f"{int(year):04d}-{int(month):02d}-{int(day):02d}"
 
 
+def _other_forms(masked: str) -> list[NumberToken]:
+    """أرقام خارج الصور المقروءة: ``str.isnumeric`` يعرفها كلها، ولا قيمة تُطابَق لها."""
+    units = {m.start() for m in _EXPONENT.finditer(masked)}
+    spots = [i for i, c in enumerate(masked)
+             if c.isnumeric() and not _KNOWN.match(c) and i not in units]  # fmt: skip
+    runs: list[list[int]] = []
+    for i in spots:
+        if runs and runs[-1][1] == i:
+            runs[-1][1] = i + 1
+        else:
+            runs.append([i, i + 1])
+    return [NumberToken(a, b, masked[a:b], "number", "") for a, b in runs]
+
+
 def find_numbers(text: str) -> list[NumberToken]:
     """كل رقم في النص بإزاحته في النص الأصلي، بعد حجب وسوم الإسناد."""
-    tokens: list[NumberToken] = []
-    for match in _TOKEN.finditer(mask_markers(text)):
+    masked = mask_markers(text)
+    tokens = _other_forms(masked)
+    for match in _TOKEN.finditer(masked):
         start, end = match.span()
         if match["list"]:
             start = end - len(match["list"].lstrip(" \t"))
@@ -78,4 +101,4 @@ def find_numbers(text: str) -> list[NumberToken]:
             kind: NumberKind = "percent" if match["pre"] or match["post"] else "number"
             body = match["num"].strip("%٪ \t")
             tokens.append(NumberToken(start, end, text[start:end], kind, canonical(body)))
-    return tokens
+    return sorted(tokens, key=lambda t: t.start)

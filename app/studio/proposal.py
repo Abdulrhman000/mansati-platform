@@ -126,7 +126,7 @@ def parse(text: str, blueprint: Blueprint) -> tuple[dict[str, Any] | None, str |
     try:
         value = CharterText.model_validate(json.loads(raw))
         subtasks_of(blueprint, value.subtasks)
-    except (ValidationError, ValueError):
+    except (ValidationError, ValueError, RecursionError):
         return None, "invalid_proposal"
     except KeyError:
         return None, "unknown_subtask"

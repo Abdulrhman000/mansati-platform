@@ -97,6 +97,7 @@ from app.reports.export.service import Ports as ExportPorts
 from app.reports.premium.routes import router as reports_router
 from app.reports.premium.service import ReportService
 from app.reports.premium.sources import Sources
+from app.shared import http_errors
 from app.shared.db import DbSettings
 from app.studio.api import StudioService, StudioSettings, on_deployed
 from app.studio.api import enqueue as enqueue_proposal
@@ -275,6 +276,7 @@ def create_app() -> FastAPI:
         swagger_ui_oauth2_redirect_url=None,
         telemetry=TELEMETRY_OFF,
     )
+    http_errors.install(app)
     app.include_router(auth_router)
     app.include_router(users_router)
     app.include_router(sso_router)
