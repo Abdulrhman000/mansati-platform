@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import io
 import urllib.request
 from datetime import UTC, datetime, timedelta
@@ -136,6 +137,12 @@ def test_transport_returns_json_objects(monkeypatch):
         (b"not json", "idp_bad_response"),
         (b" " * (oidc.MAX_RESPONSE_BYTES + 1), "idp_response_too_large"),
         (OSError("down"), "idp_unavailable"),
+        (b"[" * 100_000, "idp_bad_response"),
+        (http.client.BadStatusLine("x"), "idp_bad_response"),
+        (http.client.LineTooLong("header line"), "idp_bad_response"),
+        (http.client.IncompleteRead(b"{"), "idp_bad_response"),
+        (http.client.InvalidURL("port"), "idp_bad_response"),
+        (ValueError("Invalid IPv6 URL"), "idp_bad_response"),
     ],
 )
 def test_transport_failures_are_closed(monkeypatch, body, reason):

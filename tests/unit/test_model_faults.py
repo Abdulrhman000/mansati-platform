@@ -1,7 +1,7 @@
 """T-214 (A8؛ DS-10.R031): أعطال خدمة النماذج على مقبس حقيقي، لا على نقل مبرمج.
 
-يثبت: كل عطل من الخدمة ``AdapterError`` ضمن المهلة، فيراه القاطع وتُعلَّق الصياغة. لا يثبت: مهلة
-ترويسة الرد إن قُطّرت سطراً سطراً (المهلة هناك لكل قراءة من المقبس)، ولا سلوك خادم نماذج بعينه."""
+يثبت: كل عطل من الخدمة ``AdapterError`` ضمن المهلة، فيراه القاطع وتُعلَّق الصياغة. لا يثبت: مصافحة
+TLS مقطّرة ولا بطء حل الاسم (خارج المهلة الواحدة)، ولا سلوك خادم نماذج بعينه."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from tests.unit.test_model_gateway import Harness
 
 TIMEOUT = 0.5
 CODES = {
-    "slow": {"timeout"}, "drip": {"timeout"}, "http_500": {"http_500"},
+    "slow": {"timeout"}, "drip": {"timeout"}, "drip_head": {"timeout"}, "http_500": {"http_500"},
     "refuse_reply": {"unavailable"}, "reset": {"unavailable"}, "cut_chunk": {"unavailable"},
     "not_http": {"unavailable"}, "cut": {"bad_response", "unavailable"},
     "html": {"bad_response"}, "half_json": {"bad_response"}, "deep": {"bad_response"},
@@ -44,9 +44,9 @@ def test_a_service_fault_is_an_adapter_error_within_the_deadline(fault):
         started = time.monotonic()
         with pytest.raises(AdapterError) as err:
             ask(stub)
-        assert time.monotonic() - started < 10  # التقطير كان يمتد دقيقة على مهلة نصف ثانية
+        assert time.monotonic() - started < 5  # التقطير كان يمتد دقيقة على مهلة نصف ثانية
     assert err.value.code in CODES[fault]
-    assert err.value.timeout == (fault in ("slow", "drip"))
+    assert err.value.timeout == (fault in ("slow", "drip", "drip_head"))
 
 
 def test_a_stopped_service_is_an_adapter_error_and_a_restarted_one_answers():
