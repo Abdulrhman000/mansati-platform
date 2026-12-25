@@ -32,6 +32,7 @@ KINDS = {
     "siem_destination": "وجهة تصدير سجل التدقيق",
     "retention_policy": "مدد الاحتفاظ بالبيانات",
     "retention_run": "حذف بيانات مضت مدتها",
+    "tenant_exit": "تصدير بيانات الجهة أو حذفها",
 }  # fmt: skip
 NOT_COVERED = [
     "تجميد خط أساس إجراء: مسودته بلا علامة تقديم فلا يُعرف أن محررها انتهى، ولا شاشة له بعد",
@@ -87,6 +88,7 @@ def inbox(ports: Ports, conn: Connection, subject: Subject) -> dict[str, Any]:
         "siem_destination": (p.siem, one(p.siem)),
         "retention_policy": (p.retention, part(p.retention, "policies")),
         "retention_run": (p.retention, part(p.retention, "runs")),
+        "tenant_exit": (p.tenant_exit, one(p.tenant_exit)),
     }  # fmt: skip
     groups = [{"kind": kind, "title_ar": KINDS[kind], "total": None, "own": 0, "items": [],
                **section(lambda read=read: _shown(read()), service)}  # type: ignore[misc]

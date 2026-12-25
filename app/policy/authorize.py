@@ -225,6 +225,8 @@ class Decision:
 # الاحتفاظ (C12، T-213-cont): مدير النظام يحرر المدد ويطلب المعاينة (``audit.retention.manage``)،
 # والمراجع يعتمد المدد والحذف ورفع الحجز (``audit.retention.approve``)، لا ما حرره أو طلبه أو وضعه.
 # و ``audit.retention.hold`` لهما: الحجز يمنع الحذف، وفئته تدقيق فيبقى بعد انتهاء الرخصة [افتراض].
+# خروج الجهة (C12، T-213-cont): مدير النظام يطلب التصدير أو الحذف، والمراجع يعتمد ما لم يطلبه
+# [افتراض]. الفئة تصدير فتبقى بعد انتهاء الرخصة: الجهة تأخذ بياناتها حين ينتهي اشتراكها.
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -269,6 +271,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.retention.read",
             "audit.retention.manage",
             "audit.retention.hold",
+            "audit.tenant_exit.read",
+            "audit.tenant_exit.request",
             "org.read",
             "org.import",
             "org.manage",
@@ -339,6 +343,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "audit.retention.read",
             "audit.retention.hold",
             "audit.retention.approve",
+            "audit.tenant_exit.read",
+            "audit.tenant_exit.approve",
             "studio.read",
             "studio.supervise",
             "advisor.proposal.read",
@@ -406,6 +412,7 @@ SEPARATION_OF_DUTIES = frozenset(
         "studio.supervise",
         "audit.siem.approve",
         "audit.retention.approve",
+        "audit.tenant_exit.approve",
     }
 )
 
@@ -463,6 +470,8 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "audit.siem.manage": _W, "audit.siem.approve": _W,
     "audit.retention.read": Operation.AUDIT, "audit.retention.hold": Operation.AUDIT,
     "audit.retention.manage": _W, "audit.retention.approve": _W,
+    "audit.tenant_exit.read": Operation.AUDIT, "audit.tenant_exit.request": Operation.EXPORT,
+    "audit.tenant_exit.approve": Operation.EXPORT,
 }  # fmt: skip
 # إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة: إيقاف وكيل منشور يبقى متاحاً في ``expired``
 # و ``clock_rollback`` و ``invalid`` (Q-165)، وفي الحالة غير المعروفة (Q-209): تعطّل خدمة الرخص لا
