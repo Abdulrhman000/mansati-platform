@@ -161,3 +161,13 @@ def database() -> Iterator[PgDatabase]:
                 sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(dbname))
             )
             conn.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(app_user)))
+
+
+@pytest.fixture(scope="module", autouse=True)
+def no_leftover_jobs(request: pytest.FixtureRequest) -> None:
+    """كل ملف يبدأ بطابور فارغ. القاعدة واحدة للجلسة، وجداول الجهات التي أنشأتها ملفات سابقة
+    تستحق معاً حين تطول الجلسة عن ساعة، فينفذ عامل هذا الملف مهام غيره."""
+    if not request.path.name.endswith("_pg.py") or not os.environ.get("MANSATI_TEST_DB_HOST"):
+        return
+    with request.getfixturevalue("database").owner_conn() as conn:
+        conn.execute("DELETE FROM audit.jobs; DELETE FROM audit.job_schedules")
