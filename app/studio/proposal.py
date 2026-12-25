@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.shared.contracts import load_schema
 from app.studio.blueprints import Blueprint, Ident, Text, subtasks_of
@@ -124,9 +124,27 @@ def parse(text: str, blueprint: Blueprint) -> tuple[dict[str, Any] | None, str |
     if raw.startswith("```"):
         raw = raw.strip("`").removeprefix("json").strip()
     try:
-        value = CharterText.model_validate(json.loads(raw))
+        loaded = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None, "invalid_proposal"
+    return adapted(loaded, blueprint)
+
+
+REFUSED_TEXT = {
+    "invalid_proposal": "نص الخطة ناقص أو خارج حدوده: خطوتان إلى ست، وقيد ومعيار فشل على الأقل",
+    "unknown_subtask": "مهمة فرعية خارج قائمة المجال",
+    "number_in_text": "لا أرقام في نص الخطة؛ الأرقام من محركات المنصة وأدلتها",
+    "market_not_set": "سوق الجهة غير مضبوط، فلا يُفحص النص",
+    "text_gate_blocked": "في النص عبارة تمنعها بوابة النص العربي؛ راجع صياغته",
+}
+
+
+def adapted(value: Any, blueprint: Blueprint) -> tuple[dict[str, Any] | None, str | None]:
+    """شروط نص الخطة الواحدة، كتبه نموذج أو عدّله إنسان قبل قبوله."""
+    try:
+        value = CharterText.model_validate(value)
         subtasks_of(blueprint, value.subtasks)
-    except (ValidationError, ValueError, RecursionError):
+    except (ValueError, RecursionError):
         return None, "invalid_proposal"
     except KeyError:
         return None, "unknown_subtask"

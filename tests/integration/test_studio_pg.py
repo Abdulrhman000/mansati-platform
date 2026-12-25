@@ -43,6 +43,7 @@ from app.studio.api import (
     agent_scopes,
     enqueue,
 )
+from tests import org_samples as o
 from tests.capability_helpers import licence_status, tier_entitlement
 from tests.evidence_helpers import ACTIVE, person
 from tests.integration.test_agents_pg import BootableLicensing, bulk_deployed
@@ -50,6 +51,7 @@ from tests.integration.test_auth_pg import _member, _org
 from tests.integration.test_evidence_cont_pg import publish_next, relay  # noqa: F401
 from tests.integration.test_evidence_pg import approved, run
 from tests.integration.test_gap_engine_pg import audits, detect, world  # noqa: F401
+from tests.integration.test_organization_pg import do_import
 from tests.integration.test_organization_pg import service as org_service
 from tests.proposed_contracts import (  # noqa: F401
     link_contracts,
@@ -886,3 +888,103 @@ def test_the_inbox_offers_a_build_to_the_supervisor_then_to_management(
         [], 1)  # fmt: skip
     run(database, cast.studio.approve, cast.admin, build, "approved")
     assert waiting(database, cast, cast.admin)["total"] == 0  # ينتظر النشر لا الاعتماد
+
+
+# --- قبول نص النموذج بعد تعديله، واختيار المشرف بالاسم (T-211-studio) ---
+
+
+def proposed(database, c):
+    build = drafted(database, c)
+    run(database, c.studio.request_proposal, c.designer, build)
+    assert work(database, c, claim(database, c.org), FakeProposer()) == "pending_review"
+    view = run(database, c.studio.get, c.designer, build)
+    return build, view["proposal"]
+
+
+def test_an_edited_proposal_enters_the_plan_as_edited(database, cast, proposed_studio):
+    c = cast
+    build, proposal = proposed(database, c)
+    mine = proposal["text"] | {"persona_ar": "  متابع يعرض الناقص على مالكه  "}
+    after = run(database, c.studio.decide_proposal, c.designer, build, True, text=mine,
+                proposal_id=uuid.UUID(proposal["id"]))  # fmt: skip
+    assert after["charter"]["persona_ar"] == "متابع يعرض الناقص على مالكه"
+    assert after["charter"]["llm_assisted"] is True  # التعديل لا يمحو أن أصله نموذج
+    assert after["proposal"]["text"] == proposal["text"]  # نص النموذج يبقى كما كتبه
+    [(actor, _, details)] = audits(database, c.org, "studio.proposal_decided")
+    assert actor == "user" and details["edited"] is True
+    assert "متابع" not in str(details)
+
+
+@pytest.mark.parametrize("edit,code", [
+    ({"persona_ar": "يعالج 15 طلباً في اليوم"}, "number_in_text"),
+    ({"subtasks": ["not_listed"]}, "unknown_subtask"),
+    ({"steps_ar": ["خطوة"]}, "invalid_proposal"),
+    ({"autonomy_level": "L4"}, "invalid_proposal"),
+])  # fmt: skip
+def test_edited_text_obeys_the_rules_of_model_text(database, cast, proposed_studio, edit, code):
+    c = cast
+    build, proposal = proposed(database, c)
+    found = rejected(None, database, c.studio.decide_proposal, c.designer, build, True,
+                     text=proposal["text"] | edit)  # fmt: skip
+    assert (found.code, found.kind) == (code, "invalid")
+    assert run(database, c.studio.get, c.designer, build)["proposal"]["status"] == "pending_review"
+
+
+def test_edited_text_passes_the_text_gate_or_waits(database, cast, proposed_studio):
+    c = cast
+    build, proposal = proposed(database, c)
+    decide = (None, database, c.studio.decide_proposal, c.designer, build, True)
+    for gate, code in ((lambda t, x: "text_gate_blocked", "text_gate_blocked"),
+                       (None, "unavailable")):  # fmt: skip
+        c.studio.gate = gate
+        assert rejected(*decide, text=proposal["text"]).code == code
+    assert rejected(*decide, proposal_id=uuid.uuid4()).code == "proposal_changed"
+
+
+def named(found):
+    return {i["id"] for i in found["items"]}
+
+
+def test_supervisors_are_who_the_approval_would_accept(database, cast, tmp_path, proposed_studio):
+    c = cast
+    org = org_service(tmp_path)
+    do_import(database, org, c.admin, o.org_xlsx(o.org_rows(1, 2, 0)))
+    units = {u["code"]: u for u in run(database, org.graph, c.admin)["units"]}
+    mine, other = (uuid.UUID(units[k]["id"]) for k in ("S1.D1", "S1.D2"))
+    here = Scope(ScopeKind.DEPARTMENT, str(mine))
+    local, _ = _member(database, c.org, Grant(Role.REVIEWER, here))
+    gone, _ = _member(database, c.org, Grant(Role.REVIEWER))
+    outsider, _ = _member(database, _org(database, "elsewhere"), Grant(Role.REVIEWER))
+    with database.app_scope(c.org.id) as conn:
+        conn.execute("UPDATE identity.users SET status = 'disabled' WHERE id = %s", (gone,))
+    wide = run(database, c.studio.supervisors, c.designer)
+    assert {str(c.supervisor.user_id), str(c.designer.user_id)} <= named(wide)
+    assert not {str(local), str(gone), str(outsider)} & named(wide)
+    assert all(set(i) == {"id", "name_ar"} for i in wide["items"])  # لا بريد ولا دور
+    assert str(local) in named(run(database, c.studio.supervisors, c.designer, mine))
+    assert str(local) not in named(run(database, c.studio.supervisors, c.designer, other))
+    unknown = rejected(None, database, c.studio.supervisors, c.designer, uuid.uuid4())
+    assert (unknown.code, unknown.kind) == ("unknown_unit", "invalid")
+    shown = [a for a in audits(database, c.org, "org.personal_read") if "purpose" in a[2]]
+    assert len(shown) == 3 and {actor for actor, _, _ in shown} == {"user"}
+    assert shown[0][2] == {"count": len(wide["items"]), "purpose": "supervisor_choice"}
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_only_a_designer_reads_the_supervisors(database, cast, proposed_studio, role, http):
+    found = http(person(cast.org, role), "GET", "/supervisors")
+    assert found.status_code == (200 if role in DESIGNERS else 403), found.text
+    if role not in DESIGNERS:
+        assert audits(database, cast.org, "org.personal_read") == []
+
+
+def test_http_edited_decision_shapes(database, cast, proposed_studio, http):
+    c = cast
+    build, proposal = proposed(database, c)
+    path = f"/builds/{build}/proposal/decision"
+    refusal = {"accept": False, "text": proposal["text"]}
+    assert http(c.designer, "POST", path, refusal).status_code == 422
+    seen = {"accept": True, "proposal_id": proposal["id"], "text": proposal["text"]}
+    done = http(c.designer, "POST", path, seen)
+    assert done.status_code == 200 and done.json()["proposal"]["status"] == "accepted", done.text
+    assert audits(database, c.org, "studio.proposal_decided")[0][2]["edited"] is False

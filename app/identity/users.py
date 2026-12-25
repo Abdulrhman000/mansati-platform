@@ -29,6 +29,7 @@ from app.policy.api import (
     Scope,
     ScopeKind,
     Subject,
+    authorize,
     require,
 )
 from app.shared.tenancy import Connection, tenant_scope
@@ -228,6 +229,29 @@ def display_names(conn: Connection, user_ids: Collection[UUID]) -> dict[UUID, st
         "SELECT id, display_name FROM identity.users WHERE id = ANY(%s)", (list(user_ids),)
     ).fetchall()
     return {r[0]: str(r[1]) for r in rows}
+
+
+def permitted_names(
+    conn: Connection, reader: Subject, action: str, resource: Resource
+) -> list[tuple[UUID, str]]:
+    """المعرّف واسم العرض وحدهما للنشطين الذين تقبل ``authorize`` منهم ``action`` على ``resource``
+    بمنحهم الحالية (اختيار المشرف، T-211-studio). بلا بريد ولا دور، ولسياق صرّح لقارئه وداخل
+    ``tenant_scope``. من لهم المنح نفسها قرارهم واحد، فيُسأل عنه مرة."""
+    rows = conn.execute(
+        "SELECT id, display_name FROM identity.users WHERE status = 'active'"
+        " ORDER BY display_name, id"
+    ).fetchall()
+    grants = _grants(conn, [r[0] for r in rows])
+    allowed: dict[frozenset[Grant], bool] = {}
+    found = []
+    for user_id, name in rows:
+        held = frozenset(grants[user_id])
+        if held not in allowed:
+            person = Subject(user_id, reader.tenant_id, held, reader.license_state)
+            allowed[held] = authorize(person, action, resource).allowed
+        if allowed[held]:
+            found.append((user_id, str(name)))
+    return found
 
 
 def user_status(conn: Connection, user_id: UUID) -> str | None:
