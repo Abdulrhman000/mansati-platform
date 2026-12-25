@@ -47,6 +47,8 @@ from app.audit.retention.routes import router as retention_router
 from app.audit.routes import router as audit_router
 from app.audit.siem.awaiting import SiemApprovals
 from app.audit.siem.routes import router as siem_router
+from app.audit.tenant_exit.awaiting import TenantExitApprovals
+from app.audit.tenant_exit.routes import router as tenant_exit_router
 from app.cockpit.api import CockpitService
 from app.cockpit.api import Ports as CockpitPorts
 from app.cockpit.routes import router as cockpit_router
@@ -214,7 +216,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ledger=app.state.measurement, triage=app.state.zb_triage, rnd_policy=RndPolicyService(),
             knowledge=KnowledgeService(found["evidence"], knowledge),
             holders=HolderService(knowledge), siem=SiemApprovals(),
-            retention=RetentionApprovals(), **found,
+            retention=RetentionApprovals(), tenant_exit=TenantExitApprovals(), **found,
         ))  # fmt: skip
     retention.configure(streams)  # لا يُحذف حدث لم يصل مشتركيه (T-213-cont)
     writer = _decision_writer(app)
@@ -296,6 +298,7 @@ def create_app() -> FastAPI:
     app.include_router(audit_router)
     app.include_router(siem_router)
     app.include_router(retention_router)
+    app.include_router(tenant_exit_router)
     app.include_router(org_router)
     app.include_router(framework_router)
     app.include_router(library_router)

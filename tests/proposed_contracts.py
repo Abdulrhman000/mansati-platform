@@ -1472,3 +1472,33 @@ def without_waiting_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-213-cont: أحداث خروج الجهة ---
+
+TENANT_EXIT_PROPOSAL = ROOT / ".pr" / "phase-b-tenant-exit-contracts.md"
+
+
+@pytest.fixture
+def tenant_exit_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(TENANT_EXIT_PROPOSAL, "audit-actions"), add=True)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_tenant_exit_contracts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(TENANT_EXIT_PROPOSAL, "audit-actions"), add=False)
+    _clear()
+    yield folder
+    monkeypatch.undo()
+    _clear()

@@ -169,6 +169,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.50.0 | `backup.created` و `backup.restored` (T-213، ADR-005) | MINOR: توسيع enum |
 | `audit-event` | 1.51.0 | ثمانية أحداث للاحتفاظ والحجز القانوني والحذف (T-213-cont، ADR-005) | MINOR: توسيع enum |
 | `agent-team-plan` | 1.4.0 | `proposal.message_ar` و `proposal.retry_at` اختياريان: حال انتظار النموذج (T-214-cont) | MINOR: حقلان اختياريان |
+| `audit-event` | 1.52.0 | `tenant.exit_requested` و `tenant.exit_approved` و `tenant.exit_withdrawn` و `tenant.data_erased` و `tenant.deletion_certified` (T-213-cont) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 
