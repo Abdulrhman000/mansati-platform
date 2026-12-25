@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import itertools
 import uuid
+from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,6 +20,7 @@ from app.audit.backup import state
 from app.audit.export import ExportSigner
 from app.audit.log import Actor
 from app.audit.tenant_exit import catalogue, store
+from app.framework import extraction_record
 from app.policy.api import Grant, Role
 from app.shared import config, migrate
 from app.shared.crypto import key_provider
@@ -129,12 +132,22 @@ def _fill(bench: Bench) -> None:
     bench.seed("domain_events", id=item, payload_enc=payload)
     bench.upload(data=s.png(4) + bench.org.id.bytes, name="خاص بالجهة.png")
     bench.decision({"score": 0.10}, {"n": 1})
+    _waiting(bench)
     with bench.db.owner_conn() as conn:
         conn.execute(
             "INSERT INTO policy.decision_log (tenant_id, decided_at, subject_type, subject_id,"
             " action, resource_type, resource_id, allowed, reason_code, bundle_revision,"
             " input_hash) VALUES (%s, %s, 'user', %s, 'a.read', 'a', 'b', true, 'allowed',"
             " '1.0.0', %s)", (bench.org.id, NOW, str(uuid.uuid4()), "0" * 64))  # fmt: skip
+
+
+def _waiting(bench: Bench) -> None:
+    """استخراج إطار ينتظر النموذج، ونص وثيقته مشفر في صفه (T-214-cont)."""
+    with bench.db.app_scope(bench.org.id) as conn:
+        file_id = conn.execute("SELECT id FROM integration.imported_files LIMIT 1").fetchone()[0]
+        item, framework = uuid.uuid4(), bench.world()["framework_id"]
+        assert extraction_record.insert(conn, bench.org.id, item, framework, file_id, NOW)
+        assert extraction_record.wait(conn, bench.org.id, item, NOW, NOW, "نص وثيقة ينتظر")
 
 
 def _user(user_id: uuid.UUID) -> Actor:
@@ -162,5 +175,11 @@ def later(days: float) -> datetime:
     return NOW + timedelta(days=days)
 
 
+def ticking(start: datetime) -> Callable[[], datetime]:
+    """ساعة تتقدم دقيقة مع كل قراءة."""
+    minutes = itertools.count()
+    return lambda: start + timedelta(minutes=next(minutes))
+
+
 __all__ = ["NOW", "SIGNER", "WINDOW", "World", "decided", "later", "provider", "public_pem",
-           "world"]  # fmt: skip
+           "ticking", "world"]  # fmt: skip

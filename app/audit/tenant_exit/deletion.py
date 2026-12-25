@@ -17,6 +17,7 @@ import hashlib
 import json
 import shutil
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -233,7 +234,7 @@ def _rows_phase(conn: Connection, tenant_id: UUID, exit_id: UUID, confirm: str, 
 
 
 def _certificate(conn: Connection, tenant_id: UUID, found: store.Exit, slug: str,
-                 now: datetime) -> dict[str, Any]:  # fmt: skip
+                 clock: Callable[[], datetime]) -> dict[str, Any]:  # fmt: skip
     """ما عُدّ الآن وحده. ``checked`` فحوص هذه اللحظة، لا وعد بما بعدها."""
     assert found.result is not None and found.approved_at is not None  # noqa: S101 - قيد الجدول
     tables, result = catalogue.owned(conn), found.result
@@ -241,7 +242,9 @@ def _certificate(conn: Connection, tenant_id: UUID, found: store.Exit, slug: str
     if left:
         raise store.ExitRefused("rows_left", f"بقيت صفوف في: {', '.join(left)}")
     kept = counts(conn, [t for t in tables if t.full in catalogue.KEPT], tenant_id)
-    top = head(conn, tenant_id)
+    top, now = head(conn, tenant_id), clock()
+    if now < datetime.fromisoformat(result["erased_at"]):
+        raise store.ExitRefused("clock", "ساعة الخادم رجعت إلى ما قبل الحذف؛ اضبطها ثم أعد الأمر")
     return {
         "format": FORMAT, "format_version": FORMAT_VERSION, "exit_id": str(found.id),
         "tenant": {"id": str(tenant_id), "slug": slug},
@@ -261,14 +264,16 @@ def _certificate(conn: Connection, tenant_id: UUID, found: store.Exit, slug: str
 
 def run(
     db: DbSettings, tenant_id: UUID, exit_id: UUID, confirm: str, files: Path,
-    provider: KeyProvider, signer: ExportSigner, now: datetime,
+    provider: KeyProvider, signer: ExportSigner, clock: Callable[[], datetime],
 ) -> tuple[str, dict[str, Any]]:  # fmt: skip
-    """ينفذ طلب حذف معتمداً ويعيد الشهادة الموقعة وحمولتها. ``db`` بدور المالك."""
+    """ينفذ طلب حذف معتمداً ويعيد الشهادة الموقعة وحمولتها. ``db`` بدور المالك.
+
+    ``clock`` يُقرأ مرتين: أول الحذف، وبعد إعادة العد. فوقت الفحص في الشهادة لا يسبق الفحص."""
     if not files.is_dir():  # قبل أي حذف: مجلد خاطئ يعني ملفات تبقى وشهادة تنفيها
         raise store.ExitRefused("files_missing", "مجلد ملفات المنصة غير موجود")
     try:
         with db.connect() as conn, tenant_scope(conn, tenant_id):
-            _rows_phase(conn, tenant_id, exit_id, confirm, files, provider, now)
+            _rows_phase(conn, tenant_id, exit_id, confirm, files, provider, clock())
     except psycopg.errors.LockNotAvailable as exc:
         raise store.ExitRefused("platform_running", "جدول مشغول بعمل آخر؛ لم يُحذف شيء") from exc
     path = folder(files, tenant_id)
@@ -280,9 +285,9 @@ def run(
         conn.execute("VACUUM FULL identity.tenant_data_keys")
         with tenant_scope(conn, tenant_id):
             found = store.ready(conn, tenant_id, exit_id, store.DELETION)
-            payload = _certificate(conn, tenant_id, found, _named(conn, tenant_id), now)
+            payload = _certificate(conn, tenant_id, found, _named(conn, tenant_id), clock)
             token = sign(signer.private_key, payload, verify_export.CERTIFICATE_TYPE)
             digest = hashlib.sha256(token.encode()).hexdigest()
             store.certified(conn, tenant_id, exit_id, token, digest, payload["removed"]["files"],
-                            now)  # fmt: skip
+                            datetime.fromisoformat(payload["checked"]["at"]))  # fmt: skip
     return token, json.loads(json.dumps(payload))

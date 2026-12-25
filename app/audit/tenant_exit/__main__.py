@@ -66,7 +66,8 @@ def _delete(options: argparse.Namespace, now: datetime) -> int:
     if path.exists() or not path.parent.is_dir():
         raise store.ExitRefused("target_exists", "ملف الشهادة موجود من قبل، أو مجلده غير موجود")
     token, found = deletion.run(DbSettings.from_env("owner"), options.tenant, options.request,
-                                options.confirm, _files(), key_provider(), signer, now)  # fmt: skip
+                                options.confirm, _files(), key_provider(), signer,
+                                lambda: datetime.now(UTC))  # fmt: skip
     path.write_text(token + "\n", "ascii")
     removed = found["removed"]
     print(f"زالت بيانات الجهة: {removed['rows']} صفاً، و {removed['files']} ملفاً، ومفتاحها")

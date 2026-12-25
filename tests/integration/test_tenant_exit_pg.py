@@ -11,14 +11,20 @@ import shutil
 import subprocess
 import sys
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
 import psycopg
 import pytest
+from psycopg import sql
+from psycopg.types.json import Json
 
+from app.audit.backup import state
+from app.audit.chain import format_timestamp
 from app.audit.log import check_chain
 from app.audit.tenant_exit import __main__ as cli
 from app.audit.tenant_exit import catalogue, deletion, export, store, verify_export
+from app.shared import keyring
 from app.shared.config import load_defaults
 from app.shared.crypto import CryptoError
 from app.shared.tenancy import tenant_scope
@@ -34,6 +40,7 @@ from tests.tenant_exit_helpers import (
     later,
     provider,
     public_pem,
+    ticking,
     world,
 )
 
@@ -55,7 +62,7 @@ def exported(w, target: Path, **kw):
 
 def deleted(w, exit_id, at=None, confirm=None):
     return deletion.run(w.owner, w.leaving, exit_id, confirm or w.slug, w.files, provider(), SIGNER,
-                        at or later(WINDOW))  # fmt: skip
+                        ticking(at or later(WINDOW)))  # fmt: skip
 
 
 def refused(code, call, *args, **kw):
@@ -88,6 +95,9 @@ def test_an_export_carries_everything_the_tenant_owns_and_nothing_else(w, tmp_pa
     assert found["complete"] and found["evidence"] == 3  # دليلان وملف الإطار
     # الدليل الأصلي بايتاً ببايت، ومعه اسمه
     index = [json.loads(x) for x in (target / "evidence.jsonl").read_bytes().splitlines()]
+    assert json.loads(read(target, "framework.extractions")[0]["text"]) == {
+        "text": "نص وثيقة ينتظر"
+    }
     assert "خاص بالجهة.png" in {n for row in index for n in row["names"]}
     private = next(r["sha256"] for r in index if "خاص بالجهة.png" in r["names"])
     assert w.leaving.bytes in (target / "evidence" / private).read_bytes()
@@ -314,7 +324,7 @@ def test_deletion_waits_for_the_window_and_the_exact_name(w):
     unchanged(w, "not_confirmed", deleted, w, request, confirm=w.slug + "x")
     unchanged(w, "unknown_exit", deleted, w, uuid.uuid4())
     refused("files_missing", deletion.run, w.owner, w.leaving, request, w.slug,
-            w.files / "nowhere", provider(), SIGNER, later(WINDOW))  # fmt: skip
+            w.files / "nowhere", provider(), SIGNER, ticking(later(WINDOW)))  # fmt: skip
     deleted(w, request)
 
 
@@ -324,7 +334,7 @@ def test_a_folder_that_is_not_the_store_stops_deletion(w, tmp_path):
     wrong = tmp_path / "wrong"
     wrong.mkdir()
     unchanged(w, "files_missing", deletion.run, w.owner, w.leaving, request, w.slug, wrong,
-              provider(), SIGNER, later(WINDOW))  # fmt: skip
+              provider(), SIGNER, ticking(later(WINDOW)))  # fmt: skip
     next(p for p in (w.files / str(w.leaving)).rglob("*") if p.is_file()).unlink()
     assert deleted(w, request)[1]["removed"]["files_absent"] == 1
 
@@ -368,7 +378,7 @@ def test_deletion_refuses_while_the_platform_is_connected(w):
 def test_the_application_role_cannot_delete_or_forge_a_certificate(w):
     request = w.approved(store.DELETION, "وثيقة 12")
     refused("role", deletion.run, w.app, w.leaving, request, w.slug, w.files, provider(), SIGNER,
-            later(WINDOW))  # fmt: skip
+            ticking(later(WINDOW)))  # fmt: skip
     for query in (
         "UPDATE audit.tenant_exits SET certificate = 'x' WHERE id = %s",
         "DELETE FROM audit.tenant_exits WHERE id = %s",
@@ -403,6 +413,119 @@ def test_an_interrupted_deletion_resumes_and_counts_late_rows(w, monkeypatch):
     _, certificate = deleted(w, request)
     assert certificate["removed"]["rows"] == found.result["rows"] + 1
     assert w.state(w.staying) == other and not (w.files / str(w.leaving)).exists()
+
+
+def test_the_certificate_dates_the_check_after_the_check(w, monkeypatch):
+    """وقت الفحص يُقرأ بعد إعادة العد، لا من بداية الأمر، وفي الإكمال بعد انقطاع أيضاً."""
+    request, start = w.approved(store.DELETION, "وثيقة 12"), later(WINDOW)
+    with monkeypatch.context() as m:
+        m.setattr(shutil, "rmtree", lambda path: None)
+        refused("files_left", deleted, w, request, start)
+    refused("clock", deleted, w, request, start - timedelta(days=1))
+    assert w.exit(request).status == "erased"
+    order = []
+    real, clock = deletion.counts, ticking(start + timedelta(hours=5))
+    monkeypatch.setattr(deletion, "counts", lambda *a: order.append("count") or real(*a))
+
+    def read_clock():
+        order.append("clock")
+        return clock()
+
+    _, found = deletion.run(w.owner, w.leaving, request, w.slug, w.files, provider(), SIGNER,
+                            read_clock)  # fmt: skip
+    assert order[0] == "clock" and order[-1] == "clock" and "count" in order[1:-1]
+    erased, checked = found["removed"]["erased_at"], found["checked"]["at"]
+    assert erased == format_timestamp(start)
+    assert checked == format_timestamp(start + timedelta(hours=5, minutes=1)) > erased
+    assert w.exit(request).finished_at == start + timedelta(hours=5, minutes=1)
+
+
+def test_one_run_dates_the_check_after_the_erasure(w):
+    _, found = deleted(w, w.approved(store.DELETION, "وثيقة 12"))
+    assert found["checked"]["at"] == format_timestamp(later(WINDOW) + timedelta(minutes=1))
+    assert found["removed"]["erased_at"] == format_timestamp(later(WINDOW))
+
+
+# --- الاكتمال: كل جدول، ولو أُضيف بعد هذا الاختبار ---
+
+
+def _value(kind: str, name: str):
+    """قيمة صالحة لنوع العمود. النص 64 خانة ست عشرية فيصلح بصمة ومعرّفاً."""
+    text = uuid.uuid4().hex * 2
+    if kind.endswith("[]"):
+        return [_value(kind[:-2], name)]
+    for start, value in (
+        ("uuid", uuid.uuid4()), ("text", text), ("character", text[:3]), ("boolean", True),
+        ("bigint", 7), ("integer", 7), ("smallint", 7), ("numeric", 7), ("double", 7.5),
+        ("jsonb", Json({"k": text})), ("date", NOW.date()), ("timestamp", NOW), ("bytea", b"x"),
+    ):  # fmt: skip
+        if kind.startswith(start):
+            return value
+    raise AssertionError(f"نوع عمود جديد بلا قيمة تجريبية: {kind} ({name})")
+
+
+def _row_in_every_table(w, tenant_id) -> dict[str, dict[str, str]]:
+    """صف في كل جدول للجهة بلا قائمة مكتوبة. القيود تُزال من هذه القاعدة المؤقتة وحدها."""
+    marks: dict[str, dict[str, str]] = {}
+    with w.owner.connect() as conn, tenant_scope(conn, tenant_id):
+        for table, name in conn.execute(
+            "SELECT conrelid::regclass::text, conname FROM pg_constraint c JOIN pg_namespace n"
+            " ON n.oid = c.connamespace WHERE contype IN ('c', 'f') AND conrelid <> 0"
+            " AND nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY contype DESC"
+        ).fetchall():
+            conn.execute(sql.SQL("ALTER TABLE {} DROP CONSTRAINT IF EXISTS {}").format(
+                sql.Identifier(*table.split(".")), sql.Identifier(name)))  # fmt: skip
+        conn.execute("SET LOCAL session_replication_role = replica")
+        for table in catalogue.owned(conn):
+            if table.full in catalogue.KEPT or table.full == catalogue.KEYS:
+                continue
+            kinds = dict(d.replace(" not null", "").split(" ", 1) for d in table.definition)
+            row = {c: _value(kinds[c], c) for c in table.columns}
+            row["tenant_id"] = tenant_id
+            for column in (c for c in table.columns if c.endswith("_enc")):
+                full = f"{table.full}.{column}"
+                mark = f"علامة {uuid.uuid4()}"
+                marks.setdefault(table.full, {})[column.removesuffix("_enc")] = mark
+                label = state.LABELS.get(full, full.removesuffix("_enc"))
+                row[column] = keyring.encrypt_field(conn, tenant_id, label, row["id"], mark)
+            conn.execute(
+                sql.SQL("INSERT INTO {} ({}) OVERRIDING SYSTEM VALUE VALUES ({})").format(
+                    table.identifier, sql.SQL(", ").join(map(sql.Identifier, row)),
+                    sql.SQL(", ").join(sql.Placeholder() * len(row))),
+                list(row.values()))  # fmt: skip
+        conn.execute("SET LOCAL session_replication_role = origin")
+    return marks
+
+
+def test_a_table_nobody_listed_is_exported_deleted_and_certified(w, tmp_path):
+    """جدول يضيفه غيرنا (كما أضاف T-214-cont ``framework.extractions``) لا يحتاج تعديلاً هنا."""
+    with w.owner.connect() as conn:
+        conn.execute("CREATE TABLE framework.added_later (tenant_id uuid NOT NULL,"
+                     " id uuid PRIMARY KEY, body_enc bytea, note text);"
+                     "GRANT SELECT ON framework.added_later TO mansati_app")  # fmt: skip
+    marks = _row_in_every_table(w, w.leaving)
+    _row_in_every_table(w, w.staying)
+    assert {"framework.added_later", "framework.extractions", "drafting.claims"} <= set(marks)
+    with w.owner.connect() as conn:
+        tables = catalogue.owned(conn)
+    target = tmp_path / "out"
+    exported(w, target)
+    for table in catalogue.exported(tables):
+        rows = read(target, table.full)
+        assert rows, f"جدول خرج فارغاً: {table.full}"
+        for column, mark in marks.get(table.full, {}).items():
+            if f"{table.full}.{column}_enc" not in catalogue.WITHHELD:
+                assert mark in {r[column] for r in rows}, (table.full, column)
+    other, mine = w.state(w.staying), w.state(w.leaving)
+    _, found = deleted(w, w.approved(store.DELETION, "وثيقة 12"))
+    gone = {t.full for t in catalogue.erased(tables)}
+    assert gone == {t.full for t in tables} - set(catalogue.KEPT)
+    assert found["removed"]["tables"] == {n: mine[n][0] for n in gone}
+    assert min(found["removed"]["tables"].values()) >= 1
+    assert found["checked"]["tables_empty"] == len(gone)
+    after = w.state(w.leaving)
+    assert not {n for n in gone if after[n][0]}
+    assert w.state(w.staying) == other
 
 
 def test_a_certificate_is_not_issued_over_rows_left_behind(w, monkeypatch):
