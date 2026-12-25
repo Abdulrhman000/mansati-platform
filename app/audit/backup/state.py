@@ -46,7 +46,7 @@ SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relname
 """  # noqa: S608 - نص ثابت
 _FORMATS = ("row_security = off", "datestyle = 'ISO, YMD'", "intervalstyle = 'postgres'",
             "timezone = 'UTC'", "extra_float_digits = 1", "statement_timeout = 0")  # fmt: skip
-_LABELS = {
+LABELS = {
     "identity.sso_login_states.verifier_enc": "identity.sso_login_states.code_verifier",
     "drafting.drafts.context_enc": "drafting.drafts.context_enc",
     "drafting.drafts.content_enc": "drafting.drafts.content_enc",
@@ -165,7 +165,7 @@ def _fields(conn: Connection, found: list[Table], keys: Mapping[UUID, bytes | No
     for table in found:
         for column in (c for c in table.columns if c.endswith("_enc")):
             name = f"{table.full}.{column}"
-            label = _LABELS.get(name, name.removesuffix("_enc"))
+            label = LABELS.get(name, name.removesuffix("_enc"))
             total = failed = 0
             query = sql.SQL("SELECT tenant_id, id, {0} FROM {1} WHERE {0} IS NOT NULL")
             with conn.cursor(name="backup_fields") as cur:
