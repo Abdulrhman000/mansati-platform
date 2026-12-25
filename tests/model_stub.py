@@ -48,6 +48,7 @@ class ModelStub:
         return f"http://127.0.0.1:{self.port}/v1"
 
     def start(self) -> ModelStub:
+        assert self._server is None, "الخادم يعمل"  # Windows يقبل منفذاً مرتين، و Linux يرفضه
         stub = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -78,7 +79,7 @@ class ModelStub:
             self._server = None
 
     def __enter__(self) -> ModelStub:
-        return self.start()
+        return self if self._server is not None else self.start()
 
     def __exit__(self, *exc: object) -> None:
         self.stop()
