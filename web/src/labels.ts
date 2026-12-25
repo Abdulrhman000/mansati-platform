@@ -173,6 +173,16 @@ export const STUDY_STATUS: Labels = {
   dropped: "ساقطة",
   closed: "مغلقة",
 };
+/** مدخلات الأثر الصافي ووحداتها كما في محركه (``roi.net_institutional``). */
+export const IMPACT_COMPONENTS: Labels = {
+  time_saved: "الوقت الموفر",
+  cost_saved: "التكلفة الموفرة",
+  sla_gain: "كسب مستوى الخدمة",
+  friction: "الاحتكاك عبر الوحدات",
+  compliance_risk: "مخاطر الامتثال",
+  execution_cost: "كلفة التنفيذ",
+};
+export const IMPACT_UNITS: Labels = { hours: "ساعة", amount: "مبلغ بالعملة أعلاه" };
 export const STUDY_VERDICT: Labels = { incomplete: "لا حكم: مدخلات لم تكتمل", passed: "اجتاز", dropped: "سقط" };
 /** ما تقيسه ``value`` في كل إشارة، بوحدته. */
 export const SIGNAL_VALUES: Labels = {
@@ -195,6 +205,42 @@ export const BUILD_STATUS: Labels = {
   submitted: "مقدمة ولم تُنشر",
   rejected: "مرفوضة، وتُعدَّل ثم تُجرَّب",
   deployed: "منشورة",
+};
+/** مسارات الفرز الثمانية (T-200 ZB-2). */
+export const ZB_PATHS: Labels = {
+  eliminate: "الحذف",
+  merge: "الدمج",
+  simplify: "التبسيط",
+  replace: "الاستبدال",
+  zero_input: "الإدخال الصفري",
+  proactive: "الخدمة الاستباقية",
+  automate_deterministic: "الأتمتة الحتمية",
+  agentic_handoff: "التحويل لوكيل",
+};
+export const DECISION_STATUS: Labels = { pending: "مقترح ينتظر الاعتماد", approved: "معتمد", rejected: "مرفوض" };
+/** ما بُني عليه التقدير (``figure.inputs``). */
+export const ESTIMATE_INPUTS: Labels = {
+  count: "عدد السجلات",
+  days: "أيام الفترة",
+  per_transaction: "سجلات كل معاملة",
+  samples: "خطوات مقيسة",
+};
+export const BUILD_SOURCES: Labels = {
+  goal: "من هدف مكتوب",
+  institutional_advisor: "من فجوات إطار",
+  agent_spec: "من مسار إجراء معتمد",
+  rnd_study: "من دراسة",
+};
+export const APPROVAL_KINDS: Labels = { supervisor: "موافقة مشرف", management: "اعتماد الإدارة" };
+export const SPEC_STATES: Labels = { recorded: "مسجل في مصدره", entered: "كتبه إنسان", vacant: "الوظيفة شاغرة", missing: "ناقص" };
+/** أسباب فشل نص النموذج (``proposal.code``). */
+export const PROPOSAL_FAILURES: Labels = {
+  invalid_proposal: "نص النموذج لم يطابق شكل الخطة",
+  unknown_subtask: "اقترح مهمة خارج قائمة المجال",
+  number_in_text: "كتب أرقاماً، ولا أرقام في نص الخطة",
+  text_gate_blocked: "منعته بوابة النص العربي",
+  market_not_set: "سوق الجهة غير مضبوط",
+  token_cap_reached: "بلغ الاستهلاك سقف الباقة",
 };
 export const CASE_OUTCOMES: Labels = { auto: "تلقائي", review: "مراجعة بشرية", escalate: "تصعيد" };
 export const CASE_SOURCES: Labels = { synthetic: "حالة مصطنعة", historical: "من سجل الوكيل السابق" };

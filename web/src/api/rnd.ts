@@ -1,7 +1,7 @@
 /** البحث والتطوير (C24، DS-09.R007، DS-09.R010): الدراسات كما أعادها الخادم، ومسودة المصنع منها. */
 import { withQuery } from "../nav";
 import { request } from "./client";
-import type { BuildDetail } from "./cockpit";
+import type { Build } from "./studio";
 
 export type StudyStatus = "open" | "passed" | "dropped" | "closed";
 export type Signal = "drift" | "framework_change" | "bottleneck" | "peer";
@@ -12,6 +12,9 @@ export interface Assessment {
   reason_ar: string | null;
   note_ar: string | null;
   months: number | string;
+  currency: string;
+  /** حساب المحرك كما سُجل. */
+  result: { net_hours: string | null; net_amount: string | null; net_total: string | null; missing: Component[]; estimated: Component[] };
   proof: { decision_record_id: string; engine_id: string };
   mine: boolean;
   assessed_at: string;
@@ -43,28 +46,25 @@ export interface BuildRequest {
   domain?: string;
 }
 
-export interface StudyBuild extends BuildDetail {
-  id: string;
-  status: string;
-  created_by: string;
-  study?: { change_ar: string; status: string };
-}
+export type Component = "time_saved" | "cost_saved" | "sla_gain" | "friction" | "compliance_risk" | "execution_cost";
 
-export interface StudioReference {
-  domains: { id: string; name_ar: string }[];
-  case_decisions: { id: string; rule_ar: string; recommended: boolean }[];
-}
+/** مدخل بقيمته ووحدته وأساسه وأدلته، أو بلا قيمة وبسبب. */
+export type Figure =
+  | { value: string; unit: string; basis: string; evidence_item_ids: string[] }
+  | { value: null; reason_ar: string };
 
-const build = (id: string) => `/studio/builds/${id}`;
+export interface AssessmentBody {
+  months: number;
+  currency: string;
+  figures: Record<Component, Figure>;
+  /** ``[]``: رُوجعت الاختصاصات ولا تعارض. وغيابه: لم تُراجع. */
+  mandate_conflicts?: string[];
+  note_ar?: string;
+}
 
 export const rnd = {
   studies: (status: string) => request<{ items: Study[] }>("GET", withQuery("/rnd/studies", { status })),
-  requestBuild: (study: string, body: BuildRequest) => request<StudyBuild>("POST", `/rnd/studies/${study}/build`, body),
+  requestBuild: (study: string, body: BuildRequest) => request<Build>("POST", `/rnd/studies/${study}/build`, body),
   close: (study: string, reason_ar: string) => request<Study>("POST", `/rnd/studies/${study}/closure`, { reason_ar }),
-  reference: () => request<StudioReference>("GET", "/studio/reference"),
-  build: (id: string) => request<StudyBuild>("GET", build(id)),
-  dryRun: (id: string) => request<StudyBuild>("POST", `${build(id)}/dry-run`),
-  decideCases: (id: string, decisions: Record<string, string>) =>
-    request<StudyBuild>("PATCH", build(id), { decisions }),
-  submit: (id: string) => request<StudyBuild>("POST", `${build(id)}/submit`),
+  assess: (study: string, body: AssessmentBody) => request<Study>("POST", `/rnd/studies/${study}/assessments`, body),
 };
