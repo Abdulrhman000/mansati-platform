@@ -24,7 +24,6 @@ import psycopg
 
 from app.audit.export import ExportKeyMissing, ExportSigner
 from app.audit.tenant_exit import deletion, export, store, verify_export
-from app.integration.store import FILES_DIR_ENV
 from app.shared.config import ConfigError
 from app.shared.crypto import CryptoError, KeyConfigError, key_provider
 from app.shared.db import DbConfigError, DbSettings
@@ -32,9 +31,9 @@ from app.shared.tenancy import tenant_scope
 
 
 def _files() -> Path:
-    found = os.environ.get(FILES_DIR_ENV, "")
+    found = os.environ.get("MANSATI_FILES_DIR", "")
     if not found:
-        raise store.ExitRefused("files_missing", f"{FILES_DIR_ENV} غير مضبوط")
+        raise store.ExitRefused("files_missing", "MANSATI_FILES_DIR غير مضبوط")
     return Path(found)
 
 
