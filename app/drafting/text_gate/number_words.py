@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
@@ -294,11 +295,12 @@ def _meant(view: str, run: list[_Word]) -> list[_Word]:
     return [] if len(run) == 1 and run[0].text in _ALONE else run
 
 
-def _outside(run: list[_Word], inside: list[tuple[int, int]]) -> list[list[_Word]]:
+def _outside(run: list[_Word], starts: list[int], ends: list[int]) -> list[list[_Word]]:
     """السلسلة مقسومة عند عبارات النسبة التي فيها."""
     parts: list[list[_Word]] = [[]]
     for word in run:
-        if any(a <= word.start < b for a, b in inside):
+        at = bisect_right(starts, word.start) - 1  # المديات مرتبة بلا تداخل
+        if at >= 0 and word.start < ends[at]:
             parts.append([])
         else:
             parts[-1].append(word)
@@ -318,8 +320,8 @@ def scan(text: str) -> tuple[list[NumberWords], list[NumberWords]]:
 
     # «المئة» نفسها كلمة عدد: تُستبعد من السلاسل حيث هي جزء من عبارة النسبة
     phrases = {m.start(): m for m in _PERCENT.finditer(view.text)}
-    inside = [(m.start(), m.end()) for m in phrases.values()]
-    for kept in (part for run in _runs(view.text) for part in _outside(run, inside)):
+    starts, ends = list(phrases), [m.end() for m in phrases.values()]
+    for kept in (part for run in _runs(view.text) for part in _outside(run, starts, ends)):
         match = _PERCENT.match(view.text, kept[-1].end)
         if match:
             percents.append(made(kept[0].start, match.end(), _value(kept)))
@@ -328,7 +330,11 @@ def scan(text: str) -> tuple[list[NumberWords], list[NumberWords]]:
             others.append(made(meant[0].start, meant[-1].end, _value(meant)))
     for start, match in phrases.items():
         body = match[0].lstrip()
-        if start in taken or body[0] in "%٪" or _DIGIT_BEFORE.search(view.text[:start][-8:]):
+        if (
+            start in taken
+            or body[0] in "%٪"
+            or _DIGIT_BEFORE.search(view.text[max(0, start - 8) : start])
+        ):
             continue
         others.append(made(match.end() - len(body), match.end(), ""))
     return percents, sorted(others, key=lambda w: w.start)

@@ -11,7 +11,7 @@ from uuid import UUID
 from app.shared.keyring import decrypt_json, encrypt_json
 from app.shared.tenancy import Connection
 
-TEXT = "framework.extractions.text_enc"
+TEXT = "framework.extractions.text"
 OPEN = ("queued", "waiting")
 MESSAGES = {
     "queued": "استخراج الإطار في الطابور.",

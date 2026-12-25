@@ -339,6 +339,7 @@ def test_every_encrypted_column_is_checked_with_the_label_that_opens_it(source):
     from app.drafting import critique_record, record
     from app.engines import record as engines
     from app.evidence import record as evidence
+    from app.framework import extraction_record
     from app.identity import sso, sso_providers
     from app.integration import store
     from app.organization import knowledge_record
@@ -350,6 +351,7 @@ def test_every_encrypted_column_is_checked_with_the_label_that_opens_it(source):
         engines.OUTPUT_COLUMN, evidence.TITLE_COLUMN, evidence.DESCRIPTION_COLUMN,
         sso.VERIFIER_COLUMN, sso_providers.SECRET_COLUMN, store.NAME_COLUMN,
         store.METADATA_COLUMN, knowledge_record.CONTENT_COLUMN, knowledge_record.REASON_COLUMN,
+        extraction_record.TEXT,
     }  # fmt: skip
     with source.db.connect() as conn:
         names = {f"{t.full}.{c}" for t in state.tables(conn) for c in t.columns
