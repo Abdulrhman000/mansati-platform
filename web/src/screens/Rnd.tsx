@@ -5,15 +5,18 @@
 import { useCallback, useState } from "react";
 import type { SessionInfo } from "../api/identity";
 import { rnd } from "../api/rnd";
-import type { Study, StudyStatus } from "../api/rnd";
+import type { Assessment, Study, StudyStatus } from "../api/rnd";
+import { studio } from "../api/studio";
 import { Loadable, useAction, useLoad } from "../components/async";
 import { Select, ShortId, TextArea } from "../components/pickers";
-import { Field, Latin } from "../components/ui";
-import { BUILD_STATUS, SIGNAL_VALUES, STUDY_STATUS, STUDY_UNMEASURED, STUDY_VERDICT, labelOf } from "../labels";
+import { Refusal, useRefusable } from "../components/refusal";
+import { SupervisorSelect } from "../components/supervisors";
+import { Latin } from "../components/ui";
+import { BUILD_STATUS, IMPACT_COMPONENTS, SIGNAL_VALUES, STUDY_STATUS, STUDY_UNMEASURED, STUDY_VERDICT, labelOf } from "../labels";
 import { canForTenant } from "../permissions";
 import { formatDateTime } from "../strings";
-import { StudyBuildPanel } from "./RndBuild";
-import { Refusal, useRefusable } from "./RndRefusal";
+import { StudyFigures } from "./RndFigures";
+import { BuildPanel } from "./StudioBuild";
 
 function BuildRequestForm({ study, info, onDone }: { study: Study; info: SessionInfo; onDone: () => void }) {
   const [change, setChange] = useState("");
@@ -21,9 +24,10 @@ function BuildRequestForm({ study, info, onDone }: { study: Study; info: Session
   const [domain, setDomain] = useState("");
   const [supervisor, setSupervisor] = useState("");
   const { busy, refused, run } = useRefusable();
-  const fresh = study.agent_id === null;
-  const reference = useLoad(rnd.reference, fresh);
-  const ready = change.trim().length >= 3 && (!fresh || (goal.trim().length >= 3 && domain && supervisor.trim()));
+  // وكيل لم ينشره الاستوديو لا خطة له تُنسخ: يقولها الخادم فتظهر الحقول.
+  const fresh = study.agent_id === null || refused?.code === "goal_needed" || goal !== "";
+  const reference = useLoad(studio.reference, fresh);
+  const ready = change.trim().length >= 3 && (!fresh || (goal.trim().length >= 3 && domain && supervisor));
   return (
     <form
       className="note"
@@ -32,7 +36,7 @@ function BuildRequestForm({ study, info, onDone }: { study: Study; info: Session
         void run(async () => {
           await rnd.requestBuild(study.id, {
             change_ar: change.trim(),
-            ...(supervisor.trim() ? { supervisor_user_id: supervisor.trim() } : {}),
+            ...(supervisor ? { supervisor_user_id: supervisor } : {}),
             ...(fresh ? { goal_ar: goal.trim(), domain } : {}),
           });
           onDone();
@@ -41,7 +45,7 @@ function BuildRequestForm({ study, info, onDone }: { study: Study; info: Session
     >
       <p>
         {fresh
-          ? "لا وكيل في هذه الدراسة، فاكتب هدف الفريق ومجاله ومشرفه."
+          ? "لا خطة منشورة تُنسخ، فاكتب هدف الفريق ومجاله واختر مشرفه."
           : "تُنسخ المسودة من الخطة المنشورة للوكيل القائم، ويبقى يعمل كما هو."}
       </p>
       <TextArea label="ما التغيير الذي يعالج الإشارة؟" value={change} onChange={setChange} maxLength={500} required
@@ -57,8 +61,9 @@ function BuildRequestForm({ study, info, onDone }: { study: Study; info: Session
           </Loadable>
         </>
       ) : null}
-      <Field label="معرّف المشرف" latin value={supervisor} onChange={(e) => setSupervisor(e.target.value)} required={fresh}
-        hint={`${fresh ? "" : "اتركه فارغاً ليبقى مشرف الوكيل الحالي. "}لا يقبل من طلب البناء أو أدخل أرقام الأثر مشرفاً عند التقديم. المعرّف من شاشة المستخدمين لدى مدير النظام. معرّفك: ${info.user_id}`} />
+      <SupervisorSelect unit={study.unit_id} value={supervisor} onChange={setSupervisor} without={info.user_id} required={fresh}
+        empty={fresh ? "اختر المشرف" : "يبقى مشرف الوكيل الحالي"}
+        hint="لا يُقبل من طلب البناء أو أدخل أرقام الأثر مشرفاً عند التقديم." />
       <button type="submit" disabled={busy || !ready}>
         اطلب مسودة البناء
       </button>
@@ -95,6 +100,22 @@ function CloseForm({ study, onDone }: { study: Study; onDone: () => void }) {
   );
 }
 
+/** الصافي كما حسبه المحرك: الساعات والمبالغ منفصلة إلا بتكلفة ساعة معتمدة. */
+function NetResult({ of }: { of: Assessment }) {
+  const { net_hours, net_amount, net_total, missing, estimated } = of.result;
+  const names = (keys: string[]) => keys.map((k) => labelOf(IMPACT_COMPONENTS, k)).join("، ");
+  return (
+    <>
+      {net_hours !== null ? <>. صافي الساعات <Latin>{net_hours}</Latin></> : null}
+      {net_amount !== null ? <>. صافي المبلغ <Latin>{net_amount} {of.currency}</Latin></> : null}
+      {net_total !== null ? <>. الصافي بتكلفة الساعة المعتمدة <Latin>{net_total} {of.currency}</Latin></> : null}
+      {net_hours !== null || net_amount !== null ? <> خلال <Latin>{of.months}</Latin> شهراً</> : null}
+      {missing.length > 0 ? <>. بلا قيمة: {names(missing)}</> : null}
+      {estimated.length > 0 ? <>. <span className="tag medium">تقدير</span> {names(estimated)}</> : null}
+    </>
+  );
+}
+
 function SignalFigures({ study }: { study: Study }) {
   const { value, threshold, reason } = study.figures;
   return (
@@ -122,6 +143,7 @@ function SignalFigures({ study }: { study: Study }) {
           <dd>
             {labelOf(STUDY_VERDICT, a.verdict)}
             {a.reason_ar ? `: ${a.reason_ar}` : ""}
+            <NetResult of={a} />
             {a.note_ar ? <>. ملاحظة من أدخله: <bdi>{a.note_ar}</bdi></> : null}. سجل القرار{" "}
             <ShortId id={a.proof.decision_record_id} />
           </dd>
@@ -131,13 +153,14 @@ function SignalFigures({ study }: { study: Study }) {
   );
 }
 
-type Opened = "build" | "close" | "draft" | null;
+type Opened = "figures" | "build" | "close" | "draft" | null;
 
 function StudyItem({ study, info, onDone }: { study: Study; info: SessionInfo; onDone: () => void }) {
   const [opened, setOpened] = useState<Opened>(null);
   const live = study.status === "open" || study.status === "passed";
   const mayBuild = study.status === "passed" && !study.build && canForTenant(info, "studio.design");
   const buttons: [Opened, string, boolean][] = [
+    ["figures", "إدخال أرقام الأثر", study.status === "open" && canForTenant(info, "rnd.study.assess")],
     ["build", "طلب بناء بديل", mayBuild],
     ["draft", "متابعة مسودة البناء", !!study.build?.id],
     ["close", "إغلاق بسبب مكتوب", live && canForTenant(info, "rnd.study.assess")],
@@ -174,10 +197,17 @@ function StudyItem({ study, info, onDone }: { study: Study; info: SessionInfo; o
             </button>
           ))}
       </p>
+      {opened === "figures" ? (
+        <StudyFigures study={study} info={info}
+          onDone={() => {
+            setOpened(null);
+            onDone();
+          }} />
+      ) : null}
       {opened === "build" ? <BuildRequestForm study={study} info={info} onDone={onDone} /> : null}
       {opened === "close" ? <CloseForm study={study} onDone={onDone} /> : null}
       {opened === "draft" && study.build?.id ? (
-        <StudyBuildPanel id={study.build.id} mayDesign={canForTenant(info, "studio.design")} onDone={onDone} />
+        <BuildPanel id={study.build.id} info={info} onDone={onDone} />
       ) : null}
     </li>
   );
@@ -204,7 +234,7 @@ export function Rnd({ info }: { info: SessionInfo }) {
     <>
       <h1>البحث والتطوير</h1>
       <p className="hint">
-        دراسات فتحها تجاوز عتبة اعتمدتها الجهة. طلب البناء ينشئ مسودة، والنشر بعد موافقة المشرف واعتماد الإدارة.
+        دراسات فتحها تجاوز عتبة اعتمدتها الجهة. الأثر يحسبه محرك المنصة من أرقام بأدلتها. طلب البناء ينشئ مسودة، والنشر بعد موافقة المشرف واعتماد الإدارة.
       </p>
       <Select label="الحالة" value={status} onChange={setStatus} options={CHOICES} empty="القائمة: مفتوحة ومجتازة" />
       <Loadable of={loaded}>
