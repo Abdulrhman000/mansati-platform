@@ -332,10 +332,10 @@ status = "تقدير"
 source = "02 C9 §المرونة (عتبة أخطاء قابلة للضبط)، DS-10.R027؛ نمط Circuit Breaker (Nygard، Release It! 2nd ed. §5؛ Microsoft Azure Architecture Center: Circuit Breaker pattern) [تقدير]"
 
 [model_gateway.breaker.window_seconds]
-value = 60
+value = 900
 unit = "seconds"
 status = "تقدير"
-source = "02 C9 §المرونة (نافذة قابلة للضبط)، DS-10.R027: الأخطاء تُعد داخل نافذة متحركة، فخطأ قديم لا يفتح القاطع [تقدير]"
+source = "02 C9 §المرونة (نافذة قابلة للضبط)، DS-10.R027: الأخطاء تُعد داخل نافذة متحركة، فخطأ قديم لا يفتح القاطع. أطول من العتبة × أطول مهلة مهمة (5 × 120)، وإلا لا يفتح القاطع لنموذج معلق على عامل واحد (T-214-cont)؛ وأي نجاح يمسح الأخطاء [تقدير]"
 
 [model_gateway.breaker.open_seconds]
 value = 30

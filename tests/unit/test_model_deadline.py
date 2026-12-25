@@ -7,9 +7,13 @@ import socket
 import ssl
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
+import yaml
 
+from app.model_gateway.breaker import BreakerSettings, CircuitBreaker
+from app.model_gateway.routing import ROUTING_PATH
 from app.model_gateway.transport import AdapterError, HttpTransport
 from tests.siem_receiver import Authority
 
@@ -101,3 +105,17 @@ def test_https_keeps_certificate_checks_and_the_same_deadline(tls):
         with pytest.raises(AdapterError) as err:
             ask(port, 0.8, "https")
     assert err.value.timeout
+
+
+def test_a_hanging_model_opens_the_breaker_even_for_one_worker():
+    """نموذج معلق حتى المهلة وعامل واحد: لا تدفع كل مهمة منتظرة مهلة كاملة وتؤخر غيرها."""
+    tasks = yaml.safe_load(ROUTING_PATH.read_text(encoding="utf-8"))["task_types"]
+    longest = max(t["timeout_seconds"] for t in tasks.values())
+    settings, now = BreakerSettings.from_defaults(), datetime(2026, 1, 1, tzinfo=UTC)
+    breaker, calls = CircuitBreaker(settings, lambda: now), 0
+    for _ in range(40):  # أربعون مهمة حان موعدها معاً
+        if breaker.allow():
+            calls += 1
+            now += timedelta(seconds=longest)
+            breaker.record_failure()
+    assert calls == settings.failure_threshold
