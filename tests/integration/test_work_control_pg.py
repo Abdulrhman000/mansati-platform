@@ -469,6 +469,6 @@ def test_a_denied_action_keeps_its_own_answer(bench):
 
     outsider = subject(bench.org, bench.owner, Role.SYSTEM_ADMIN)
     item = bench.run("denied")
+    names, ports = bench.app.state.source_names, RunPorts(bench.agents, bench.pipelines)
     with bench.db.app_conn() as conn, pytest.raises(PermissionDenied):
-        Control(conn, outsider, clock, ports=RunPorts(bench.agents, bench.pipelines)).pause(
-            uuid.UUID(item["id"]))  # fmt: skip
+        Control(conn, outsider, clock, names, ports=ports).pause(uuid.UUID(item["id"]))

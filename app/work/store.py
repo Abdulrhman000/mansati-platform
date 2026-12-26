@@ -376,6 +376,16 @@ def drop_dependency(conn: Connection, item: UUID, on: UUID) -> None:
     conn.execute("SELECT work.drop_dependency(%s, %s)", (item, on))
 
 
+def source_links(conn: Connection, project_id: UUID) -> list[Row]:
+    return _rows(conn, "SELECT source_id, added_by, added_at FROM work.project_sources"
+                 " WHERE project_id = %s ORDER BY added_at, source_id", (project_id,))  # fmt: skip
+
+
+def drop_source(conn: Connection, project_id: UUID, source: UUID) -> bool:
+    row = conn.execute("SELECT work.drop_project_source(%s, %s)", (project_id, source)).fetchone()
+    return bool(row and row[0])
+
+
 def member_row(conn: Connection, project_id: UUID, user: UUID) -> Row | None:
     found = _rows(conn, "SELECT role, removed_at FROM work.project_members WHERE project_id = %s"
                   " AND user_id = %s", (project_id, user))  # fmt: skip

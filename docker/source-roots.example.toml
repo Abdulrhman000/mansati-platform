@@ -1,0 +1,4 @@
+# المجلد المركّب من SOURCE_DIR كله باسم documents. لقصر الإذن على مجلد داخله زد اسمه على المسار،
+# مثل /srv/sources/reports، أو أضف جذراً آخر باسم آخر. الاسم حروف لاتينية صغيرة وأرقام.
+[roots.documents]
+path = "/srv/sources"

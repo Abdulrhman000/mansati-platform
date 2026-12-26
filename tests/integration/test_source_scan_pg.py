@@ -7,15 +7,23 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 import time
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.audit.api import check_chain
+from app import source_worker
+from app.audit.api import check_chain, enqueue_job
+from app.audit.jobs.verify import JOB_TYPE, VerifyPayload
+from app.commercial.api import LicenseService
 from app.integration.api import FileStore
 from app.integration.sources import folder as f
 from app.integration.sources import record, scan
+from app.policy.api import CapabilityService
+from app.shared.db import DbSettings
+from app.shared.heartbeat import WorkerConfig, is_healthy
 from tests import file_samples as s
 from tests.integration.test_organization_pg import Gate
 from tests.proposed_contracts import source_contracts  # noqa: F401
@@ -418,3 +426,31 @@ def test_a_large_folder_is_counted_whole(bench, record_property):
     view = bench.view(source)
     assert (view["scan"]["status"], view["scan"]["found"]) == ("done", COUNT)
     assert view["counts"] == {"imported": {"stored": COUNT}} and took < 300
+
+
+def test_the_source_worker_process_runs_the_scan_queue_only(bench, tmp_path, monkeypatch):
+    """حلقة ``app/source_worker.py`` نفسها: تنفذ الجرد، وتترك مهمة العامل القائم في طابورها."""
+    fill(bench, 3)
+    files = bench.store
+    monkeypatch.setattr(DbSettings, "from_env", classmethod(lambda cls, role: bench.db.app))
+    monkeypatch.setattr(LicenseService, "from_env", classmethod(lambda cls: bench.licence))
+    monkeypatch.setattr(CapabilityService, "from_env", classmethod(lambda cls, licence: bench.gate))
+    monkeypatch.setenv("MANSATI_FILES_DIR", str(files.store.root))
+    source = bench.source()
+    assert bench.start(source).status_code == 202
+    with bench.db.app_scope(bench.org.id) as conn:
+        payload = VerifyPayload(from_seq=1, requested_by=uuid.uuid4())
+        enqueue_job(conn, bench.org.id, JOB_TYPE, payload, now=datetime.now(UTC))
+    stop, config = threading.Event(), WorkerConfig(tmp_path / "beat", 0.05, 30)
+    thread = threading.Thread(target=source_worker.serve, args=(config, bench.roots, stop))
+    thread.start()
+    deadline = time.monotonic() + 60
+    try:
+        while time.monotonic() < deadline and bench.view(source)["scan"]["status"] != "done":
+            time.sleep(0.1)
+    finally:
+        stop.set()
+        thread.join(30)
+    assert bench.view(source)["counts"] == {"imported": {"stored": 3}} and is_healthy(config)
+    assert bench.rows("SELECT queue, status FROM audit.jobs ORDER BY queue") == [
+        ("main", "queued"), ("sources", "succeeded")]  # fmt: skip

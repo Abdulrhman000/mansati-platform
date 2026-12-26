@@ -80,7 +80,13 @@ from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
 from app.identity.tenant_routes import router as tenant_router
-from app.integration.api import ConnectorError, FileImport, FileStore, ImportLimits
+from app.integration.api import (
+    ConnectorError,
+    FileImport,
+    FileStore,
+    ImportLimits,
+    source_names,
+)
 from app.integration.sources import roots as source_roots
 from app.integration.sources.routes import router as sources_router
 from app.integration.sources.service import SourceService
@@ -297,6 +303,7 @@ def create_app() -> FastAPI:
         telemetry=TELEMETRY_OFF,
     )
     http_errors.install(app)
+    app.state.source_names = source_names  # منفذ work إلى أسماء المصادر (T-410)
     app.include_router(auth_router)
     app.include_router(users_router)
     app.include_router(sso_router)

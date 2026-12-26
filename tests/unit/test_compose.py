@@ -1,8 +1,11 @@
 """T-002: بنية compose.yaml و .env.example، تُفحص بلا Docker."""
 
+import json
+import os
 import re
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -19,8 +22,8 @@ ENV_EXAMPLE = (ROOT / ".env.example").read_text(encoding="utf-8")
 EXPECTED_SERVICES = {"api", "worker", "web", "postgres", "opa"}
 # مهام لمرة واحدة (تخرج بعد التنفيذ): بلا فحص صحة وبلا إعادة تشغيل.
 ONE_SHOT_SERVICES = {"migrate", "bootstrap"}
-# خدمات اختيارية بملف تعريف لا تنطلق مع up (Q-86).
-OPTIONAL_SERVICES = {"model-local"}
+# خدمات اختيارية بملف تعريف لا تنطلق مع up (Q-86، T-410).
+OPTIONAL_SERVICES = {"model-local", "source-worker"}
 PINNED_IMAGE = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 VAR_REF = re.compile(r"\$\{([A-Z0-9_]+)(?::?[?-][^}]*)?\}")
 SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|KEY", re.IGNORECASE)
@@ -48,7 +51,7 @@ def test_exactly_the_five_services_plus_the_one_shot_tasks():
 
 def test_registry_images_are_pinned_by_version_and_digest():
     for name, service in SERVICES.items():
-        if "build" in service or name in {"worker"} | ONE_SHOT_SERVICES:
+        if "build" in service or name in {"worker", "source-worker"} | ONE_SHOT_SERVICES:
             continue
         assert PINNED_IMAGE.match(service["image"]), name
 
@@ -75,7 +78,7 @@ def test_postgres_runs_without_gosu_and_ships_schema_init():
 
 
 def test_worker_and_migrate_reuse_the_built_api_image():
-    for name in ("worker", *ONE_SHOT_SERVICES):
+    for name in ("worker", "source-worker", *ONE_SHOT_SERVICES):
         assert SERVICES[name]["image"] == SERVICES["api"]["image"], name
         assert "build" not in SERVICES[name], name
 
@@ -127,8 +130,10 @@ def test_only_web_is_published_and_only_on_loopback():
 
 def test_backend_network_has_no_egress():
     assert COMPOSE["networks"]["backend"]["internal"] is True
-    for name in ("api", "worker", "postgres", "opa", *ONE_SHOT_SERVICES):
+    for name in ("api", "worker", "model-local", *ONE_SHOT_SERVICES):
         assert SERVICES[name]["networks"] == ["backend"], name
+    for name in ("postgres", "opa"):
+        assert SERVICES[name]["networks"] == ["backend", "extraction"], name
 
 
 def test_services_are_hardened():
@@ -174,7 +179,9 @@ def test_every_compose_variable_is_documented_in_env_example():
 def test_env_example_holds_only_placeholder_secrets():
     for name, (value, _comment) in _env_example().items():
         if SECRET_NAME.search(name):
-            assert value.startswith("change-me"), name
+            # مفتاح عام، وقيمته الوهمية توقف أول تشغيل قبل إصدار الرخصة: يبقى فارغاً.
+            empty = name == "LICENSE_DEV_PUBLIC_KEY" and not value
+            assert empty or value.startswith("change-me"), name
 
 
 def test_env_file_is_never_committed():
@@ -216,7 +223,8 @@ def test_bootstrap_runs_only_on_demand_after_migrate_without_admin_password():
     assert bootstrap["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
     # مخزن الملفات (Q-239) ومفتاح توقيع التصدير (T-118) لـ api وحده.
     assert set(bootstrap["environment"]) == set(SERVICES["api"]["environment"]) - {
-        "MANSATI_FILES_DIR", "MANSATI_AUDIT_EXPORT_KEY_FILE"}  # fmt: skip
+        "MANSATI_FILES_DIR", "MANSATI_AUDIT_EXPORT_KEY_FILE",
+        "MANSATI_SOURCE_ROOTS_FILE"}  # fmt: skip
 
 
 def test_audit_export_key_is_a_secret_of_api_alone_and_optional():
@@ -250,8 +258,6 @@ def test_the_header_gives_the_first_start_order():
 
 def test_backend_subnet_matches_the_trusted_proxies():
     """Q-18: الوكيل الموثوق الوحيد شبكة backend الثابتة."""
-    import tomllib
-
     subnet = COMPOSE["networks"]["backend"]["ipam"]["config"][0]["subnet"]
     assert subnet == "${BACKEND_SUBNET:?}"
     trusted = tomllib.loads((ROOT / "config/trusted_proxies.toml").read_text(encoding="utf-8"))
@@ -262,8 +268,6 @@ def test_backend_subnet_matches_the_trusted_proxies():
 
 def test_web_proxy_accepts_the_largest_evidence_file_and_its_fields():
     """nginx لا يرفض ما يقبله الخادم: الملف حتى الحد، والحقول حتى سقف ترويستها."""
-    import tomllib
-
     nginx = (ROOT / "docker/web/default.conf.template").read_text(encoding="utf-8")
     body = re.search(r"client_max_body_size (\d+)m;", nginx)
     header = re.search(r"large_client_header_buffers \d+ (\d+)k;", nginx)
@@ -305,17 +309,20 @@ def test_local_model_is_optional_offline_and_matches_the_routing_placeholder():
 DOCKER = shutil.which("docker")
 
 
-def _compose_services(*profiles: str) -> list[str]:
+def _compose_config(output: str, *profiles: str, **env: str) -> str:
+    """``docker compose config`` بمتغيرات .env.example وحدها ومعها ``env``."""
     flags = [arg for profile in profiles for arg in ("--profile", profile)]
+    clean = {k: v for k, v in os.environ.items() if k not in _env_example()}
     result = subprocess.run(  # noqa: S603 - أمر ثابت بمسار docker الكامل
-        [DOCKER, "compose", "--env-file", ".env.example", *flags, "config", "--services"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+        [DOCKER, "compose", "--env-file", ".env.example", *flags, "config", *output.split()],
+        cwd=ROOT, env=clean | env, capture_output=True, text=True, encoding="utf-8",
+        check=False)  # fmt: skip
     assert result.returncode == 0, result.stderr
-    return result.stdout.split()
+    return result.stdout
+
+
+def _compose_services(*profiles: str) -> list[str]:
+    return _compose_config("--services", *profiles).split()
 
 
 @pytest.mark.skipif(DOCKER is None, reason="docker غير مثبت")
@@ -362,10 +369,110 @@ def test_api_mounts_the_imported_files_store_for_org():
     api = SERVICES["api"]
     path = api["environment"]["MANSATI_FILES_DIR"]
     assert path == "/srv/files"
-    assert api["volumes"] == [f"files:{path}"]
+    assert api["volumes"][0] == f"files:{path}"
     assert api["read_only"] is True  # الجذر للقراءة فقط، والكتابة في المجلد المركّب وحده
     assert "files" in COMPOSE["volumes"]
     dockerfile = (ROOT / "docker/python.Dockerfile").read_text(encoding="utf-8")
     prepare = dockerfile.index(f"mkdir -p {path} && chown 10001 {path}")
     assert prepare < dockerfile.rindex("USER 10001")
-    assert "MANSATI_FILES_DIR" not in str(SERVICES["worker"].get("environment"))  # api وحده يستورد
+    assert "MANSATI_FILES_DIR" not in str(SERVICES["worker"].get("environment"))
+
+
+# --- عامل المصادر (T-410، الشريحة 3): على ما يحسبه Compose نفسه لا على نص الملف ---
+
+
+@pytest.fixture(scope="module")
+def rendered(tmp_path_factory):
+    if DOCKER is None:
+        pytest.skip("docker غير مثبت")
+    folder = tmp_path_factory.mktemp("source")
+    found = json.loads(_compose_config("--format json", "sources", "local-model",
+                                       SOURCE_DIR=str(folder)))  # fmt: skip
+    return found["services"], found["networks"], folder
+
+
+def _mounts(service):
+    """{الهدف: (المصدر، للقراءة فقط)}."""
+    return {v["target"]: (v["source"], v.get("read_only", False))
+            for v in service.get("volumes") or []}  # fmt: skip
+
+
+def test_the_source_worker_is_confined(rendered):
+    services, _, _ = rendered
+    worker = services["source-worker"]
+    assert worker["user"] == "10001"
+    assert worker["read_only"] is True
+    assert worker["cap_drop"] == ["ALL"] and not worker.get("cap_add")
+    assert worker["security_opt"] == ["no-new-privileges:true"]
+    assert not {"privileged", "devices", "ports", "pid", "ipc", "network_mode"} & set(worker)
+    assert 0 < int(worker["mem_limit"]) == int(worker["memswap_limit"]) <= 2 * 1024**3
+    assert 0 < float(worker["cpus"]) <= 2 and 0 < worker["pids_limit"] <= 128
+    [scratch] = worker["tmpfs"]
+    target, options = scratch.split(":")
+    assert target == "/tmp"  # noqa: S108 - داخل الحاوية
+    assert {"noexec", "nosuid", "nodev"} < set(options.split(",")) and "size=" in options
+    assert worker["healthcheck"]["test"] == ["CMD", "python", "-m", "app.source_worker", "--check"]
+
+
+def test_the_source_worker_reads_the_folder_and_writes_the_store_only(rendered):
+    services, _, folder = rendered
+    mounts = _mounts(services["source-worker"])
+    assert set(mounts) == {"/srv/files", "/srv/source-roots.toml", "/srv/sources"}
+    assert mounts["/srv/files"] == ("files", False)
+    assert mounts["/srv/source-roots.toml"][1] is True
+    assert Path(mounts["/srv/sources"][0]) == folder and mounts["/srv/sources"][1] is True
+
+
+def test_the_source_worker_shares_no_network_with_a_model(rendered):
+    services, networks, _ = rendered
+    [network] = services["source-worker"]["networks"]
+    assert networks[network]["internal"] is True
+    neighbours = {n for n, s in services.items() if network in (s.get("networks") or {})}
+    assert neighbours == {"source-worker", "postgres", "opa"}
+    env = services["source-worker"]["environment"]
+    assert not [k for k in env if re.search("MODEL|LLM|ENDPOINT|AWS|OPENAI|ANTHROPIC", k)]
+    assert "model" not in json.dumps(list(env.values())).lower()
+    assert not [k for k in env if "OWNER" in k or "AUDIT_EXPORT" in k]
+    assert [s["source"] for s in services["source-worker"]["secrets"]] == ["local_master"]
+
+
+def test_who_else_gets_the_roots_file_the_files_or_the_folder(rendered):
+    """api: ملف الجذور للقراءة، لا مجلد المصدر. والعامل الذي يستدعي النموذج: لا شيء منها."""
+    services, _, folder = rendered
+    api = _mounts(services["api"])
+    assert set(api) == {"/srv/files", "/srv/source-roots.toml"}
+    assert api["/srv/source-roots.toml"][1] is True
+    assert services["api"]["environment"]["MANSATI_SOURCE_ROOTS_FILE"] == "/srv/source-roots.toml"
+    assert not _mounts(services["worker"]) and not services["worker"].get("configs")
+    assert not {"MANSATI_FILES_DIR", "MANSATI_SOURCE_ROOTS_FILE"} & set(
+        services["worker"]["environment"])  # fmt: skip
+    for name, service in services.items():
+        if name != "source-worker":
+            assert str(folder) not in json.dumps(service, ensure_ascii=False), name
+            assert "/srv/sources" not in _mounts(service), name
+
+
+@pytest.mark.skipif(DOCKER is None, reason="docker غير مثبت")
+def test_without_a_source_folder_the_stack_is_as_before_and_the_worker_cannot_start():
+    assert set(_compose_services()) == EXPECTED_SERVICES | {"migrate"}
+    assert "source-worker" in _compose_services("sources")
+    services = json.loads(_compose_config("--format json", "sources"))["services"]
+    [folder] = [v for v in services["source-worker"]["volumes"] if v["target"] == "/srv/sources"]
+    # لا مجلد افتراضياً: المسار تحت ملف عادي، فلا ينشئه Docker Desktop ولا غيره.
+    assert Path(folder["source"]).parent.is_file()
+    assert folder["bind"]["create_host_path"] is False
+
+
+def test_the_placeholder_roots_file_allows_nothing_and_the_example_allows_the_mount():
+    from app.integration.sources.roots import ROOTS_FILE_ENV
+
+    default = _env_example()["SOURCE_ROOTS_FILE"][0]
+    assert f"${{SOURCE_ROOTS_FILE:-{default}}}" in (ROOT / "compose.yaml").read_text("utf-8")
+    assert _env_example()["SOURCE_DIR"][0] == ""
+
+    def table(path):
+        return tomllib.loads((ROOT / path).read_text(encoding="utf-8"))["roots"]
+
+    assert table(default) == {}
+    assert table("docker/source-roots.example.toml") == {"documents": {"path": "/srv/sources"}}
+    assert SERVICES["api"]["environment"][ROOTS_FILE_ENV] == "/srv/source-roots.toml"
