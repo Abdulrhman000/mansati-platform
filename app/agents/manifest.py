@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -90,6 +90,8 @@ class SkillManifest:
     requires_capability: str
     engine_ref: str | None
     activation: str
+    document: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
+    """الملف كما اعتُمد، بما لا يقرؤه المحمّل: تنسخه لقطة التشغيل (T-421)."""
 
     @classmethod
     def from_document(cls, doc: Mapping[str, Any]) -> SkillManifest:
@@ -107,6 +109,7 @@ class SkillManifest:
             requires_human_approval=doc["requires_human_approval"],
             autonomy_max=doc["autonomy_max"], requires_capability=doc["requires_capability"],
             engine_ref=doc.get("engine_ref"), activation=doc.get("activation", "pipeline"),
+            document=dict(doc),
         )  # fmt: skip
         if manifest.id.split(".", 1)[0] != manifest.pack:
             raise LoadRejected("manifest", "pack_mismatch",

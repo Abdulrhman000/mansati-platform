@@ -32,7 +32,7 @@ from app.model_gateway.interface import (
     SovereignApprovalSource,
     WorkLinks,
 )
-from app.model_gateway.routing import ChainEntry, RoutingConfig, RoutingConfigError
+from app.model_gateway.routing import ChainEntry, RoutingConfig, RoutingConfigError, load_routing
 from app.model_gateway.usage import LinkedCall, Unattributed, linked_calls, model_ran, unattributed
 
 __all__ = [
@@ -59,6 +59,7 @@ __all__ = [
     "Unattributed",
     "UsageSource",
     "linked_calls",
+    "load_routing",
     "model_ran",
     "unattributed",
     "WorkLinks",

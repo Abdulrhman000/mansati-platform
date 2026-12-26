@@ -59,6 +59,7 @@ __all__ = [
     "NumericAuditor",
     "TenantMarkets",
     "check_text",
+    "engine_versions",
     "PC_IN_WORDS",
     "find_numbers",
     "number_reason",
@@ -249,3 +250,11 @@ def run_gates(
     report = check_text(tenant_id, text, markets)
     auditor = NumericAuditor.from_defaults(lookup, settings)
     return GateOutcome(report, auditor.audit(tenant_id, text), load_names().version)
+
+
+def engine_versions() -> dict[str, str]:
+    """إصدار كل محرك في المنصة، ومنها ما يسجله سياقا الفجوات والصياغة، للقطة التشغيل (T-421).
+    الاستيراد هنا لا أعلى الملف: سياق الأدلة يستورد هذه الواجهة وهو يُحمَّل."""
+    from app.drafting.proof import drafting_hub
+
+    return {e["engine_id"]: e["version"] for e in drafting_hub().catalog()}
