@@ -32,6 +32,9 @@ def checked_roots(env: Mapping[str, str]) -> Mapping[str, Path]:
         raise WorkerConfigError(str(exc)) from None
     if not found:
         raise WorkerConfigError(f"{roots.ROOTS_FILE_ENV}: لا ملف جذور، أو لا جذر فيه")
+    if not any(_has_content(path) for path in found.values()):
+        # Docker Desktop ينشئ مجلداً فارغاً لمسار مكتوب خطأ، وجرده يعد كل ما حُفظ من قبل مفقوداً.
+        raise WorkerConfigError("SOURCE_DIR: مجلد المصدر فارغ أو غير موجود أو لا يُقرأ")
     location = env.get(FILES_DIR_ENV, "").strip()
     if not location or not os.access(location, os.W_OK | os.X_OK) or not Path(location).is_dir():
         raise WorkerConfigError(f"{FILES_DIR_ENV}: مجلد الملفات غير موجود أو لا يُكتب فيه")
@@ -41,6 +44,13 @@ def checked_roots(env: Mapping[str, str]) -> Mapping[str, Path]:
         reason = str(exc) if isinstance(exc, KeyConfigError) else "الملف لا يُقرأ"
         raise WorkerConfigError(f"MANSATI_LOCAL_MASTER_FILE: مفتاح التشفير: {reason}") from None
     return found
+
+
+def _has_content(folder: Path) -> bool:
+    try:
+        return next(folder.iterdir(), None) is not None
+    except OSError:
+        return False
 
 
 def main(argv: list[str]) -> int:

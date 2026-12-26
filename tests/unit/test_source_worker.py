@@ -70,6 +70,8 @@ def test_no_dynamic_import_hides_from_the_graph():
 def _env(tmp_path: Path, **changes: str) -> dict[str, str]:
     files, roots, key = tmp_path / "files", tmp_path / "roots.toml", tmp_path / "master.keys"
     files.mkdir()
+    (tmp_path / "source").mkdir()
+    (tmp_path / "source" / "ملف.csv").write_bytes(b"x")
     source = (tmp_path / "source").as_posix()
     roots.write_text(f'[roots.documents]\npath = "{source}"\n', encoding="utf-8")
     add_local_key(key)
@@ -91,6 +93,17 @@ def test_it_refuses_to_start_and_names_what_is_missing(name, missing, tmp_path):
     value = missing and str(tmp_path / missing)
     with pytest.raises(WorkerConfigError, match=name):
         source_worker.checked_roots(_env(tmp_path, **{name: value}))
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_an_empty_or_absent_source_folder_is_a_refusal(gone, tmp_path):
+    """Docker Desktop ينشئ مساراً مكتوباً خطأ فارغاً: لا يبدأ جرد يعد كل شيء مفقوداً."""
+    env = _env(tmp_path)
+    (tmp_path / "source" / "ملف.csv").unlink()
+    if gone:
+        (tmp_path / "source").rmdir()
+    with pytest.raises(WorkerConfigError, match="SOURCE_DIR"):
+        source_worker.checked_roots(env)
 
 
 def test_the_placeholder_roots_file_is_a_refusal_too(tmp_path):

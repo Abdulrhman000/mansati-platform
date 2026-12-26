@@ -456,8 +456,8 @@ def test_without_a_source_folder_the_stack_is_as_before_and_the_worker_cannot_st
     assert "source-worker" in _compose_services("sources")
     services = json.loads(_compose_config("--format json", "sources"))["services"]
     [folder] = [v for v in services["source-worker"]["volumes"] if v["target"] == "/srv/sources"]
-    # لا مجلد افتراضياً: المسار غير موجود في المستودع، و Docker لا ينشئه.
-    assert not Path(folder["source"]).exists()
+    # لا مجلد افتراضياً: المسار تحت ملف عادي، فلا ينشئه Docker Desktop ولا غيره.
+    assert Path(folder["source"]).parent.is_file()
     assert folder["bind"]["create_host_path"] is False
 
 

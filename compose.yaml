@@ -207,7 +207,8 @@ services:
   # يقرأ ملفات غير موثوقة، فهو غير العامل القائم: بلا إعداد نموذج ولا شبكة تصله به، وبحد ذاكرة ومعالج
   # وعمليات. مجلد المصدر وملف الجذور للقراءة فقط.
   # لا ينطلق مع up، بل: docker compose --profile sources up -d
-  # وبلا SOURCE_DIR يشير المصدر إلى مسار لا وجود له، فيرفض Docker بدء هذه الخدمة وحدها.
+  # وبلا SOURCE_DIR يشير المصدر إلى مسار تحت ملف عادي، فيرفض Docker بدء هذه الخدمة وحدها. مسار غير موجود
+  # لا يكفي: Docker Desktop ينشئه فارغاً رغم create_host_path: false.
   source-worker:
     <<: *hardening
     profiles: [sources]
@@ -225,7 +226,7 @@ services:
       - files:/srv/files
       - *source-roots
       - type: bind
-        source: ${SOURCE_DIR:-./docker/source-dir.absent}
+        source: ${SOURCE_DIR:-./docker/source-roots.absent.toml/unset}
         target: /srv/sources
         read_only: true
         bind:

@@ -34,7 +34,8 @@ docker compose --profile sources ps source-worker
 
 | ما تراه | السبب | الحل |
 |---|---|---|
-| `bind source path does not exist` | `SOURCE_DIR` فارغ أو المجلد غير موجود | صحح المسار في `.env` |
+| خطأ من Docker يذكر `source-roots.absent.toml` | `SOURCE_DIR` فارغ | الخطوة 1 |
+| `عامل المصادر لم يبدأ. SOURCE_DIR: ...` في السجل، أو `bind source path does not exist` | المسار مكتوب خطأ، أو المجلد فارغ. قد يكون Docker Desktop أنشأ المجلد الخطأ فارغاً | صحح المسار في `.env` واحذف المجلد الفارغ |
 | `عامل المصادر لم يبدأ. MANSATI_SOURCE_ROOTS_FILE: ...` في `docker compose logs source-worker` | ملف الجذور هو النائب، أو تالف | الخطوة 1 |
 | `عامل المصادر لم يبدأ. MANSATI_FILES_DIR: ...` | مجلد الملفات غير مركّب | شغّل من `compose.yaml` كما هو |
 | `عامل المصادر لم يبدأ. MANSATI_LOCAL_MASTER_FILE: ...` | ملف المفتاح ناقص أو فارغ | `LOCAL_MASTER_FILE` في `.env` |
