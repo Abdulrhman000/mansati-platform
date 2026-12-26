@@ -59,6 +59,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/audit/retention/runs/{run_id}/approve",
         "/projects",
         "/projects/{project_id}",
+        "/projects/bars",
+        "/projects/{project_id}/bar",
         "/projects/{project_id}/member-lookup",
         "/projects/{project_id}/members",
         "/projects/{project_id}/members/{user_id}",

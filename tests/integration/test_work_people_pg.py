@@ -5,12 +5,15 @@ import json
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
+import psycopg
 import pytest
 
 from app.commercial.licensing.state import LicenseState
 from app.identity.ratelimit import RateLimiter
 from app.policy.api import Grant, Role
+from app.shared import keyring
 from app.shared.contracts import validate
 from tests.integration.test_audit_api_pg import States
 from tests.integration.test_auth_pg import _member, _org
@@ -20,7 +23,7 @@ from tests.proposed_contracts import (  # noqa: F401
     without_lookup_contracts,
     work_contracts,
 )
-from tests.work_helpers import add_member, add_project, add_task, move
+from tests.work_helpers import add_member, add_project, add_task, archive, move
 
 NOW = datetime.now(UTC)
 WORKERS = [Role.CRITERION_OWNER, Role.EVIDENCE_CONTRIBUTOR, Role.REVIEWER]
@@ -273,4 +276,123 @@ def test_my_tasks_stay_fast_among_thousands_of_closed_ones(api, owner):
         start = time.perf_counter()
         assert len(api.mine(me, params={"limit": 200})["items"]) == 200
         spent.append(time.perf_counter() - start)
+    assert min(spent) < 1.0, spent
+
+
+# --- الأشرطة ---
+
+BAR = json.loads((Path(__file__).parents[2] / "web/src/test/project-bar.json").read_text("utf-8"))
+"""القاعدة المشتركة مع ``web/src/test/diwan-projects.test.tsx``."""
+
+
+def fill(api, conn, project, me, other):
+    """مهام القاعدة المشتركة من الأقدم."""
+    people = {"me": me, "other": other}
+    for t in BAR["tasks"]:
+        agent = t["executor"] == "agent"
+        executor = {"executor_kind": "agent", "executor_user_id": None,
+                    "executor_agent_id": uuid.uuid4()} if agent else {
+                    "executor_user_id": people[t["executor"]]}  # fmt: skip
+        item = uuid.uuid4()
+        title = keyring.encrypt_field(conn, api.org.id, "work.tasks.title", item, t["title"])
+        add_task(conn, api.org.id, project, people[t["owner"]], NOW, id=item, title_enc=title,
+                 **executor)  # fmt: skip
+        for status in {"completed": ("assigned", "completed"), "created": ()}.get(
+            t["status"], (t["status"],)
+        ):
+            move(conn, item, status, other, NOW)
+
+
+def test_both_bars_follow_the_shared_rule(api, stranger):
+    me, _ = api.person()
+    tenant = api.org.id
+    with api.db.app_scope(tenant) as conn:
+        empty, full = (add_project(conn, tenant, stranger, NOW) for _ in "ab")
+        for project in (empty, full):
+            add_member(conn, tenant, project, me, stranger, NOW)
+        fill(api, conn, full, me, stranger)
+        add_project(conn, tenant, stranger, NOW)  # لست عضواً فيه
+        old = add_project(conn, tenant, me, NOW)
+        archive(conn, old, me, NOW)
+    page = api.ok(me, "GET", "/projects/bars")
+    assert page["next_cursor"] is None
+    assert [i["project"] for i in page["items"]] == [
+        {"id": str(p), "name": "مشروع تجريبي", "my_role": "member"} for p in (full, empty)
+    ]  # fmt: skip
+    bar, blank = ({k: i[k] for k in ("counts", "tasks")} for i in page["items"])
+    assert bar["counts"] == BAR["counts"]
+    assert [t["title"] for t in bar["tasks"]] == BAR["shown"]
+    rule = {t["title"]: t["carrier"] for t in BAR["tasks"]}
+    assert all(t["carrier"] == rule[t["title"]] for t in bar["tasks"])
+    assert all(set(t) == {"id", "title", "carrier"} for t in bar["tasks"])
+    assert blank == {"counts": dict.fromkeys(BAR["counts"], 0), "tasks": []}
+    assert api.ok(me, "GET", f"/projects/{full}/bar") == bar
+    assert api.ok(me, "GET", f"/projects/{old}/bar") == blank
+    # القارئ جزء من القاعدة: ما ينتظر أحدهما عند غيره في عين الآخر
+    assert api.ok(stranger, "GET", f"/projects/{full}/bar")["counts"] != bar["counts"]
+
+
+def test_who_reads_the_bars(api, owner, stranger, database):
+    project = api.project(owner)
+    path = f"/projects/{project['id']}/bar"
+    for role in Role:
+        wanted = 200 if role in WORKERS else 403
+        for read in ("/projects/bars", path):
+            assert api.call(owner, "GET", read, role=role).status_code == wanted, (role, read)
+    far = _org(database, "work-people-bars")
+    other, _ = _member(database, far, Grant(Role.CRITERION_OWNER))
+    for who, org in ((stranger, api.org), (other, far)):
+        hidden = api.call(who, "GET", path, org=org)
+        missing = api.call(who, "GET", f"/projects/{uuid.uuid4()}/bar", org=org)
+        assert hidden.status_code == missing.status_code == 404
+        assert hidden.json() == missing.json()
+    assert api.call(other, "GET", "/projects/bars", org=far).json()["items"] == []
+
+
+def test_twelve_large_projects_in_a_fixed_number_of_queries(api, monkeypatch):
+    """12 مشروعاً في كل منها 1000 مهمة: تحت الثانية، والاستعلامات كما لمشروع واحد."""
+    tenant = api.org.id
+    (one, _), (many, _) = api.person(), api.person()
+    with api.db.app_scope(tenant) as conn:
+        add_project(conn, tenant, one, NOW)
+        projects = [add_project(conn, tenant, many, NOW) for _ in range(13)]
+        for project in projects:
+            item = add_task(conn, tenant, project, many, NOW)
+            conn.execute(
+                "INSERT INTO work.tasks (tenant_id, id, project_id, title_enc, request_enc,"
+                " owner_id, executor_kind, executor_user_id, created_by, created_at, updated_at)"
+                " SELECT tenant_id, gen_random_uuid(), project_id, '\\x00', request_enc, owner_id,"
+                " 'human', executor_user_id, created_by, created_at, updated_at FROM work.tasks,"
+                " generate_series(1, 992) WHERE id = %s", (item,))  # fmt: skip
+            # كلها مغلقة، وفوقها سبع بعناوين تُفك، فهي وحدها التي تُعرض
+            conn.execute("UPDATE work.tasks SET status = 'assigned', assigned_by = %s,"
+                         " assigned_at = now() WHERE project_id = %s", (many, project))  # fmt: skip
+            conn.execute("UPDATE work.tasks SET status = 'completed', closed_by = %s,"
+                         " closed_at = now() WHERE project_id = %s", (many, project))  # fmt: skip
+            for _ in range(7):
+                add_task(conn, tenant, project, many, NOW)
+    with api.db.owner_conn() as conn:
+        conn.execute("ANALYZE work.tasks")
+    asked = []
+    run = psycopg.Cursor.execute
+    monkeypatch.setattr(
+        psycopg.Cursor, "execute", lambda self, *a, **k: (asked.append(1), run(self, *a, **k))[1]
+    )
+    api.ok(one, "GET", "/projects/bars")
+    single, spent = len(asked), []
+    for _ in range(3):
+        asked.clear()
+        start = time.perf_counter()
+        page = api.ok(many, "GET", "/projects/bars")
+        spent.append(time.perf_counter() - start)
+        assert len(asked) == single
+    print(f"bars: {single} queries, seconds {[round(s, 3) for s in spent]}")
+    assert [i["project"]["id"] for i in page["items"]] == [str(p) for p in projects[:0:-1]]
+    assert all(i["counts"] == {"done": 993, "moving": 0, "wait": 7, "idle": 0}
+               and len(i["tasks"]) == 7 for i in page["items"])  # fmt: skip
+    rest = api.ok(many, "GET", "/projects/bars", params={"cursor": page["next_cursor"]})
+    assert ([i["project"]["id"] for i in rest["items"]], rest["next_cursor"]) == (
+        [str(projects[0])], None)  # fmt: skip
+    assert code(api.call(many, "GET", "/projects/bars", params={"cursor": str(uuid.uuid4())})) == (
+        422, "invalid_cursor")  # fmt: skip
     assert min(spent) < 1.0, spent

@@ -1,6 +1,6 @@
-"""أسماء أعضاء المشروع، والبحث عن شخص له، و ``/tasks/mine`` (T-430).
+"""أسماء أعضاء المشروع، والبحث عن شخص له، و ``/tasks/mine``، وأشرطة المشاريع (T-430).
 
-يُسجَّل قبل ``routes.py``: ``/tasks/mine`` قبل ``/tasks/{task_id}``.
+يُسجَّل قبل ``routes.py``: ``/tasks/mine`` و ``/projects/bars`` قبل مساري المعرّف.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from pydantic import Field
 
 from app.identity.api import ConnDep, SubjectDep, client_ip, now
 from app.policy.api import Subject
+from app.shared.config import load_defaults
 from app.shared.tenancy import Connection
 from app.work.people import LookupLimited, People
 from app.work.routes import Body, Limit, _http, _listed, _size
@@ -58,3 +59,22 @@ def list_my_tasks(request: Request, subject: SubjectDep, conn: ConnDep,
                   cursor: UUID | None = None, limit: Limit = None) -> dict[str, Any]:  # fmt: skip
     size = _size(limit)
     return _listed(_run(request, subject, conn, lambda p: p.my_tasks(cursor, size)))
+
+
+def _bar(name: str) -> int:
+    return int(load_defaults()[f"work.bar.{name}"].value)
+
+
+@router.get("/projects/bars")
+def list_bars(request: Request, subject: SubjectDep, conn: ConnDep,
+              cursor: UUID | None = None) -> dict[str, Any]:  # fmt: skip
+    """مسار مستقل عن قائمة المشاريع: عقد ``project`` مغلق الحقول، والقائمة لا تحتاج المهام."""
+    projects, segments = _bar("projects"), _bar("segments")
+    return _listed(_run(request, subject, conn, lambda p: p.bars(cursor, projects, segments)))
+
+
+@router.get("/projects/{project_id}/bar")
+def read_bar(
+    project_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    return _run(request, subject, conn, lambda p: p.bar(project_id, _bar("segments")))

@@ -1,4 +1,4 @@
-"""أسماء أعضاء المشروع، والبحث عن شخص لإضافته، ومهام القارئ عبر مشاريعه (T-430، Q-366).
+"""أسماء أعضاء المشروع، والبحث عن شخص لإضافته، ومهام القارئ وأشرطة مشاريعه (T-430، Q-366).
 
 - الأسماء وحسابات الجهة من منفذين يحقنهما ``app/main.py``. لا يخرج من هنا بريد ولا دور منصة.
 - البحث ببريد كامل لمالك المشروع وحده: يعيد اسماً واحداً أو لا شيء، ويُدقَّق وُجد الشخص أو لم يوجد،
@@ -79,3 +79,23 @@ class People(Work):
             found = store.my_tasks(self.conn, self.subject.tenant_id, user, after, size + 1)
         items = found[:size]
         return Page(items, items[-1]["task"]["id"] if len(found) > size else None)
+
+    def bars(self, cursor: UUID | None, size: int, segments: int) -> Page:
+        """أشرطة مشاريع القارئ المفتوحة، الأحدث أولاً، بعدد استعلامات لا يتبع عددها."""
+        tenant, user = self.subject.tenant_id, self.subject.user_id
+        with self._scope():
+            self._require("project.read", "project", None, "member")
+            after = self._after(cursor, lambda c: store.project_position(self.conn, c, user))
+            rows = store.open_projects(self.conn, user, after, size + 1)
+            page = rows[:size]
+            found = store.bars(self.conn, tenant, user, [r["id"] for r in page], segments)
+            heads = store.project_heads(self.conn, tenant, page)
+        items = [{"project": h, **found[r["id"]]} for h, r in zip(heads, page, strict=True)]
+        return Page(items, str(page[-1]["id"]) if len(rows) > size else None)
+
+    def bar(self, project: UUID, segments: int) -> dict[str, Any]:
+        """شريط مشروع واحد بالقاعدة نفسها، ولو كان مؤرشفاً."""
+        with self._scope():
+            self._project("project.read", project)
+            return store.bars(self.conn, self.subject.tenant_id, self.subject.user_id, [project],
+                              segments)[project]  # fmt: skip

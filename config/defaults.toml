@@ -1183,6 +1183,18 @@ unit = "items"
 status = "تقدير"
 source = "سقف حجم الصفحة؛ الأكبر يُرفض 422 لا يُقصّ. 200 مهمة في أقل من ثانية معيار T-420 [تقدير]"
 
+[work.bar.projects]
+value = 12
+unit = "items"
+status = "تقدير"
+source = "عدد المشاريع في صفحة GET /projects/bars؛ ما بعدها بالمؤشر، والشاشة تقول إن بقيت بقية (T-430) [تقدير]"
+
+[work.bar.segments]
+value = 7
+unit = "items"
+status = "تقدير"
+source = "أكثر ما يظهر من مهام في شريط مشروع، وما زاد في قطعة «غيرها» بعدده (T-430) [تقدير]"
+
 [work.member_lookup.limit]
 value = 20
 unit = "requests"

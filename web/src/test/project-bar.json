@@ -1,0 +1,17 @@
+{
+  "about": "قاعدة شريط المشروع: يقرؤها اختبار الخادم (SQL) واختبار الواجهة (carrier). المهام من الأقدم إلى الأحدث.",
+  "tasks": [
+    {"title": "أغلقت أولاً", "status": "completed", "owner": "me", "executor": "me", "carrier": "done"},
+    {"title": "أغلقها غيري", "status": "completed", "owner": "other", "executor": "other", "carrier": "done"},
+    {"title": "ألغيت", "status": "cancelled", "owner": "me", "executor": "me", "carrier": null},
+    {"title": "عند زميل", "status": "assigned", "owner": "me", "executor": "other", "carrier": "moving"},
+    {"title": "كلفت بها", "status": "assigned", "owner": "other", "executor": "me", "carrier": "wait"},
+    {"title": "عند وكيل", "status": "assigned", "owner": "me", "executor": "agent", "carrier": "moving"},
+    {"title": "أملكها بلا تكليف", "status": "created", "owner": "me", "executor": "other", "carrier": "wait"},
+    {"title": "اقترحت لي", "status": "created", "owner": "other", "executor": "me", "carrier": "idle"},
+    {"title": "لم يكلف بها", "status": "created", "owner": "other", "executor": "other", "carrier": "idle"},
+    {"title": "أغلقت أخيراً", "status": "completed", "owner": "me", "executor": "other", "carrier": "done"}
+  ],
+  "counts": {"done": 3, "moving": 2, "wait": 2, "idle": 2},
+  "shown": ["أغلقت أخيراً", "عند زميل", "عند وكيل", "كلفت بها", "أملكها بلا تكليف", "اقترحت لي", "لم يكلف بها"]
+}
