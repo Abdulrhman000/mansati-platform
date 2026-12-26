@@ -66,6 +66,7 @@ EXPECTED = {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
         "draft.read", "project.create", "project.read", "project.manage",
         "task.read", "task.create", "task.manage", "run.read", "run.start",
+        "run.stop", "run.resume", "run.answer",
         "org.read", "framework.read", "evidence.lock", "evidence.replace",
         "evidence.unlock", "framework.published.read",
         "gap.read", "gap.run", "gap.link", "org.lesson.record", "framework.clause_assess",
@@ -84,7 +85,7 @@ EXPECTED = {
                                 "zb.procedure.manage", "zb.triage.run", "roi.read",
                                 "roi.entry.manage", "agent.supervise",
                                 "project.read", "task.read", "task.create", "task.manage",
-                                "run.read"},
+                                "run.read", "run.stop", "run.answer"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "evidence.conflict.resolve", "draft.read", "draft.review", "audit.read", "org.read",
@@ -100,7 +101,7 @@ EXPECTED = {
         "audit.siem.read", "audit.siem.approve",
         "audit.retention.read", "audit.retention.hold", "audit.retention.approve",
         "audit.tenant_exit.read", "audit.tenant_exit.approve", "project.read", "task.read",
-        "run.read",
+        "run.read", "run.stop",
     },
 }  # fmt: skip
 
@@ -154,11 +155,13 @@ def test_only_the_published_names_are_read_at_any_scope(role):
     assert not authorize(system, "framework.published.read", names).allowed
 
 
-MEMBERS = {"owner", "member", "task_owner"}
+MEMBERS = {"owner", "member", "task_owner", "starter"}
+CONTROLLERS = {"owner", "task_owner", "starter"}
 PROJECT_EXPECTED = {
     "project.create": {"owner"}, "project.read": MEMBERS, "project.manage": {"owner"},
     "task.read": MEMBERS, "task.create": MEMBERS, "task.manage": {"owner", "task_owner"},
     "run.read": MEMBERS, "run.start": {"owner", "task_owner"},
+    "run.stop": CONTROLLERS, "run.resume": CONTROLLERS, "run.answer": CONTROLLERS | {"asked"},
 }  # fmt: skip
 
 
@@ -167,7 +170,8 @@ PROJECT_EXPECTED = {
 def test_project_actions_need_the_role_and_the_membership(role, action):
     """T-420: الدور في المنصة والدور في المشروع معاً، ونطاق المنحة لا يغير شيئاً."""
     assert PROJECT_EXPECTED == PROJECT_ROLES
-    for scope, place in itertools.product((TENANT_SCOPE, CRITERION), (None, "x", *MEMBERS)):
+    places = (None, "x", "asked", *MEMBERS)
+    for scope, place in itertools.product((TENANT_SCOPE, CRITERION), places):
         subject, held = _subject(Grant(role, scope)), action in EXPECTED[role]
         here = authorize(subject, action, Resource("t", TENANT, project_role=place))
         assert here.allowed is (held and place in PROJECT_EXPECTED[action])
@@ -296,7 +300,7 @@ def test_no_user_role_holds_a_system_action(action):
 
 def test_agent_suspend_is_a_safety_action_exempt_from_every_licence_state():
     """Q-165، Q-209: إيقاف وكيل منشور يقلّص القدرة، فلا تحجبه الرخصة ولا تعطّل خدمتها."""
-    assert LICENCE_EXEMPT == {"agent.suspend"}
+    assert LICENCE_EXEMPT == {"agent.suspend", "run.stop"}
     admin = Grant(Role.SYSTEM_ADMIN)
     for state in LicenseState:
         decision = authorize(_subject(admin, state=state), "agent.suspend",
@@ -315,10 +319,23 @@ def test_agent_suspend_is_a_safety_action_exempt_from_every_licence_state():
     assert not unknown_stranger.allowed and unknown_stranger.license_state is None
 
 
+@pytest.mark.parametrize("state", [*LicenseState, None])
+def test_stopping_a_run_is_exempt_from_every_licence_state_and_resuming_is_not(state):
+    """T-437: الإيقاف متاح دائماً لمن يملكه، والاستئناف يبدأ عملاً فيحتاج رخصة."""
+    subject = _subject(Grant(Role.CRITERION_OWNER), state=state)
+    for place in ("owner", "starter", "member", None):
+        run = Resource("run", TENANT, "r", project_role=place)
+        assert authorize(subject, "run.stop", run).allowed is (place in CONTROLLERS)
+    here = Resource("run", TENANT, "r", project_role="owner")
+    working = state in (LicenseState.ACTIVE, LicenseState.GRACE)
+    for action in ("run.resume", "run.answer"):
+        assert authorize(subject, action, here).allowed is working
+
+
 @pytest.mark.parametrize("action", sorted(ACTIONS - LICENCE_EXEMPT))
 def test_unknown_licence_state_still_denies_every_other_action(action):
-    """Q-209: الاستثناء لإيقاف الوكيل وحده؛ كل إجراء آخر فشل مغلق في الحالة المجهولة، للمستخدم
-    ولفاعل النظام."""
+    """Q-209: الاستثناء لإيقاف الوكيل والتشغيل وحدهما؛ كل إجراء آخر فشل مغلق في الحالة المجهولة،
+    للمستخدم ولفاعل النظام."""
     for subject in (_subject(*ALL_GRANTS, state=None), Subject.for_system(TENANT, None)):
         decision = authorize(subject, action, Resource("thing", TENANT, "r", "1.2"))
         assert not decision.allowed, (subject.system, action)

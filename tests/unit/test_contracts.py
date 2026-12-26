@@ -28,6 +28,7 @@ INVALID_EXPECTED = {
     "project/unknown-role": ("enum", "my_role"),
     "task/run-status": ("enum", "status"),
     "run/above-l2": ("enum", "effective"),
+    "run/stop-without-person": ("required", "by"),
     "run-step/output-text": ("additionalProperties", "0"),
     "proposal/change-without-version": ("required", "version_no"),
     "roi-entry/amount-without-currency": ("type", "currency"),

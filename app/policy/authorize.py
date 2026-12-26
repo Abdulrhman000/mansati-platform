@@ -20,7 +20,7 @@
   ويُقبل فقط إن سمحت بها حالة رخصة مستأجر الفاعل (``ENFORCEMENT``): في ``expired`` و
   ``clock_rollback`` القراءة والتدقيق والتصدير وتجديد الرخصة (ومهام الاحتفاظ) وحدها، وفي ``invalid``
   تجديد الرخصة وحده. حالة غير معروفة (``Subject.license_state = None``) ← رفض (فشل مغلق).
-  ``LICENCE_EXEMPT`` (إيقاف الوكيل) لا تحجبه أي حالة، معروفة (Q-165) أو مجهولة (Q-209).
+  ``LICENCE_EXEMPT`` (إيقاف الوكيل، والتشغيل) لا تحجبه أي حالة، معروفة (Q-165) أو مجهولة (Q-209).
   الحالة يملؤها ``identity.web.licensed_subject`` لكل طلب، والبوابة والعامل لفاعلهما النظامي.
 - **سجل القرارات (C21؛ T-018f):** كل قرار، وكل تعذّر، يُلحق بسجل القرارات في الذاكرة (لا اتصال
   قاعدة هنا؛ ``app/policy/decision_log.py``). قرار لا يتسع له السجل رفض ``policy_log_full``.
@@ -313,6 +313,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         | {"draft.read"}
         | {"project.create", "project.read", "project.manage"}
         | {"task.read", "task.create", "task.manage", "run.read", "run.start"}
+        | {"run.stop", "run.resume", "run.answer"}
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
         | {"studio.read", "studio.design", "studio.supervise", "framework.clause_assess"}
@@ -327,6 +328,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
         | {"project.read", "task.read", "task.create", "task.manage", "run.read"}
+        | {"run.stop", "run.answer"}
         | {"gap.read", "studio.supervise", "org.lesson.record", "advisor.proposal.read"}
         | {"framework.published.read", "zb.procedure.read", "zb.procedure.manage"}
         | {"zb.triage.run", "roi.read", "roi.entry.manage", "agent.supervise"}
@@ -336,6 +338,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "project.read",
             "task.read",
             "run.read",
+            "run.stop",
             "org.read",
             "org.lexicon.approve",
             "org.lesson.approve",
@@ -407,7 +410,10 @@ ANY_SCOPE_ACTIONS = frozenset({"framework.published.read"})
 # أين. فلا تكفي منحة على الجهة كلها، ولا يهم نطاق المنحة: العضوية نطاقها. الإنشاء لمالك المعيار،
 # ومن ينشئ مشروعاً يصير مالكه. و ``task_owner`` المالك البشري للمهمة. والمراجع يقرأ ولا يعدل، ومدير
 # النظام خارجها كلها (ADR-003: لا يعتمد نصوصاً) [افتراض، Q-358].
-_MEMBERS = frozenset({"owner", "member", "task_owner"})
+# و ``starter`` عضو بدأ التشغيل، و ``asked`` عضو سُمي ليجيب عن سؤاله (T-437). ومن يوقف تشغيلاً يستأنفه
+# إن كان دوره يبدأ تشغيلاً؛ والإيقاف لكل دور لأنه يقلّص ولا يوسع [افتراض، Q-363].
+_MEMBERS = frozenset({"owner", "member", "task_owner", "starter"})
+_CONTROLLERS = frozenset({"owner", "task_owner", "starter"})
 PROJECT_ROLES: Mapping[str, frozenset[str]] = {
     "project.create": frozenset({"owner"}),
     "project.read": _MEMBERS,
@@ -417,6 +423,9 @@ PROJECT_ROLES: Mapping[str, frozenset[str]] = {
     "task.manage": frozenset({"owner", "task_owner"}),
     "run.read": _MEMBERS,
     "run.start": frozenset({"owner", "task_owner"}),
+    "run.stop": _CONTROLLERS,
+    "run.resume": _CONTROLLERS,
+    "run.answer": _CONTROLLERS | {"asked"},
 }
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS | DEPARTMENT_ACTIONS
 SEPARATION_OF_DUTIES = frozenset(
@@ -505,11 +514,13 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "project.read": _R, "project.create": _W, "project.manage": _W,
     "task.read": _R, "task.create": _W, "task.manage": _W,
     "run.read": _R, "run.start": Operation.TASK_START,
+    "run.stop": _W, "run.resume": Operation.TASK_START, "run.answer": Operation.TASK_START,
 }  # fmt: skip
 # إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة: إيقاف وكيل منشور يبقى متاحاً في ``expired``
 # و ``clock_rollback`` و ``invalid`` (Q-165)، وفي الحالة غير المعروفة (Q-209): تعطّل خدمة الرخص لا
-# يمنع إيقاف وكيل. كل إجراء غيرها يبقى فشلاً مغلقاً في الحالة غير المعروفة.
-LICENCE_EXEMPT = frozenset({"agent.suspend"})
+# يمنع إيقاف وكيل. كل إجراء غيرها يبقى فشلاً مغلقاً في الحالة غير المعروفة. وإيقاف التشغيل وإلغاؤه
+# (``run.stop``، T-437) مثله: لا يبدأ شيئاً.
+LICENCE_EXEMPT = frozenset({"agent.suspend", "run.stop"})
 _COMPLETE = set(ACTION_OPERATIONS) == ACTIONS and (
     LICENCE_EXEMPT | SYSTEM_SAFETY_ACTIONS | set(PROJECT_ROLES) <= ACTIONS
 )

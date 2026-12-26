@@ -16,13 +16,15 @@ from psycopg import sql
 from psycopg.rows import dict_row
 
 from app.shared import keyring
+from app.shared.contracts import load_schema
 from app.shared.crypto import key_provider
 from app.shared.tenancy import Connection
 
 Row = dict[str, Any]
 TEXT_COLUMNS = frozenset(
     {"work.projects.name", "work.projects.goal", "work.tasks.title", "work.tasks.request",
-     "work.tasks.goal", "work.agent_snapshots.document", "work.steps.output"}
+     "work.tasks.goal", "work.agent_snapshots.document", "work.steps.output",
+     "work.run_waits.question", "work.run_waits.answer"}
 )  # fmt: skip
 """النصوص المشفرة بأسماء بياناتها المرتبطة (AAD)."""
 
@@ -279,16 +281,44 @@ def snapshot(conn: Connection, tenant: UUID, item: UUID) -> tuple[str, dict[str,
     return row["sha256"], json.loads(text or "null")
 
 
-def run_place(conn: Connection, run: UUID, user: UUID) -> tuple[UUID, str] | None:
-    """مهمة التشغيل ودور المستخدم عليها."""
-    row = conn.execute("SELECT task_id FROM work.runs WHERE id = %s", (run,)).fetchone()
+def run_place(conn: Connection, run: UUID, user: UUID) -> str | None:
+    """دور المستخدم على مهمة التشغيل، و ``starter`` لعضو بدأه ولا يملك المشروع ولا المهمة."""
+    row = conn.execute("SELECT task_id, started_by FROM work.runs WHERE id = %s",
+                       (run,)).fetchone()  # fmt: skip
     place = None if row is None else task_place(conn, row[0], user)
-    return None if row is None or place is None else (row[0], place[1])
+    if row is None or place is None:
+        return None
+    return "starter" if place[1] == "member" and row[1] == user else place[1]
 
 
 def run_row(conn: Connection, item: UUID) -> Row | None:
     found = _rows(conn, "SELECT * FROM work.runs WHERE id = %s", (item,))
     return found[0] if found else None
+
+
+def hold_run(conn: Connection, item: UUID) -> Row:
+    """يقفل صف التشغيل حتى آخر المعاملة ويعيده كما هو بعد القفل. ``NO KEY`` كي لا ينتظر الإيقافُ
+    خطوةً كتبت صفاً يشير إلى تشغيلها."""
+    return _rows(conn, "SELECT * FROM work.runs WHERE id = %s FOR NO KEY UPDATE", (item,))[0]
+
+
+def hold_step(conn: Connection, item: UUID) -> None:
+    """قفل الخطوة طوال تنفيذها: به يُعرف أنها تعمل، ويزول وحده إن مات العامل."""
+    conn.execute("SELECT 1 FROM work.steps WHERE id = %s FOR UPDATE", (item,))
+
+
+def idle_step(conn: Connection, run: UUID) -> bool:
+    """هل لا تعمل الخطوة التالية الآن؟ إن صح بقيت مقفلة، فلا تبدأ حتى تنتهي هذه المعاملة."""
+    return conn.execute(
+        "SELECT 1 FROM work.steps WHERE id = (SELECT id FROM work.steps WHERE run_id = %s"
+        " AND status = 'pending' ORDER BY position LIMIT 1) FOR UPDATE SKIP LOCKED",
+        (run,)).fetchone() is not None  # fmt: skip
+
+
+def next_step(conn: Connection, run: UUID) -> UUID:
+    [row] = conn.execute("SELECT id FROM work.steps WHERE run_id = %s AND status = 'pending'"
+                         " ORDER BY position LIMIT 1", (run,)).fetchall()  # fmt: skip
+    return row[0]  # type: ignore[no-any-return]
 
 
 def run_of_request(conn: Connection, task: UUID, request: UUID) -> Row | None:
@@ -313,6 +343,47 @@ def step_data(conn: Connection, tenant: UUID, row: Row) -> dict[str, Any] | None
     return None if text is None else json.loads(text)
 
 
+# --- انتظار إنسان (T-437) ---
+
+
+def wait_rows(conn: Connection, run: UUID) -> list[Row]:
+    return _rows(conn, "SELECT * FROM work.run_waits WHERE run_id = %s ORDER BY seq", (run,))
+
+
+def wait_row(conn: Connection, item: UUID) -> Row | None:
+    found = _rows(conn, "SELECT * FROM work.run_waits WHERE id = %s", (item,))
+    return found[0] if found else None
+
+
+def answers(conn: Connection, tenant: UUID, step: UUID) -> dict[str, str]:
+    """أجوبة أسئلة الخطوة بأسمائها."""
+    reader = Reader(conn, tenant)
+    return {r["key"]: reader.text("run_waits", r, "answer") or "" for r in _rows(
+        conn, "SELECT * FROM work.run_waits WHERE step_id = %s AND answered_at IS NOT NULL",
+        (step,))}  # fmt: skip
+
+
+def _control(conn: Connection, tenant: UUID, row: Row) -> dict[str, Any]:
+    """طلب الوقف والأسئلة، منذ ``run`` 1.1.0."""
+    if "waits" not in load_schema("run")["properties"]:
+        return {}
+    found = wait_rows(conn, row["id"])
+    reader = Reader(conn, tenant) if found else None
+    return {
+        "stop_request": None if row["stop_request"] is None else {
+            "kind": row["stop_request"], "by": str(row["stop_requested_by"]),
+            "at": _iso(row["stop_requested_at"])},
+        "waits": [{
+            "id": str(w["id"]), "step_id": str(w["step_id"]), "key": w["key"],
+            "question": reader.text("run_waits", w, "question"), "for_user": _id(w["for_user"]),
+            "asked_at": _iso(w["asked_at"]), "remind_at": _iso(w["remind_at"]),
+            "reminded_at": _iso(w["reminded_at"]),
+            "answer": reader.text("run_waits", w, "answer"),
+            "answered_by": _id(w["answered_by"]), "answered_at": _iso(w["answered_at"]),
+        } for w in found if reader],
+    }  # fmt: skip
+
+
 def run(conn: Connection, tenant: UUID, row: Row) -> dict[str, Any]:
     """التشغيل بعقد ``run``: النسخ المثبتة بأرقامها وبصماتها، بلا نص الميثاق والتعليمات."""
     sha, doc = snapshot(conn, tenant, row["snapshot_id"])
@@ -333,6 +404,7 @@ def run(conn: Connection, tenant: UUID, row: Row) -> dict[str, Any]:
         "started_by": str(row["started_by"]), "started_at": _iso(row["started_at"]),
         "finished_at": _iso(row["finished_at"]),
         "steps": [_step(tenant, row, s) for s in step_rows(conn, row["id"])],
+        **_control(conn, tenant, row),
     }  # fmt: skip
 
 

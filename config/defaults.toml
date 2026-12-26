@@ -1206,3 +1206,9 @@ value = 600
 unit = "seconds"
 status = "تقدير"
 source = "نافذة حد البحث الثابتة؛ تتجاوز 429 مع Retry-After (RFC 6585 §4) [تقدير]"
+
+[work.waits.remind_after_hours]
+value = 24
+unit = "hours"
+status = "تقدير"
+source = "T-437: بعدها يُسجل حدث تذكير واحد لسؤال لم يُجب، ولا يُلغى التشغيل. لا مهلة في الوثائق، فالقيمة سؤال مفتوح (Q-363) [تقدير]"

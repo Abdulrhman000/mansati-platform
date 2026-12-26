@@ -1,5 +1,5 @@
-"""``/projects`` و ``/tasks`` (T-420) و ``/runs`` (T-421). الصلاحية والتدقيق في
-``service.py`` و ``runs.py``، وهنا شكل الطلب والرد.
+"""``/projects`` و ``/tasks`` (T-420) و ``/runs`` (T-421، T-437). الصلاحية والتدقيق في
+``service.py`` و ``runs.py`` و ``control.py``، وهنا شكل الطلب والرد.
 
 - لا عدد إجمالي في قائمة، والمؤشر معرّف آخر صف في الصفحة.
 - لا مسار حذف: المشروع يؤرشف، والمهمة تُلغى، والحذف لفئة الاحتفاظ وخروج الجهة.
@@ -19,6 +19,7 @@ from app.identity.api import ConnDep, SubjectDep, client_ip, now
 from app.policy.api import PermissionDenied, Subject, denial_detail
 from app.shared.config import load_defaults
 from app.shared.tenancy import Connection
+from app.work.control import Control
 from app.work.runs import RunPorts, RunRequest, Runs
 from app.work.service import Page, Work, WorkRefused
 
@@ -106,6 +107,10 @@ class RunBody(Body):
     """المستوى المطلوب؛ مستوى الوكيل المعلن إن غاب."""
 
 
+class AnswerBody(Body):
+    answer: Goal
+
+
 @contextmanager
 def _http() -> Iterator[None]:
     try:
@@ -125,6 +130,12 @@ def _runs(request: Request, subject: Subject, conn: Connection) -> Runs:
     ports: RunPorts = request.app.state.runs
     return Runs(conn, subject, now, request.app.state.source_names, client_ip(request),
                 ports=ports)  # fmt: skip
+
+
+def _control(request: Request, subject: Subject, conn: Connection) -> Control:
+    ports: RunPorts = request.app.state.runs
+    return Control(conn, subject, now, request.app.state.source_names, client_ip(request),
+                   ports=ports)  # fmt: skip
 
 
 def _size(limit: int | None) -> int:
@@ -243,3 +254,32 @@ def start_run(task_id: UUID, request: Request, subject: SubjectDep, conn: ConnDe
 def read_run(run_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
     with _http():
         return _runs(request, subject, conn).read(run_id)
+
+
+@router.post("/runs/{run_id}/pause")
+def pause_run(run_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    with _http():
+        return _control(request, subject, conn).pause(run_id)
+
+
+@router.post("/runs/{run_id}/resume")
+def resume_run(
+    run_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    with _http():
+        return _control(request, subject, conn).resume(run_id)
+
+
+@router.post("/runs/{run_id}/cancel")
+def cancel_run(
+    run_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    with _http():
+        return _control(request, subject, conn).cancel(run_id)
+
+
+@router.post("/runs/{run_id}/waits/{wait_id}/answer")
+def answer_wait(run_id: UUID, wait_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep,
+                body: AnswerBody) -> dict[str, Any]:  # fmt: skip
+    with _http():
+        return _control(request, subject, conn).answer(run_id, wait_id, body.answer)
