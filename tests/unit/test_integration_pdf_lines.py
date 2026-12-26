@@ -90,7 +90,7 @@ def test_a_table_row_reads_from_the_right_and_an_english_row_does_not_move():
     text = drawn(("20", 50, 700.5), ("10", 200, 700), (ar("المؤشر"), 400, 701),
                  ("Unit", 300, 680), ("Name", 50, 680))  # fmt: skip
     first, second = text.split("\n")
-    assert first.split() == ["المؤشر", "20", "10"]
+    assert first.split() == ["المؤشر", "10", "20"]
     assert second == "UnitName"  # كما يعيده pypdf: لا ترتيب ولا مسافة
 
 
@@ -138,7 +138,7 @@ def test_a_very_long_line_does_not_cost_quadratic_time():
     """آلاف القطع على سطر واحد: كل خطوة بعدها محدودة، فلا تُعاد قراءة السطر لكل قطعة."""
     import time
 
-    pieces = [pdf_lines._Piece(t, n, 0, True, n % 2 == 0)
+    pieces = [pdf_lines.Piece(t, n, 0, True, n % 2 == 0)
               for n, t in enumerate(["سا", "7(", "ـ", ") 3"] * 20_000)]  # fmt: skip
     began = time.perf_counter()
     line = pdf_lines._logical(pieces)
