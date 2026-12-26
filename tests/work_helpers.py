@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from hashlib import sha256
 from typing import Any
 
 from psycopg import sql
@@ -80,6 +81,45 @@ def archive(conn: Any, project: uuid.UUID, by: uuid.UUID, at: datetime) -> None:
     )
 
 
+def add_run(conn: Any, tenant: uuid.UUID, project: uuid.UUID, task: uuid.UUID, user: uuid.UUID,
+            at: datetime, snapshot: uuid.UUID | None = None,
+            **changes: Any) -> uuid.UUID:  # fmt: skip
+    """تشغيل قائم بخطوتين لمهمة مكلّف بها وكيل، ولقطته جديدة إن لم تُمرر."""
+    if snapshot is None:
+        snapshot = uuid.uuid4()
+        text = f'{{"definition": {{"name_ar": "{snapshot}"}}}}'
+        row(conn, "agent_snapshots", tenant_id=tenant, id=snapshot, created_at=at,
+            sha256=sha256(text.encode()).hexdigest(),
+            document_enc=keyring.encrypt_field(conn, tenant, "work.agent_snapshots.document",
+                                               snapshot, text))  # fmt: skip
+    item = uuid.uuid4()
+    row(conn, "runs", **{
+        "tenant_id": tenant, "id": item, "project_id": project, "task_id": task,
+        "request_id": uuid.uuid4(), "snapshot_id": snapshot, "agent_kind": "registered",
+        "agent_id": uuid.uuid4(), "agent_revision": 1, "pipeline_name": "sample",
+        "pipeline_version": "1.0.0", "pipeline_sha256": "0" * 64, "autonomy_requested": "L1",
+        "autonomy_effective": "L0", "started_by": user, "started_at": at} | changes)  # fmt: skip
+    for position, name in enumerate(("read", "write"), 1):
+        row(conn, "steps", tenant_id=tenant, id=uuid.uuid4(), run_id=item, position=position,
+            name=name, kind="deterministic")  # fmt: skip
+    return item
+
+
+def end_step(conn: Any, tenant: uuid.UUID, run: uuid.UUID, position: int, at: datetime) -> None:
+    [step] = conn.execute("SELECT id FROM work.steps WHERE run_id = %s AND position = %s",
+                          (run, position)).fetchone()  # fmt: skip
+    blob = keyring.encrypt_field(conn, tenant, "work.steps.output", step, '{"note": "ناتج"}')
+    conn.execute("UPDATE work.steps SET status = 'succeeded', attempt = 1, started_at = %s,"
+                 " finished_at = %s, output_enc = %s WHERE id = %s",
+                 (at, at, blob, step))  # fmt: skip
+
+
+def end_run(conn: Any, run: uuid.UUID, at: datetime, status: str = "succeeded",
+            reason: str | None = None) -> None:  # fmt: skip
+    conn.execute("UPDATE work.runs SET status = %s, reason = %s, finished_at = %s WHERE id = %s",
+                 (status, reason, at, run))  # fmt: skip
+
+
 @dataclass(frozen=True)
 class Seeded:
     id: uuid.UUID
@@ -88,11 +128,20 @@ class Seeded:
 
 def seed_project(database: Any, tenant: uuid.UUID, owner: uuid.UUID, at: datetime,
                  archived: bool = True) -> Seeded:  # fmt: skip
-    """مشروع بمهمتين ملغاتين بينهما تبعية ومصدر واحد، مؤرشف في ``at`` إلا إن طُلب غيره."""
+    """مشروع بمهمتين ملغاتين بينهما تبعية ومصدر واحد وتشغيل منتهٍ لأولاهما، مؤرشف في
+    ``at`` إلا إن طُلب غيره."""
     with database.app_scope(tenant) as conn:
         project = add_project(conn, tenant, owner, at)
-        first, second = (add_task(conn, tenant, project, owner, at) for _ in range(2))
+        agent = {"executor_kind": "agent", "executor_user_id": None,
+                 "executor_agent_id": uuid.uuid4()}  # fmt: skip
+        first = add_task(conn, tenant, project, owner, at, **agent)
+        second = add_task(conn, tenant, project, owner, at)
         link(conn, tenant, project, second, first, owner, at)
+        move(conn, first, "assigned", owner, at)
+        run = add_run(conn, tenant, project, first, owner, at)
+        for position in (1, 2):
+            end_step(conn, tenant, run, position, at)
+        end_run(conn, run, at)
     with database.owner_conn() as conn:  # لا كتابة لدور التطبيق على المصادر قبل T-410
         row(conn, "project_sources", tenant_id=tenant, project_id=project, source_id=uuid.uuid4(),
             added_by=owner, added_at=at)  # fmt: skip
