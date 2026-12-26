@@ -21,6 +21,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import secrets
 import sys
@@ -128,6 +130,18 @@ def open_field(key: bytes, tenant_id: UUID, column: str, row_id: UUID, blob: byt
     if blob[:1] != FORMAT_V1:
         raise CryptoError("صيغة نص مشفر غير معروفة")
     return unseal(key, blob[1:], _field_aad(tenant_id, column, row_id))
+
+
+def mac_key(conn: Connection, tenant_id: UUID, column: str,
+            provider: KeyProvider | None = None) -> bytes:  # fmt: skip
+    """مفتاح فرعي من مفتاح بيانات المستأجر لبصمة عمود (``mac``): يُطابق بها حقل مشفر بلا فكه، ولا
+    تُخمَّن قيمته من القاعدة وحدها."""
+    key = data_key(conn, tenant_id, provider or key_provider())
+    return hmac.digest(key, f"mansati:mac:v1|{tenant_id}|{column}".encode(), "sha256")
+
+
+def mac(key: bytes, value: bytes) -> str:
+    return hmac.new(key, value, hashlib.sha256).hexdigest()
 
 
 def stored_keys(conn: Connection, provider: KeyProvider) -> dict[UUID, bytes | None]:

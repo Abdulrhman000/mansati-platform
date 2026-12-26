@@ -58,7 +58,8 @@ EXPECTED = {
         "register.matrix.read", "register.matrix.manage", "rnd.policy.manage",
         "audit.siem.read", "audit.siem.manage", "audit.siem.stop",
         "audit.retention.read", "audit.retention.manage", "audit.retention.hold",
-        "audit.tenant_exit.read", "audit.tenant_exit.request",
+        "audit.tenant_exit.read", "audit.tenant_exit.request", "source.manage",
+        "source.read",
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
