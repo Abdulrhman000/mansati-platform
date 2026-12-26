@@ -43,7 +43,12 @@ def test_work_sql_names_no_table_of_another_context():
                       if isinstance(n, ast.Constant) and isinstance(n.value, str)
                       and re.search(r"\b(SELECT|INSERT|UPDATE|DELETE)\b", n.value)]  # fmt: skip
         assert {m for s in statements for m in pattern.findall(s)} <= SCHEMAS
-    for name in ("0076_work.sql", "0078_work_runs.sql", "0080_run_control.sql"):
+    for name in (
+        "0076_work.sql",
+        "0078_work_runs.sql",
+        "0080_run_control.sql",
+        "0083_artifacts.sql",
+    ):
         migration = (ROOT / "migrations" / name).read_text(encoding="utf-8")
         schema = migration.split("CREATE OR REPLACE FUNCTION audit.retention_classes", 1)[0]
         code = "\n".join(line.split("--", 1)[0] for line in schema.splitlines())
