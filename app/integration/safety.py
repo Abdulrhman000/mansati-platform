@@ -39,6 +39,9 @@ class Archive:
     """أجزاء ZIP بعد التحقق من الحدود؛ ``read`` بالاسم وحده، ولا فك إلى القرص."""
 
     def __init__(self, data: bytes, limits: ImportLimits) -> None:
+        if data.count(b"PK\x01\x02") > 4 * limits.max_archive_entries:
+            # قبل أن يبني zipfile كائناً لكل مدخل. والأضعاف لتوقيعات حزم مضمّنة غير مضغوطة.
+            raise FileRejected("archive_limits")
         try:
             self._zip = zipfile.ZipFile(io.BytesIO(data))
             infos = self._zip.infolist()

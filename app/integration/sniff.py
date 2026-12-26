@@ -7,7 +7,8 @@
 يقرر النوع أبداً، لكن انتحاله يُرفض.
 
 **OLE** (``D0CF11E0``): حاوية CFB تُفتح بحدودها (``cfb.py``)، وهي MSG إن حمل جذرها خصائص الرسالة
-وصنفها (T-016-cont، CR-002)؛ وغير ذلك (DOC و XLS القديمة مثلاً) ``unsupported_type``.
+وصنفها (T-016-cont، CR-002). وDOC و XLS و PPT القديمة ``old_office_format``، ووثيقة حديثة بكلمة مرور
+``encrypted`` لأن Office يغلفها في OLE (T-413)، وغير ذلك ``unsupported_type``.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ EXTENSIONS: dict[str, tuple[str, ...]] = {
 }
 _OOXML_MAIN = (("word/document.xml", DOCX), ("xl/workbook.xml", XLSX),
                ("ppt/presentation.xml", PPTX))  # fmt: skip
+_OLD_OFFICE = {"worddocument", "workbook", "book", "powerpoint document"}
 _HEADER = re.compile(rb"^[!-9;-~]+:")  # اسم ترويسة RFC 5322: محارف مرئية بلا النقطتين
 _EML_ANCHORS = (b"date", b"message-id", b"subject", b"to")
 _DELIMITERS = (",", ";", "\t")
@@ -77,7 +79,7 @@ def detect(data: bytes, limits: ImportLimits) -> Detected:
         return _ooxml(data, limits)
     if data.startswith(_OLE):
         cfb = Cfb(data, limits)
-        return Detected(MSG, cfb=cfb) if outlook.is_message(cfb) else _unsupported()
+        return Detected(MSG, cfb=cfb) if outlook.is_message(cfb) else _ole(cfb)
     if b"\x00" in data[:_HEADER_SCAN]:
         raise FileRejected("unsupported_type")
     if _looks_like_email(data):
@@ -87,6 +89,13 @@ def detect(data: bytes, limits: ImportLimits) -> Detected:
 
 def _unsupported() -> Detected:
     raise FileRejected("unsupported_type")
+
+
+def _ole(cfb: Cfb) -> Detected:
+    roots = {path[0].lower() for path in cfb.streams if len(path) == 1}
+    if "encryptedpackage" in roots:
+        raise FileRejected("encrypted")
+    raise FileRejected("old_office_format" if roots & _OLD_OFFICE else "unsupported_type")
 
 
 def _ooxml(data: bytes, limits: ImportLimits) -> Detected:

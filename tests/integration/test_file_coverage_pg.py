@@ -22,6 +22,7 @@ from app.audit.api import enqueue_job
 from app.commercial.licensing.state import LicenseState
 from app.integration.sources import folder as f
 from app.integration.sources import processing, record, scan
+from app.integration.sources.reading import ScanLimits
 from app.integration.sources.reasons import STATES
 from app.policy.api import Role
 from app.shared import migrate
@@ -128,7 +129,7 @@ def test_the_mapping_from_the_scan_is_total(bench):
     [(rule,)] = bench.rows("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid ="
                            " 'integration.source_items'::regclass"
                            " AND conname = 'source_items_state_check'")  # fmt: skip
-    known = {"imported", "rejected", "unreadable", "refused"}
+    known = {"imported", "rejected", "unreadable", "refused", "opened"}
     assert set(rule.split("'")[1::2]) == known
     with bench.db.app_scope(bench.org.id) as conn:
         for item, missing, excluded, twin, outcome in itertools.product(
@@ -139,6 +140,8 @@ def test_the_mapping_from_the_scan_is_total(bench):
                 expected = ("excluded", "excluded_by_person")
             elif missing:
                 expected = ("excluded", "missing_from_source")
+            elif item == "opened":  # حاوية: صفه خارج العدّ
+                expected = ("excluded", "why")
             elif item != "imported":
                 expected = ("failed", "why")
             else:
@@ -165,7 +168,7 @@ def test_every_scan_result_lands_in_one_state(bench):
     assert bench.states(source) == {
         "جدول.csv": ("waiting", "not_extracted_yet"), "ممسوح.pdf": ("waiting", "not_extracted_yet"),
         "نسخة/جدول.csv": ("duplicate", "same_content"), "فارغ.csv": ("failed", "empty"),
-        "حزمة.zip": ("failed", "archive_not_opened"), "رابط": ("failed", "link"),
+        "حزمة.zip/a.txt": ("failed", "unsupported_type"), "رابط": ("failed", "link"),
         "زال.csv": ("excluded", "missing_from_source")}  # fmt: skip
     view = bench.coverage(source)
     assert view["inventory"] == 7
@@ -293,7 +296,7 @@ def test_files_scanned_before_the_migration_get_their_states(database):
 
 def test_the_sum_holds_while_scans_and_readings_race(bench):
     """عاملان على الجرد نفسه بمهمة مكررة، وجرد ثان يُطلب، ومستخرج يقرأ، وقارئ يعد طول الوقت."""
-    bench.limits = scan.ScanLimits(4, 10**9)
+    bench.limits = ScanLimits(4, 10**9)
     for n in range(40):
         bench.write(f"{n % 3}/{n:03}.csv", sheet(n % 25))  # منها محتوى مكرر
     source = bench.source()

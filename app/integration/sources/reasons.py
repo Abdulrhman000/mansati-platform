@@ -19,9 +19,15 @@ EXHAUSTED, UNREADABLE_CONTENT = "attempts_exhausted", "content_unreadable"
 FAILURES = frozenset({UNREADABLE_CONTENT})
 """ما يعلنه المستخرج نهائياً بلا صفحات. و``NO_TEXT`` يستنتجها ``processing`` من الصفحات."""
 
+STORED, OPENED, PARSER_FAILED = "stored", "archive_opened", "parser_failed"
+STORAGE_FULL, ARCHIVE_UNREADABLE = "source_storage_full", "archive_unreadable"
+IN_SCAN = {STORED: "حُفظ في المنصة", OPENED: "أرشيف فُتح، وكل ملف فيه يُعد وحده"}
+"""في الجرد وحده، وليسا سببي تغطية: المحفوظ يصير «ينتظر»، والأرشيف المفتوح لا يُعد."""
+
 _RESCAN = "ثم أعد الجرد"
 _SPLIT = f"قسّم الملف إلى ملفات أصغر {_RESCAN}"
 _SAVE_AGAIN = f"افتح الملف في برنامجه واحفظ نسخة جديدة منه في المجلد {_RESCAN}"
+_ZIP_AGAIN = f"فك الأرشيف على جهازك وأعد ضغطه بصيغة ZIP عادية {_RESCAN}"
 _NOTHING = "لا يلزمك شيء"
 REASONS: dict[str, tuple[str, str]] = {
     WHOLE: ("قُرئت كل صفحاته", _NOTHING),
@@ -56,8 +62,22 @@ REASONS: dict[str, tuple[str, str]] = {
     "table_limits": ("الجدول أكبر من الحد المسموح", f"قسّم الجدول إلى ملفات أصغر {_RESCAN}"),
     "page_limits": ("عدد الصفحات يتجاوز الحد المسموح", _SPLIT),
     "pdf_limits": ("بنية ملف PDF تتجاوز الحد المسموح", _SAVE_AGAIN),
-    "archive_not_opened": ("ملف مضغوط لم يُفتح", f"فك ضغطه في المجلد {_RESCAN}"),
-    "parser_failed": ("تعذر فحص الملف", _SAVE_AGAIN),
+    "old_office_format": ("صيغة Office قديمة: DOC أو XLS أو PPT",
+                          f"افتحه في برنامجه واحفظه بصيغة DOCX أو XLSX أو PPTX {_RESCAN}"),
+    # الأرشيفات (T-413)
+    "archive_not_opened": ("ملف مضغوط بصيغة لا تفتحها المنصة، مثل RAR و 7z",
+                           f"فك ضغطه في المجلد، أو أعد ضغطه بصيغة ZIP {_RESCAN}"),
+    "archive_too_deep": ("أرشيف داخل أرشيفات أكثر من الحد المسموح، فلم يُفتح",
+                         f"فك هذا الأرشيف في المجلد {_RESCAN}"),
+    "archive_unsafe": ("بنية الأرشيف غير سليمة: ملفاته متراكبة، فلم يُفتح", _ZIP_AGAIN),
+    "archive_method": ("ضُغط بطريقة لا تفكها المنصة", _ZIP_AGAIN),
+    "archive_path_unsafe": ("اسمه في الأرشيف يشير إلى مكان خارجه أو أطول من الحد",
+                            f"ضع الملف نفسه في المجلد باسم عادي {_RESCAN}"),
+    ARCHIVE_UNREADABLE: ("تعذر فتح الأرشيف الذي يحويه في آخر جرد",
+                         f"أغلق الأرشيف أو اسمح بقراءته {_RESCAN}"),
+    STORAGE_FULL: ("بلغت ملفات المصدر المحفوظة حدها، فلم يُحفظ هذا الملف",
+                   "انقله إلى مجلد آخر وأضفه مصدراً، أو اطلب من مشغّل المنصة رفع الحد"),
+    PARSER_FAILED: ("تعذر فحص الملف", _SAVE_AGAIN),
     "cannot_open": ("تعذر فتح الملف؛ قد يكون مفتوحاً في برنامج آخر أو بلا إذن قراءة",
                     f"أغلقه أو اسمح بقراءته {_RESCAN}"),
     "changed_while_reading": ("تغيّر الملف أثناء قراءته", "أعد الجرد بعد انتهاء تعديله"),
@@ -67,6 +87,11 @@ REASONS: dict[str, tuple[str, str]] = {
              f"ضع الملف نفسه في المجلد {_RESCAN}، أو استبعد الرابط"),
     "special_file": ("ليس ملفاً عادياً", "استبعده"),
 }  # fmt: skip
+
+
+def said(reason: str) -> str:
+    """نص سبب في صفحة الجرد."""
+    return IN_SCAN[reason] if reason in IN_SCAN else REASONS[reason][0]
 
 
 def explain(reason: str) -> dict[str, str]:

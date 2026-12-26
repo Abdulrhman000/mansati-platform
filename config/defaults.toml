@@ -963,6 +963,12 @@ unit = "bytes"
 status = "تقدير"
 source = "T-410: ما تقرؤه الدفعة إلى الذاكرة قبل أن تُغلق، ويزيد عليه ملف واحد بحد connectors.file_import.max_file_bytes [تقدير]"
 
+[connectors.local_folder.max_stored_bytes]
+value = 10737418240
+unit = "bytes"
+status = "تقدير"
+source = "T-413: 10 غيغابايت لما يُحفظ من ملفات المصدر الواحد بنسخها القديمة؛ ما بعده يُرفض ملفاً ملفاً بسبب معلن، ومئة ملف بحد connectors.file_import.max_file_bytes تأخذ نصفه؛ يُراجع في T-419 [تقدير]"
+
 [connectors.local_folder.lock_wait_ms]
 value = 5000
 unit = "ms"

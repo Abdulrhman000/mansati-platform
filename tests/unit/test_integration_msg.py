@@ -163,7 +163,11 @@ def test_spoofed_and_foreign_containers_rejected():
     assert code(s.msg(), "m.eml") == "extension_mismatch"
     assert code(s.eml(), "m.msg") == "extension_mismatch"
     legacy_doc = cfb.write({("WordDocument",): b"x" * 100, ("1Table",): b"y"})
-    assert code(legacy_doc, "a.doc") == "unsupported_type"
+    assert code(legacy_doc, "a.doc") == "old_office_format"
+    # Office يغلف الوثيقة الحديثة المحمية بكلمة مرور في الحاوية نفسها
+    locked = cfb.write({("EncryptionInfo",): b"x" * 100, ("EncryptedPackage",): b"y"})
+    assert code(locked, "a.docx") == "encrypted"
+    assert code(cfb.write({("Other",): b"x"}), "a.vsd") == "unsupported_type"
 
 
 @pytest.mark.parametrize(

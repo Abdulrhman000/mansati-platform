@@ -8,22 +8,14 @@ from typing import get_args
 
 import pytest
 
-from app.integration.port import MESSAGES
-from app.integration.sources import processing, reasons, scan, service
+from app.integration.sources import processing, reasons
 from app.integration.sources.routes import State
 
 ATTEMPT = processing.Attempt(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4())
 
 
-def test_every_reason_has_words_and_a_next_step():
-    """كل رمز يكتبه الجرد أو المستخرج أو القاعدة له نص وخطوة."""
-    from_scan = set(service.REASONS) - {scan.STORED}  # «حُفظ» ليس سبب تغطية: يصير «ينتظر»
-    from_reading = reasons.FAILURES | {
-        reasons.WHOLE, reasons.SOME_PAGES, reasons.NO_TEXT, reasons.NOT_YET, reasons.DIED,
-        reasons.NEWER, reasons.EXHAUSTED}  # fmt: skip
-    from_database = {"same_content", "excluded_by_person", "missing_from_source"}
-    assert set(MESSAGES) <= from_scan
-    assert set(reasons.REASONS) == from_scan | from_reading | from_database
+def test_every_reason_is_short():
+    """والجدول كامل: ``test_archives.test_the_table_of_reasons_is_total``."""
     for text, action in reasons.REASONS.values():
         assert text.strip() and action.strip() and len(text) < 90
 

@@ -33,15 +33,22 @@ _UNSEEN = """
 SELECT id, path_enc FROM integration.source_items
  WHERE source_id = %s AND superseded_at IS NULL AND missing_at IS NULL AND last_seen_scan < %s
 """
-_SEEN_WITH = """
-SELECT id, path_enc FROM integration.source_items
+_CLOSED = """
+SELECT id, path_enc, reason FROM integration.source_items
  WHERE source_id = %s AND superseded_at IS NULL AND missing_at IS NULL AND last_seen_scan = %s
-   AND reason = %s
+   AND state = 'unreadable'
 """
+_STORED = """
+SELECT coalesce(sum(size_bytes), 0) FROM (
+    SELECT DISTINCT f.sha256, f.size_bytes FROM integration.source_items i
+      JOIN integration.imported_files f ON f.tenant_id = i.tenant_id AND f.id = i.file_id
+     WHERE i.source_id = %s) kept
+"""
+# الأرشيف المفتوح حاوية لا ملف: لا يُعد هنا ولا في التغطية (0084).
 _COUNTS = """
 SELECT s.scan_no, s.scan_found, i.state, i.reason, count(i.id) FROM integration.sources s
   LEFT JOIN integration.source_items i ON i.source_id = s.id AND i.superseded_at IS NULL
-       AND i.missing_at IS NULL AND i.last_seen_scan = s.scan_no
+       AND i.missing_at IS NULL AND i.last_seen_scan = s.scan_no AND i.state <> 'opened'
  WHERE s.id = %s GROUP BY 1, 2, 3, 4 ORDER BY 3, 4
 """
 
@@ -197,27 +204,66 @@ class Paths:
 
     def add(self, path: RelPath, version: int, state: str, reason: str, size: int | None,
             modified: datetime | None, sha256: str | None, file_id: UUID | None, scan_no: int,
-            now: datetime) -> UUID:  # fmt: skip
+            now: datetime, label: str | None = None, parent_id: UUID | None = None,
+            name_guessed: bool = False) -> UUID:  # fmt: skip
+        """``label`` المسار كما يُعرض، و ``path`` هويته: يختلفان لما في أرشيف وحده."""
         item_id = uuid4()
         self._conn.execute(
             "INSERT INTO integration.source_items (tenant_id, id, source_id, path_enc, path_mac,"
             " version, state, reason, size_bytes, modified_at, sha256, file_id, last_seen_scan,"
-            " updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            " updated_at, parent_id, name_guessed) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
+            " %s, %s, %s, %s, %s, %s)",
             (self._tenant, item_id, self._source,
-             encrypt_field(self._conn, self._tenant, PATH, item_id, shown(path)), self.mac(path),
-             version, state, reason, size, modified, sha256, file_id, scan_no, now),
+             encrypt_field(self._conn, self._tenant, PATH, item_id, label or shown(path)),
+             self.mac(path),
+             version, state, reason, size, modified, sha256, file_id, scan_no, now,
+             parent_id, name_guessed),
         )  # fmt: skip
         return item_id
+
+    def barred(self, path: RelPath) -> tuple[str, str] | None:
+        """حالة ملف استبعده شخص وسببه من آخر جرد، و ``None`` لغيره. الأرشيف المستبعد لا يُفتح."""
+        row = self._conn.execute(
+            "SELECT i.state, i.reason FROM integration.source_items i"
+            " JOIN integration.file_processing p ON p.id = i.id AND p.decision = 'excluded'"
+            " WHERE i.source_id = %s AND i.superseded_at IS NULL AND i.path_mac = %s"
+            " AND i.state IN ('rejected', 'unreadable', 'refused')",
+            (self._source, self.mac(path))).fetchone()  # fmt: skip
+        return None if row is None else (row[0], row[1])
+
+
+class Room:
+    """ما بقي من حد حفظ المصدر. المحتوى المتطابق يُحفظ مرة فيُعد مرة، والنسخ القديمة تُعد لأنها ما
+    زالت محفوظة. ومرفقات الرسالة لا تزيد: حجمها ضمن حجم الرسالة."""
+
+    def __init__(self, conn: Connection, source_id: UUID, limit: int) -> None:
+        self._conn, self._source = conn, source_id
+        row = conn.execute(_STORED, (source_id,)).fetchone()
+        self._left = limit - int(row[0] if row else 0)
+
+    def _held(self, sha256: str | None) -> bool:
+        row = self._conn.execute(
+            "SELECT 1 FROM integration.source_items WHERE source_id = %s AND sha256 = %s"
+            " AND file_id IS NOT NULL LIMIT 1", (self._source, sha256)).fetchone()  # fmt: skip
+        return row is not None
+
+    def takes(self, sha256: str | None, size: int) -> bool:
+        return size <= self._left or self._held(sha256)
+
+    def add(self, sha256: str | None, size: int) -> None:
+        """قبل كتابة صف الملف."""
+        if not self._held(sha256):
+            self._left -= size
 
 
 def update(conn: Connection, item_id: UUID, state: str, reason: str, size: int | None,
            modified: datetime | None, sha256: str | None, file_id: UUID | None, scan_no: int,
-           now: datetime) -> None:  # fmt: skip
+           now: datetime, parent_id: UUID | None = None) -> None:  # fmt: skip
     conn.execute(
         "UPDATE integration.source_items SET state = %s, reason = %s, size_bytes = %s,"
         " modified_at = %s, sha256 = %s, file_id = %s, last_seen_scan = %s, missing_at = NULL,"
-        " updated_at = %s WHERE id = %s",
-        (state, reason, size, modified, sha256, file_id, scan_no, now, item_id),
+        " updated_at = %s, parent_id = %s WHERE id = %s",
+        (state, reason, size, modified, sha256, file_id, scan_no, now, parent_id, item_id),
     )
 
 
@@ -232,10 +278,11 @@ def unseen(conn: Connection, paths: Paths, source_id: UUID, scan_no: int) -> lis
     return [(r[0], paths.open(r[0], r[1])) for r in rows]
 
 
-def seen_with(conn: Connection, paths: Paths, source_id: UUID, scan_no: int,
-              reason: str) -> list[str]:  # fmt: skip
-    rows = conn.execute(_SEEN_WITH, (source_id, scan_no, reason)).fetchall()
-    return [paths.open(r[0], r[1]) for r in rows]
+def closed(conn: Connection, paths: Paths, source_id: UUID,
+           scan_no: int) -> list[tuple[str, str]]:  # fmt: skip
+    """ما وجده هذا الجرد ولم يستطع فتحه، بسببه: مجلد أو أرشيف أو ملف."""
+    rows = conn.execute(_CLOSED, (source_id, scan_no)).fetchall()
+    return [(paths.open(r[0], r[1]), r[2]) for r in rows]
 
 
 def unreachable(conn: Connection, ids: Sequence[UUID], reason: str, scan_no: int,
@@ -265,7 +312,15 @@ def counts(conn: Connection, source_id: UUID) -> tuple[int, dict[str, dict[str, 
 
 def absent(conn: Connection, source_id: UUID) -> int:
     row = conn.execute("SELECT count(*) FROM integration.source_items WHERE source_id = %s"
-                       " AND superseded_at IS NULL AND missing_at IS NOT NULL",
+                       " AND superseded_at IS NULL AND missing_at IS NOT NULL"
+                       " AND state <> 'opened'", (source_id,)).fetchone()  # fmt: skip
+    return int(row[0]) if row else 0
+
+
+def archives(conn: Connection, source_id: UUID) -> int:
+    """الأرشيفات المفتوحة الموجودة الآن. ما فيها معدود، وهي لا تُعد."""
+    row = conn.execute("SELECT count(*) FROM integration.source_items WHERE source_id = %s"
+                       " AND superseded_at IS NULL AND missing_at IS NULL AND state = 'opened'",
                        (source_id,)).fetchone()  # fmt: skip
     return int(row[0]) if row else 0
 
@@ -274,7 +329,8 @@ def page(conn: Connection, paths: Paths, source_id: UUID, after: int,
          limit: int) -> list[dict[str, Any]]:  # fmt: skip
     rows = conn.execute(
         "SELECT seq, id, path_enc, version, state, reason, size_bytes, modified_at, sha256,"
-        " file_id, last_seen_scan, missing_at FROM integration.source_items WHERE source_id = %s"
+        " file_id, last_seen_scan, missing_at, parent_id, name_guessed"
+        " FROM integration.source_items WHERE source_id = %s"
         " AND superseded_at IS NULL AND seq > %s ORDER BY seq LIMIT %s",
         (source_id, after, limit)).fetchall()  # fmt: skip
     return [{
@@ -283,4 +339,5 @@ def page(conn: Connection, paths: Paths, source_id: UUID, after: int,
         "modified_at": None if r[7] is None else r[7].isoformat(), "sha256": r[8],
         "file_id": None if r[9] is None else str(r[9]), "last_seen_scan": r[10],
         "missing_at": None if r[11] is None else r[11].isoformat(),
+        "parent_id": None if r[12] is None else str(r[12]), "name_guessed": r[13],
     } for r in rows]  # fmt: skip

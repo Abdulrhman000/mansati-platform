@@ -21,6 +21,7 @@ from app.commercial.api import LicenseService
 from app.integration.api import FileStore
 from app.integration.sources import folder as f
 from app.integration.sources import record, scan
+from app.integration.sources.reading import ScanLimits
 from app.policy.api import CapabilityService
 from app.shared.db import DbSettings
 from app.shared.heartbeat import WorkerConfig, is_healthy
@@ -118,18 +119,19 @@ def test_every_file_ends_in_one_state_with_a_reason(bench, monkeypatch):
         "started_at": 0, "finished_at": 0}  # fmt: skip
     found = by_path(view)
     assert found["تقارير/تقرير.pdf"] == found["رسالة.eml"] == ("imported", "stored")
-    assert found["حزمة.zip"] == ("rejected", "archive_not_opened")
+    assert found["حزمة.zip"] == ("opened", "archive_opened")
+    assert found["حزمة.zip/a.txt"] == ("rejected", "unsupported_type")
     assert found["فارغ.pdf"] == ("rejected", "empty")
     assert found["مقنّع.pdf"] == ("rejected", "extension_mismatch")
     assert found["رابط"] == ("refused", "link")
     assert {found["نص.txt"][0], found["قديم.doc"][0]} == {"rejected"}
-    assert len(found) == 9 and all(i["reason_ar"] for i in view["items"])
+    assert len(found) == 10 and all(i["reason_ar"] for i in view["items"])
     # المحفوظ هو الأصل بايتاً ببايت، ومرفق الرسالة ملف تابع لها
     sha = bench.names()["تقرير.pdf"]
     store: FileStore = bench.store.store
     with bench.db.app_scope(bench.org.id) as conn:
         assert store.get(conn, bench.org.id, sha) == s.pdf()
-    assert unique(bench) == (9, 9, 4, 3)
+    assert unique(bench) == (10, 10, 4, 3)
     [event] = bench.events("source.scan_completed")
     assert (event["found"], event["missing"], event["scan_no"]) == (9, 0, 1)
     assert event["counts"] == view["counts"]
@@ -201,7 +203,7 @@ def test_a_locked_file_says_it_could_not_be_opened(bench):
     finally:
         kernel.CloseHandle(ctypes.c_void_p(handle))
     assert by_path(view)["مقفل.csv"] == ("unreadable", "cannot_open")
-    assert view["items"][0]["reason_ar"].startswith("تعذر الفتح")
+    assert view["items"][0]["reason_ar"].startswith("تعذر فتح")
     assert by_path(bench.scan(source))["مقفل.csv"] == ("imported", "stored")
 
 
@@ -273,7 +275,7 @@ def test_a_parser_that_breaks_costs_one_file(bench, monkeypatch):
 
 
 def test_killed_between_two_batches_it_resumes_without_a_duplicate(bench):
-    bench.limits = scan.ScanLimits(4, 10**9)
+    bench.limits = ScanLimits(4, 10**9)
     fill(bench, 11)
     source = bench.source()
     bench.start(source)
@@ -292,7 +294,7 @@ def test_killed_between_two_batches_it_resumes_without_a_duplicate(bench):
 
 @pytest.mark.parametrize("where", ["import", "row", "cursor"])
 def test_killed_inside_a_batch_it_repeats_that_batch_only(bench, monkeypatch, where):
-    bench.limits = scan.ScanLimits(4, 10**9)
+    bench.limits = ScanLimits(4, 10**9)
     fill(bench, 11)
     source = bench.source()
     bench.start(source)

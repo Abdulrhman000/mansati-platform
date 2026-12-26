@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID
 
 from app.integration.sources.reasons import LABELS, STATES, explain
-from app.integration.sources.record import Paths, SourceNotFound
+from app.integration.sources.record import Paths, SourceNotFound, archives
 from app.shared.keyring import decrypt_field, encrypt_field
 from app.shared.tenancy import Connection
 
@@ -21,7 +21,7 @@ EXCLUDE, INCLUDE = "excluded", "included"
 _COUNTS = """
 WITH inventory AS (
     SELECT count(*) AS total FROM integration.source_items
-     WHERE source_id = %(source)s AND superseded_at IS NULL
+     WHERE source_id = %(source)s AND superseded_at IS NULL AND state <> 'opened'
 ), groups AS (
     SELECT state, reason, count(*) AS total FROM integration.file_processing
      WHERE source_id = %(source)s AND is_current GROUP BY 1, 2
@@ -32,7 +32,8 @@ SELECT i.total, g.state, g.reason, g.total FROM inventory i LEFT JOIN groups g O
 _PAGE = """
 SELECT i.seq, i.id, i.path_enc, i.version, i.file_id, p.reason, p.extractor, p.extractor_version,
        p.pages_read, p.pages_total, p.duplicate_of, d.path_enc, p.decision, p.decided_by,
-       p.decided_at, p.decision_reason_enc, (p.state, p.reason) = (p.outcome, p.outcome_reason)
+       p.decided_at, p.decision_reason_enc, (p.state, p.reason) = (p.outcome, p.outcome_reason),
+       i.parent_id, i.name_guessed
   FROM integration.file_processing p
   JOIN integration.source_items i ON i.id = p.id
   LEFT JOIN integration.source_items d ON d.id = p.duplicate_of
@@ -46,7 +47,7 @@ class ItemNotFound(SourceNotFound):
 
 
 def counts(conn: Connection, source_id: UUID) -> dict[str, Any]:
-    """عدد كل حالة وسبب، ومجموعها، وعدد الجرد."""
+    """عدد كل حالة وسبب، ومجموعها، وعدد الجرد. و ``archives`` ما فُتح: ملفاته معدودة لا هو."""
     rows = conn.execute(_COUNTS, {"source": source_id}).fetchall()
     states: dict[str, list[dict[str, Any]]] = {state: [] for state in STATES}
     for _, state, reason, total in rows:
@@ -56,6 +57,7 @@ def counts(conn: Connection, source_id: UUID) -> dict[str, Any]:
     inventory, total = int(rows[0][0]), sum(totals.values())
     return {
         "inventory": inventory, "total": total, "matches": inventory == total,
+        "archives": archives(conn, source_id),
         "states": [{"state": s, "state_ar": LABELS[s], "count": totals[s], "reasons": states[s]}
                    for s in STATES],
     }  # fmt: skip
@@ -81,7 +83,15 @@ def _item(conn: Connection, tenant_id: UUID, paths: Paths, r: Sequence[Any]) -> 
         "file_id": None if r[4] is None else str(r[4]), "reason": r[5], **explain(r[5]),
         "extractor": shown[0], "extractor_version": shown[1], "pages_read": shown[2],
         "pages_total": shown[3], "duplicate_of": duplicate, "decision": decision,
+        "parent_id": None if r[17] is None else str(r[17]), "name_guessed": r[18],
     }  # fmt: skip
+
+
+def is_open_archive(conn: Connection, source_id: UUID, item_id: UUID) -> bool:
+    row = conn.execute("SELECT 1 FROM integration.source_items WHERE source_id = %s AND id = %s"
+                       " AND state = 'opened' AND superseded_at IS NULL",
+                       (source_id, item_id)).fetchone()  # fmt: skip
+    return row is not None
 
 
 def current(conn: Connection, source_id: UUID, item_id: UUID) -> tuple[str, str, str | None]:
