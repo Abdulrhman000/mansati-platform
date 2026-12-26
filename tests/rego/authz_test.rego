@@ -122,7 +122,7 @@ test_agent_suspend_is_licence_exempt if {
 
 # Q-209: الاستثناء لإيقاف الوكيل وحده؛ كل إجراء آخر يبقى فشلاً مغلقاً في الحالة المجهولة.
 test_unknown_licence_denies_every_other_action if {
-	every action in object.keys(data.mansati.tables.operations) - {"agent.suspend"} {
+	every action in object.keys(data.mansati.tables.operations) - {"agent.suspend", "run.stop"} {
 		decide(req(action, [admin, owner, reviewer_c12], null, "1.2")).allowed == false
 	}
 	decide(req("agent.manage", [admin], null, null)).license_state == "unknown"
@@ -553,7 +553,7 @@ project_at(action, role, place) := json.patch(
 )
 
 test_a_project_opens_to_its_members_only if {
-	every action in ["project.create", "project.read", "project.manage", "task.read", "task.create", "task.manage", "run.read", "run.start"] {
+	every action in ["project.create", "project.read", "project.manage", "task.read", "task.create", "task.manage", "run.read", "run.start", "run.stop", "run.resume", "run.answer"] {
 		decide(project_at(action, "criterion_owner", "owner")).allowed == true
 		decide(project_at(action, "criterion_owner", null)).code == "no_grant"
 		decide(project_at(action, "criterion_owner", "stranger")).code == "no_grant"
@@ -578,4 +578,21 @@ test_a_run_starts_under_a_working_licence_only if {
 	place := [{"op": "add", "path": "/resource/project_role", "value": "owner"}]
 	decide(json.patch(req("run.start", [owner], "expired", null), place)).allowed == false
 	decide(json.patch(req("run.read", [owner], "expired", null), place)).allowed == true
+}
+
+stands(role) := [{"op": "add", "path": "/resource/project_role", "value": role}]
+
+# T-437 (الحزمة 1.46.0): الإيقاف لا تحجبه حالة رخصة، ولا يملكه عضو لم يبدأ التشغيل.
+test_a_run_stops_under_any_licence if {
+	owner := {"role": "criterion_owner", "scope": {"kind": "tenant", "id": null}}
+	every state in ["active", "expired", "clock_rollback", "invalid", null] {
+		decide(json.patch(req("run.stop", [owner], state, null), stands("starter"))).allowed == true
+		decide(json.patch(req("run.stop", [owner], state, null), stands("member"))).code == "no_grant"
+	}
+	decide(json.patch(req("run.resume", [owner], "expired", null), stands("starter"))).allowed == false
+	decide(project_at("run.stop", "reviewer", "owner")).allowed == true
+	decide(project_at("run.resume", "reviewer", "owner")).code == "no_grant"
+	decide(project_at("run.answer", "evidence_contributor", "asked")).allowed == true
+	decide(project_at("run.answer", "evidence_contributor", "member")).code == "no_grant"
+	decide(project_at("run.stop", "criterion_owner", "asked")).code == "no_grant"
 }

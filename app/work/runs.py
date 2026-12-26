@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 from psycopg import errors
 
-from app.audit.api import Actor, append
+from app.audit.api import append
 from app.shared.contracts import list_contracts, load_schema
 from app.shared.tenancy import tenant_scope
 from app.work import snapshots, steps, store
@@ -86,21 +86,25 @@ class Runs(Work):
     def read(self, item: UUID) -> dict[str, Any]:
         with self._scope():
             place = store.run_place(self.conn, item, self.subject.user_id)
-            self._require("run.read", "run", item, place and place[1])
+            self._require("run.read", "run", item, place)
             row = store.run_row(self.conn, item)
             assert row is not None  # noqa: S101 - _require رفض ما لا وجود له
             return store.run(self.conn, self.subject.tenant_id, row)
 
     def start(self, task: UUID, wanted: RunRequest) -> dict[str, Any]:
+        with self._refusals("task", task, pipeline=wanted.pipeline), self._scope():
+            return self._start(task, wanted)
+
+    @contextmanager
+    def _refusals(self, kind: str, item: UUID, **details: str) -> Iterator[None]:
+        """يدقق ``RunRefused`` بعد تراجع معاملته."""
         try:
-            with self._scope():
-                return self._start(task, wanted)
+            yield
         except RunRefused as exc:
             with tenant_scope(self.conn, self.subject.tenant_id):
-                details = {"code": exc.code, "level": exc.level, "pipeline": wanted.pipeline}
                 append(self.conn, tenant_id=self.subject.tenant_id, action="run.refused",
-                       actor=Actor(type="user", id=str(self.subject.user_id), ip=self.ip),
-                       resource_type="task", resource_id=str(task), details=details,
+                       actor=self._actor(), resource_type=kind, resource_id=str(item),
+                       details={"code": exc.code, "level": exc.level, **details},
                        outcome="denied", now=self.clock())  # fmt: skip
             raise
 
@@ -186,4 +190,4 @@ class Runs(Work):
 
 
 def _active() -> WorkRefused:
-    return WorkRefused(409, "run_active", "للمهمة تشغيل قائم. انتظر انتهاءه")
+    return WorkRefused(409, "run_active", "للمهمة تشغيل قائم. انتظر انتهاءه، أو ألغه")

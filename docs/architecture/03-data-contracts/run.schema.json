@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:run:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "title": "Run",
   "description": "تشغيل مهمة بوكيل على لقطة ثابتة (السياق 27، T-421؛ DS-10.R007). حالاته ليست حالات المهمة، والمنتهي لا يتغير. وتنفيذ خطواته مهام في الطابور.",
   "type": "object",
@@ -56,7 +56,7 @@
         "failed",
         "stopped"
       ],
-      "description": "running قائم، و succeeded اكتملت خطواته كلها، و failed توقف ورمزه في reason. و waiting و stopped محجوزان لـ T-437 ولا يُكتبان قبلها",
+      "description": "running قائم، و waiting واقف وسببه في reason ولا تعمل له خطوة، و succeeded اكتملت خطواته كلها، و failed توقف ورمزه في reason، و stopped ألغاه إنسان وما تم من خطواته باقٍ",
       "x-sensitivity": "internal"
     },
     "reason": {
@@ -65,7 +65,7 @@
         "null"
       ],
       "pattern": "^[a-z][a-z0-9_]{0,63}$",
-      "description": "رمز الفشل الثابت، بلا نص خطأ. من التشغيل: account_inactive و membership_lost و role_lost و task_closed و pipeline_changed و step_error، ومن مصدر الوكيل مثل agent_suspended، أو رمز سمته خطوة المسار",
+      "description": "رمز ثابت، بلا نص خطأ. في waiting: paused أوقفه إنسان، و person ينتظر جواباً. وفي stopped: cancelled. وفي failed من التشغيل: account_inactive و membership_lost و role_lost و task_closed و pipeline_changed و step_error و question_repeated و answerer_not_member، ومن مصدر الوكيل مثل agent_suspended، أو رمز سمته خطوة المسار",
       "x-sensitivity": "internal"
     },
     "agent": {
@@ -321,6 +321,121 @@
       },
       "description": "خطواته بترتيبها، كل منها بعقد run-step",
       "x-sensitivity": "internal"
+    },
+    "stop_request": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "by",
+        "at"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "pause",
+            "cancel"
+          ]
+        },
+        "by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "طلب إنسان قائم: في تشغيل running تكمل الخطوة الجارية ثم يُنفذ، وفي waiting أو stopped نُفذ. فارغ بعد الاستئناف",
+      "x-sensitivity": "internal"
+    },
+    "waits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "step_id",
+          "key",
+          "question",
+          "for_user",
+          "asked_at",
+          "remind_at",
+          "reminded_at",
+          "answer",
+          "answered_by",
+          "answered_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "step_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "for_user": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remind_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reminded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "answered_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "answered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "description": "أسئلة الخطوات لإنسان بترتيبها، وواحد مفتوح على الأكثر. for_user عضو يجيب وحده، وإن غاب أجاب من يملك إيقاف التشغيل. و reminded_at تذكير بالتأخر، لا إلغاء",
+      "x-sensitivity": "confidential"
     }
   },
   "$defs": {

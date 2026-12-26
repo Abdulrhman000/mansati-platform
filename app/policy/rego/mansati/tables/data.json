@@ -50,7 +50,8 @@
     ]
   },
   "licence_exempt": [
-    "agent.suspend"
+    "agent.suspend",
+    "run.stop"
   ],
   "operations": {
     "advisor.proposal.decide": "write",
@@ -157,8 +158,11 @@
     "roi.read": "read",
     "roi.reference.approve": "write",
     "roi.reference.manage": "write",
+    "run.answer": "task_start",
     "run.read": "read",
+    "run.resume": "task_start",
     "run.start": "task_start",
+    "run.stop": "write",
     "settings.manage": "write",
     "settings.read": "read",
     "source.manage": "write",
@@ -226,8 +230,11 @@
       "roi.entry.manage",
       "roi.read",
       "roi.reference.manage",
+      "run.answer",
       "run.read",
+      "run.resume",
       "run.start",
+      "run.stop",
       "studio.design",
       "studio.read",
       "studio.supervise",
@@ -253,7 +260,9 @@
       "project.read",
       "roi.entry.manage",
       "roi.read",
+      "run.answer",
       "run.read",
+      "run.stop",
       "studio.supervise",
       "task.create",
       "task.manage",
@@ -305,6 +314,7 @@
       "roi.read",
       "roi.reference.approve",
       "run.read",
+      "run.stop",
       "studio.read",
       "studio.supervise",
       "task.read",
@@ -396,20 +406,39 @@
     "project.read": [
       "member",
       "owner",
+      "starter",
+      "task_owner"
+    ],
+    "run.answer": [
+      "asked",
+      "owner",
+      "starter",
       "task_owner"
     ],
     "run.read": [
       "member",
       "owner",
+      "starter",
+      "task_owner"
+    ],
+    "run.resume": [
+      "owner",
+      "starter",
       "task_owner"
     ],
     "run.start": [
       "owner",
       "task_owner"
     ],
+    "run.stop": [
+      "owner",
+      "starter",
+      "task_owner"
+    ],
     "task.create": [
       "member",
       "owner",
+      "starter",
       "task_owner"
     ],
     "task.manage": [
@@ -419,10 +448,11 @@
     "task.read": [
       "member",
       "owner",
+      "starter",
       "task_owner"
     ]
   },
-  "revision": "1.44.0",
+  "revision": "1.46.0",
   "separation_of_duties": [
     "agent.promotion.approve",
     "agent.supervise",

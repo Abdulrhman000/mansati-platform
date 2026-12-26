@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.work.api import Pipeline, Pipelines, Step, StepFailed, StepResult, digest
+from app.work.api import PersonNeeded, Pipeline, Pipelines, Step, StepFailed, StepResult, digest
 
 
 def nothing(ctx):
@@ -52,3 +52,17 @@ def test_a_finished_context_has_a_quiet_heartbeat():
     from app.work.api import StepContext
 
     assert StepContext.__dataclass_fields__["heartbeat"].default() is None
+
+
+@pytest.mark.parametrize(
+    ("key", "question"),
+    [("Bad key", "أي مصدر؟"), ("source", ""), ("source", "  "), ("source", "س" * 100_000)],
+)
+def test_a_step_asks_under_a_short_name_with_a_bounded_text(key, question):
+    with pytest.raises(ValueError):
+        PersonNeeded(key, question)
+
+
+def test_the_question_text_stays_out_of_the_exception_message():
+    asked = PersonNeeded("source", "أي مصدر نعتمد؟")
+    assert str(asked) == "source" and asked.question == "أي مصدر نعتمد؟"
