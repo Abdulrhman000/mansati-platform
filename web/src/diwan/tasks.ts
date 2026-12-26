@@ -1,5 +1,5 @@
 /** من يحمل كل مهمة الآن: قراءة لحالتها ومنفذها ومالكها كما أعادها الخادم، بلا حالة مخترعة. */
-import type { Project, Task, TaskStatus } from "../api/work";
+import type { Carrier, Project, Task, TaskStatus } from "../api/work";
 import type { SessionInfo } from "../api/identity";
 import { can } from "../permissions";
 
@@ -10,9 +10,6 @@ export const TASK_STATUS: Record<TaskStatus, string> = {
   cancelled: "أُلغيت",
 };
 
-/** ``wait`` تنتظر القارئ نفسه، و ``moving`` عند غيره، و ``idle`` لم يُكلَّف بها، و ``done`` أُغلقت. */
-export type Carrier = "done" | "moving" | "wait" | "idle";
-
 export const CARRIERS: [Carrier, string][] = [
   ["done", "أُغلقت منجزة"],
   ["moving", "عند غيرك"],
@@ -20,7 +17,7 @@ export const CARRIERS: [Carrier, string][] = [
   ["idle", "لم يُكلَّف بها"],
 ];
 
-/** ``null`` للملغاة: ليست من عمل المشروع. */
+/** ``null`` للملغاة: ليست من عمل المشروع. قاعدة شريط الخادم نفسها، ويربطهما ``test/project-bar.json``. */
 export function carrier(task: Task, me: string): Carrier | null {
   switch (task.status) {
     case "completed":

@@ -65,6 +65,19 @@ export interface MyTask {
   project: Pick<Project, "id" | "name" | "my_role">;
 }
 
+/** ``wait`` تنتظر القارئ نفسه، و ``moving`` عند غيره، و ``idle`` لم يُكلَّف بها، و ``done`` أُغلقت. */
+export type Carrier = "done" | "moving" | "wait" | "idle";
+
+/** شريط مشروع كما يحسبه الخادم للقارئ: الأعداد كلها، وأول المهام بترتيب العرض. */
+export interface Bar {
+  counts: Record<Carrier, number>;
+  tasks: { id: string; title: string; carrier: Carrier }[];
+}
+
+export interface ProjectBarItem extends Bar {
+  project: Pick<Project, "id" | "name" | "my_role">;
+}
+
 export interface LinkedSource {
   source_id: string;
   name: string;
@@ -81,6 +94,8 @@ export const work = {
   projects: (cursor: string | null) => request<PageOf<Project>>("GET", withQuery("/projects", { cursor })),
   project: (id: string) => request<ProjectView>("GET", `/projects/${id}`),
   createProject: (name: string, goal: string) => request<ProjectView>("POST", "/projects", { name, goal: goal || null }),
+  bars: () => request<PageOf<ProjectBarItem>>("GET", "/projects/bars"),
+  bar: (project: string) => request<Bar>("GET", `/projects/${project}/bar`),
   members: (project: string) => request<{ items: NamedMember[] }>("GET", `/projects/${project}/members`),
   findPerson: (project: string, email: string) => request<Person>("POST", `/projects/${project}/member-lookup`, { email }),
   putMember: (project: string, user: string, role: ProjectRole) =>

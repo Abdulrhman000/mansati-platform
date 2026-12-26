@@ -7,14 +7,14 @@ import { cockpit } from "../api/cockpit";
 import type { Inbox } from "../api/cockpit";
 import type { SessionInfo } from "../api/identity";
 import { work } from "../api/work";
-import type { MyTask, PageOf, Project } from "../api/work";
+import type { MyTask, PageOf, ProjectBarItem } from "../api/work";
 import { useLoad } from "../components/async";
 import { Latin, Link } from "../components/ui";
 import { can } from "../permissions";
 import { formatDay } from "./dates";
 import { Read } from "./feedback";
 import { readPages } from "./paged";
-import { ROLE_IN } from "./Projects";
+import { ProjectBar } from "./ProjectBar";
 import { carrier, placeOf } from "./tasks";
 
 type Mine = PageOf<MyTask>;
@@ -111,31 +111,25 @@ function Decisions({ of }: { of: Inbox }) {
   );
 }
 
-/** ``tasks`` غائبة إن لم تكتمل قراءة المهام: لا يُقال عندها كم ينتظر. */
-function MyProjects({ of, tasks, me }: { of: PageOf<Project>; tasks: Mine | null; me: string }) {
-  const open = of.items.filter((p) => p.status === "active");
-  const waiting = (id: string) => tasks?.items.filter((i) => i.project.id === id && waitsFor(me, i)).length ?? 0;
+function Bars({ of }: { of: PageOf<ProjectBarItem> }) {
+  if (of.items.length === 0)
+    return <p className="dw-empty">لا مشروع مفتوحاً أنت عضو فيه. <Link to="/projects">صفحة المشاريع</Link></p>;
   return (
-    <div className="dw-sheet">
-      {open.length ? (
-        <ul className="dw-rows">
-          {open.map((p) => (
-            <li key={p.id}>
-              <div>
-                <h3><Link to={placeOf(p.id)}><bdi>{p.name}</bdi></Link></h3>
-                <p>
-                  {ROLE_IN[p.my_role]}
-                  {waiting(p.id) ? <>، تنتظرك فيه مهام: <Latin>{waiting(p.id)}</Latin>{tasks?.next_cursor ? " فيما قُرئ" : ""}</> : null}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="dw-empty">{of.next_cursor ? "لا مشروع مفتوحاً فيما قُرئ." : "لا مشروع مفتوحاً أنت عضو فيه."} <Link to="/projects">صفحة المشاريع</Link></p>
-      )}
-      {open.length && of.next_cursor ? <p className="dw-quiet">لك مشاريع أقدم. <Link to="/projects">كل المشاريع</Link></p> : null}
-    </div>
+    <>
+      {of.items.map(({ project, ...bar }) => (
+        <article key={project.id} className="dw-sheet">
+          <h3>
+            <Link to={placeOf(project.id)}><bdi>{project.name}</bdi></Link>
+          </h3>
+          <ProjectBar project={project.id} bar={bar} label={`مهام ${project.name} بحسب من يحملها`} />
+        </article>
+      ))}
+      {of.next_cursor ? (
+        <p className="dw-quiet">
+          هذه أحدث <Latin>{of.items.length}</Latin> من مشاريعك المفتوحة، ولك غيرها. <Link to="/projects">كل المشاريع</Link>
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -143,7 +137,7 @@ export function Today({ info }: { info: SessionInfo }) {
   const works = can(info, "project.read");
   const inbox = useLoad(cockpit.inbox);
   const mine = useLoad(useCallback(() => readPages(work.myTasks), []), works);
-  const projects = useLoad(useCallback(() => readPages(work.projects), []), works);
+  const bars = useLoad(work.bars, works);
   const me = info.user_id;
   return (
     <div className="dw-page">
@@ -161,7 +155,7 @@ export function Today({ info }: { info: SessionInfo }) {
           <div className="dw-column">
             <section aria-labelledby="my-projects">
               <h2 id="my-projects">مشاريعك</h2>
-              <Read of={projects} what="مشاريعك">{(data) => <MyProjects of={data} tasks={mine.data} me={me} />}</Read>
+              <Read of={bars} what="مشاريعك">{(data) => <Bars of={data} />}</Read>
             </section>
             {mine.data ? <WithOthers of={mine.data} me={me} /> : null}
           </div>

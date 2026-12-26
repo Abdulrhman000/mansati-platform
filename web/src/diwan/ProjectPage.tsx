@@ -191,6 +191,11 @@ function Sources({ project }: { project: string }) {
 export function ProjectPage({ info, id, task }: { info: SessionInfo; id: string; task: string | null }) {
   const project = useLoad(useCallback(() => work.project(id), [id]));
   const tasks = usePaged(useCallback((cursor: string | null) => work.tasks(id, cursor), [id]));
+  const bar = useLoad(useCallback(() => work.bar(id), [id]));
+  const changed = () => {
+    tasks.reload();
+    bar.reload();
+  };
   const people = usePeople(info, id);
   const [adding, setAdding] = useState(false);
   const older = useSubmit();
@@ -213,22 +218,20 @@ export function ProjectPage({ info, id, task }: { info: SessionInfo; id: string;
             </header>
             {p.goal ? <p className="dw-goal">{p.goal}</p> : null}
             {p.status === "archived" ? <p className="dw-note">المشروع مؤرشف: يُقرأ ولا يُكتب فيه.</p> : null}
-            {tasks.data?.items.length ? (
-              <section className="dw-sheet" aria-label="شريط المشروع">
-                <ProjectBar project={id} tasks={tasks.data.items} me={me} more={tasks.data.next !== null} label="المهام بحسب من يحملها" />
-              </section>
-            ) : null}
+            <section className="dw-sheet" aria-label="شريط المشروع">
+              <Read of={bar} what="شريط المشروع">{(data) => <ProjectBar project={id} bar={data} label="المهام بحسب من يحملها" />}</Read>
+            </section>
             <div className="dw-two">
               <div className="dw-column">
                 {adding ? (
                   <NewTask project={p} people={people} me={me} onClose={() => setAdding(false)}
                     onMade={(made) => {
                       setAdding(false);
-                      tasks.reload();
+                      changed();
                       navigate(placeOf(id, made));
                     }} />
                 ) : null}
-                {task ? <TaskPanel key={task} id={task} info={info} project={p} people={people} onChange={tasks.reload} /> : null}
+                {task ? <TaskPanel key={task} id={task} info={info} project={p} people={people} onChange={changed} /> : null}
                 <section className="dw-sheet" aria-labelledby="tasks">
                   <h2 id="tasks">المهام</h2>
                   <Read of={tasks} what="المهام">

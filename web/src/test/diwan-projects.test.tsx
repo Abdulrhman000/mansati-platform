@@ -2,10 +2,11 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import projectSchema from "../../../docs/architecture/03-data-contracts/project.schema.json?raw";
+import barRule from "./project-bar.json?raw";
 import taskSchema from "../../../docs/architecture/03-data-contracts/task.schema.json?raw";
-import type { MyTask, Project, ProjectView, Task, TaskView } from "../api/work";
+import type { Bar, Carrier, MyTask, Project, ProjectView, Task, TaskView } from "../api/work";
 import { ROLE_IN } from "../diwan/Projects";
-import { TASK_STATUS } from "../diwan/tasks";
+import { TASK_STATUS, carrier } from "../diwan/tasks";
 import { withDiwan } from "./diwan-helpers";
 import { SESSION, USER, axeViolations, mockApi, renderAt } from "./helpers";
 import type { Routes } from "./helpers";
@@ -33,6 +34,11 @@ const names = (...extra: [string, string][]) => ({
   status: 200,
   json: { items: [[ME, "اسمي"], [OTHER, "عمر خالد"], ...extra].map(([user_id, name]) => ({ user_id, name, role: "member", added_at: "2026-12-01T08:00:00Z" })) },
 });
+/** شريط كما يعيده الخادم؛ أعداد ما لم يُذكر أصفار. */
+const barOf = (counts: Partial<Record<Carrier, number>>, tasks: [number, Carrier][] = []): Bar => ({
+  counts: { done: 0, moving: 0, wait: 0, idle: 0, ...counts },
+  tasks: tasks.map(([n, by]) => ({ id: uid(n), title: `مهمة ${n}`, carrier: by })),
+});
 const full = (t: Task): TaskView => ({ ...t, request: "اكتب الفقرة", goal: null });
 const page = (items: unknown[], next_cursor: string | null = null) => ({ status: 200, json: { items, next_cursor } });
 const mine = { kind: "human", user_id: ME, agent_id: null } as const;
@@ -43,6 +49,7 @@ const base = (tasks: Task[], extra: Routes = {}): Routes => ({
   "GET /auth/session": as("criterion_owner"),
   [`GET /projects/${P1}`]: { status: 200, json: view() },
   [`GET /projects/${P1}/tasks`]: page(tasks),
+  [`GET /projects/${P1}/bar`]: { status: 200, json: barOf({}) },
   [`GET /projects/${P1}/members`]: names(),
   [`GET /projects/${P1}/sources`]: { status: 200, json: { items: [] } },
   ...Object.fromEntries(tasks.map((t) => [`GET /tasks/${t.id}`, { status: 200, json: full(t) }])),
@@ -55,6 +62,20 @@ describe("مطابقة العقد", () => {
     const props = (raw: string) => (JSON.parse(raw) as { properties: Record<string, { enum: string[] }> }).properties;
     expect(Object.keys(TASK_STATUS)).toEqual(props(taskSchema).status?.enum);
     expect(Object.keys(ROLE_IN)).toEqual(props(projectSchema).my_role?.enum);
+  });
+});
+
+describe("قاعدة الشريط", () => {
+  it("من يحمل المهمة هنا هو نفسه في شريط الخادم", () => {
+    type Case = { status: Task["status"]; owner: string; executor: string; carrier: Carrier | null };
+    const { tasks } = JSON.parse(barRule) as { tasks: Case[] };
+    const id = (who: string) => (who === "me" ? ME : OTHER);
+    const found = tasks.map((c) =>
+      carrier(task(1, {
+        status: c.status, owner_id: id(c.owner),
+        executor: c.executor === "agent" ? { kind: "agent", user_id: null, agent_id: uid(99) } : { kind: "human", user_id: id(c.executor), agent_id: null },
+      }), ME));
+    expect(found).toEqual(tasks.map((c) => c.carrier));
   });
 });
 
@@ -129,11 +150,13 @@ describe("صفحة المشروع", () => {
     mockApi(base([
       task(5, { status: "created", owner_id: OTHER, assigned_at: null }), task(4, { executor: mine }), task(3),
       task(2, { status: "completed" }), task(1, { status: "cancelled" }), task(6, { executor: { kind: "agent", user_id: null, agent_id: uid(99) } }),
-    ], { [`GET /projects/${P1}/sources`]: { status: 200, json: { items: [{ source_id: uid(50), name: "مجلد الجودة" }] } } }));
+    ], {
+      [`GET /projects/${P1}/bar`]: { status: 200, json: barOf({ done: 1, moving: 2, wait: 1, idle: 1 }, [[2, "done"], [3, "moving"], [6, "moving"], [4, "wait"], [5, "idle"]]) },
+      [`GET /projects/${P1}/sources`]: { status: 200, json: { items: [{ source_id: uid(50), name: "مجلد الجودة" }] } } }));
     const { container } = renderAt(HERE);
     const bar = await screen.findByRole("list", { name: "المهام بحسب من يحملها" });
     expect(within(bar).getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "مهمة 2 أُغلقت منجزة", "مهمة 6 عند غيرك", "مهمة 3 عند غيرك", "مهمة 4 تنتظرك", "مهمة 5 لم يُكلَّف بها",
+      "مهمة 2 أُغلقت منجزة", "مهمة 3 عند غيرك", "مهمة 6 عند غيرك", "مهمة 4 تنتظرك", "مهمة 5 لم يُكلَّف بها",
     ]);
     const tasks = screen.getByRole("region", { name: "المهام" });
     expect(within(tasks).getByText("أُلغيت")).toBeInTheDocument();
@@ -147,17 +170,32 @@ describe("صفحة المشروع", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("ما زاد على سعة الشريط يُجمع، وما ينتظر القارئ لا يسقط، والصفحة الأقدم تُطلب", async () => {
-    const many = Array.from({ length: 10 }, (_, i) => task(20 - i));
-    mockApi(base([], { [`GET /projects/${P1}/tasks`]: [page([...many, task(9, { executor: mine })], uid(9)), page([task(1)])] }));
+  it("ما زاد على سعة الشريط يُجمع بعدده من الخادم، والصفحة الأقدم من المهام تُطلب", async () => {
+    const bar = barOf({ moving: 1010, wait: 1 }, [[9, "wait"], ...[1, 2, 3, 4, 5, 6].map((n): [number, Carrier] => [n, "moving"])]);
+    mockApi(base([], {
+      [`GET /projects/${P1}/bar`]: { status: 200, json: bar },
+      [`GET /projects/${P1}/tasks`]: [page([task(20)], uid(20)), page([task(19)])],
+    }));
     renderAt(HERE);
-    const bar = await screen.findByRole("list", { name: "المهام بحسب من يحملها" });
-    expect(within(bar).getByRole("link", { name: "مهمة 9 تنتظرك" })).toBeInTheDocument();
-    expect(within(bar).getByRole("link", { name: "غيرها 4" })).toBeInTheDocument();
-    expect(screen.getByText(/في أحدث/)).toHaveTextContent("في أحدث 11 مهمة");
+    const list = await screen.findByRole("list", { name: "المهام بحسب من يحملها" });
+    expect(within(list).getByRole("link", { name: "غيرها 1004" })).toHaveAttribute("href", HERE);
+    expect(screen.getByRole("region", { name: "شريط المشروع" })).toHaveTextContent("عند غيرك 1010");
     await userEvent.click(screen.getByRole("button", { name: "اعرض مهام أقدم" }));
-    expect(await screen.findByRole("link", { name: "مهمة 1" })).toBeInTheDocument();
-    expect(screen.queryByText(/في أحدث/)).toBeNull();
+    expect(await screen.findByRole("link", { name: "مهمة 19" })).toBeInTheDocument();
+  });
+
+  it("تعذر الشريط لا يُسقط المهام، ويُعاد طلبه بعد كل تغيير", async () => {
+    const t = task(3);
+    const { find } = mockApi(base([t], {
+      [`GET /projects/${P1}/bar`]: [{ status: 503 }, { status: 200, json: barOf({ done: 1 }, [[3, "done"]]) }],
+      [`POST /tasks/${t.id}/status`]: { status: 200, json: full(t) },
+    }));
+    renderAt(`${HERE}&task=${t.id}`);
+    const bar = await screen.findByRole("region", { name: "شريط المشروع" });
+    expect(await within(bar).findByRole("alert")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "أغلقها منجزة" }));
+    expect(await within(bar).findByRole("link", { name: "مهمة 3 أُغلقت منجزة" })).toBeInTheDocument();
+    expect(find(`GET /projects/${P1}/bar`)).toHaveLength(2);
   });
 
   it("إنشاء مهمة بمنفذها، ثم تكليف غيره، ثم إغلاقها", async () => {
@@ -310,8 +348,12 @@ const row = (t: Task, over: Partial<Project> = {}): MyTask => {
   const { id, name, my_role } = project(over);
   return { task: t, project: { id, name, my_role } };
 };
+const barRow = (over: Partial<Project> = {}, bar = barOf({ wait: 1, done: 1 }, [[2, "done"], [5, "wait"]])) => {
+  const { id, name, my_role } = project(over);
+  return { project: { id, name, my_role }, ...bar };
+};
 const today = (extra: Routes): Routes => ({
-  "GET /auth/session": as("criterion_owner"), "GET /cockpit/inbox": NO_INBOX, "GET /projects": page([project()]), "GET /tasks/mine": page([]), ...extra,
+  "GET /auth/session": as("criterion_owner"), "GET /cockpit/inbox": NO_INBOX, "GET /projects/bars": page([barRow()]), "GET /tasks/mine": page([]), ...extra,
 });
 
 describe("اليوم: المهام", () => {
@@ -320,7 +362,7 @@ describe("اليوم: المهام", () => {
   it("ما كُلّفت به أولاً ثم ما ينتظر تكليفك، وما ينتظر غيرك منفصل، بلا قراءة مشروع مشروع", async () => {
     const made = { status: "created", assigned_at: null } as const;
     const { calls } = mockApi(today({
-      "GET /projects": page([project(), project({ id: P2, name: "الثاني", my_role: "member" }), project({ id: uid(90), name: "قديم", status: "archived" })]),
+"GET /projects/bars": page([barRow(), barRow({ id: P2, name: "الثاني", my_role: "member" }, barOf({}))]),
       "GET /tasks/mine": page([
         row(task(7, { ...made, owner_id: OTHER })), row(task(6, { ...made, owner_id: OTHER, executor: mine })),
         row(task(5, made)), row(task(4, { executor: mine }), { id: P2, name: "الثاني" }),
@@ -339,9 +381,11 @@ describe("اليوم: المهام", () => {
     expect(line("مهمة 7")).toHaveTextContent("أنشأتها وتنتظر تكليف مالكها");
     expect(waiting).not.toHaveTextContent("لم تُقرأ كلها");
     const projects = screen.getByRole("region", { name: "مشاريعك" });
-    const lines = () => within(projects).getAllByRole("listitem").map((li) => li.textContent);
-    await waitFor(() => expect(lines()).toEqual(["ملف التقييممالك المشروع، تنتظرك فيه مهام: 1", "الثانيعضو، تنتظرك فيه مهام: 1"]));
-    expect(calls.filter((c) => /^\/projects\/|^\/users/.test(c.path))).toEqual([]);
+    const bar = await within(projects).findByRole("list", { name: "مهام ملف التقييم بحسب من يحملها" });
+    expect(within(bar).getAllByRole("link").map((l) => l.textContent)).toEqual(["مهمة 2 أُغلقت منجزة", "مهمة 5 تنتظرك"]);
+    expect(within(projects).getByText("لا مهام فيه بعد.").closest("article")).toHaveTextContent("الثاني");
+    expect(projects).not.toHaveTextContent("ولك غيرها");
+    expect(calls.map((c) => c.path).filter((p) => /^\/(projects|tasks|users)/.test(p)).sort()).toEqual(["/projects/bars", "/tasks/mine"]);
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -351,21 +395,21 @@ describe("اليوم: المهام", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("لم يكتمل الطلب");
     expect(await screen.findByRole("link", { name: "ملف التقييم" })).toHaveAttribute("href", HERE);
     expect(screen.queryByText(/لا مهمة تنتظرك/)).toBeNull();
-    expect(screen.queryByText(/تنتظرك فيه/)).toBeNull();
   });
 
   it("قراءة محدودة: بعد السقف يُقال إن هناك بقية", async () => {
-    const { find } = mockApi(today({ "GET /tasks/mine": page([row(task(1, { status: "created", assigned_at: null, owner_id: OTHER }))], uid(1)), "GET /projects": page([], P1) }));
+    const { find } = mockApi(today({ "GET /tasks/mine": page([row(task(1, { status: "created", assigned_at: null, owner_id: OTHER }))], uid(1)), "GET /projects/bars": page([barRow()], P1) }));
     renderAt("/");
     expect(await screen.findByText("لا مهمة تنتظرك فيما قُرئ.")).toBeInTheDocument();
     expect(screen.getByText(/لم تُقرأ كلها هنا/)).toBeInTheDocument();
-    expect(await screen.findByText(/لا مشروع مفتوحاً فيما قُرئ/)).toBeInTheDocument();
+    expect(await screen.findByText(/من مشاريعك المفتوحة، ولك غيرها/)).toHaveTextContent("هذه أحدث 1 من مشاريعك");
+    expect(find("GET /projects/bars")).toHaveLength(1);
     expect(find("GET /tasks/mine")).toHaveLength(4);
     expect(find("GET /tasks/mine")[1]?.path).toBe(`/tasks/mine?cursor=${uid(1)}`);
   });
 
   it("الرخصة المنتهية تُقال، وما لا يحتاجها يبقى", async () => {
-    mockApi(today({ "GET /projects": EXPIRED, "GET /tasks/mine": EXPIRED }));
+    mockApi(today({ "GET /projects/bars": EXPIRED, "GET /tasks/mine": EXPIRED }));
     renderAt("/");
     expect((await screen.findAllByRole("alert"))[0]).toHaveTextContent("الرخصة لا تسمح بهذا الآن");
     expect(await screen.findByText("لا قرار ينتظرك.")).toBeInTheDocument();
