@@ -11,6 +11,7 @@ from app.shared.tenancy import tenant_scope
 from tests.integration.test_auth_pg import _org
 from tests.retention_helpers import Bench
 from tests.work_helpers import (
+    add_artifact,
     add_project,
     add_run,
     add_task,
@@ -144,8 +145,8 @@ def test_steps_end_in_order_and_a_run_ends_after_them(scope, org, place):
     refused(scope, "run_transition", lambda: end_run(scope, run, clock()))
     end_step(scope, org.id, run, 1, clock())
     refused(scope, "run_frozen", lambda: end_step(scope, org.id, run, 1, clock()))
-    extra = ("INSERT INTO work.steps (tenant_id, id, run_id, position, name, kind)"
-             " VALUES (%s, %s, %s, 3, 'late', 'model')")  # fmt: skip
+    extra = ("INSERT INTO work.steps (tenant_id, id, run_id, position, name, kind, needs)"
+             " VALUES (%s, %s, %s, 3, 'late', 'model', 'L2')")  # fmt: skip
     refused(scope, "step_transition",
             lambda: scope.execute(extra, (org.id, uuid.uuid4(), run)))  # fmt: skip
     end_step(scope, org.id, run, 2, clock())
@@ -334,3 +335,61 @@ def test_retention_takes_runs_with_their_project_and_keeps_a_shared_snapshot(dat
         assert conn.execute("SELECT id FROM work.agent_snapshots").fetchall() == [(shared,)]
         assert conn.execute("SELECT count(*) FROM work.steps").fetchone() == (2,)
         assert conn.execute("SELECT count(*) FROM work.run_waits").fetchone() == (0,)
+
+
+# --- المستوى (T-435) ---
+
+
+def leave(conn, run, position, **changes):
+    values = {"status": "skipped", "reason": "above_level", "finished_at": clock()} | changes
+    names = ", ".join(f"{n} = %s" for n in values)
+    conn.execute(f"UPDATE work.steps SET {names} WHERE run_id = %s AND position = %s",  # noqa: S608
+                 (*values.values(), run, position))  # fmt: skip
+
+
+def test_a_step_above_the_level_is_left_and_one_within_it_is_done(scope, org, place):
+    run = add_run(scope, org.id, *place, org.admin_id, clock(), needs=("L1", "L2"),
+                  autonomy_effective="L1")  # fmt: skip
+    refused(scope, "step_level", lambda: leave(scope, run, 1))
+    refused(scope, "step_transition", lambda: leave(scope, run, 2))
+    end_step(scope, org.id, run, 1, clock())
+    refused(scope, "step_level", lambda: end_step(scope, org.id, run, 2, clock()))
+    for wrong in ({"reason": "other"}, {"attempt": 1}):
+        refused(scope, "steps_skipped", lambda w=wrong: leave(scope, run, 2, **w))
+    refused(scope, "steps_reason", lambda: leave(scope, run, 2, reason=None))
+    leave(scope, run, 2)
+    refused(scope, "run_frozen", lambda: leave(scope, run, 2))
+    end_run(scope, run, clock())
+
+
+def test_a_run_whose_steps_were_all_left_does_not_succeed(scope, org, place):
+    run = add_run(scope, org.id, *place, org.admin_id, clock(), autonomy_effective="L0")
+    leave(scope, run, 1)
+    leave(scope, run, 2)
+    refused(scope, "run_transition", lambda: end_run(scope, run, clock()))
+
+
+def test_a_step_declares_its_level_and_a_run_keeps_its_own(database, scope, org, place):
+    refused(scope, "step_level", lambda: add_run(scope, org.id, *place, org.admin_id, clock(),
+                                                 needs=(None, "L2")))  # fmt: skip
+    run = add_run(scope, org.id, *place, org.admin_id, clock(), autonomy_effective="L1")
+    for query in ("UPDATE work.runs SET autonomy_effective = 'L2' WHERE id = %s",
+                  "UPDATE work.steps SET needs = 'L0' WHERE run_id = %s"):  # fmt: skip
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), scope.transaction():
+            scope.execute(query, (run,))
+
+
+def test_not_even_the_owner_changes_a_level(database, org, place):
+    with database.app_scope(org.id) as conn:
+        run = add_run(conn, org.id, *place, org.admin_id, clock(), autonomy_effective="L1")
+    with database.owner_conn() as conn:
+        for query in ("UPDATE work.runs SET autonomy_effective = 'L2' WHERE id = %s",
+                      "UPDATE work.steps SET needs = 'L0' WHERE run_id = %s"):  # fmt: skip
+            refused(conn, "run_frozen", lambda q=query: conn.execute(q, (run,)))
+
+
+@pytest.mark.parametrize("changes", [
+    {"autonomy_effective": "L1", "needs": ("L1", "L2")}, {"needs": ("L1", "L2")}])  # fmt: skip
+def test_an_artifact_is_written_at_l2_by_a_step_that_needs_it(scope, org, place, changes):
+    run = add_run(scope, org.id, *place, org.admin_id, clock(), **changes)
+    refused(scope, "artifact_level", lambda: add_artifact(scope, org.id, run, clock()))

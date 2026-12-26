@@ -4,6 +4,7 @@
   أثر الخطوة، فإعادة الخطوة أو استئنافها لا يكتب نسخة ثانية.
 - **القاعدة تكتب** نوع التشغيل، وما جرى لكل كتلة منذ النسخة السابقة، وترفض التعديل والاعتماد
   (``migrations/0083_artifacts.sql``). والعقد ``artifact`` يفحص المحتوى.
+- **مستواها ``L2``** (T-435): خطوة تحتاج أدنى منه تُرفض برمز ``artifact_level``.
 - **ما لا يفحصه أحد هنا:** رقم في النص لم يذكره كاتبه في ``numbers``، وأن المصدر يسند الحكم. الأول
   للتحقق الحتمي في المسار (T-423)، والثاني لربط الحكم بمقطعه (T-446).
 """
@@ -30,7 +31,7 @@ from app.work.service import Page, Work, WorkRefused
 ACTION = "artifact.version_written"
 _REFERENCE = {"type", "id", "sha256"}
 CODES = {"artifact_block_type", "artifact_finding_basis", "artifact_blocks_listed", "artifact_step",
-         "artifact_run_kind", "artifact_version_order"}  # fmt: skip
+         "artifact_run_kind", "artifact_version_order", "artifact_level"}  # fmt: skip
 """قواعد القاعدة التي يحمل رمز الفشل اسمها؛ وغيرها ``artifact_invalid``."""
 
 

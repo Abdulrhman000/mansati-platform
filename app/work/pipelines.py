@@ -18,6 +18,7 @@ from uuid import UUID, uuid5
 
 from app.policy.api import Subject
 from app.shared.tenancy import Connection
+from app.work.levels import LEVELS
 
 QUESTION_MAX = 4000
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -120,6 +121,8 @@ class Step:
     name: str
     kind: Literal["deterministic", "model"]
     handler: Handler = field(repr=False, compare=False)
+    needs: str | None = None
+    """أدنى مستوى تعمل به (``levels``). لا قيمة مفترضة: خطوة لا تعلنه لا تُسجل."""
     prompt: str | None = field(default=None, repr=False)
     task_type: str | None = None
 
@@ -129,6 +132,10 @@ class Step:
         model = self.kind == "model"
         if model != bool(self.prompt) or model != bool(self.task_type):
             raise ValueError(f"خطوة النموذج وحدها بتعليمات ونوع مهمة: {self.name}")
+        if self.needs not in LEVELS:
+            raise ValueError(f"خطوة لا تعلن مستوى من {', '.join(LEVELS)}: {self.name}")
+        if model and self.needs == LEVELS[0]:  # ناتج النموذج احتمالي، فليس حقيقة تُعرض (ADR-004)
+            raise ValueError(f"خطوة نموذج لا تعمل بمستوى العرض وحده: {self.name}")
 
 
 @dataclass(frozen=True)
@@ -143,12 +150,16 @@ class Pipeline:
         names = [s.name for s in self.steps]
         if not names or len(set(names)) != len(names):
             raise ValueError(f"مسار بلا خطوات أو بخطوة مكررة: {self.name}")
+        needs = [str(s.needs) for s in self.steps]
+        if needs != sorted(needs):  # كل خطوة تقرأ ناتج سابقتها، فما بعد الاقتراح مبني عليه
+            raise ValueError(f"خطوة تحتاج مستوى أدنى مما قبلها: {self.name}")
 
     @property
     def sha256(self) -> str:
         """بصمة ما يصفه المسار، لا كود معالجاته: تغيير الكود يلزمه إصدار جديد."""
         return digest({"name": self.name, "version": self.version, "steps": [
-            {"name": s.name, "kind": s.kind, "prompt": s.prompt, "task_type": s.task_type}
+            {"name": s.name, "kind": s.kind, "needs": s.needs, "prompt": s.prompt,
+             "task_type": s.task_type}
             for s in self.steps]})  # fmt: skip
 
     @property

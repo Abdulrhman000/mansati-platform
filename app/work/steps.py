@@ -6,6 +6,9 @@
 **قبل كل خطوة** تُفحص من جديد صلاحية من بدأ التشغيل: حسابه، وعضويته، ودوره، والوكيل، والمهمة.
 وما تعذّر قراره (الرخصة، أو محرك السياسة) لا يُفشل التشغيل: المهمة تعود إلى الطابور.
 
+**المستوى يُفرض هنا (T-435):** بعد آخر خطوة يسمح بها مستوى التشغيل تُترك البقية ``skipped`` ويكتمل.
+ومستوى الوكيل يُقرأ من جديد قبل كل خطوة: إن انخفض عما بدأ به التشغيل، أو سقط تفويضه، توقف قبلها.
+
 **بين خطوتين** يُنفذ طلب الإيقاف أو الإلغاء (T-437). والانتظار صف لا مهمة: تنتهي المهمة، فلا إيجار
 ولا معاملة مفتوحة، والاستئناف يدرج مهمة جديدة بدور جديد (``turn``).
 """
@@ -27,7 +30,7 @@ from app.identity.api import load_grants, user_status
 from app.policy.api import FAILURE_REASONS, Resource, Subject, authorize
 from app.shared.config import load_defaults
 from app.shared.tenancy import Connection
-from app.work import moves, store
+from app.work import levels, moves, store
 from app.work.pipelines import (
     PersonNeeded,
     Pipeline,
@@ -37,6 +40,7 @@ from app.work.pipelines import (
     StepResult,
     digest,
 )
+from app.work.snapshots import AgentRefused
 
 if TYPE_CHECKING:
     from app.work.runs import RunPorts
@@ -158,8 +162,19 @@ def blocked(conn: Connection, ports: RunPorts, run: store.Row, licence: Any) -> 
         return "role_lost"
     if store.task_row(conn, run["task_id"])["status"] != "assigned":
         return "task_closed"
-    return ports.agents.stopped(conn, subject, run["agent_kind"], run["agent_id"],
-                                run["agent_member"])  # fmt: skip
+    agent = (run["agent_kind"], run["agent_id"], run["agent_member"])
+    return ports.agents.stopped(conn, subject, *agent) or _lowered(conn, ports, run, subject, agent)
+
+
+def _lowered(conn: Connection, ports: RunPorts, run: store.Row, subject: Subject,
+             agent: tuple[str, UUID, str | None]) -> str | None:  # fmt: skip
+    """رمز سقوط المستوى الذي بدأ به التشغيل. مستوى لا يُقرأ كمستوى انخفض."""
+    try:
+        now = ports.agents.ceiling(conn, subject, *agent)
+    except AgentRefused as exc:
+        return exc.code
+    held = levels.known(now) and now >= run["autonomy_effective"]
+    return None if held else "autonomy_lowered"
 
 
 def _starter(conn: Connection, run: store.Row, licence: Any) -> Subject:
@@ -188,6 +203,9 @@ class _Execution:
         licence = self.ports.licensing.state_for(self.job.tenant_id)
         if (reason := blocked(conn, self.ports.runs, run, licence)) is not None:
             moves.finish(conn, run, reason, now)
+            return
+        if not levels.allows(run["autonomy_effective"], rows[index]["needs"]):
+            moves.finish(conn, run, "step_above_level", now)  # مهمة لم يدرجها هذا المنفذ
             return
         pipeline = self.ports.runs.pipelines.get(run["pipeline_name"], run["pipeline_version"])
         assert pipeline is not None  # noqa: S101 - blocked() فحصه
@@ -230,10 +248,15 @@ class _Execution:
             **done, "finished_at": ended, "status": "succeeded",
             **self._outputs(context.step_id, result)})  # fmt: skip
         run = store.hold_run(conn, run["id"])  # طلب وصل أثناء الخطوة يُقرأ هنا، وبعده لا تبدأ تالية
-        last = index + 1 == len(rows)
+        rest = rows[index + 1 :]
+        last = not rest or not levels.allows(run["autonomy_effective"], rest[0]["needs"])
         if run["stop_request"] == "cancel" or (run["stop_request"] and not last):
             self._stop(run, ended)
         elif last:
+            for row in rest:  # حاجة الخطوات لا تنقص على طول المسار، فالبقية كلها فوق المستوى
+                store.update(conn, "steps", row["id"], {
+                    "status": "skipped", "reason": levels.SKIPPED,
+                    "finished_at": ended})  # fmt: skip
             moves.finish(conn, run, None, ended)
         else:
             enqueue(conn, tenant, run["id"], rows[index + 1]["id"], ended, run["turn"])

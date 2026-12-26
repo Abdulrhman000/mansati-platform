@@ -21,15 +21,13 @@ from psycopg import errors
 from app.audit.api import append
 from app.shared.contracts import list_contracts, load_schema
 from app.shared.tenancy import tenant_scope
-from app.work import snapshots, steps, store
+from app.work import levels, snapshots, steps, store
 from app.work.pipelines import PIPELINES, Pipeline, Pipelines
 from app.work.service import RULES, Work, WorkRefused
 from app.work.snapshots import AgentRefused, AgentSource, Capture
 
 CONTRACTS = {"run", "run-step"}
 ACTIONS = {"run.started", "run.refused", "run.finished"}
-TOP_LEVEL = "L2"
-"""أعلى مستوى يعمل به تشغيل: فوقه أفعال تمس أنظمة خارجية، وليس لها ضوابطها بعد."""
 
 
 @dataclass(frozen=True)
@@ -61,9 +59,11 @@ def wired() -> bool:
 
 
 def _allowed(level: str) -> None:
-    if level > TOP_LEVEL:
+    if not levels.known(level):
+        raise RunRefused("level_unreadable", "تعذّرت قراءة مستوى الوكيل، فلا يبدأ التشغيل")
+    if level > levels.TOP:
         raise RunRefused("autonomy_above_limit",
-                         f"لا يبدأ تشغيل فوق المستوى {TOP_LEVEL}. اختر مستوى أدنى",
+                         f"لا يبدأ تشغيل فوق المستوى {levels.TOP}. اختر مستوى أدنى",
                          level)  # fmt: skip
 
 
@@ -125,6 +125,7 @@ class Runs(Work):
         if pipeline is None:
             raise WorkRefused(422, "unknown_pipeline", "لا مسار عمل بهذا الاسم")
         found, level, effective = self._agent(row["executor_agent_id"], pipeline, wanted)
+        self._works_at(pipeline, effective)
         document = snapshots.document(found, pipeline, level, effective)
         item = uuid4()
         store.insert(self.conn, "runs", {
@@ -175,7 +176,19 @@ class Runs(Work):
             raise RunRefused("snapshot_incomplete",
                              f"لا يبدأ التشغيل ونسخة الوكيل ناقصة: {', '.join(gone)}",
                              level)  # fmt: skip
+        if not levels.known(found.ceiling):
+            raise RunRefused("level_unreadable", "تعذّرت قراءة مستوى الوكيل، فلا يبدأ التشغيل")
         return found, level, min(level, found.ceiling)
+
+    @staticmethod
+    def _works_at(pipeline: Pipeline, level: str) -> None:
+        """يرفض مساراً لا تعمل منه خطوة بهذا المستوى: تشغيل كل خطواته متروكة لا نتيجة له."""
+        if not levels.allows(level, pipeline.steps[0].needs):
+            raise RunRefused("level_too_low",
+                             f"لا خطوة في هذا المسار تعمل بالمستوى {level}، وهو مستوى هذا التشغيل",
+                             level)  # fmt: skip
+        if not levels.allows(level, pipeline.steps[-1].needs) and not levels.wired():
+            raise WorkRefused(409, "contract_pending", "عقد الخطوة المتروكة لم يُضم بعد")
 
     def _plan(self, run: UUID, pipeline: Pipeline, now: datetime) -> None:
         tenant, first = self.subject.tenant_id, None
@@ -183,7 +196,7 @@ class Runs(Work):
             item = uuid4()
             store.insert(self.conn, "steps", {
                 "tenant_id": tenant, "id": item, "run_id": run, "position": position,
-                "name": step.name, "kind": step.kind})  # fmt: skip
+                "name": step.name, "kind": step.kind, "needs": step.needs})  # fmt: skip
             first = first or item
         assert first is not None  # noqa: S101 - لا مسار بلا خطوات
         steps.enqueue(self.conn, tenant, run, first, now)

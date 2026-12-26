@@ -48,6 +48,7 @@ def test_work_sql_names_no_table_of_another_context():
         "0078_work_runs.sql",
         "0080_run_control.sql",
         "0083_artifacts.sql",
+        "0085_run_levels.sql",
     ):
         migration = (ROOT / "migrations" / name).read_text(encoding="utf-8")
         schema = migration.split("CREATE OR REPLACE FUNCTION audit.retention_classes", 1)[0]

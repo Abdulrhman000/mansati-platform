@@ -206,7 +206,9 @@ def test_the_starter_and_the_owners_control_a_run_and_a_member_does_not(bench):
     starter, member, reviewer = bench.user(), bench.user(), bench.user(Role.REVIEWER)
     for user, role in ((starter, "owner"), (member, "member"), (reviewer, "owner")):
         assert bench.join(bench.owner, project, user, role).status_code == 200
-    bench.pipelines.register(Pipeline("who", "1.0.0", (Step("read", "deterministic", read),)))
+    bench.pipelines.register(
+        Pipeline("who", "1.0.0", (Step("read", "deterministic", read, needs="L0"),))
+    )
     task = bench.assigned(bench.build(), project=project)
     item = bench.start(task, who=starter, pipeline="who").json()
     assert bench.join(bench.owner, project, starter, "member").status_code == 200
@@ -228,7 +230,9 @@ def test_resume_checks_the_right_of_the_starter_as_a_step_does(bench, change, re
     project = bench.project(bench.owner)
     starter = bench.user()
     assert bench.join(bench.owner, project, starter, "owner").status_code == 200
-    bench.pipelines.register(Pipeline("rights", "1.0.0", (Step("read", "deterministic", read),)))
+    bench.pipelines.register(
+        Pipeline("rights", "1.0.0", (Step("read", "deterministic", read, needs="L0"),))
+    )
     task = bench.assigned(bench.build(), project=project)
     item = bench.start(task, who=starter, pipeline="rights").json()
     bench.pressed(item, "pause")
@@ -244,7 +248,9 @@ def test_resume_refuses_a_changed_pipeline_and_a_cancel_still_works(bench):
     bench.step()
     bench.pressed(item, "pause")
     bench.pipelines = Pipelines()
-    bench.pipelines.register(Pipeline("sample2", "1.0.0", (Step("read", "deterministic", read),)))
+    bench.pipelines.register(
+        Pipeline("sample2", "1.0.0", (Step("read", "deterministic", read, needs="L0"),))
+    )
     bench.use(bench.agents)
     found = bench.press(item, "resume")
     assert code(found) == (409, "pipeline_changed") and "ألغه" in found.json()["detail"]["message"]

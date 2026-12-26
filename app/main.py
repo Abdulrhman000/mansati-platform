@@ -98,7 +98,7 @@ from app.integration.api import (
 from app.integration.sources import roots as source_roots
 from app.integration.sources.routes import router as sources_router
 from app.integration.sources.service import SourceService
-from app.maturity.api import MaturityService, PolicyService, RndPolicyService
+from app.maturity.api import MaturityService, PolicyService, RndPolicyService, lapse_code
 from app.maturity.routes import router as maturity_router
 from app.measurement.api import LedgerService, RoiSettings
 from app.measurement.routes import router as measurement_router
@@ -165,7 +165,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings = LoaderSettings.from_defaults()
         app.state.agents = AgentRegistry(SkillCatalog.load(), app.state.capabilities, settings)
     if getattr(app.state, "runs", None) is None:  # بدء تشغيل المهام؛ خطواته في العامل (T-421)
-        app.state.runs = RunPorts(StudioAgents(app.state.agents))
+        app.state.runs = RunPorts(StudioAgents(app.state.agents, lapse=lapse_code))
     if getattr(app.state, "sources", None) is None:  # ملف جذور تالف ← لا إقلاع
         app.state.sources = SourceService(source_roots.load(), app.state.capabilities)
     if getattr(app.state, "org", None) is None:

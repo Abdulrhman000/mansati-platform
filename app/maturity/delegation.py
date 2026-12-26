@@ -11,12 +11,13 @@ DS-09.R013، Q-336 البند 10).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
 from app.agents.api import AgentDefinition, list_agents, load_agent
 from app.evidence.api import counted_items, require_readable
+from app.identity.api import local_day
 from app.maturity import record
 from app.maturity.base import (
     DELEGATE,
@@ -34,6 +35,7 @@ from app.maturity.base import (
     permitted,
     require_wired,
     text_field,
+    utcnow,
     uuid_field,
     wired,
 )
@@ -60,6 +62,12 @@ def lapse(conn: Connection, agent: AgentDefinition, today: date) -> tuple[UUID, 
         return agent.id, "delegation_absent"
     found = delegation_state(conn, held, today)
     return None if found == "in_force" else (held.id, found)
+
+
+def lapse_code(conn: Connection, agent: AgentDefinition, now: datetime | None = None) -> str | None:
+    """رمز سقوط تفويض الوكيل اليوم، لمن يشغّله (T-435)، داخل ``tenant_scope``."""
+    found = lapse(conn, agent, local_day(conn, agent.tenant_id, now or utcnow()))
+    return None if found is None else found[1]
 
 
 class DelegationService(CardService):

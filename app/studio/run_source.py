@@ -26,6 +26,7 @@ from app.policy.api import BUNDLE_REVISION, Resource, Subject, authorize
 from app.shared.tenancy import Connection
 from app.studio import record
 from app.studio.base import StudioBase
+from app.studio.plan import START_LEVEL
 from app.studio.record import Build, BuildNotFound
 from app.work.api import AgentRefused, Capture, digest
 
@@ -34,6 +35,10 @@ IDENTITY = ("id", "tenant_id", "status", "version", "created_at", "maturity_scor
 والمراجعة في صف التشغيل."""
 RUNNABLE = ("validated", "deployed")
 DRAFT_CODE = "TMP-000"
+DELEGATED = ("L3", "L4")
+"""مستويات لا يبلغها وكيل بلا تفويض مكتوب من الجهة (ADR-004)."""
+Lapse = Callable[[Connection, AgentDefinition], str | None]
+"""رمز سقوط تفويض الوكيل، من ``maturity``. يُمرر عند التهيئة: ``maturity`` يستورد ``studio``."""
 
 
 _versions = cache(engine_versions)
@@ -46,38 +51,31 @@ def _routing() -> RoutingConfig:
 
 class StudioAgents:
     def __init__(
-        self, registry: AgentRegistry, routing: Callable[[], RoutingConfig] = _routing
-    ) -> None:
-        self._registry, self._routing = registry, routing
+        self, registry: AgentRegistry, routing: Callable[[], RoutingConfig] = _routing,
+        lapse: Lapse | None = None,
+    ) -> None:  # fmt: skip
+        self._registry, self._routing, self._lapse = registry, routing, lapse
 
     def capture(
         self, conn: Connection, subject: Subject, agent_id: UUID, member: str | None,
         task_types: Sequence[str],
     ) -> Capture:  # fmt: skip
-        try:
-            build, key, registered = self._resolve(conn, subject, agent_id, member)
-            if registered is None:
-                assert build is not None and key is not None  # noqa: S101 - من _resolve
-                [chosen] = [m for m in build.body["members"] if m["key"] == key]
-                template = StudioBase._template(build, chosen, DRAFT_CODE)
-                agent, team = self._registry.draft(conn, subject.tenant_id, template)
-                charter = build.body.get("charter")
-            else:
-                agent = registered
-                if agent.status not in RUNNABLE:
-                    raise AgentRefused(f"agent_{agent.status}", "الوكيل موقوف أو متقاعد")
-                team = self._registry.checked(conn, agent)
-                plan = record.plan_of(conn, agent.id)
-                charter = None if plan is None else plan[1].get("charter")
-        except AgentRejected as exc:
-            raise AgentRefused(exc.code, exc.message) from exc
+        build, key, registered = self._resolve(conn, subject, agent_id, member)
+        if registered is not None and registered.status not in RUNNABLE:
+            raise AgentRefused(f"agent_{registered.status}", "الوكيل موقوف أو متقاعد")
+        agent, team = self._team(conn, subject, build, key, registered)
         draft = registered is None
+        if draft and build:
+            charter = build.body.get("charter")
+        else:
+            plan = record.plan_of(conn, agent.id)
+            charter = None if plan is None else plan[1].get("charter")
         return Capture(
             kind="draft" if draft else "registered",
             agent_id=agent_id if draft else agent.id, member=key if draft else None,
             revision=build.revision if draft and build else agent.version,
             autonomy=agent.autonomy_level,
-            ceiling=min(team.effective_autonomy(s.id) for s in team.skills),
+            ceiling=self._ceiling(conn, agent, team),
             parts={"definition": _definition(agent, draft), "charter": charter,
                    "skills": _skills(team), "models": self._models(task_types),
                    "engines": _engines(team), "policy_bundle": BUNDLE_REVISION},
@@ -94,6 +92,42 @@ class StudioAgents:
         if agent is None or agent.status in RUNNABLE:
             return None
         return f"agent_{agent.status}"
+
+    def ceiling(
+        self, conn: Connection, subject: Subject, kind: str, agent_id: UUID, member: str | None
+    ) -> str:
+        try:
+            found = self._resolve(conn, subject, agent_id, member)
+        except AgentRefused as exc:
+            if exc.code == "unknown_member":  # حُذف من المسودة بعد البدء، ولا مستوى له يُقرأ
+                return START_LEVEL
+            raise
+        return self._ceiling(conn, *self._team(conn, subject, *found))
+
+    def _team(
+        self, conn: Connection, subject: Subject, build: Build | None, key: str | None,
+        registered: AgentDefinition | None,
+    ) -> tuple[AgentDefinition, Team]:  # fmt: skip
+        """الوكيل أو عضو المسودة وفريقه، بفحوص التسجيل نفسها."""
+        try:
+            if registered is not None:
+                return registered, self._registry.checked(conn, registered)
+            assert build is not None and key is not None  # noqa: S101 - من _resolve
+            [chosen] = [m for m in build.body["members"] if m["key"] == key]
+            template = StudioBase._template(build, chosen, DRAFT_CODE)
+            return self._registry.draft(conn, subject.tenant_id, template)
+        except AgentRejected as exc:
+            raise AgentRefused(exc.code, exc.message) from exc
+
+    def _ceiling(self, conn: Connection, agent: AgentDefinition, team: Team) -> str:
+        """أدنى سقوف الوكيل كما حسبها المحمّل لكل مهارة. ومن قام مستواه على تفويض ساقط لا يعمل حتى
+        يقرر مشرفه، ولو طُلب منه مستوى أدنى: مستواه نفسه معلق."""
+        if agent.maturity_level in DELEGATED:
+            code = "delegation_unknown" if self._lapse is None else self._lapse(conn, agent)
+            if code is not None:
+                raise AgentRefused(code, "التفويض المكتوب لمستوى الوكيل غير سارٍ، فلا يعمل حتى"
+                                   " يقرر مشرفه مستواه")  # fmt: skip
+        return min(team.effective_autonomy(s.id) for s in team.skills)
 
     def _resolve(
         self, conn: Connection, subject: Subject, agent_id: UUID, member: str | None

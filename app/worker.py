@@ -161,13 +161,14 @@ def _runs(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلاف
     def provider() -> Any:
         if not built:
             from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
+            from app.maturity.api import lapse_code
             from app.policy.api import CapabilityService
             from app.studio.api import StudioAgents
             from app.work.api import RunPorts, StepPorts
 
             registry = AgentRegistry(SkillCatalog.load(), CapabilityService.from_env(licensing),
                                      LoaderSettings.from_defaults())  # fmt: skip
-            built.append(StepPorts(RunPorts(StudioAgents(registry)), licensing))
+            built.append(StepPorts(RunPorts(StudioAgents(registry, lapse=lapse_code)), licensing))
         return built[0]
 
     return provider

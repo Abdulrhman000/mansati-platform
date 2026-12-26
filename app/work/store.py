@@ -19,6 +19,7 @@ from app.shared import keyring
 from app.shared.contracts import load_schema
 from app.shared.crypto import key_provider
 from app.shared.tenancy import Connection
+from app.work import levels
 
 Row = dict[str, Any]
 TEXT_COLUMNS = frozenset(
@@ -400,8 +401,7 @@ def run(conn: Connection, tenant: UUID, row: Row) -> dict[str, Any]:
             "models": doc["models"], "engines": doc["engines"],
             "policy_bundle": doc["policy_bundle"]},
         "pipeline": doc["pipeline"],
-        "autonomy": {"requested": row["autonomy_requested"],
-                     "effective": row["autonomy_effective"]},
+        "autonomy": _autonomy(row),
         "started_by": str(row["started_by"]), "started_at": _iso(row["started_at"]),
         "finished_at": _iso(row["finished_at"]),
         "steps": [_step(tenant, row, s) for s in step_rows(conn, row["id"])],
@@ -409,7 +409,16 @@ def run(conn: Connection, tenant: UUID, row: Row) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def _autonomy(row: Row) -> dict[str, str]:
+    """المستوى المطلوب والمستعمل، ومعناه منذ ``run`` 1.2.0."""
+    level = row["autonomy_effective"]
+    found = {"requested": row["autonomy_requested"], "effective": level}
+    known = load_schema("run")["properties"]["autonomy"]["properties"]
+    return found | ({"meaning_ar": levels.MEANING[level]} if "meaning_ar" in known else {})
+
+
 def _step(tenant: UUID, run: Row, row: Row) -> dict[str, Any]:
+    known = load_schema("run-step")["properties"]
     return {
         "id": str(row["id"]), "tenant_id": str(tenant), "run_id": str(run["id"]),
         "snapshot_id": str(run["snapshot_id"]), "agent_revision": run["agent_revision"],
@@ -417,7 +426,7 @@ def _step(tenant: UUID, run: Row, row: Row) -> dict[str, Any]:
         "status": row["status"], "reason": row["reason"], "attempt": row["attempt"],
         "inputs": row["inputs"], "outputs": row["outputs"], "started_at": _iso(row["started_at"]),
         "finished_at": _iso(row["finished_at"]),
-    }  # fmt: skip
+    } | ({"needs": row["needs"]} if "needs" in known else {})  # fmt: skip
 
 
 # --- المخرج ونسخه (T-426) ---

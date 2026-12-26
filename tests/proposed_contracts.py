@@ -1730,3 +1730,53 @@ def without_artifact_contracts(control_contracts: Path) -> Path:
     """قبل الضم، حتى بعد أن يضمه المعماري."""
     _artifact_change(control_contracts, add=False)
     return control_contracts
+
+
+# --- T-435: run 1.2.0 و run-step 1.1.0 ---
+
+LEVEL_PROPOSAL = ROOT / ".pr" / "m1-autonomy-contracts.md"
+
+
+def _level_change(folder: Path, *, add: bool) -> None:
+    meaning, needs = (_block(LEVEL_PROPOSAL, f"{n}-properties") for n in ("autonomy", "step"))
+
+    def described(schema: dict, block: str) -> None:  # type: ignore[type-arg]
+        for name, text in _block(LEVEL_PROPOSAL, block).items():
+            schema["properties"][name]["description"] = text
+
+    def run(schema: dict) -> None:  # type: ignore[type-arg]
+        fields = schema["properties"]["autonomy"]["properties"]
+        for name in meaning:
+            fields.pop(name, None)
+        if add:
+            schema["x-version"] = "1.2.0"
+            fields.update(meaning)
+            described(schema, "run-descriptions")
+
+    def step(schema: dict) -> None:  # type: ignore[type-arg]
+        status = schema["properties"]["status"]["enum"]
+        status[:] = [s for s in status if s != "skipped"] + (["skipped"] if add else [])
+        for name in needs:
+            schema["properties"].pop(name, None)
+        if add:
+            schema["x-version"] = "1.1.0"
+            schema["properties"] |= needs
+            described(schema, "step-descriptions")
+
+    _edit(folder, "run", run)
+    _edit(folder, "run-step", step)
+    _clear()
+
+
+@pytest.fixture
+def level_contracts(artifact_contracts: Path) -> Path:
+    """مع عقد المخرج، فهو ناتج ``L2``."""
+    _level_change(artifact_contracts, add=True)
+    return artifact_contracts
+
+
+@pytest.fixture
+def without_level_contracts(artifact_contracts: Path) -> Path:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    _level_change(artifact_contracts, add=False)
+    return artifact_contracts

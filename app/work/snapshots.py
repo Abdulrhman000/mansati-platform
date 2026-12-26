@@ -57,6 +57,13 @@ class AgentSource(Protocol):
         """رمز ما يمنع الوكيل من خطوة أخرى (أُوقف، أو تقاعد، أو زال)، أو ``None``."""
         ...
 
+    def ceiling(
+        self, conn: Connection, subject: Subject, kind: str, agent_id: UUID, member: str | None
+    ) -> str:
+        """سقف الوكيل الآن، بحساب ``Capture.ceiling`` نفسه. يرفع ``AgentRefused`` إن سقط تفويضه أو
+        تعذّرت قراءته."""
+        ...
+
 
 def missing(parts: Mapping[str, Any]) -> list[str]:
     return [name for name in SOURCE_PARTS if parts.get(name) is None]

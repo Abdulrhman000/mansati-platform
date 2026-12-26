@@ -58,10 +58,11 @@ def write(ctx):
               "autonomy": ctx.autonomy})  # fmt: skip
 
 
-def sample(name="sample", version="1.0.0", first=read, second=write):
+def sample(name="sample", version="1.0.0", first=read, second=write, level="L1"):
     return Pipeline(name, version, (
-        Step("read", "deterministic", first),
-        Step("write", "model", second, prompt=PROMPT, task_type="draft_subcriterion")))  # fmt: skip
+        Step("read", "deterministic", first, needs="L0"),
+        Step("write", "model", second, needs=level, prompt=PROMPT,
+             task_type="draft_subcriterion")))  # fmt: skip
 
 
 class Fixed:
@@ -77,6 +78,10 @@ class Fixed:
     def stopped(self, *args):
         return self.real.stopped(*args)
 
+    def ceiling(self, *args):
+        found = self.real.ceiling(*args)
+        return self.changes.get("ceiling", found)
+
 
 class Bench(Api):
     def __init__(self, database, tmp_path):
@@ -90,6 +95,10 @@ class Bench(Api):
         self.use(StudioAgents(self.studio.registry, lambda: load_routing("test")))
 
     def use(self, agents):
+        """المسودة ``L0``، ومهارات الكتالوج لا تتجاوز ``L1``. فمستوى الوكيل هنا ``L2`` مخترع كي تعمل
+        خطوات المسارات كلها؛ والمستويات نفسها في ``test_work_levels_pg.py`` بلا اختراع."""
+        if isinstance(agents, StudioAgents):
+            agents = Fixed(agents, autonomy="L2", ceiling="L2")
         self.agents = agents
         self.app.state.runs = RunPorts(agents, self.pipelines)
         configure(lambda: StepPorts(self.app.state.runs, self.licences))
@@ -516,7 +525,9 @@ def test_a_step_that_dies_closes_the_run_without_its_text(bench):
 def test_a_pipeline_changed_under_its_version_stops_the_run(bench):
     item = bench.started(bench.assigned(bench.build()))
     bench.pipelines = Pipelines()
-    bench.pipelines.register(Pipeline("sample", "1.0.0", (Step("read", "deterministic", read),)))
+    bench.pipelines.register(
+        Pipeline("sample", "1.0.0", (Step("read", "deterministic", read, needs="L0"),))
+    )
     bench.use(bench.agents)
     done = bench.finish(item)
     assert (done["status"], done["reason"]) == ("failed", "pipeline_changed")
