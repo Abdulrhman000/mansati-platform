@@ -545,3 +545,25 @@ test_the_ledger_is_approved_by_another_person if {
 		decide(sys_req(action, "active")).allowed == false
 	}
 }
+
+# المشروع والمهمة (السياق 27، T-420؛ الحزمة 1.42.0): الدور والعضوية معاً، ومنحة الجهة كلها لا تكفي.
+project_at(action, role, place) := json.patch(
+	req(action, [{"role": role, "scope": {"kind": "tenant", "id": null}}], "active", null),
+	[{"op": "add", "path": "/resource/project_role", "value": place}],
+)
+
+test_a_project_opens_to_its_members_only if {
+	every action in ["project.create", "project.read", "project.manage", "task.read", "task.create", "task.manage"] {
+		decide(project_at(action, "criterion_owner", "owner")).allowed == true
+		decide(project_at(action, "criterion_owner", null)).code == "no_grant"
+		decide(project_at(action, "criterion_owner", "stranger")).code == "no_grant"
+		decide(json.remove(project_at(action, "criterion_owner", "owner"), ["/resource/project_role"])).code == "no_grant"
+		decide(project_at(action, "system_admin", "owner")).code == "no_grant"
+		decide(sys_req(action, "active")).allowed == false
+	}
+	decide(project_at("task.manage", "evidence_contributor", "task_owner")).allowed == true
+	decide(project_at("task.manage", "evidence_contributor", "member")).code == "no_grant"
+	decide(project_at("project.create", "evidence_contributor", "owner")).code == "no_grant"
+	decide(project_at("task.read", "reviewer", "member")).allowed == true
+	decide(project_at("task.create", "reviewer", "member")).code == "no_grant"
+}

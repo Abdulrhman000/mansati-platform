@@ -148,12 +148,14 @@ def test_input_document_carries_grants_in_order_and_uuid_submitter_only(use):
                     "grants": [{"role": "reviewer", "scope": {"kind": "criterion", "id": "1.2"},
                                 "manages_structure": False}]},
         "resource": {"type": "evidence", "tenant_id": str(TENANT), "id": "e",
-                     "criterion_id": "1.2", "unit_path": None},
+                     "criterion_id": "1.2", "unit_path": None, "project_role": None},
         "context": {"submitted_by": str(USER)},
     }  # fmt: skip
     assert second["context"] == {"submitted_by": None}  # نص لا UUID: لا يطابق فاعلاً (كما كان)
     authorize(subject, "org.read", Resource("org_unit", TENANT, "u", unit_path=("a", "b")))
     assert seen[2]["resource"]["unit_path"] == ["a", "b"]  # نطاق الإدارة (T-102a): قائمة JSON
+    authorize(subject, "task.read", Resource("task", TENANT, "t", project_role="member"))
+    assert seen[3]["resource"]["project_role"] == "member"  # T-420
 
 
 # --- المصفوفة السلبية: كل تعذّر رفض ---

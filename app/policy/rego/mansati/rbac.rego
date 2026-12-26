@@ -30,8 +30,16 @@ granted := sprintf("%s:%s", [grant.role, grant.scope.kind]) if {
 }
 
 holds(grant) if {
+	not tables.project_roles[input.action]
 	input.action in tables.permissions[grant.role]
 	scope.covers(grant.scope)
+}
+
+# إجراءات المشروع والمهمة (T-420): الدور يملك الإجراء، ودور الفاعل في المشروع يسمح به. نطاق المنحة لا
+# يفتح شيئاً هنا ولا يغلقه: منحة على الجهة كلها بلا عضوية ← لا منحة، وكذلك غياب الحقل.
+holds(grant) if {
+	input.action in tables.permissions[grant.role]
+	input.resource.project_role in tables.project_roles[input.action]
 }
 
 # منحة نطاق الإدارة تملك department_actions (org.manage) على وحدتها وما تحتها إن حملت صلاحية
