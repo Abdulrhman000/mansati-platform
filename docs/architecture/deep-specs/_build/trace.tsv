@@ -1,0 +1,262 @@
+# T-402: ربط كل بند من السجل بمهامه أو بشرط تأجيله، وثلاث حالات منفصلة. القواعد في ../README.md
+# LEDGER	TASKS	CONDITION	IMPL	VERIF	RELEASE	BASIS	EVIDENCE
+K-01	T-009;T-013;T-015		مبني	غير مثبت	لم يصدر	مفحوص	النموذج يعيد نصاً أو JSON يُفحص، ولا يكتب حالة ولا يعتمد: app/drafting/generate.py، app/drafting/output.py؛ والحساب في app/engines/hub.py والقرار في app/policy/authorize.py؛ test_an_obedient_model_cannot_decide_export_or_widen_anything، test_the_database_itself_refuses_a_non_human_or_author_approval
+K-02	T-017;T-114;T-428;T-471;T-478	V1.3: منشئ الوكلاء التفاعلي يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	السجل والدورة والاستوديو مبنية؛ المقارنة بين نسختين غير موجودة؛ app/agents، app/studio
+K-03	T-009;T-025	V1.1: اكتشاف القدرات يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	مبني	غير مثبت	لم يصدر	مفحوص	البوابة والمحولات والموجّه: app/model_gateway/gateway.py، app/model_gateway/adapters.py، app/model_gateway/routing.py؛ ومدقق المخرجات app/drafting/output.py؛ تُستدعى من app/worker.py؛ test_confidential_never_reaches_hosted_public، test_an_output_outside_the_structure_is_refused_not_repaired
+K-04	T-013;T-027;T-420;T-425;T-470;T-481;X-04		جزئي	غير مثبت	لم يصدر	مفحوص	خط ثابت مبني؛ لا مخطط عام. حالات المهمة وتبعياتها بلا دوائر: migrations/0076_work.sql؛ test_circular_dependency_is_refused
+K-05	T-008;T-015;T-016;T-501;T-534		مبني	غير مثبت	لم يصدر	مفحوص	الطابور app/audit/jobs/queue.py يشغله app/worker.py، والملفات app/integration/file_import.py؛ test_worker_killed_mid_job_is_resumed_by_a_new_worker، test_idempotency_key_enqueues_once_per_tenant، test_every_format_round_trips
+K-06	T-013;T-017;T-508	V1.3: الذاكرة الإجرائية يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	مبني	غير مثبت	لم يصدر	مفحوص	العاملة والعرضية قائمتان؛ الدلالية والإجرائية مؤجلتان
+K-07	T-109;T-112;T-405;T-428;T-439		جزئي	غير مثبت	لم يصدر	مفحوص	بوابات ومدقق رقمي مبنية؛ مجموعات تقييم للوكيل غير موجودة في المنتج؛ app/drafting؛ لا مجموعات تقييم في app
+K-08	T-005;T-006;T-018;T-023;T-507;T-615;T-622;T-629		جزئي	غير مثبت	لم يصدر	مفحوص	الهوية و RBAC و OPA والتدقيق وسقف التوكنز واعتماد الإنسان تعمل: app/policy/authorize.py، app/audit/api.py؛ test_routes_decide_through_real_opa، test_trigger_blocks_update_and_delete_even_for_the_owner. مزود المفاتيح الملفي يرفض الإنتاج (app/shared/crypto.py)، ولا سجلات تقنية مهيكلة ولا مقاييس تشغيل ولا إنذار أعطال
+K-09	T-008;T-027;T-214-fair;T-420;T-421;T-437;T-470		جزئي	غير مثبت	لم يصدر	مفحوص	مهام الطابور تُستأنف بعد الانقطاع: app/audit/jobs/queue.py؛ test_worker_killed_mid_job_is_resumed_by_a_new_worker، test_an_unavailable_model_keeps_the_draft_pending_then_resumes. والمهمة تبقى بعد إعادة التشغيل: app/work/service.py؛ test_a_task_survives_a_server_restart. لا خطوات تشغيل لها، ولا وكيل ينفذها (T-421)
+K-10	T-208;T-422;T-435;T-456		جزئي	غير مثبت	لم يصدر	مفحوص	البوابة والترقية مبنيتان؛ المستوى لا يغيّر سلوكاً؛ app/maturity/gate.py:7
+K-11	T-009;T-014;T-017;T-024;T-437;T-601;T-620	V1.2: التعويض يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`. V1.3: عمق التفويض يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	قاطع الدائرة والمهلة والمحاولات و Idempotency وسقف الجهة تعمل: app/model_gateway/gateway.py، app/audit/jobs/queue.py؛ test_breaker_opens_then_half_opens_then_closes، test_tenant_cap_comes_from_the_licence. إيقاف الوكيل حالة في app/agents/registry.py بلا تشغيل يوقفه، وسقفا الإدارة والقدرة لا يُفرضان لأن المستدعين لا يمررونهما (app/drafting/generate.py:139)
+K-12	T-008;T-024;T-485	V1.2: Webhooks يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	مبني	غير مثبت	لم يصدر	مفحوص	جدولة دائمة: app/audit/jobs/schedules.py، ينشئها app/maturity/schedules.py عند اعتماد سياسة النضج ويطلقها app/worker.py؛ test_schedule_resumes_after_worker_restart
+K-13	T-501;T-534		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+K-14	T-213;T-213-rest;T-306;T-623	V1.1: التراجع بنقرة عن ترقية المنصة يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	الترحيل app/shared/migrate.py والنسخ والاستعادة app/audit/backup/service.py بأمر مشغّل؛ test_a_restored_platform_is_the_same_and_keeps_working. الترحيل لا يأخذ لقطة قبله ولا يشترطها
+K-15	T-009;T-010;T-508		مبني	غير مثبت	لم يصدر	مفحوص	المحول المحلي app/model_gateway/adapters.py و config/model-routing.yaml، وخدمة اختيارية في compose.yaml؛ ومعامل لا يصرّح به النموذج لا يُرسل؛ test_local_model_is_optional_offline_and_matches_the_routing_placeholder، test_openai_adapter_sends_reasoning_effort_only_when_supported
+K-16	T-501;T-536		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+K-17	T-507;T-536		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+K-18	T-507	V1.2: الموعد معلق (Q-360)، والمهمة مدرجة في V1.1	لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+K-19	T-009;T-507	V1.2: الموعد معلق (Q-360)، والمهمة مدرجة في V1.1	مبني	غير مثبت	لم يصدر	مفحوص	حقل لكل مسار في config/model-routing.yaml تمرره app/model_gateway/gateway.py؛ test_openai_adapter_sends_reasoning_effort_only_when_supported، test_reasoning_effort_and_timeout_follow_route
+K-20	T-120;T-414;T-508	V2.0: GraphRAG يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	بحث كلمات في مكتبة المراجع وحدها
+K-21	T-533		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+K-22	T-025;T-214;T-417	V1.1: توسيع الأنماط مع أول أداة خارجية، والموعد معلق (Q-360)	جزئي	غير مثبت	لم يصدر	مفحوص	المحتوى محدود بعلامات، ولا أدوات، والرقم بلا إسناد يُحجب، والإخفاء قبل المستضاف: app/drafting/output.py، app/model_gateway/guardrails.py، app/model_gateway/pii.py؛ test_an_order_in_an_evidence_title_stays_data، test_hosted_public_receives_only_masked_text. الحقن في متن الملفات ينتظر قراءة المتن
+K-23	T-534		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+K-24	T-534		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+K-25	T-507	V1.3: الشجرة المرئية يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+K-26	T-509		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+K-27	T-111;T-443	V1.3: الضغط بالنموذج يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	الصياغة تتلقى لقطة مهيكلة من العقدة وأدلتها لا سجل محادثة: app/drafting/context.py؛ test_the_drafting_prompt_has_three_inputs_only. لا مهمة طويلة متعددة الخطوات تُمرر حالتها مضغوطة
+K-28	T-111;T-114;T-424;T-473		جزئي	غير مثبت	لم يصدر	مفحوص	شروط مسبقة وأسئلة الاستوديو مبنية؛ السؤال أثناء المهمة غير موجود؛ app/studio
+K-29	T-109;T-112		مبني	غير مثبت	لم يصدر	مفحوص	الحتمي app/drafting/assess.py، والتحريري app/drafting/critic.py بمهمة من app/drafting/jobs.py، والاعتماد ينتظره أو يُتجاوز بإقرار مدقق؛ test_a_failing_output_never_awaits_review، test_approval_waits_for_the_critic_unless_the_human_waives_it
+K-30	T-459;T-471;T-533		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+K-31	T-453;X-03		لم يبدأ	غير مثبت	لم يصدر	مفحوص	PDF ممسوح يُقبل ولا يُقرأ
+K-32	T-113;T-418;T-429;T-460;T-462		جزئي	غير مثبت	لم يصدر	مفحوص	DOCX وXLSX مبنيان؛ PDF يُرفض؛ app/reports/export/service.py:123
+K-33	T-534		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+K-34	T-013;T-111;T-480;T-481;T-482		مبني	غير مثبت	لم يصدر	مفحوص	التسلسلي مبني؛ DS-10.R020
+K-35	T-114;T-211-studio;T-422;T-438;T-532		جزئي	غير مثبت	لم يصدر	مفحوص	«التشغيل الجاف» يصنّف حالات ولا يشغّل الوكيل؛ app/studio/dryrun.py
+K-36	T-015;T-107;T-109;T-421;T-423		جزئي	غير مثبت	لم يصدر	مفحوص	مستوى المنصة مبني: app/engines/hub.py، app/policy/authorize.py، app/drafting/assess.py؛ test_calculation_and_export_give_the_same_result_with_the_model_stopped، test_a_failing_output_never_awaits_review. الوكيل المولّد يُنشر ولا يعمل، فلا يستدعي محركاً
+K-37	T-015;T-107		مبني	غير مثبت	لم يصدر	مفحوص	واجهة المحركات وسجل القرار وإعادة التشغيل: app/engines/hub.py، والتسجيل في app/engines/catalog.py، ويستدعيها app/gap_engine/service.py؛ test_v1_catalog_registers_every_engine_once_with_its_schema، test_a2_fifty_reruns_per_engine_on_a_fixed_snapshot
+K-38	T-106;T-107;T-534;T-536	V1.0: DuckDB مؤجل بقرار Q-281 حتى حاجة مقيسة	جزئي	غير مثبت	لم يصدر	مفحوص	Polars وحده؛ DuckDB مؤجل بقرار Q-281؛ app/evidence/index.py
+K-39	T-006;T-018;T-214;T-301;T-304;T-306		جزئي	غير مثبت	لم يصدر	مفحوص	العزل بين الجهات مبني بـ RLS ومفتاح لكل جهة: app/shared/tenancy.py، app/shared/keyring.py؛ test_sql_reads_only_the_scoped_tenant، test_row_security_cannot_be_switched_off_by_the_app. إنشاء الجهة بأمر app/identity/bootstrap.py وحده: لا Marketplace ولا تأهيل ذاتي ولا تغليف لنشر السيادي
+K-40	T-008;T-508;T-534		مبني	غير مثبت	لم يصدر	مفحوص	طابور PostgreSQL بلا وسيط خارجي: app/audit/jobs/queue.py يشغله app/worker.py؛ test_worker_killed_mid_job_is_resumed_by_a_new_worker، test_idempotency_key_enqueues_once_per_tenant
+G-01	T-109;T-111;T-112;T-421;T-427		جزئي	غير مثبت	لم يصدر	مفحوص	الدورة مبنية لمسار الصياغة وحده (app/drafting/generate.py، app/drafting/critic.py؛ test_from_request_to_a_human_approval)، ومراحل المهارات مفروضة في app/agents/loader.py؛ لا وكيل ينفذ مهمة بها، ولا مرحلة تحسين
+G-02	T-015;T-107		مبني	غير مثبت	لم يصدر	مفحوص	app/engines/hub.py، app/engines/coverage.py، app/policy/authorize.py؛ النموذج يصوغ بمهمة طابور (app/drafting/jobs.py) وتوكنزه في app/model_gateway/invocations.py؛ test_calculation_and_export_give_the_same_result_with_the_model_stopped، test_no_step_calls_the_model_gateway
+G-03	T-014;T-115		مبني	غير مثبت	لم يصدر	مفحوص	app/agents/loader.py عبر app/agents/registry.py و POST /studio/builds؛ test_r1_rejects_an_orphan_input، test_r2_rejects_two_skills_with_the_same_role، test_r3_rejects_activation_outside_the_stage، test_steps_load_only_on_activation
+G-04	T-014;T-014-cont;T-601		جزئي	غير مثبت	لم يصدر	مفحوص	الاستحقاق والسقوف ولوحة المفاتيح: app/policy/capability/routes.py:126؛ test_admin_patches_within_bounds. التفعيل بالعتبة بلا مستدعٍ (app/policy/capability/service.py:147)، وسقف الوكيل monthly_token_budget لا يُفرض
+G-05	T-101;T-101-cont;T-101-cont2;T-102;T-602		جزئي	غير مثبت	لم يصدر	مفحوص	الاختصاصات و RACI لكل خطوة: app/organization/duties.py، app/organization/routes.py؛ test_full_import_writes_the_matrix_audits_and_publishes، test_structure_change_marks_raci_for_review_and_reimport_clears. الوكيل بلا اختصاص ولا RACI (app/studio/plan.py:192)، و task_class لا يوقف تنفيذاً، و OPA لا تقرأ RACI
+G-06	T-115;T-209;T-216;T-485;T-535		جزئي	غير مثبت	لم يصدر	مفحوص	رادار وعدسة وإنذار مبكر: app/advisor/radar.py، app/gap_engine/watch.py؛ test_a_kpi_at_target_but_falling_is_a_warning_not_a_gap. لا أهداف استراتيجية ولا شكاوى ولا توجهات قطاع، والانحراف والترتيب معلنان غير مبنيين (app/advisor/skills/core_issue_sensing.py:23)
+G-07	T-116;T-116-cont;T-451;T-452;T-482	V1.2: المطابقة على الموصلات الحية تتبع T-501	جزئي	غير مثبت	لم يصدر	مفحوص	مطابقة المؤشرات وتجميدها وحسمها: app/organization/reconciliation.py، app/evidence/conflicts.py؛ test_all_planted_conflicts_and_only_them_are_found، test_no_conflicting_number_reaches_a_draft_before_a_human_decides. متن الملفات لا يُقرأ: القيمة يدخلها قارئه
+G-08	T-206;T-207-cont		مبني	غير مثبت	لم يصدر	مفحوص	app/register/cards.py عبر GET /justification-cards/{kind}/{subject_id}؛ test_every_path_has_its_two_lines_in_the_three_registers، test_every_raised_proposal_has_a_card، test_a_card_shows_only_figures_with_approved_evidence_and_names_the_rest
+G-09	T-440		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا أثر في app
+G-10	T-009;T-024;T-603		جزئي	غير مثبت	لم يصدر	مفحوص	القاطع والبديل والوضع الحتمي: app/model_gateway/gateway.py؛ test_fallback_to_next_adapter_on_failure، test_a_model_outage_suspends_drafting_alone_then_work_resumes. بلوغ سقف التوكنز يرفض الصياغة ولا يحوّل إلى نموذج محلي (app/drafting/generate.py:148)
+G-11	T-483		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا أثر لوسيط SLA في app
+G-12	T-103;T-433		جزئي	غير مثبت	لم يصدر	مفحوص	يُحفظ ويُعتمد؛ لا تقرؤه بوابة النص ولا الصياغة ولا السجل؛ لا استدعاء في app/drafting ولا app/register
+G-13	T-459;T-533	V1.3: التطبيق داخل المستأجر يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+G-14	T-208;T-208-cont;T-483;T-602;T-604		جزئي	غير مثبت	لم يصدر	مفحوص	البطاقة والبوابة: app/maturity/service.py، app/maturity/gate.py؛ test_a_promotion_needs_the_score_and_two_people_and_changes_one_level. مستوى الخدمة no_time_records دائماً، ولا موضع RACI ولا تصعيدات ولا حجم يومي وشهري وسنوي
+G-15	T-209;T-422;T-532;T-533		جزئي	غير مثبت	لم يصدر	مفحوص	الاكتشاف والمقترح وأرقام كل وكيل: app/maturity/rnd.py، app/maturity/rnd_factory.py؛ test_a_rise_above_the_threshold_opens_one_study_with_its_records، test_each_agent_figure_names_its_records_and_the_unknown_is_not_zero. التشغيل الجاف يصنّف السجلات ولا يشغّل الوكيل (app/studio/study_steps.py)
+G-16	T-209;T-211;T-211-cont;T-605		جزئي	غير مثبت	لم يصدر	مفحوص	صندوق المقترحات والاعتماد: app/advisor/routes.py:74، app/cockpit/inbox.py؛ test_a_human_defers_then_accepts_and_nothing_is_executed. لا توجيه إلى صاحب A، ولا موجز للقيادة بعد التنفيذ بمن بادر ومن اعتمد وما تحقق
+G-17	T-209;T-473;T-605		جزئي	غير مثبت	لم يصدر	مفحوص	الرصد والترابط والمعادلة: app/maturity/rnd.py:293، app/engines/net_impact.py؛ test_the_net_must_exceed_the_threshold_not_equal_it، test_a_conflict_with_a_mandate_drops_whatever_the_net. الدراسة تُعرض بأرقامها، ولا حزمة مقترح بمصفوفتي الجهات والتتبع
+G-18	T-533		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+G-19	T-209;T-422;T-533		جزئي	غير مثبت	لم يصدر	مفحوص	الإشارات الأربع داخل الجهة: app/maturity/rnd_signals.py، app/engines/rnd.py؛ test_a_peer_of_the_same_unit_level_and_skills_shows_the_gap، test_an_agent_of_another_tenant_is_never_a_peer. بوابة الاختبار الرجعي تصنيف سجلات لا تشغيل
+G-20	T-108;T-115		مبني	غير مثبت	لم يصدر	مفحوص	app/advisor/radar.py مشترك gap.run_completed في app/subscribers.py، و GET /advisor/proposals؛ test_a_planted_gap_raises_exactly_one_alert_with_its_record_and_evidence، test_a_worsened_gap_supersedes_its_open_alert_once
+G-21	T-114;T-115;T-482		مبني	غير مثبت	لم يصدر	مفحوص	app/advisor/lens.py عبر GET /advisor/lens، والفريق في app/studio/plan.py؛ test_lenses_follow_the_humans_permissions_and_the_unit، test_an_agent_narrows_the_lens_to_its_unit_and_its_team، test_advisor_team_follows_gaps_and_ownership
+G-22	T-115;T-439;T-472;T-642		جزئي	غير مثبت	لم يصدر	مفحوص	ثماني مهارات من أكثر من عشرين؛ skills/excellence
+G-23	T-115;T-458		جزئي	غير مثبت	لم يصدر	مفحوص	المنهجيات إطار بيانات؛ لا محرك يطبقها؛ config/framework_packs/domain-ontology
+G-24	T-212		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+G-25	T-212;T-410		جزئي	غير مثبت	لم يصدر	مفحوص	جذور المشغّل والاحتواء والجرد دفعات والاستيراد مبنية: app/integration/sources/roots.py، app/integration/sources/folder.py، app/integration/sources/scan.py؛ test_a_path_outside_the_allowed_roots_is_refused، test_a_folder_link_is_named_and_never_entered، test_an_unchanged_folder_creates_no_row. لا عامل يشغّل الجرد في Compose بعد (الشريحة 3)
+G-26	T-108;T-108-cont;T-108-cont2;T-216;T-473		جزئي	غير مثبت	لم يصدر	مفحوص	الفجوات مبنية
+G-27	T-114;T-211-studio;T-422;T-476;T-606		جزئي	غير مثبت	لم يصدر	مفحوص	الخطوات الأربع وقوالب أربعة مجالات: app/studio/service.py، config/studio/blueprints/hr.json؛ test_goal_becomes_a_human_approved_deployed_agent، test_dry_run_reports_80_15_5_and_executes_nothing. زمن المعالج لا يُقاس، والتشغيل الجاف لا يشغّل الوكيل
+G-28	T-114;T-457		جزئي	غير مثبت	لم يصدر	مفحوص	تصنيف 80/15/5 قبل النشر مبني؛ الاكتشاف الحي غير مبني؛ app/studio/dryrun.py
+G-29	T-458;T-476		لم يبدأ	غير مثبت	لم يصدر	مفحوص	مذكور في الكود لينفي وجوده (app/studio/blueprints.py:13)
+G-30	T-114;T-204;T-211-studio;T-421		جزئي	غير مثبت	لم يصدر	مفحوص	هدف إلى ميثاق وفريق؛ لا يعمل بعد النشر؛ app/studio
+A-01	T-107;T-108-cont		مبني	غير مثبت	لم يصدر	مفحوص	app/engines/coverage.py بـ Decimal، يستدعيه app/gap_engine/service.py:155 من POST /frameworks/{id}/gaps؛ test_weighted_coverage_follows_the_c5_formula، test_coverage_from_the_ledger_counts_approved_evidence_only
+A-02	T-216;T-480		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني؛ المكتبة غير مثبتة في القفل
+A-03	T-107;T-209;T-535	Prophet: بطلب تغيير، والموعد معلق (Q-360)	مبني	غير مثبت	لم يصدر	مفحوص	المحركات بكود خاص؛ المكتبات غير مستعملة؛ app/engines/rnd.py (الوصف)
+A-04	T-107;T-202;T-474		مبني	غير مثبت	لم يصدر	مفحوص	ترتيب بمجموع موزون؛ لا TOPSIS ولا AHP؛ app/engines/mcda.py
+A-05	T-107;T-480		مبني	غير مثبت	لم يصدر	مفحوص	رسم بكود خاص؛ لا NetworkX؛ app/engines/graph.py
+A-06	T-504		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+A-07	T-106;T-107	V1.0: DuckDB مؤجل بقرار Q-281 حتى حاجة مقيسة	جزئي	غير مثبت	لم يصدر	مفحوص	Polars في app/evidence/index.py و app/engines/sources.py؛ test_group_by_criterion_and_year_with_metrics_and_citations. DuckDB غير مثبت (Q-281)، ومحرك analytics.query مسجل ولا يستدعيه مسار
+A-08	T-018;T-530;T-602		جزئي	غير مثبت	لم يصدر	مفحوص	السياسات في app/policy/rego عبر app/policy/authorize.py؛ test_rego_equals_the_python_decision_over_the_full_matrix، test_routes_fail_closed_when_opa_cannot_decide. لا قاعدة RACI في الحزمة
+A-09	T-483		لم يبدأ	غير مثبت	لم يصدر	مفحوص	المكتبة غير مستعملة؛ مرتبطة بـ G-11
+A-10	T-216		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+A-11	T-205;T-205-cont		مبني	غير مثبت	لم يصدر	مفحوص	مبني؛ app/engines/shapley.py
+A-12	T-109;T-466		مبني	غير مثبت	لم يصدر	مفحوص	كود خاص و regex، و python-bidi غير مستعملة: app/drafting/text_gate/structure.py يحجب محارف الاتجاه، و app/reports/export/ooxml.py يحذفها عند التصدير؛ test_structural_checks
+X-01	T-106;T-107;T-111;T-113		مبني	غير مثبت	لم يصدر	مفحوص	app/evidence/service.py، app/engines/coverage.py، app/drafting/generate.py، app/reports/export/service.py؛ test_coverage_from_the_ledger_counts_approved_evidence_only، test_evidence_outside_the_context_is_refused، test_approved_drafts_are_exported_with_their_evidence_annex
+X-02	T-104;T-105		مبني	غير مثبت	لم يصدر	مفحوص	config/framework_packs/adaep-model-2026-v2/framework.json عبر POST /framework-packs/{pack_id}/instantiate؛ test_adaep_structure_11_1_1_and_caps، test_every_pack_loads_as_draft_and_publishes_by_human
+X-03	T-105;T-119;T-472;T-616		جزئي	غير مثبت	لم يصدر	مفحوص	المحرك يقبل أي إطار بيانات: app/framework/packs.py، app/framework/xlsx.py؛ test_new_framework_without_code_abu_dhabi_shape، test_every_framework_type_is_data. من الأطر الخمسة حزمة أبوظبي وحدها في config/framework_packs
+X-04	T-104;T-105;T-106;T-608		جزئي	غير مثبت	لم يصدر	مفحوص	المبادرات المشتركة ثلاث حزم: config/framework_packs/adaep-collaborative-initiatives-2026؛ test_initiative_scorecard_weights. لا حقل لمعيار إدارة واحدة أو مشترك في app/framework/model.py، ولا نموذج لجائزة فردية
+X-05	T-104;T-105;T-472		مبني	غير مثبت	لم يصدر	مفحوص	config/framework_packs/internal-award-template، app/framework/model.py، app/framework/rubric.py؛ test_the_internal_award_publishes_only_with_the_tenants_weights، test_an_internal_award_shows_its_own_weights_as_the_tenants
+X-06	T-104;T-107;T-607		جزئي	غير مثبت	لم يصدر	مفحوص	أنواع البنود وربط سلسلة المؤشر بالبند: app/framework/model.py، app/evidence/kpi.py؛ test_kpi_series_values_need_approved_sources_in_the_same_tenant. لا وسم قائد أو متأخر، ولا رابط بين ممكن ونتيجة
+X-07	T-105-cont2;T-107;T-119;T-609		جزئي	غير مثبت	لم يصدر	مفحوص	المسطرة والمعايير بنسخها: app/framework/rubric.py، app/framework/registry.py؛ test_changes_create_a_new_version_and_diff. محرك maturity.rubric مسجل ومختبر (test_the_pack_rubric_drives_bands_and_caps) ولا يستدعيه مسار، ولا بيانات ADLI
+X-08	T-107;T-108;T-609		جزئي	غير مثبت	لم يصدر	مفحوص	التغطية والفجوات: app/gap_engine/service.py:155، POST /frameworks/{id}/gaps؛ test_gaps_come_from_the_real_sources_as_contract_documents. درجة النضج بالمسطرة لا مسار يحسبها، فلا خط أساس مقابل مستهدف
+X-09	T-108;T-114;T-610		جزئي	غير مثبت	لم يصدر	مفحوص	فجوات كل إدارة وإسناد المعيار إلى وحدته: app/gap_engine/scope.py، app/studio/plan.py؛ test_a_department_reads_its_units_gaps_and_no_other، test_advisor_team_follows_gaps_and_ownership. لا خطة زمنية ولا مهام للإدارات
+X-10	T-207;T-207-cont;T-460;T-643		جزئي	غير مثبت	لم يصدر	مفحوص	ملف الترشح DOCX مبني؛ app/reports/premium
+X-11	T-106;T-106-cont;T-106-cont3;T-450;T-610		جزئي	غير مثبت	لم يصدر	مفحوص	قائمة الجاهزية والقفل: app/evidence/reads.py، app/evidence/decisions.py؛ test_readiness_checklist_counts_only_current_approved_evidence، test_locked_period_is_replaced_only_through_an_audited_event. لا إنذار بمهلة قبل موعد التسليم
+X-12	T-207-cont;T-216		جزئي	غير مثبت	لم يصدر	مفحوص	الإنذار مبني؛ المقيّم الداخلي مفتوح
+X-13	T-216		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+X-14	T-506;T-531		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+X-15	T-115;T-216;T-535		جزئي	غير مثبت	لم يصدر	مفحوص	المقارنة تعمل: app/advisor/skills/benchmarking.py عبر POST /advisor/skills/{skill_id}/run؛ test_benchmarking_compares_only_evidenced_values_and_declares_the_external_step. استشعار القضايا بلا انحراف ولا ترتيب (app/advisor/skills/core_issue_sensing.py:23)
+X-16	T-115;T-216;T-474;T-532;T-535;T-611		جزئي	غير مثبت	لم يصدر	مفحوص	سلسلة القيمة: app/advisor/skills/value_chain.py؛ test_value_chain_names_the_units_outside_it. السيناريوهات إنذار وتعرّض فقط (app/advisor/skills/proactive_scenarios.py:22)، بلا متفائل ومرجعي ومتشائم
+X-17	T-115;T-611		جزئي	غير مثبت	لم يصدر	مفحوص	app/advisor/skills/institutional_innovation.py يسرد البنود بلا ممارسة؛ test_innovation_lists_uncovered_nodes_and_writes_no_idea. لا تحليل قيود ولا مقياس أثر لكل مبادرة، وإشارات T-209 غير موصولة
+X-18	T-205;T-207;T-207-cont;T-418;T-462;T-463;T-617		جزئي	غير مثبت	لم يصدر	مفحوص	الحزمة DOCX بأرقام قبل وبعد وسجل أثر ببصماته: app/reports/premium/pack.py؛ test_before_and_after_come_from_the_record_of_each_month، test_the_register_ties_each_entry_to_its_record_and_hashes. لا PDF ولا Excel ولا رسوم
+X-19	T-103;T-433		جزئي	غير مثبت	لم يصدر	مفحوص	الدروس تُعتمد وتُقارن؛ لا يقرؤها تشغيل ولا صياغة؛ app/organization/knowledge.py
+O-01	T-105;T-105-cont3;T-612		جزئي	غير مثبت	لم يصدر	مفحوص	بنود 4 إلى 10 مفككة عناوين، ونسخة 2026 بإرشاد: config/framework_packs/iso-9001، config/framework_packs/iso-9001-2026؛ test_iso_2026_clauses_have_numbers_titles_pages_and_our_own_guidance. لا متطلبات أدلة ولا معلومات موثقة لأي بند
+O-02	T-503		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+O-03	T-503		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+O-04	T-105-cont2;T-106;T-108;T-113;T-423;T-503;T-612		جزئي	غير مثبت	لم يصدر	مفحوص	حكم إنسان لكل بند وتقرير تدقيق: app/framework/clauses.py، app/reports/export/service.py؛ test_a_clause_status_is_stored_audited_and_kept_as_history، test_the_audit_report_states_findings_without_a_score. لا تدقيق للبند من الملفات، ولا قيمة لفجوة حرجة
+O-05	T-503		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+O-06	T-503		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+O-07	T-108-cont2;T-115;T-613		جزئي	غير مثبت	لم يصدر	مفحوص	اقتراح بند للإجراء يؤكده إنسان: app/gap_engine/candidates.py؛ test_confirming_uses_the_existing_link_and_closes_the_gap. لا وسم لبند أيزو على عمل الوكيل أو مخرجه
+B-01	T-504		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+B-02	T-504;T-536		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+B-03	T-201;T-202;T-203;T-204;T-211-screens		جزئي	غير مثبت	لم يصدر	مفحوص	المسارات والتسليم للمصنع واستيراد XLSX عبر الواجهات: app/zero_bureaucracy/triage.py، app/zero_bureaucracy/sheets.py، app/studio/spec_steps.py؛ test_a_procedure_covers_the_eight_paths_and_replays، test_an_approved_handoff_becomes_a_draft_and_only_the_factory_deploys_it. شاشتا الاستيراد والفرز غير مبنيتين
+B-04	T-202;T-614		جزئي	غير مثبت	لم يصدر	مفحوص	app/engines/mcda.py عبر POST /zb/portfolio؛ test_the_portfolio_ranks_current_triages_only، test_ranking_is_a_weighted_sum_of_percentiles. الجاهزية الرقمية بلا مقياس في config/zero_bureaucracy/ruleset-v2.json، والشكاوى غائبة
+B-05	T-201		مبني	غير مثبت	لم يصدر	مفحوص	app/zero_bureaucracy/estimates.py عبر POST /zb/procedures؛ test_observed_volume_is_annualised_and_never_high، test_every_number_carries_its_label_and_totals_take_the_weakest، test_peer_median_reads_frozen_measurements_of_the_unit
+B-06	T-442		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لم أجد أثراً للمراقب الظلي؛ بحث في app وconfig
+B-07	T-202;T-441		جزئي	غير مثبت	لم يصدر	مفحوص	الفرز والترتيب مبنيان؛ المخطط الجامع غير مبني؛ لا أثر في app
+B-08	T-504		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+B-09	T-504		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+E-01	T-026;T-211;T-211-cont		مبني	غير مثبت	لم يصدر	مفحوص	الصندوق بخمسة وعشرين نوعاً، كل قرار عبر خدمته ولمن يملكه، بالسبب والحقائق: app/cockpit/inbox.py، web/src/screens/Approvals.tsx؛ test_submitted_evidence_waits_for_its_reviewer_alone، test_the_inbox_shows_a_decision_exactly_to_who_may_take_it. التعديل للمسودات وحدها في شاشتها (app/drafting/routes.py)
+E-02	T-117;T-210;T-304;T-445;T-210-cont;T-631		جزئي	غير مثبت	لم يصدر	مفحوص	حالة الرخصة والباقة وحدودها، ومستكشف التدقيق: web/src/screens/Capabilities.tsx، web/src/screens/Audit.tsx، app/commercial/licensing/routes.py. لا شاشة لتجديد الرخصة، ولا مستهلك مقابل الحد، ولا تكلفة لكل إدارة أو وكيل، وتصدير SIEM بلا طريق خروج (C-15)
+E-03	T-424;T-431	V1.3: بقية المساحة المقسومة يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبنية
+E-04	T-430		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+E-05	T-461;T-533		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبنية
+E-06	T-211;T-501;T-532;T-602;T-604;T-632		جزئي	غير مثبت	لم يصدر	مفحوص	الخريطة ثنائية الأبعاد بشدة محرك الفجوات والتلوين التتابعي: app/cockpit/atlas.py، web/src/screens/CockpitMap.tsx؛ test_the_map_colours_a_unit_by_the_engine_severity_of_its_own_gaps، test_a_change_reaches_who_depends_on_the_unit_not_what_it_depends_on. البشر غائبون عن الخريطة، وبطاقة الوكيل بلا مشرف ولا اختصاصات ولا أرقام إجراءات ولا مستهدفات
+E-07	T-208;T-211;T-421;T-483;T-602;T-604;T-632		جزئي	غير مثبت	لم يصدر	مفحوص	كود الوكيل ومستواه وأرقامه ودراسات تطويره في درج الخريطة: app/cockpit/atlas.py، app/maturity/service.py؛ test_each_agent_figure_names_its_records_and_the_unknown_is_not_zero. لا حجم يومي وشهري وسنوي ولا تصعيدات، ومستوى الخدمة بلا سجل، وطلب الترقية واجهة برمجية بلا شاشة
+E-08	T-205;T-211;T-418;T-617;T-633		جزئي	غير مثبت	لم يصدر	مفحوص	البطاقات ودرج القيد ببصمته وأدلته: app/cockpit/cards.py، web/src/components/proof.tsx؛ test_every_amount_is_the_ledger_s_own_and_names_its_entries. مضاعف العائد ومؤشر الإنجاز فارغان دائماً بسبب «لا محرك»، والدرج بلا معادلة ولا وكلاء ولا تواريخ اعتماد، والشهادة DOCX وحدها
+E-09	T-211;T-474;T-532;T-611;T-634		جزئي	غير مثبت	لم يصدر	مفحوص	«ماذا لو» للجاهزية وأثر الوحدة بلا مقدار: app/cockpit/whatif.py، app/cockpit/atlas.py؛ test_supposing_evidence_recomputes_the_saved_input_and_writes_nothing. لا عدادات للساعات والمال وزمن الدورة، ولا سيناريو لدمج إجراءين أو ترقية وكيل أو إعادة توزيع
+E-10	T-505		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+E-11	T-205;T-205-cost;T-421;T-635		جزئي	غير مثبت	لم يصدر	مفحوص	القيود المعتمدة والصافي بسجل قرار: app/measurement/service.py، app/measurement/net.py؛ test_a_measured_saving_counts_only_after_another_person_approves_it، test_a_net_saving_appears_only_when_the_three_inputs_exist. القيد يُدخل يدوياً لا من مهمة وكيل، والتقرير الشهري يُطلب ولا يصدر وحده، ولا معدل إنجاز بلا تصحيح
+E-12	T-205		مبني	غير مثبت	لم يصدر	مفحوص	app/measurement/service.py، app/engines/roi.py؛ test_cost_avoidance_stays_an_estimate_with_its_range، test_avoidance_needs_an_approved_output_and_an_approved_median
+E-13	T-205;T-504;T-636		جزئي	غير مثبت	لم يصدر	مفحوص	أثر متتابع بمعاملات وأدلة واعتماد: app/engines/graph.py عبر POST /measurement/entries/cascade؛ test_a_cascade_is_an_estimate_with_its_own_approval. الأضلاع والمعاملات يدخلها المستخدم، فلا اكتشاف لعنق زجاجة من الرسم، ولا شاشة لخريطة الأثر
+E-14	T-205		مبني	غير مثبت	لم يصدر	مفحوص	app/engines/shapley.py، app/policy/attribution.py؛ test_two_contributors_share_one_saving_and_never_exceed_it، test_the_same_saving_is_refused_twice
+E-15	T-205-cont;T-207-cont;T-635		جزئي	غير مثبت	لم يصدر	مفحوص	ملخص الربع من الدفتر بنطاقه وجاهزيته: app/reports/premium/service.py، web/src/screens/Reports.tsx؛ test_the_quarter_keeps_the_kinds_apart_and_equals_the_ledger. يصدر بطلب مستخدم، ولا جدولة عند نهاية الربع
+E-16	T-305		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+E-17	T-009;T-014;T-205-cost;T-631		جزئي	غير مثبت	لم يصدر	مفحوص	سقوف المستأجر والإدارة والقدرة في البوابة؛ تكلفة الإجراء في الدفتر؛ app/model_gateway/caps.py:25
+E-18	T-530	V1.2: المكتب الخلفي يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`، والموعد معلق (Q-360)	لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-01	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-02	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-03	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-04	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-05	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-06	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-07	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-08	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-09	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-10	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-11	T-008;T-024;T-483;T-530;T-615		جزئي	غير مثبت	لم يصدر	مفحوص	الطابور والإعادة والتدهور: app/audit/jobs/queue.py، app/model_gateway/gateway.py؛ test_failures_back_off_then_dead_letter_at_max_attempts، test_every_fault_suspends_the_draft_once_and_the_service_return_finishes_it. الإنذار غير مبني: تعذر OPA حدث تدقيق لا ينبه أحداً (app/policy/health.py)
+F-12	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-13	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-14	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-15	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-16	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-17	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-18	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-19	T-502		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-20	T-531		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-21	T-531		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+F-22	T-531		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+L-01	T-109		مبني	غير مثبت	لم يصدر	مفحوص	app/drafting/text_gate/gate.py و structure.py وأنماط الترجمة في app/drafting/text_gate/editorial.py، عبر app/drafting/assess.py؛ test_structural_checks، test_a_translated_pattern_is_noted_where_it_stands، test_a_failing_output_never_awaits_review
+L-02	T-109;T-465		مبني	غير مثبت	لم يصدر	مفحوص	المبالغة config/text_gate/absolute-claims.yaml في app/drafting/text_gate/gate.py، والاتجاه والمحارف الخفية في app/drafting/text_gate/structure.py؛ test_absolute_claims_block، test_structural_checks
+L-03	T-112		مبني	غير مثبت	لم يصدر	مفحوص	app/drafting/critic.py بمهمة لكل نسخة، وملاحظات للمراجع لا تغير النص؛ test_the_critic_advises_and_the_human_decides، test_the_critic_never_writes_the_draft
+L-04	T-110;T-206;T-530;T-628		جزئي	غير مثبت	لم يصدر	مفحوص	السجلات والمواقف الأربعة من موقع القارئ في الهيكل: app/register/choice.py، app/register/tenant.py؛ test_every_cell_is_reachable_with_its_own_stance_and_alarm_tone، test_the_reader_of_the_document_selects_the_register. مدخل الدور لا يُقرأ لأنه بلا قيم معرّفة (app/register/matrix.py:12، Q-338)
+L-05	T-206;T-531		مبني	غير مثبت	لم يصدر	مفحوص	app/drafting/text_gate/machine.py و config/text_gate/machine-patterns.yaml، على المسودات ومقترح المصنع ونص المدقق: app/drafting/api.py، app/studio/proposal.py، app/reports/export/service.py؛ test_a_machine_pattern_is_found_with_its_reason_and_the_text_is_left_alone، test_a_blocking_phrase_is_not_hidden_by_a_review_note_of_the_pack
+C-01	T-009;T-025;T-214;T-306;T-621		جزئي	غير مثبت	لم يصدر	مفحوص	الشبكة الداخلية بلا خروج في compose.yaml، والسري لا يصل إلى مستضاف: app/model_gateway/gateway.py؛ test_backend_network_has_no_egress، test_the_acceptance_scenario_runs_with_no_outside_connection. الاختبار بنموذج بديل لا على صور Compose، ولا تغليف لمنطقة داخل الدولة
+C-02	T-006;T-018;T-306		جزئي	غير مثبت	لم يصدر	مفحوص	العزل المنطقي ومفتاح لكل جهة: app/shared/tenancy.py، app/shared/keyring.py؛ test_sql_reads_only_the_scoped_tenant، test_blob_copied_to_another_tenant_does_not_decrypt. لا تغليف لـ VPC مخصص ولا لنشر السيادي
+C-03	T-214;T-306;T-621		جزئي	غير مثبت	لم يصدر	مفحوص	السيناريو يعمل بلا اتصال خارجي، وخدمة النموذج المحلي في compose.yaml؛ test_the_acceptance_scenario_runs_with_no_outside_connection، test_local_model_is_optional_offline_and_matches_the_routing_placeholder. لم يُشغَّل على صور Compose بنموذج حقيقي
+C-04	T-534		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+C-05	T-006;T-019;T-619		جزئي	غير مثبت	لم يصدر	مفحوص	app/identity/oidc.py، app/identity/saml.py، app/identity/mfa.py عبر app/identity/sso_routes.py؛ test_first_login_links_by_verified_email_then_by_sub_only، test_first_login_links_by_email_then_by_name_id_only، test_second_login_needs_totp_and_rejects_replay. خدمة api على شبكة بلا خروج، فلا تصل إلى مزود OIDC خارجي في النشر الحالي
+C-06	T-018;T-018-cont;T-518		مبني	غير مثبت	لم يصدر	مفحوص	app/policy/authorize.py و app/policy/rego/mansati، وتفشل مغلقة؛ test_rego_equals_the_python_decision_over_the_full_matrix، test_routes_fail_closed_when_opa_cannot_decide، test_routes_decide_through_real_opa
+C-07	T-006		مبني	غير مثبت	لم يصدر	مفحوص	مهلة خمول وعمر مطلق في app/identity/sessions.py من config/defaults.toml؛ test_idle_and_absolute_expiry
+C-08	T-002;T-021;T-023;T-518;T-534;T-629		جزئي	غير مثبت	لم يصدر	مفحوص	المفتاح الرئيسي ومفتاح التصدير أسرار Docker، والتدوير app/shared/keyring.py؛ test_rotation_rewraps_under_the_new_master_version. كلمات مرور القاعدة متغيرات بيئة في compose.yaml، ومزود الإنتاج غير مبني (app/shared/crypto.py)
+C-09	T-021;T-306;T-518;T-618;T-625	V1.3: mTLS يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	حقول وملفات مشفرة بمفتاح الجهة: app/shared/crypto.py، app/integration/store.py؛ test_blob_copied_to_another_tenant_does_not_decrypt. لا TLS في أي طبقة (docker/web/default.conf.template:4)، ولا إرشاد لتشفير القرص
+C-10	T-534		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+C-11	T-003;T-501;T-626		جزئي	غير مثبت	لم يصدر	مفحوص	تبعيات Python والصور بـ pip-audit و Trivy و SBOM في .github/workflows/ci.yml؛ test_every_t003_check_is_present، test_image_scan_does_not_skip_unfixed_vulnerabilities. تبعيات الواجهة لا تُفحص: مهمة npm audit في ci/web-ci.proposed.yml ولم تُفعَّل
+C-12	T-003;T-306		مبني	غير مثبت	لم يصدر	مفحوص	توقيع cosign وشهادة SBOM والتحقق منهما لكل صورة مبنية عند الدفع إلى main: .github/workflows/ci.yml؛ test_signing_privileges_only_on_main_push_job، test_every_t003_check_is_present. التحقق عند التركيب ضمن T-306
+C-13	T-018;T-026;T-445		مبني	غير مثبت	لم يصدر	مفحوص	لا مسودة ولا دليل يُعتمد إلا بإنسان غير كاتبه، ويفرضه قيد في القاعدة: app/drafting/service.py، app/policy/authorize.py؛ test_the_database_itself_refuses_a_non_human_or_author_approval، test_from_request_to_a_human_approval
+C-14	T-005;T-020;T-210-cont;T-311;T-518		جزئي	غير مثبت	لم يصدر	مفحوص	سلسلة تجزئة إلحاقية بهوية الفاعل: app/audit/api.py، و GET /audit/verify؛ test_field_tampering_is_detected_at_its_seq، test_trigger_blocks_update_and_delete_even_for_the_owner. حذف آخر الأحداث بصلاحية المالك لا يُكشف قبل T-311
+C-15	T-210;T-210-cont;T-518		جزئي	غير مثبت	لم يصدر	مفحوص	تصدير CEF على Syslog-TLS بمهمة في العامل: app/audit/siem؛ test_an_event_reaches_the_receiver_within_sixty_real_seconds، test_an_hour_of_outage_loses_nothing_and_does_not_use_up_job_attempts. العامل بلا طريق خروج في compose.yaml، ولم يُجرَّب على syslog-ng
+C-16	T-306;T-530;T-625		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا دليل نشر في المستودع. تقسيم الشبكة وحده قائم في compose.yaml؛ test_only_web_is_published_and_only_on_loopback
+C-17	T-003;T-309;T-518;T-626		جزئي	غير مثبت	لم يصدر	مفحوص	فحص ثابت لكود Python بقواعد S في pyproject.toml ضمن .github/workflows/ci.yml؛ test_every_t003_check_is_present. لا فحص ثابت لكود الواجهة في CI، ولا VAPT بعد
+C-18	T-213;T-213-rest;T-519	V1.3: النسخ الجغرافي ضمن T-519، وهي مدرجة في V1.2	جزئي	غير مثبت	لم يصدر	مفحوص	نسخ مشفر واستعادة مجربة بأمر مشغّل: app/audit/backup/service.py؛ test_a_restored_platform_is_the_same_and_keeps_working. لا جدولة يومية
+C-19	T-307	V1.1–V1.3: بقية الولايات عند دخول سوقها `[افتراض]`	لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا مصفوفة امتثال في المستودع
+C-20	T-307		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا حزمة أمن وامتثال ولا مخطط تدفق في المستودع
+C-21	T-214;T-309;T-519;T-624		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا نموذج تهديد ولا مصفوفة OWASP أو ATLAS في المستودع. اختبارات الحقن وحدها قائمة؛ test_an_order_in_an_evidence_title_stays_data
+C-22	T-213-cont;T-211-screens;T-213-rest;T-519	V1.3: المحو التشفيري ضمن T-519، وهي مدرجة في V1.2	جزئي	غير مثبت	لم يصدر	مفحوص	مدد الاحتفاظ والحذف بشخصين: app/audit/retention/routes.py؛ test_expired_goes_unexpired_stays_and_the_deletion_is_logged. تصدير الجهة وحذفها مبنيان في app/audit/tenant_exit وموقوفان بإعداد ينتظر المالك (test_the_shipped_settings_refuse_both_until_the_owner_decides)، ولا إخفاء لهوية حساب
+C-23	T-025;T-519	V1.1: توسيع الأنماط ضمن T-519، وهي مدرجة في V1.2	مبني	غير مثبت	لم يصدر	مفحوص	منع السري عن المستضاف وإخفاء الهوية و IBAN والجوال قبله: app/model_gateway/gateway.py، app/model_gateway/pii.py؛ test_confidential_never_reaches_hosted_public، test_hosted_public_receives_only_masked_text. الإعداد المشحون بلا محول مستضاف
+C-24	T-307;T-627		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا مصفوفة مطابقة في المستودع
+M-01	T-007		مبني	غير مثبت	لم يصدر	مفحوص	app/commercial/licensing/signing.py، app/commercial/licensing/state.py، والإنفاذ في app/policy/authorize.py؛ test_transitions_follow_the_clock_and_are_audited_once، test_clock_rollback_stops_new_work_until_corrected، test_live_renewal_reaches_other_processes_without_restart، test_every_write_is_refused_and_writes_nothing_in_restricted_states
+M-02	T-007;T-533;T-630		جزئي	غير مثبت	لم يصدر	مفحوص	نمط النشر يُقابل بالباقة: app/policy/capability/entitlement.py؛ test_deployment_limit_of_each_tier. حد المستخدمين وحد الجهات يُحسبان ولا يفحصهما أحد: الفحص الوحيد لعدد الوكلاء (app/agents/registry.py)، ولا فحص في app/identity/users.py ولا app/identity/bootstrap.py
+M-03	T-306	V1.1: التجميع الثنائي يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	صور مبنية وممسوحة وموقعة في .github/workflows/ci.yml و docker/python.Dockerfile. السجل GHCR لا سجل خاص للسحب فقط، والصورة تحمل كود Python كما هو (التجميع في V1.1)، والمستودع نفسه عام
+M-04	T-014;T-205;T-303;T-421;T-630		جزئي	غير مثبت	لم يصدر	مفحوص	توكنز كل استدعاء وتكلفته بصف لا يُعدَّل: app/model_gateway/invocations.py، migrations/0017_model_invocations.sql؛ test_used_sums_tokens_per_scope_and_window. لا عدّ للمهام ولا للأدوات وزمنها، ولا سقف شهري للمهام
+M-05	T-301;T-302;T-303		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا أثر لـ ResolveCustomer ولا BatchMeterUsage ولا SNS في app؛ app/commercial فيه الترخيص وحده
+M-06	T-014;T-014-cont;T-308;T-212;T-306;T-630;T-631		جزئي	غير مثبت	لم يصدر	مفحوص	الباقات بيانات موقعة تحد الوكلاء والحزم والموصلات والنشر: config/tiers/gov.yaml، app/policy/capability/catalog.py؛ test_active_agent_limit_of_each_tier، test_connector_limit_of_each_tier، test_quota_refusal_rolls_the_whole_team_back. موصل الملفات وحده موجود، ولا زر ترقية في الواجهة، وحد المستخدمين غير مفروض
+M-07	T-306;T-309;T-536		لم يبدأ	غير مثبت	لم يصدر	مفحوص	compose.yaml وحده؛ لا Helm ولا Terraform ولا CloudFormation في المستودع، ولا مراجعة FTR
+M-08	T-301;T-306		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا عروض خاصة ولا جدولة دفع في app/commercial، ولا سجل ECR
+M-09	T-017;T-533		مبني	غير مثبت	لم يصدر	مفحوص	app/commercial/licensing/claims.py يقبل isolated_sovereign وحدها؛ test_invalid_claims_are_rejected
+M-10	T-017;T-105;T-478;T-637		جزئي	غير مثبت	لم يصدر	مفحوص	الحزم والمهارات بيانات في الصورة ببصمات مصادرها: app/framework/packs.py، skills/excellence/evidence_coverage.json. لا توقيع على حزمة ولا مهارة ولا تحقق منه عند التحميل؛ الموقّع كتالوج الباقات وحده (app/policy/capability/catalog.py)
+M-11	T-533		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+M-12	T-533		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+M-13	T-215;T-304		جزئي	غير مثبت	لم يصدر	مفحوص	باقة الطيار بحدودها في الكتالوج الموقع: config/tiers/pilot.yaml؛ test_active_agent_limit_of_each_tier، test_deployment_limit_of_each_tier. لا نشر طيار ولا تأهيل ذاتي بعد
+M-14	T-301;T-305	V1.0: الفيديوهات الثلاثة وخطة الشركاء عمل تجاري بلا مهمة بناء، يحدد المالك موعده قبل T-215 `[افتراض]`	لم يبدأ	غير مثبت	لم يصدر	مفحوص	الإدراج في GA؛ C37
+M-15	T-205;T-436		جزئي	غير مثبت	لم يصدر	مفحوص	القياس الخام موجود (استدعاءات وتكلفة)؛ المؤشر غير معروض؛ لا أثر لنسبة التدخل البشري
+M-16	T-310;T-484		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا اختبار لمشروع من 15 مهمة مترابطة
+M-17	T-001;T-004;T-500;T-638		مبني	غير مثبت	لم يصدر	مفحوص	وصف OpenAPI مولّد من المسارات، وعقود البيانات: app/main.py، docs/architecture/03-data-contracts؛ test_app_routes_are_only_the_reviewed_ones. الوصف يُقرأ بلا دخول (T-638)
+D-01		منجز: `CLAUDE.md` و `consultant-workspace/`	مبني	غير مثبت	لا ينطبق	مفحوص	CLAUDE.md، consultant-workspace/CLAUDE.md
+D-02	T-401;T-641	منجز: `scripts/hooks/`	جزئي	غير مثبت	لا ينطبق	مفحوص	القواعد والفروع: scripts/hooks/pre-commit، و main تمنع الدفع القسري والحذف على GitHub. لا وسم واحد في المستودع البعيد (فحص 2026-12-26)، ولا يُشترط طلب دمج ولا فحص ناجح قبل الدمج
+D-03	T-641	منجز: الخطاف و CODEOWNERS	جزئي	غير مثبت	لا ينطبق	مفحوص	scripts/hooks/pre-commit مفعّل، و .github/CODEOWNERS باسم حساب المالك. مراجعة CODEOWNERS غير مشترطة على main (فحص 2026-12-26)، فالملف لا يمنع شيئاً وحده
+D-04		مستبدل: دُمجت المراحل في الإصدارات (السجل §2)	لا ينطبق	غير مثبت	لا ينطبق	مفحوص	خريطة الإصدارات في docs/architecture/00-scope-accountability-ledger.md، وتعريف المنجز في docs/architecture/05-builder-handoff.md
+D-05	T-115;T-405;T-428		جزئي	غير مثبت	لم يصدر	مفحوص	اختبارات المستودع قائمة؛ لا حزمة حالات لكل وكيل داخل المنتج
+D-06		منجز: هذه الحزمة (01–05)	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/01-bounded-contexts.md، docs/architecture/02-component-specs.md، docs/architecture/04-roadmap.md، docs/architecture/05-builder-handoff.md؛ نموذج التهديد المذكور في DS-14.R006 غائب ويحمله T-624
+D-07		منجز: الخريطة في DS-14.R010	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/DS-14-delivery-governance.md؛ .dockerignore يُبقي أدوات البناء خارج الصورة. لا وثيقة أخرى تحمل الخريطة
+D-08	T-012		مبني	غير مثبت	لم يصدر	مفحوص	docs/architecture/04-tech-stack-and-dependencies.md؛ test_every_python_direct_dependency_is_documented_at_lock_version، test_every_pinned_image_is_documented_with_its_digest
+D-09		مستبدل: هذا السجل يحل محله	لا ينطبق	غير مثبت	لا ينطبق	مفحوص	docs/architecture/00-scope-accountability-ledger.md يحمل كل البنود بموعد واحد لكل إصدار
+D-10		مستبدل: نص واحد في `05`	لا ينطبق	غير مثبت	لا ينطبق	مفحوص	نص واحد في القسم 6 من docs/architecture/05-builder-handoff.md
+I-01	T-016;T-410;T-212;T-501	V1.3: RPA يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	مستورد الملفات مبني: app/integration/file_import.py عبر رفع الأدلة؛ test_every_format_round_trips، test_file_import_is_an_inbound_tenant_connector_without_secret. والمجلد المحلي للقراءة فقط: app/integration/sources/folder.py، وعامله في الشريحة 3 من T-410. وقراءة OpenAPI في T-212
+P-01	T-205;T-109;T-640		جزئي	غير مثبت	لم يصدر	مفحوص	الأرقام في config/defaults.toml بمصدر ووحدة لكل رقم: app/shared/config.py؛ test_defaults_file_loads_and_every_setting_is_documented. تبقى أرقام تشغيل في الكود: محاولات المهام (app/drafting/jobs.py، app/studio/jobs.py)، وأشهر مراجعة المرجع (app/framework/registry.py)، ولا فحص يمنع الجديد
+P-02		منجز: التعريف في ADR-000 والسجل	مبني	غير مثبت	لا ينطبق	مفحوص	docs/decisions/ADR-000-governing-principles-and-scope.md؛ التعريف وحده، وحالة كل ركيزة في P-03 و P-04 و P-07 و P-08 و P-11
+P-03	T-101;T-102;T-103;T-433;T-421;T-602		جزئي	غير مثبت	لم يصدر	مفحوص	الهيكل والاختصاصات و RACI بالاستيراد: app/organization/service.py، app/organization/duties.py؛ test_full_import_writes_the_matrix_audits_and_publishes. القاموس والدروس لا يقرؤها تشغيل ولا صياغة، والوكيل بلا اختصاص ولا RACI
+P-04	T-104;T-105;T-115;T-472		مبني	غير مثبت	لم يصدر	مفحوص	إطار جديد يدخل بيانات ويُنشر بمراجعة إنسان: app/framework/xlsx.py، app/framework/service.py؛ test_new_framework_without_code_abu_dhabi_shape، test_every_framework_type_is_data
+P-05	T-114;T-421		جزئي	غير مثبت	لم يصدر	مفحوص	المصنع يعرّف الوكيل ولا يشغّله؛ app/studio
+P-06	T-115;T-209;T-216;T-485		جزئي	غير مثبت	لم يصدر	مفحوص	الرادار والإشارات مبنيان؛ الدورة السنوية مفتوحة
+P-07	T-201;T-202;T-204;T-211-screens;T-203		جزئي	غير مثبت	لم يصدر	مفحوص	المسارات، وتسليم مواصفة الوكيل للمصنع، واستيراد أداة Excel: app/zero_bureaucracy/triage.py، app/zero_bureaucracy/handoff.py، app/zero_bureaucracy/tool_import.py؛ test_a_procedure_covers_the_eight_paths_and_replays، test_an_approved_handoff_becomes_a_draft_and_only_the_factory_deploys_it، test_the_owner_file_becomes_a_draft_that_another_person_approves. إدخال الإجراء وفرزه بلا شاشة
+P-08	T-110;T-206;T-628		جزئي	غير مثبت	لم يصدر	مفحوص	السجل من موقع القارئ والموقف: app/register/choice.py، app/drafting/service.py؛ test_every_cell_is_reachable_with_its_own_stance_and_alarm_tone، test_the_reader_of_the_document_selects_the_register. الدور لا يدخل في الاختيار (app/register/matrix.py)
+P-09	T-010;T-444;X-02		جزئي	غير مثبت	لم يصدر	مفحوص	المسار العربي يشترط نموذجاً اجتاز G2، والسيادي لجهة اعتمدته وحدها: app/model_gateway/gateway.py؛ test_g2_block_writes_one_row_and_one_audit_event، test_sovereign_private_only_for_approved_tenant. لا نموذج معتمد بعد، ولا قبول لغوي مستقل
+P-10	T-207;T-207-cont;T-418;T-617		جزئي	غير مثبت	لم يصدر	مفحوص	القوالب بتسلسل الحجة وحواشي الأدلة وملحقها: app/reports/premium/service.py؛ test_every_figure_of_a_certificate_leads_to_its_decision_record، test_a_number_that_does_not_match_its_note_blocks_the_file. DOCX وحدها، والمواصفة تطلب PDF و Excel
+P-11	T-007;T-301;T-302;T-303;T-304;T-306		جزئي	غير مثبت	لم يصدر	مفحوص	الرخصة والباقات وحدهما: app/commercial/licensing/service.py، config/tiers/core.yaml. لا تسجيل عميل ولا قياس مرسل ولا أحداث استحقاق ولا تأهيل ذاتي؛ app/provisioning فارغ
+P-12	T-015;T-018;T-208;T-421;T-602		جزئي	غير مثبت	لم يصدر	مفحوص	المحركات والسياسات، والمشرف شرط للنشر، واعتماد الإدارة: app/policy/authorize.py، app/agents/registry.py، app/studio/service.py؛ test_an_approved_handoff_becomes_a_draft_and_only_the_factory_deploys_it. الوكيل المنشور لا يعمل، فلا خط مراجعة رباعياً لمخرجه ولا مشرف يراجعه
+P-13	T-208;T-208-cont		مبني	غير مثبت	لم يصدر	مفحوص	درجة مقيسة ثم موافقتا المشرف والإدارة، بمستوى واحد كل مرة: app/maturity/gate.py، app/maturity/routes.py؛ test_a_promotion_needs_the_score_and_two_people_and_changes_one_level
+P-14	T-639	منجز: deep-specs وفحص تغطيتها في CI	جزئي	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/_build/build.py --check في .github/workflows/ci.yml. خمسة وعشرون بنداً (P-22 إلى P-46) بلا فقرة DS، وفحص معرّفات DS يعمل على طلبات الدمج وحدها والدمج يجري بغيرها
+P-15		منجز: إغلاق G0	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/README.md؛ build.py --check: 67 مصدراً و 222 متطلباً بلا خطأ
+P-16		منجز: اعتماد CR-001 و ADR-000	مبني	غير مثبت	لا ينطبق	مفحوص	docs/change-requests/CR-001-full-vision-phasing.md بحالة معتمد، docs/decisions/ADR-000-governing-principles-and-scope.md بحالة Accepted، docs/architecture/deep-specs/source/D02.md
+P-17	T-016;T-016-cont;T-106		مبني	غير مثبت	لم يصدر	مفحوص	سُجل في الفحص اليدوي منفذاً ومختبراً، ويُثبته T-406؛ الصيغ والبصمة والبيانات الوصفية؛ app/integration
+P-18	T-106;T-212;T-410;T-414;T-443;T-454;T-455		جزئي	غير مثبت	لم يصدر	مفحوص	فهرس بيانات وصفية بـ Polars مبني؛ جرد المجلد وحفظه دفعات مبني بلا عامل في Compose: app/integration/sources/scan.py، test_a_large_folder_is_counted_whole؛ المتن لا يُفهرس؛ app/evidence/index.py
+P-19		منجز: تفويض سارٍ (D02)	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/source/D02.md، والعمل به في docs/architecture/05-builder-handoff.md
+P-20		منجز: تفويض سارٍ (D03)	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/source/D03.md، CLAUDE.md
+P-21		منجز: قرارات G1 مسجلة (D04)	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/source/D04.md، docs/architecture/g1-decisions.md، وتعديلات G1 في docs/decisions/ADR-000-governing-principles-and-scope.md. القرارات مسجلة، وتنفيذ SIEM حالته في C-15
+P-22	T-400;T-401;T-402;T-403;T-434		جزئي	غير مثبت	لم يصدر	مفحوص	docs/architecture/06-m1-execution.md، docs/change-requests/CR-006-first-workspace.md بحالة معتمد. نص D05 لم يدخل مصادر deep-specs وينتظر تشغيل المالك (docs/change-requests/CR-006-apply/D05.md.proposed)، ولا وسم لخط الأساس، و M1 لم يُقبل بعد
+P-23	T-424;T-431		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا سياق عمل ولا رسائل ولا شاشة مهمة في app و web/src
+P-24	T-422;T-438		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا نوع تشغيل تجريبي في migrations ولا app/policy؛ الاعتماد بشخصين مفروض في كل مسار
+P-25	T-410;T-411;T-412;T-414;T-416;T-454		لم يبدأ	غير مثبت	لم يصدر	مفحوص	الموجود بيانات وصفية للدليل (app/evidence/index.py) ونص وثيقة الإطار وحدها (app/framework/jobs.py)؛ لا متن لملفات الجهة ولا سجل تغطية. ملفات المجلد تُجرد وتُحفظ بحالة وسبب بلا قراءة متنها (app/integration/sources/scan.py)
+P-26	T-413		لم يبدأ	غير مثبت	لم يصدر	مفحوص	app/integration/sniff.py يرفض ZIP العام و DOC و XLS القديمة برمز unsupported_type عند رفع ملف واحد؛ لا فك ولا جرد يسميها
+P-27	T-450		جزئي	غير مثبت	لم يصدر	مفحوص	ربط دليل معتمد ببند آخر بلا رفع جديد وبمراجعة خاصة به: app/evidence/service.py، web/src/screens/EvidenceLinkForm.tsx؛ test_link_reuses_the_file_and_runs_its_own_cycle. لا اقتراح للربط
+P-28	T-451;T-452		لم يبدأ	غير مثبت	لم يصدر	مفحوص	تعارض الأرقام بين الأدلة مبني (app/evidence/conflicts.py) ويخص G-07؛ لا مقارنة للمتون ولا كشف لنسخة قديمة
+P-29	T-427		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا سجل تصحيح ولا أنواع له في app
+P-30	T-428		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا حالة مرجعية ولا مقارنة إصدارين في app
+P-31	T-470;X-04		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-32	T-433		لم يبدأ	غير مثبت	لم يصدر	مفحوص	الدروس والقاموس تُعتمد ولا تُرجَّح ولا يقرؤها قرار: app/organization/knowledge.py
+P-33	T-471		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-34	T-472		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-35	T-480		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-36	T-418;T-465		لم يبدأ	غير مثبت	لم يصدر	مفحوص	app/reports/export/service.py يرفض PDF؛ لا تحويل ولا صورة صفحة
+P-37	T-461;X-05		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-38	T-460;T-463		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-39	T-427;T-464		لم يبدأ	غير مثبت	لم يصدر	مفحوص	المسودة تُعدَّل أو تُعاد كاملة (app/drafting/routes.py)؛ لا إعادة لجزء ولا رجوع إلى نسخة
+P-40	T-461		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-41	T-463		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-42	T-402		مبني	غير مثبت	لم يصدر	مفحوص	docs/architecture/deep-specs/_build/build.py، ومعه tests/unit/test_traceability.py؛ test_item_without_task_or_condition_is_named، test_closed_task_with_an_unfinished_item_needs_a_follow_up
+P-43	T-430;T-466		لم يبدأ	غير مثبت	لم يصدر	مفحوص	ورقة أنماط واحدة بمتغيرات ألوان أساسية (web/src/styles.css)؛ لا نظام تصميم ولا وضع ليلي ولا شريط مشروع
+P-44	T-500		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
+P-45	T-431		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا شاشة مهمة في web/src/screens
+P-46	T-520		لم يبدأ	غير مثبت	لم يصدر	مستنتج	

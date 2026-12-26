@@ -10,11 +10,12 @@ import uuid
 import pytest
 
 from app.audit.retention import files as sweeper
+from app.audit.retention.classes import CLASSES as DEFINED
 from app.integration.api import FileStore
 from app.integration.sources import record
 from tests import file_samples as s
 from tests.proposed_contracts import retention_contracts  # noqa: F401
-from tests.retention_helpers import NOW, OLD, Bench
+from tests.retention_helpers import CLASSES, NOW, OLD, Bench
 
 pytestmark = pytest.mark.usefixtures("retention_contracts")
 DAYS = 60
@@ -47,6 +48,18 @@ def kept(run):
 
 def on_disk(bench):
     return len([p for p in (bench.tmp / "files" / str(bench.org.id)).rglob("*") if p.is_file()])
+
+
+def test_no_migration_drops_a_retention_class_of_another(bench):
+    """0076 و 0077 تستبدلان الدوال نفسها: كل فئة منهما ومما قبلهما في القاعدة والكود، ومعروفة لدالتي
+    الاستحقاق والحذف."""
+    with bench.db.owner_conn() as conn:
+        [names] = conn.execute("SELECT audit.retention_classes()").fetchone()
+        query = "SELECT prosrc FROM pg_proc WHERE proname IN ('retention_due', 'retention_delete')"
+        bodies = [r[0] for r in conn.execute(query)]
+    assert names == list(CLASSES) and set(names) == set(DEFINED)
+    assert {"projects_archived", "source_files"} <= set(names)
+    assert len(bodies) == 2 and all(f"WHEN '{n}' THEN" in b for n in names for b in bodies)
 
 
 def test_a_file_gone_from_its_source_goes_with_everything_taken_from_it(bench):

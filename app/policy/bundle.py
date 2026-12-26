@@ -79,6 +79,7 @@ def tables() -> dict[str, Any]:
         "licence_exempt": sorted(az.LICENCE_EXEMPT),
         "operations": {a: op.value for a, op in az.ACTION_OPERATIONS.items()},
         "permissions": {r.value: sorted(acts) for r, acts in az.PERMISSIONS.items()},
+        "project_roles": {a: sorted(roles) for a, roles in az.PROJECT_ROLES.items()},
         "revision": BUNDLE_REVISION,
         "separation_of_duties": sorted(az.SEPARATION_OF_DUTIES),
         "system_actions": sorted(az.SYSTEM_ACTIONS),

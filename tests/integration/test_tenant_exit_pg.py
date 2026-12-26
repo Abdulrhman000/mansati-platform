@@ -122,12 +122,13 @@ def test_a_file_source_leaves_with_its_declaration_and_readable_paths(w, tmp_pat
     """T-410: المصدر وجرده في التصدير بأسمائهما، وبلا بصمات المسارات ولا مؤشر الجرد."""
     target = tmp_path / "out"
     exported(w, target)
-    [source], [item] = (read(target, f"integration.{n}") for n in ("sources", "source_items"))
+    [item] = read(target, "integration.source_items")
+    source = next(x for x in read(target, "integration.sources") if x["id"] == item["source_id"])
     assert (source["name"], source["root"]) == ("وثائق تجريبية", "documents")
     assert (
         source["declaration_ar"] and source["declared_by"] and source["folder"].startswith("مجلد/")
     )
-    assert item["path"].startswith("تقارير/") and item["source_id"] == source["id"]
+    assert item["path"].startswith("تقارير/")
     assert not {"folder_mac", "scan_cursor", "scan_cursor_enc"} & set(source)
     assert not {"path_mac", "path_enc"} & set(item)
 
@@ -519,7 +520,8 @@ def test_a_table_nobody_listed_is_exported_deleted_and_certified(w, tmp_path):
                      "GRANT SELECT ON framework.added_later TO mansati_app")  # fmt: skip
     marks = _row_in_every_table(w, w.leaving)
     _row_in_every_table(w, w.staying)
-    assert {"framework.added_later", "framework.extractions", "drafting.claims"} <= set(marks)
+    assert {"framework.added_later", "framework.extractions", "drafting.claims",
+            "work.projects", "work.tasks"} <= set(marks)  # fmt: skip
     with w.owner.connect() as conn:
         tables = catalogue.owned(conn)
     target = tmp_path / "out"

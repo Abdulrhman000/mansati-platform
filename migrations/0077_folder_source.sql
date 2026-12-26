@@ -3,8 +3,9 @@
 --     آخر جرد ومؤشره.
 --   - integration.source_items: حالة واحدة وسبب لكل ملف. تغيّر المحتوى يضيف نسخة ولا يغير السابقة.
 --   - audit.jobs.queue: مهمة الجرد في طابور sources وحده، فلا يحجزها العامل الذي يستدعي النموذج.
---   - دوال الاحتفاظ: فئة source_files. retention_classes و retention_due و retention_delete بنص 0073،
+--   - دوال الاحتفاظ: فئة source_files. retention_classes و retention_due و retention_delete بنص 0076،
 --     و retention_drop_files بنص 0074، ومعها ما يخص الجرد وحده.
+--   - work.project_sources: مفتاحها إلى المصادر ومنحة الإضافة، كما تركتهما 0076.
 
 CREATE TABLE integration.sources (
     tenant_id         uuid        NOT NULL REFERENCES identity.tenants (id),
@@ -114,6 +115,11 @@ GRANT UPDATE (scan_no, scan_status, scan_code, scan_found, scan_cursor_enc, scan
 GRANT UPDATE (state, reason, size_bytes, modified_at, sha256, file_id, last_seen_scan, missing_at,
               superseded_at, updated_at) ON integration.source_items TO mansati_app;
 
+ALTER TABLE work.project_sources ADD FOREIGN KEY (tenant_id, source_id)
+    REFERENCES integration.sources (tenant_id, id);
+GRANT INSERT ON work.project_sources TO mansati_app;
+COMMENT ON TABLE work.project_sources IS 'مصادر المشروع من مصادر الجهة نفسها.';
+
 -- طابور لكل نوع من العمال. القائم كله main، والدالة بلا اسم طابور تحجز منه وحده.
 ALTER TABLE audit.jobs ADD COLUMN queue text NOT NULL DEFAULT 'main'
     CHECK (queue ~ '^[a-z][a-z0-9_]{0,39}$');
@@ -156,7 +162,7 @@ GRANT EXECUTE ON FUNCTION audit.jobs_claim(text, timestamptz, integer, text) TO 
 
 CREATE OR REPLACE FUNCTION audit.retention_classes() RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
     SELECT ARRAY['evidence_unapproved', 'drafts_unapproved', 'model_invocations', 'finished_jobs',
-                 'domain_events', 'persona_versions', 'source_files']
+                 'domain_events', 'persona_versions', 'projects_archived', 'source_files']
 $$;
 
 CREATE OR REPLACE FUNCTION audit.retention_due(p_class text, p_cutoff timestamptz)
@@ -234,6 +240,14 @@ BEGIN
          WHERE k.tenant_id = tenant AND k.kind = 'persona'
            AND k.status IN ('rejected', 'superseded', 'retired')
            AND greatest(k.decided_at, k.closed_at) < p_cutoff;
+    WHEN 'projects_archived' THEN
+        -- المشروع ومهامه وحدة واحدة: ذكر مهمة منه في غيره يبقيه كله.
+        RETURN QUERY
+        SELECT p.id, p.id || ARRAY(SELECT t.id FROM work.tasks t
+                                    WHERE t.tenant_id = tenant AND t.project_id = p.id),
+               CASE WHEN audit.retention_held(p_class, p.id) THEN 'held' END, p.archived_at
+          FROM work.projects p
+         WHERE p.tenant_id = tenant AND p.status = 'archived' AND p.archived_at < p_cutoff;
     WHEN 'source_files' THEN
         -- ما زال من مصدره أو حلّت محله نسخة أحدث. الموجود في المصدر لا يُحذف من هنا. ويُذكر العنصر
         -- بملفه وبكل مرفق استُخرج منه.
@@ -331,6 +345,7 @@ DECLARE
     files  uuid[];
     series uuid[];
     total  integer := 0;
+    locked integer;
 BEGIN
     IF tenant IS NULL OR p_limit IS NULL OR p_limit < 1 THEN
         RAISE EXCEPTION 'a batch needs a tenant and a size' USING ERRCODE = 'invalid_parameter_value';
@@ -408,6 +423,25 @@ BEGIN
             DELETE FROM integration.source_items i
              WHERE i.tenant_id = tenant AND i.id = ANY (part.ids);
             PERFORM audit.retention_drop_files(p_run, files, p_now);
+        WHEN 'projects_archived' THEN
+            -- قفل المشاريع قبل حذف ما تحتها: إعادة فتح أحدها في هذه اللحظة، ولو أُرشف ثانية، تلغي
+            -- الدفعة كلها.
+            PERFORM 1 FROM work.projects p WHERE p.tenant_id = tenant AND p.id = ANY (part.ids)
+                AND p.status = 'archived' AND p.archived_at
+                    < run.as_of - make_interval(days => (days ->> part.class)::integer)
+                FOR UPDATE;
+            GET DIAGNOSTICS locked = ROW_COUNT;
+            IF locked <> cardinality(part.ids) THEN
+                RAISE EXCEPTION 'retention items changed' USING ERRCODE = 'serialization_failure';
+            END IF;
+            DELETE FROM work.task_dependencies d
+             WHERE d.tenant_id = tenant AND d.project_id = ANY (part.ids);
+            DELETE FROM work.project_sources s
+             WHERE s.tenant_id = tenant AND s.project_id = ANY (part.ids);
+            DELETE FROM work.tasks t WHERE t.tenant_id = tenant AND t.project_id = ANY (part.ids);
+            DELETE FROM work.project_members m
+             WHERE m.tenant_id = tenant AND m.project_id = ANY (part.ids);
+            DELETE FROM work.projects p WHERE p.tenant_id = tenant AND p.id = ANY (part.ids);
         END CASE;
         UPDATE audit.retention_items i SET deleted_at = p_now
          WHERE i.tenant_id = tenant AND i.run_id = p_run AND i.class = part.class

@@ -141,6 +141,9 @@
     "org.position_link.approve": "write",
     "org.position_link.manage": "write",
     "org.read": "read",
+    "project.create": "write",
+    "project.manage": "write",
+    "project.read": "read",
     "register.matrix.approve": "write",
     "register.matrix.manage": "write",
     "register.matrix.read": "read",
@@ -164,6 +167,9 @@
     "studio.design": "write",
     "studio.read": "read",
     "studio.supervise": "write",
+    "task.create": "write",
+    "task.manage": "write",
+    "task.read": "read",
     "user.create": "write",
     "user.invitation.issue": "write",
     "user.mfa.reset": "write",
@@ -208,6 +214,9 @@
       "maturity.delegation.withdraw",
       "org.lesson.record",
       "org.read",
+      "project.create",
+      "project.manage",
+      "project.read",
       "register.matrix.read",
       "rnd.scan.run",
       "rnd.study.assess",
@@ -218,6 +227,9 @@
       "studio.design",
       "studio.read",
       "studio.supervise",
+      "task.create",
+      "task.manage",
+      "task.read",
       "zb.procedure.manage",
       "zb.procedure.read",
       "zb.ruleset.manage",
@@ -234,9 +246,13 @@
       "gap.read",
       "org.lesson.record",
       "org.read",
+      "project.read",
       "roi.entry.manage",
       "roi.read",
       "studio.supervise",
+      "task.create",
+      "task.manage",
+      "task.read",
       "zb.procedure.manage",
       "zb.procedure.read",
       "zb.triage.run"
@@ -274,6 +290,7 @@
       "org.lesson.approve",
       "org.lexicon.approve",
       "org.read",
+      "project.read",
       "register.matrix.approve",
       "register.matrix.read",
       "rnd.policy.approve",
@@ -284,6 +301,7 @@
       "roi.reference.approve",
       "studio.read",
       "studio.supervise",
+      "task.read",
       "zb.baseline.freeze",
       "zb.decision.approve",
       "zb.procedure.read",
@@ -360,6 +378,33 @@
       "zb.procedure.read",
       "zb.ruleset.manage",
       "zb.triage.run"
+    ]
+  },
+  "project_roles": {
+    "project.create": [
+      "owner"
+    ],
+    "project.manage": [
+      "owner"
+    ],
+    "project.read": [
+      "member",
+      "owner",
+      "task_owner"
+    ],
+    "task.create": [
+      "member",
+      "owner",
+      "task_owner"
+    ],
+    "task.manage": [
+      "owner",
+      "task_owner"
+    ],
+    "task.read": [
+      "member",
+      "owner",
+      "task_owner"
     ]
   },
   "revision": "1.43.0",

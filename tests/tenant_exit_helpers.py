@@ -126,7 +126,7 @@ def _fill(bench: Bench) -> None:
     ومصدر مجلد بملف مجرود."""
     _member(bench.db, bench.org, Grant(Role.REVIEWER))
     for name in ("model_invocations", "finished_jobs", "persona_versions", "evidence_unapproved",
-                 "drafts_unapproved", "source_files"):  # fmt: skip
+                 "drafts_unapproved", "projects_archived", "source_files"):  # fmt: skip
         bench.seed(name)
     item = uuid.uuid4()
     payload = bench.enc("audit.domain_events.payload", item, {"note": "حدث\nبسطرين"})

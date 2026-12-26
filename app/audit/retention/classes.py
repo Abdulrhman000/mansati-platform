@@ -43,6 +43,10 @@ CLASSES = {
     "persona_versions": DataClass(
         "نسخ قديمة من الملفات القيادية", "لا مدة في الوثائق (Q-294)",
         frozenset({"organization.knowledge_versions"}), "organization.knowledge_versions"),
+    "projects_archived": DataClass(
+        "مشاريع مؤرشفة بمهامها", "لا مدة في الوثائق (Q-358)",
+        frozenset({"work.projects", "work.project_members", "work.project_sources", "work.tasks",
+                   "work.task_dependencies"}), "work.projects"),
     "source_files": DataClass(
         "ملفات زالت من مصدرها أو حلّت محلها نسخة أحدث", "لا مدة في الوثائق (Q-359)",
         frozenset({"integration.source_items", "integration.imported_files"}),

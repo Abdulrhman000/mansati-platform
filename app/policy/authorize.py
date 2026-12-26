@@ -119,6 +119,9 @@ class Resource:
     unit_path: tuple[str, ...] | None = None
     """وحدة المورد ثم آباؤها حتى القطاع (معرّفات)، إن كان للمورد وحدة؛ بها تُطابق منح نطاق الإدارة.
     ``None``: مورد على مستوى المستأجر، لا تغطيه منحة إدارة."""
+    project_role: str | None = None
+    """دور الفاعل في مشروع المورد (T-420)، يقرؤه المستدعي من عضويته وقت الطلب. ``None``: ليس عضواً،
+    فلا يملك أي إجراء في ``PROJECT_ROLES`` مهما كانت منحته."""
 
 
 @dataclass(frozen=True)
@@ -308,6 +311,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.CRITERION_OWNER: frozenset(
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
         | {"draft.read"}
+        | {"project.create", "project.read", "project.manage"}
+        | {"task.read", "task.create", "task.manage"}
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
         | {"studio.read", "studio.design", "studio.supervise", "framework.clause_assess"}
@@ -321,12 +326,15 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
+        | {"project.read", "task.read", "task.create", "task.manage"}
         | {"gap.read", "studio.supervise", "org.lesson.record", "advisor.proposal.read"}
         | {"framework.published.read", "zb.procedure.read", "zb.procedure.manage"}
         | {"zb.triage.run", "roi.read", "roi.entry.manage", "agent.supervise"}
     ),
     Role.REVIEWER: frozenset(
         {
+            "project.read",
+            "task.read",
             "org.read",
             "org.lexicon.approve",
             "org.lesson.approve",
@@ -394,6 +402,19 @@ DEPARTMENT_ACTIONS = frozenset({"org.manage"})
 # إجراءات يملكها الدور بأي منحة له، أياً كان نطاقها: المورد بيانات عامة داخل المستأجر، لا معيار لها
 # ولا وحدة. قراءة فقط، ولا يدخلها إجراء يكشف محتوى معيار (T-117).
 ANY_SCOPE_ACTIONS = frozenset({"framework.published.read"})
+# المشروع والمهمة (السياق 27، T-420): الدور في المنصة يحدد ما قد يفعله صاحبه، ودوره في المشروع يحدد
+# أين. فلا تكفي منحة على الجهة كلها، ولا يهم نطاق المنحة: العضوية نطاقها. الإنشاء لمالك المعيار،
+# ومن ينشئ مشروعاً يصير مالكه. و ``task_owner`` المالك البشري للمهمة. والمراجع يقرأ ولا يعدل، ومدير
+# النظام خارجها كلها (ADR-003: لا يعتمد نصوصاً) [افتراض، Q-358].
+_MEMBERS = frozenset({"owner", "member", "task_owner"})
+PROJECT_ROLES: Mapping[str, frozenset[str]] = {
+    "project.create": frozenset({"owner"}),
+    "project.read": _MEMBERS,
+    "project.manage": frozenset({"owner"}),
+    "task.read": _MEMBERS,
+    "task.create": _MEMBERS,
+    "task.manage": frozenset({"owner", "task_owner"}),
+}
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS | DEPARTMENT_ACTIONS
 SEPARATION_OF_DUTIES = frozenset(
     {
@@ -478,12 +499,16 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "audit.retention.manage": _W, "audit.retention.approve": _W,
     "audit.tenant_exit.read": Operation.AUDIT, "audit.tenant_exit.request": Operation.EXPORT,
     "audit.tenant_exit.approve": Operation.EXPORT,
+    "project.read": _R, "project.create": _W, "project.manage": _W,
+    "task.read": _R, "task.create": _W, "task.manage": _W,
 }  # fmt: skip
 # إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة: إيقاف وكيل منشور يبقى متاحاً في ``expired``
 # و ``clock_rollback`` و ``invalid`` (Q-165)، وفي الحالة غير المعروفة (Q-209): تعطّل خدمة الرخص لا
 # يمنع إيقاف وكيل. كل إجراء غيرها يبقى فشلاً مغلقاً في الحالة غير المعروفة.
 LICENCE_EXEMPT = frozenset({"agent.suspend"})
-_COMPLETE = set(ACTION_OPERATIONS) == ACTIONS and LICENCE_EXEMPT | SYSTEM_SAFETY_ACTIONS <= ACTIONS
+_COMPLETE = set(ACTION_OPERATIONS) == ACTIONS and (
+    LICENCE_EXEMPT | SYSTEM_SAFETY_ACTIONS | set(PROJECT_ROLES) <= ACTIONS
+)
 if not _COMPLETE:  # pragma: no cover - يكسر الاستيراد لا التشغيل
     raise RuntimeError("لكل إجراء فئة عملية واحدة في ACTION_OPERATIONS")
 
@@ -609,7 +634,8 @@ def _input(
         },
         "resource": {"type": resource.type, "tenant_id": str(resource.tenant_id),
                      "id": resource.id, "criterion_id": resource.criterion_id,
-                     "unit_path": None if resource.unit_path is None else list(resource.unit_path)},
+                     "unit_path": None if resource.unit_path is None else list(resource.unit_path),
+                     "project_role": resource.project_role},
         "context": {"submitted_by": str(submitted_by) if isinstance(submitted_by, UUID) else None},
     }  # fmt: skip
 
