@@ -58,10 +58,10 @@ def write(ctx):
               "autonomy": ctx.autonomy})  # fmt: skip
 
 
-def sample(name="sample", version="1.0.0", first=read, second=write, level="L1"):
+def sample(name="sample", version="1.0.0", first=read, second=write, needs=("L0", "L1")):
     return Pipeline(name, version, (
-        Step("read", "deterministic", first, needs="L0"),
-        Step("write", "model", second, needs=level, prompt=PROMPT,
+        Step("read", "deterministic", first, needs=needs[0]),
+        Step("write", "model", second, needs=needs[1], prompt=PROMPT,
              task_type="draft_subcriterion")))  # fmt: skip
 
 
@@ -245,7 +245,7 @@ def test_a_repeated_request_returns_the_same_run(bench):
     task, request = bench.assigned(bench.build()), str(uuid.uuid4())
     first = bench.started(task, request_id=request)
     assert bench.started(task, request_id=request) == first and bench.count()[1:] == (1, 1)
-    reused = bench.start(task, request_id=request, autonomy="L2")
+    reused = bench.start(task, request_id=request, autonomy="L1")
     assert code(reused) == (409, "request_reused")
     other = bench.start(task, request_id=request, member="another_member")
     assert code(other) == (409, "request_reused")

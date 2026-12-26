@@ -236,7 +236,7 @@ def test_a_lapsed_delegation_stops_the_run_and_starts_none(bench, reason):
 
 def test_a_delegated_level_nobody_can_check_is_refused(bench):
     bench.level("L3")
-    bench.agents._lapse = None
+    bench.agents.real._lapse = None
     found = bench.start(bench.assigned(bench.agent), autonomy="L2")
     assert code(found) == (409, "delegation_unknown")
 

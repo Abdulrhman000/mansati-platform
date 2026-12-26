@@ -139,18 +139,19 @@ $$;
 CREATE FUNCTION work.guard_artifact_level() RETURNS trigger
     LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE
-    fits boolean;
+    above boolean;
 BEGIN
     IF TG_TABLE_NAME = 'artifacts' THEN
-        fits := EXISTS (SELECT 1 FROM work.runs r WHERE r.tenant_id = NEW.tenant_id
-                           AND r.id = NEW.run_id AND r.autonomy_effective = 'L2');
+        -- تشغيل لا يُرى يرده العزل أو المفتاح الأجنبي، لا هذا المشغّل.
+        above := EXISTS (SELECT 1 FROM work.runs r WHERE r.tenant_id = NEW.tenant_id
+                            AND r.id = NEW.run_id AND r.autonomy_effective <> 'L2');
     ELSE
-        fits := EXISTS (SELECT 1 FROM work.steps s JOIN work.runs r
+        above := EXISTS (SELECT 1 FROM work.steps s JOIN work.runs r
                             ON r.tenant_id = s.tenant_id AND r.id = s.run_id
                          WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.step_id
-                           AND s.needs = 'L2' AND r.autonomy_effective = 'L2');
+                           AND (s.needs IS DISTINCT FROM 'L2' OR r.autonomy_effective <> 'L2'));
     END IF;
-    IF NOT fits THEN
+    IF above THEN
         RAISE EXCEPTION 'work: a complete artifact needs level L2'
             USING ERRCODE = 'check_violation', CONSTRAINT = 'artifact_level';
     END IF;

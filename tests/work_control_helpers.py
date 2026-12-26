@@ -37,6 +37,8 @@ class Held:
 
 
 class ControlBench(Bench):
+    needs = ("L0", "L1")
+
     def press(self, item, verb, who=None, **kw):
         return self.call(who or self.owner, "POST", f"/runs/{item['id']}/{verb}", **kw)
 
@@ -52,7 +54,7 @@ class ControlBench(Bench):
 
     def run(self, name, first=read, second=read, **task):
         """تشغيل جديد لمسار بخطوتين مخترعتين."""
-        self.pipelines.register(sample(name, first=first, second=second))
+        self.pipelines.register(sample(name, first=first, second=second, needs=self.needs))
         return self.started(self.assigned(self.build(), **task), pipeline=name)
 
     @contextmanager
