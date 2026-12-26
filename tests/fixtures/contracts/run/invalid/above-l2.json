@@ -1,0 +1,66 @@
+{
+  "id": "00000008-0000-4000-8000-000000000000",
+  "tenant_id": "00000002-0000-4000-8000-000000000000",
+  "project_id": "00000001-0000-4000-8000-000000000000",
+  "task_id": "00000004-0000-4000-8000-000000000000",
+  "status": "succeeded",
+  "reason": null,
+  "agent": {
+    "kind": "draft",
+    "id": "00000005-0000-4000-8000-000000000000",
+    "member": "analyst",
+    "revision": 0,
+    "name": "محلل المعيار"
+  },
+  "snapshot": {
+    "id": "00000007-0000-4000-8000-000000000000",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "skills": [
+      {
+        "id": "example-skill",
+        "version": "1.0.0",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "models": [],
+    "engines": [],
+    "policy_bundle": "1.44.0"
+  },
+  "pipeline": {
+    "name": "example",
+    "version": "1.0.0",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "autonomy": {
+    "requested": "L1",
+    "effective": "L3"
+  },
+  "started_by": "00000003-0000-4000-8000-000000000000",
+  "started_at": "2026-12-26T08:00:00Z",
+  "finished_at": "2026-12-26T08:00:00Z",
+  "steps": [
+    {
+      "id": "00000009-0000-4000-8000-000000000000",
+      "tenant_id": "00000002-0000-4000-8000-000000000000",
+      "run_id": "00000008-0000-4000-8000-000000000000",
+      "snapshot_id": "00000007-0000-4000-8000-000000000000",
+      "agent_revision": 0,
+      "position": 1,
+      "name": "read_task",
+      "kind": "deterministic",
+      "status": "succeeded",
+      "reason": null,
+      "attempt": 1,
+      "inputs": [
+        {
+          "type": "task",
+          "id": "00000004-0000-4000-8000-000000000000",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "outputs": [],
+      "started_at": "2026-12-26T08:00:00Z",
+      "finished_at": "2026-12-26T08:00:00Z"
+    }
+  ]
+}

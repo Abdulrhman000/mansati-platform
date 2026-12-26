@@ -17,6 +17,7 @@ T-202: الفرز وقواعده وقراراته وترتيب الإجراءا�
 T-205: دفتر القياس والعائد تحت ``/measurement``.
 T-211: غرفة القيادة تحت ``/cockpit``، قراءة من خدمات السياقات كلها.
 T-208: بطاقة أداء الوكيل ودرجة نضجه وبوابة ترقيته.
+T-420: ``/projects`` و ``/tasks``. T-421: ``/runs`` (سجل التشغيل؛ خطواته مهام في العامل).
 T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ الصياغة نفسها مهمة في العامل).
 حالة الرخصة لكل مسار عبر ``authorize()`` (Q-59).
 
@@ -108,10 +109,11 @@ from app.reports.premium.service import ReportService
 from app.reports.premium.sources import Sources
 from app.shared import http_errors
 from app.shared.db import DbSettings
-from app.studio.api import StudioService, StudioSettings, on_deployed, text_gate
+from app.studio.api import StudioAgents, StudioService, StudioSettings, on_deployed, text_gate
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
 from app.subscribers import streams
+from app.work.api import RunPorts
 from app.work.routes import router as work_router
 from app.zero_bureaucracy.api import (
     BaselineService,
@@ -145,6 +147,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if getattr(app.state, "agents", None) is None:  # Manifest مخالف ← LoadRejected فلا إقلاع
         settings = LoaderSettings.from_defaults()
         app.state.agents = AgentRegistry(SkillCatalog.load(), app.state.capabilities, settings)
+    if getattr(app.state, "runs", None) is None:  # بدء تشغيل المهام؛ خطواته في العامل (T-421)
+        app.state.runs = RunPorts(StudioAgents(app.state.agents))
     if getattr(app.state, "sources", None) is None:  # ملف جذور تالف ← لا إقلاع
         app.state.sources = SourceService(source_roots.load(), app.state.capabilities)
     if getattr(app.state, "org", None) is None:

@@ -37,6 +37,7 @@ RULES = {
     "task_transition": "لا تنتقل المهمة من حالتها الحالية إلى هذه الحالة",
     "task_frozen": "لا يتغير هذا بعد التكليف أو الإغلاق. ألغ المهمة وأنشئ غيرها",
     "dependency_cycle": "هذه التبعية تصنع دائرة بين المهام",
+    "task_not_runnable": "كلّف وكيلاً بالمهمة قبل تشغيلها",
     "dependency_open": "تسبق هذه المهمة مهام لم تُغلق منجزة",
 }  # fmt: skip
 """قواعد القاعدة بأسمائها، ونص كل منها للمستخدم."""
@@ -50,7 +51,8 @@ class WorkRefused(Exception):
 
 def _missing(kind: str) -> WorkRefused:
     text = {"project": "المشروع غير موجود، أو لست عضواً فيه",
-            "task": "المهمة غير موجودة، أو لست عضواً في مشروعها"}[kind]  # fmt: skip
+            "task": "المهمة غير موجودة، أو لست عضواً في مشروعها",
+            "run": "التشغيل غير موجود، أو لست عضواً في مشروعه"}[kind]  # fmt: skip
     return WorkRefused(404, f"unknown_{kind}", text)
 
 

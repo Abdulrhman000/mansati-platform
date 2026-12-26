@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:run-step:v1",
+  "x-version": "1.0.0",
+  "title": "RunStep",
+  "description": "خطوة في تشغيل مهمة (السياق 27، T-421). المنتهية لا تتغير، وتنفيذها مهمة واحدة في الطابور.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "run_id",
+    "snapshot_id",
+    "agent_revision",
+    "position",
+    "name",
+    "kind",
+    "status",
+    "reason",
+    "attempt",
+    "inputs",
+    "outputs",
+    "started_at",
+    "finished_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "معرّف الخطوة",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "الجهة",
+      "x-sensitivity": "internal"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "تشغيلها",
+      "x-sensitivity": "internal"
+    },
+    "snapshot_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "اللقطة التي عملت بها",
+      "x-sensitivity": "internal"
+    },
+    "agent_revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "رقم نسخة الوكيل، ظاهر مع كل نتيجة",
+      "x-sensitivity": "internal"
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "ترتيبها",
+      "x-sensitivity": "internal"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "اسمها في المسار",
+      "x-sensitivity": "internal"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "deterministic",
+        "model"
+      ],
+      "description": "كود، أو استدعاء نموذج",
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "succeeded",
+        "failed"
+      ],
+      "description": "pending لم تنته: أولها في تشغيل قائم هي الجارية أو التالية، وفي تشغيل منتهٍ لم تُنفذ",
+      "x-sensitivity": "internal"
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "رمز الفشل الثابت",
+      "x-sensitivity": "internal"
+    },
+    "attempt": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "description": "محاولة الطابور التي أنهتها؛ فارغ إن ماتت مهمتها أو لم تُنفذ",
+      "x-sensitivity": "internal"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id",
+          "sha256"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,40}$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "description": "ما قرأته: مرجع كل سجل وبصمته",
+      "x-sensitivity": "internal"
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id",
+          "sha256"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,40}$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "description": "ما كتبته: مرجع كل سجل وبصمته. و work_step مرجعها هي حين يُحفظ ناتجها مشفراً معها",
+      "x-sensitivity": "internal"
+    },
+    "started_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "بداية المحاولة التي أنهتها",
+      "x-sensitivity": "internal"
+    },
+    "finished_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "وقت الانتهاء",
+      "x-sensitivity": "internal"
+    }
+  }
+}

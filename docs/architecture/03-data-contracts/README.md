@@ -57,6 +57,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [maturity-scorecard.schema.json](maturity-scorecard.schema.json) | بطاقة أداء الوكيل ودرجة النضج (C24) | Maturity & Promotion |
 | [project.schema.json](project.schema.json) | مشروع بهدفه وأعضائه | Work (C39) |
 | [task.schema.json](task.schema.json) | مهمة بطلبها ومالكها البشري ومنفذها وتبعياتها | Work (C39) |
+| [run.schema.json](run.schema.json) | تشغيل مهمة بلقطة الوكيل ومستواه | Work (C39) |
+| [run-step.schema.json](run-step.schema.json) | خطوة التشغيل بمراجع مداخلها ومخارجها | Work (C39) |
 
 ## تحديث الركائز الخمس (2026-12-09، CR-001 و D02)
 | العقد | الإصدار | التغيير | التوافق |
@@ -176,6 +178,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `task` | 1.0.0 | عقد جديد: مهمة بطلبها ومالكها البشري ومنفذها وتبعياتها (السياق 27، T-420) | جديد |
 | `audit-event` | 1.53.0 | `project.created` و `project.updated` و `project.status_changed` و `project.member_changed` و `task.created` و `task.updated` و `task.status_changed` (T-420) | MINOR: توسيع enum |
 | `audit-event` | 1.54.0 | `source.created` و `source.scan_started` و `source.scan_completed` و `source.scan_failed`: مصدر المجلد المحلي وجرده (T-410) | MINOR: توسيع enum |
+| `run` | 1.0.0 | عقد جديد: تشغيل مهمة بلقطة الوكيل ومستواه، ومحتوى اللقطة (السياق 27، T-421) | جديد |
+| `run-step` | 1.0.0 | عقد جديد: خطوة التشغيل بمراجع مداخلها ومخارجها وبصماتها (السياق 27، T-421) | جديد |
+| `audit-event` | 1.55.0 | `run.started` و `run.refused` و `run.finished` (T-421) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

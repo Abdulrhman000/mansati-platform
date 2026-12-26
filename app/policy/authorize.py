@@ -312,7 +312,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         {"criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve"}
         | {"draft.read"}
         | {"project.create", "project.read", "project.manage"}
-        | {"task.read", "task.create", "task.manage"}
+        | {"task.read", "task.create", "task.manage", "run.read", "run.start"}
         | {"org.read", "framework.read", "evidence.lock", "evidence.replace", "evidence.unlock"}
         | {"gap.read", "gap.run", "gap.link", "org.lesson.record"}
         | {"studio.read", "studio.design", "studio.supervise", "framework.clause_assess"}
@@ -326,7 +326,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
     ),
     Role.EVIDENCE_CONTRIBUTOR: frozenset(
         {"criterion.read", "evidence.read", "evidence.submit", "org.read", "framework.read"}
-        | {"project.read", "task.read", "task.create", "task.manage"}
+        | {"project.read", "task.read", "task.create", "task.manage", "run.read"}
         | {"gap.read", "studio.supervise", "org.lesson.record", "advisor.proposal.read"}
         | {"framework.published.read", "zb.procedure.read", "zb.procedure.manage"}
         | {"zb.triage.run", "roi.read", "roi.entry.manage", "agent.supervise"}
@@ -335,6 +335,7 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
         {
             "project.read",
             "task.read",
+            "run.read",
             "org.read",
             "org.lexicon.approve",
             "org.lesson.approve",
@@ -414,6 +415,8 @@ PROJECT_ROLES: Mapping[str, frozenset[str]] = {
     "task.read": _MEMBERS,
     "task.create": _MEMBERS,
     "task.manage": frozenset({"owner", "task_owner"}),
+    "run.read": _MEMBERS,
+    "run.start": frozenset({"owner", "task_owner"}),
 }
 ACTIONS = frozenset().union(*PERMISSIONS.values()) | SYSTEM_ACTIONS | DEPARTMENT_ACTIONS
 SEPARATION_OF_DUTIES = frozenset(
@@ -501,6 +504,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "audit.tenant_exit.approve": Operation.EXPORT,
     "project.read": _R, "project.create": _W, "project.manage": _W,
     "task.read": _R, "task.create": _W, "task.manage": _W,
+    "run.read": _R, "run.start": Operation.TASK_START,
 }  # fmt: skip
 # إجراءات أمان تقلّص القدرة فلا تحجبها حالة الرخصة: إيقاف وكيل منشور يبقى متاحاً في ``expired``
 # و ``clock_rollback`` و ``invalid`` (Q-165)، وفي الحالة غير المعروفة (Q-209): تعطّل خدمة الرخص لا

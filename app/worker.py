@@ -12,6 +12,7 @@ Q-71): العامل يحتاج متغيرات الرخصة نفسها لـ ``api
 ومهمتا ``maturity.watch_delegations`` و ``maturity.score_agents`` بجدول لكل جهة (T-208-cont).
 وتصدير أحداث التدقيق إلى SIEM الجهة (``audit.siem_deliver``، T-210).
 والحذف المعتمد لما مضت مدته، دفعات (``audit.retention_delete``، T-213-cont).
+وخطوات تشغيل المهام ``work.run_step`` (T-421).
 ومهمة ``engines.run`` والمشتركون في الأحداث من ``app/subscribers.py`` (T-108).
 إن نُفذت مهمة تبدأ الدورة التالية فوراً، وإلا انتظر العامل فاصل الاستطلاع.
 ``--check`` لفحص الصحة في الحاوية. مدد النبض من متغيرات البيئة الموثقة في ``.env.example``، ومدد
@@ -150,6 +151,9 @@ def main(argv: list[str]) -> int:  # pragma: no cover - غلاف العملية
 
     if studio.gateway_ready():
         studio.configure(_studio_proposals(licensing))
+    from app.work.api import configure as configure_runs
+
+    configure_runs(_runs(licensing))  # work.run_step (T-421)
     jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, settings, licensing=licensing,
                      pre_steps=pre_steps)  # fmt: skip
     try:
@@ -212,6 +216,25 @@ def _drafting(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلا
                           gateway=_gateway(licensing, capabilities),
                           connect=db.connect, licences=licensing)  # fmt: skip
             built.append(DraftingService(ports, DraftSettings.from_defaults()))
+        return built[0]
+
+    return provider
+
+
+def _runs(licensing: Any) -> Callable[[], Any]:  # pragma: no cover - غلاف
+    """خطوات تشغيل المهام (T-421): مصدر الوكيل والمسارات المسجلة، تُبنى مرة عند أول مهمة."""
+    built: list[Any] = []
+
+    def provider() -> Any:
+        if not built:
+            from app.agents.api import AgentRegistry, LoaderSettings, SkillCatalog
+            from app.policy.api import CapabilityService
+            from app.studio.api import StudioAgents
+            from app.work.api import RunPorts, StepPorts
+
+            registry = AgentRegistry(SkillCatalog.load(), CapabilityService.from_env(licensing),
+                                     LoaderSettings.from_defaults())  # fmt: skip
+            built.append(StepPorts(RunPorts(StudioAgents(registry)), licensing))
         return built[0]
 
     return provider

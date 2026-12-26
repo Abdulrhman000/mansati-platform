@@ -16,6 +16,7 @@ from app.studio.record import (
     replacement,
     study_builds,
 )
+from app.studio.run_source import StudioAgents
 from app.studio.service import StudioService, grants_of
 from app.studio.study_steps import StudyRequest
 
@@ -31,6 +32,7 @@ __all__ = [
     "LibraryPort",
     "Origin",
     "Replacement",
+    "StudioAgents",
     "StudioRejected",
     "StudioService",
     "StudioSettings",

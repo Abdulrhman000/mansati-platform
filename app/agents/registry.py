@@ -132,6 +132,18 @@ class AgentRegistry:
             raise AgentRejected("not_deployed", "الوكيل غير منشور", "conflict")
         return agent, self._team(agent)
 
+    def checked(self, conn: Connection, agent: AgentDefinition) -> Team:
+        """فريق وكيل بحاله الآن، منشوراً كان أو لا، لتشغيل مهمة (T-421). داخل ``tenant_scope``،
+        والمستدعي صرّح للمستخدم بإجرائه."""
+        return self._check(conn, agent)
+
+    def draft(
+        self, conn: Connection, tenant_id: UUID, template: Mapping[str, Any]
+    ) -> tuple[AgentDefinition, Team]:
+        """مسودة بفحوص ``register`` نفسها، بلا حفظ ولا تدقيق (T-421). كـ ``checked`` في الصلاحية."""
+        agent = self._build(tenant_id, template, self._clock())
+        return agent, self._check(conn, agent)
+
     # --- التغيير ---
 
     def register(
