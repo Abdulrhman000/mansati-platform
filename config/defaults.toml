@@ -963,6 +963,26 @@ unit = "bytes"
 status = "تقدير"
 source = "T-410: ما تقرؤه الدفعة إلى الذاكرة قبل أن تُغلق، ويزيد عليه ملف واحد بحد connectors.file_import.max_file_bytes [تقدير]"
 
+[connectors.local_folder.lock_wait_ms]
+value = 5000
+unit = "ms"
+status = "تقدير"
+source = "T-411: انتظار طلب المستخدم (جرد أو استبعاد) لدفعة تكتب في المصدر الآن، ثم يُرد «أعد المحاولة» [تقدير]"
+
+# --- محاولات استخراج المتن (C19، T-411) ---
+
+[connectors.extraction.max_attempts]
+value = 3
+unit = "attempts"
+status = "تقدير"
+source = "T-411: محاولات قراءة ملف تموت قبل نتيجة، وبعدها يصير «تعذرت قراءته» حتى نسخة أحدث من المستخرج [تقدير]"
+
+[connectors.extraction.attempt_seconds]
+value = 600
+unit = "seconds"
+status = "تقدير"
+source = "T-411: مهلة المحاولة الواحدة قبل أن تُعد ميتة ويعود الملف إلى الانتظار؛ تُراجع مع أول مستخرج (T-412) [تقدير]"
+
 # --- مكتبة المراجع (C3، T-120؛ CR-005، DS-10.R015 بالكلمات وحده) ---
 
 [library.pack.max_files]
