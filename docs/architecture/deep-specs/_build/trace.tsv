@@ -40,33 +40,33 @@ K-37	T-015;T-107		مبني	غير مثبت	لم يصدر	مستنتج
 K-38	T-106;T-107;T-534;T-536	V1.0: DuckDB مؤجل بقرار Q-281 حتى حاجة مقيسة	جزئي	غير مثبت	لم يصدر	مفحوص	Polars وحده؛ DuckDB مؤجل بقرار Q-281؛ app/evidence/index.py
 K-39	T-006;T-018;T-214		مبني	غير مثبت	لم يصدر	مستنتج	
 K-40	T-008;T-508;T-534		مبني	غير مثبت	لم يصدر	مستنتج	
-G-01	T-109;T-111		مبني	غير مثبت	لم يصدر	مستنتج	
-G-02	T-015;T-107		مبني	غير مثبت	لم يصدر	مستنتج	
-G-03	T-014;T-115		مبني	غير مثبت	لم يصدر	مستنتج	
-G-04	T-014;T-014-cont		مبني	غير مثبت	لم يصدر	مستنتج	
-G-05	T-101;T-101-cont;T-101-cont2;T-102		مبني	غير مثبت	لم يصدر	مستنتج	
-G-06	T-115;T-209;T-216;T-485;T-535		جزئي	غير مثبت	لم يصدر	مستنتج	
-G-07	T-116;T-116-cont;T-451;T-452;T-482	V1.2: المطابقة على الموصلات الحية تتبع T-501	جزئي	غير مثبت	لم يصدر	مستنتج	
-G-08	T-206		مبني	غير مثبت	لم يصدر	مستنتج	
+G-01	T-109;T-111;T-112;T-421;T-427		جزئي	غير مثبت	لم يصدر	مفحوص	الدورة مبنية لمسار الصياغة وحده (app/drafting/generate.py، app/drafting/critic.py؛ test_from_request_to_a_human_approval)، ومراحل المهارات مفروضة في app/agents/loader.py؛ لا وكيل ينفذ مهمة بها، ولا مرحلة تحسين
+G-02	T-015;T-107		مبني	غير مثبت	لم يصدر	مفحوص	app/engines/hub.py، app/engines/coverage.py، app/policy/authorize.py؛ النموذج يصوغ بمهمة طابور (app/drafting/jobs.py) وتوكنزه في app/model_gateway/invocations.py؛ test_calculation_and_export_give_the_same_result_with_the_model_stopped، test_no_step_calls_the_model_gateway
+G-03	T-014;T-115		مبني	غير مثبت	لم يصدر	مفحوص	app/agents/loader.py عبر app/agents/registry.py و POST /studio/builds؛ test_r1_rejects_an_orphan_input، test_r2_rejects_two_skills_with_the_same_role، test_r3_rejects_activation_outside_the_stage، test_steps_load_only_on_activation
+G-04	T-014;T-014-cont;T-601		جزئي	غير مثبت	لم يصدر	مفحوص	الاستحقاق والسقوف ولوحة المفاتيح: app/policy/capability/routes.py:126؛ test_admin_patches_within_bounds. التفعيل بالعتبة بلا مستدعٍ (app/policy/capability/service.py:147)، وسقف الوكيل monthly_token_budget لا يُفرض
+G-05	T-101;T-101-cont;T-101-cont2;T-102;T-602		جزئي	غير مثبت	لم يصدر	مفحوص	الاختصاصات و RACI لكل خطوة: app/organization/duties.py، app/organization/routes.py؛ test_full_import_writes_the_matrix_audits_and_publishes، test_structure_change_marks_raci_for_review_and_reimport_clears. الوكيل بلا اختصاص ولا RACI (app/studio/plan.py:192)، و task_class لا يوقف تنفيذاً، و OPA لا تقرأ RACI
+G-06	T-115;T-209;T-216;T-485;T-535		جزئي	غير مثبت	لم يصدر	مفحوص	رادار وعدسة وإنذار مبكر: app/advisor/radar.py، app/gap_engine/watch.py؛ test_a_kpi_at_target_but_falling_is_a_warning_not_a_gap. لا أهداف استراتيجية ولا شكاوى ولا توجهات قطاع، والانحراف والترتيب معلنان غير مبنيين (app/advisor/skills/core_issue_sensing.py:23)
+G-07	T-116;T-116-cont;T-451;T-452;T-482	V1.2: المطابقة على الموصلات الحية تتبع T-501	جزئي	غير مثبت	لم يصدر	مفحوص	مطابقة المؤشرات وتجميدها وحسمها: app/organization/reconciliation.py، app/evidence/conflicts.py؛ test_all_planted_conflicts_and_only_them_are_found، test_no_conflicting_number_reaches_a_draft_before_a_human_decides. متن الملفات لا يُقرأ: القيمة يدخلها قارئه
+G-08	T-206;T-207-cont		مبني	غير مثبت	لم يصدر	مفحوص	app/register/cards.py عبر GET /justification-cards/{kind}/{subject_id}؛ test_every_path_has_its_two_lines_in_the_three_registers، test_every_raised_proposal_has_a_card، test_a_card_shows_only_figures_with_approved_evidence_and_names_the_rest
 G-09	T-440		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا أثر في app
-G-10	T-009;T-024		مبني	غير مثبت	لم يصدر	مستنتج	
+G-10	T-009;T-024;T-603		جزئي	غير مثبت	لم يصدر	مفحوص	القاطع والبديل والوضع الحتمي: app/model_gateway/gateway.py؛ test_fallback_to_next_adapter_on_failure، test_a_model_outage_suspends_drafting_alone_then_work_resumes. بلوغ سقف التوكنز يرفض الصياغة ولا يحوّل إلى نموذج محلي (app/drafting/generate.py:148)
 G-11	T-483		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا أثر لوسيط SLA في app
 G-12	T-103;T-433		جزئي	غير مثبت	لم يصدر	مفحوص	يُحفظ ويُعتمد؛ لا تقرؤه بوابة النص ولا الصياغة ولا السجل؛ لا استدعاء في app/drafting ولا app/register
 G-13	T-459;T-533	V1.3: التطبيق داخل المستأجر يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	لم يبدأ	غير مثبت	لم يصدر	مستنتج	
-G-14	T-208;T-208-cont		مبني	غير مثبت	لم يصدر	مستنتج	
-G-15	T-209;T-532;T-533		مبني	غير مثبت	لم يصدر	مستنتج	
-G-16	T-209;T-211		مبني	غير مثبت	لم يصدر	مستنتج	
-G-17	T-209;T-473		مبني	غير مثبت	لم يصدر	مستنتج	
+G-14	T-208;T-208-cont;T-483;T-602;T-604		جزئي	غير مثبت	لم يصدر	مفحوص	البطاقة والبوابة: app/maturity/service.py، app/maturity/gate.py؛ test_a_promotion_needs_the_score_and_two_people_and_changes_one_level. مستوى الخدمة no_time_records دائماً، ولا موضع RACI ولا تصعيدات ولا حجم يومي وشهري وسنوي
+G-15	T-209;T-422;T-532;T-533		جزئي	غير مثبت	لم يصدر	مفحوص	الاكتشاف والمقترح وأرقام كل وكيل: app/maturity/rnd.py، app/maturity/rnd_factory.py؛ test_a_rise_above_the_threshold_opens_one_study_with_its_records، test_each_agent_figure_names_its_records_and_the_unknown_is_not_zero. التشغيل الجاف يصنّف السجلات ولا يشغّل الوكيل (app/studio/study_steps.py)
+G-16	T-209;T-211;T-211-cont;T-605		جزئي	غير مثبت	لم يصدر	مفحوص	صندوق المقترحات والاعتماد: app/advisor/routes.py:74، app/cockpit/inbox.py؛ test_a_human_defers_then_accepts_and_nothing_is_executed. لا توجيه إلى صاحب A، ولا موجز للقيادة بعد التنفيذ بمن بادر ومن اعتمد وما تحقق
+G-17	T-209;T-473;T-605		جزئي	غير مثبت	لم يصدر	مفحوص	الرصد والترابط والمعادلة: app/maturity/rnd.py:293، app/engines/net_impact.py؛ test_the_net_must_exceed_the_threshold_not_equal_it، test_a_conflict_with_a_mandate_drops_whatever_the_net. الدراسة تُعرض بأرقامها، ولا حزمة مقترح بمصفوفتي الجهات والتتبع
 G-18	T-533		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
-G-19	T-209;T-533		مبني	غير مثبت	لم يصدر	مستنتج	
-G-20	T-108;T-115		مبني	غير مثبت	لم يصدر	مستنتج	
-G-21	T-115;T-482		مبني	غير مثبت	لم يصدر	مستنتج	
+G-19	T-209;T-422;T-533		جزئي	غير مثبت	لم يصدر	مفحوص	الإشارات الأربع داخل الجهة: app/maturity/rnd_signals.py، app/engines/rnd.py؛ test_a_peer_of_the_same_unit_level_and_skills_shows_the_gap، test_an_agent_of_another_tenant_is_never_a_peer. بوابة الاختبار الرجعي تصنيف سجلات لا تشغيل
+G-20	T-108;T-115		مبني	غير مثبت	لم يصدر	مفحوص	app/advisor/radar.py مشترك gap.run_completed في app/subscribers.py، و GET /advisor/proposals؛ test_a_planted_gap_raises_exactly_one_alert_with_its_record_and_evidence، test_a_worsened_gap_supersedes_its_open_alert_once
+G-21	T-114;T-115;T-482		مبني	غير مثبت	لم يصدر	مفحوص	app/advisor/lens.py عبر GET /advisor/lens، والفريق في app/studio/plan.py؛ test_lenses_follow_the_humans_permissions_and_the_unit، test_an_agent_narrows_the_lens_to_its_unit_and_its_team، test_advisor_team_follows_gaps_and_ownership
 G-22	T-115;T-439;T-472	V1.0: بقية المهارات (المبني ثمان من أكثر من عشرين) تُضاف مع كل تخصص، ولا مهمة تعدّها بعد `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	ثماني مهارات من أكثر من عشرين؛ skills/excellence
 G-23	T-115;T-458		جزئي	غير مثبت	لم يصدر	مفحوص	المنهجيات إطار بيانات؛ لا محرك يطبقها؛ config/framework_packs/domain-ontology
 G-24	T-212		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
 G-25	T-212;T-410		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
 G-26	T-108;T-108-cont;T-108-cont2;T-216;T-473		جزئي	غير مثبت	لم يصدر	مفحوص	الفجوات مبنية
-G-27	T-114;T-476		مبني	غير مثبت	لم يصدر	مستنتج	
+G-27	T-114;T-211-studio;T-422;T-476;T-606		جزئي	غير مثبت	لم يصدر	مفحوص	الخطوات الأربع وقوالب أربعة مجالات: app/studio/service.py، config/studio/blueprints/hr.json؛ test_goal_becomes_a_human_approved_deployed_agent، test_dry_run_reports_80_15_5_and_executes_nothing. زمن المعالج لا يُقاس، والتشغيل الجاف لا يشغّل الوكيل
 G-28	T-114;T-457		جزئي	غير مثبت	لم يصدر	مفحوص	تصنيف 80/15/5 قبل النشر مبني؛ الاكتشاف الحي غير مبني؛ app/studio/dryrun.py
 G-29	T-458;T-476		لم يبدأ	غير مثبت	لم يصدر	مفحوص	مذكور في الكود لينفي وجوده (app/studio/blueprints.py:13)
 G-30	T-114;T-204;T-211-studio;T-421		جزئي	غير مثبت	لم يصدر	مفحوص	هدف إلى ميثاق وفريق؛ لا يعمل بعد النشر؛ app/studio
