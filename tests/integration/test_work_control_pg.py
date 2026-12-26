@@ -155,24 +155,14 @@ def test_a_cancel_during_a_step_lets_it_finish_then_ends_the_run(bench, position
 
 @pytest.mark.parametrize("state", [LicenseState.EXPIRED, LicenseState.INVALID, None])
 @pytest.mark.parametrize("verb", ["pause", "cancel"])
-def test_stopping_works_without_a_licence_and_resuming_does_not(bench, monkeypatch, state, verb):
-    from dataclasses import replace
-
-    item = bench.run(f"licence_{verb}_{state}".lower().replace(".", "_"))
-    from app.identity import web
-
-    def stop(name):
-        unlicensed = replace(subject(bench.org, bench.owner, Role.CRITERION_OWNER),
-                             license_state=state)  # fmt: skip
-        bench.app.dependency_overrides[web.current_subject] = lambda: unlicensed
-        return bench.http.request("POST", f"/runs/{item['id']}/{name}")
-
-    found = stop(verb)
-    assert found.status_code == 200, found.text
-    assert found.json()["code"] in ("paused", "cancelled")
+def test_stopping_works_without_a_licence_and_resuming_does_not(bench, state, verb):
+    item = bench.run("licence")
+    bench.app.state.licensing.state = state
+    assert bench.press(item, verb).json()["code"] in ("paused", "cancelled")
     if verb == "pause":
-        assert stop("resume").status_code == 403
-        assert bench.read(item)["status"] == "waiting"
+        assert bench.press(item, "resume").status_code == 403
+    bench.app.state.licensing.state = LicenseState.ACTIVE
+    assert bench.read(item)["status"] == ("waiting" if verb == "pause" else "stopped")
 
 
 def test_an_undecided_policy_refuses_the_pause_by_name_and_starts_no_step(bench, monkeypatch):
@@ -260,7 +250,7 @@ def test_a_step_asks_and_the_answer_resumes_it_once(bench):
     # لا حجز ولا معاملة: الباقي في الطابور تذكير بموعده وحده.
     assert bench.live_jobs() == [("work.wait_reminder", "queued")]
     assert bench.rows("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
-                      " AND state LIKE 'idle in transaction%'") == [(0,)]  # fmt: skip
+                      " AND state LIKE 'idle in transaction%%'") == [(0,)]  # fmt: skip
     assert code(bench.press(item, "resume")) == (409, "answer_needed")
     found = bench.answer(item).json()
     assert found["code"] == "answered" and found["run"]["status"] == "running"

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
-from uuid import UUID
 
 from app.audit.api import Actor, append
 from app.shared.contracts import load_schema
