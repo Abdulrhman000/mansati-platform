@@ -55,6 +55,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [agent-definition.schema.json](agent-definition.schema.json) | تعريف الوكيل (S9) | Agent Registry & Skill Runtime |
 | [decision-record.schema.json](decision-record.schema.json) | نتيجة محرك حتمي (S4) | Engine Hub |
 | [maturity-scorecard.schema.json](maturity-scorecard.schema.json) | بطاقة أداء الوكيل ودرجة النضج (C24) | Maturity & Promotion |
+| [project.schema.json](project.schema.json) | مشروع بهدفه وأعضائه | Work (C39) |
+| [task.schema.json](task.schema.json) | مهمة بطلبها ومالكها البشري ومنفذها وتبعياتها | Work (C39) |
 
 ## تحديث الركائز الخمس (2026-12-09، CR-001 و D02)
 | العقد | الإصدار | التغيير | التوافق |
@@ -170,6 +172,9 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.51.0 | ثمانية أحداث للاحتفاظ والحجز القانوني والحذف (T-213-cont، ADR-005) | MINOR: توسيع enum |
 | `agent-team-plan` | 1.4.0 | `proposal.message_ar` و `proposal.retry_at` اختياريان: حال انتظار النموذج (T-214-cont) | MINOR: حقلان اختياريان |
 | `audit-event` | 1.52.0 | `tenant.exit_requested` و `tenant.exit_approved` و `tenant.exit_withdrawn` و `tenant.data_erased` و `tenant.deletion_certified` (T-213-cont) | MINOR: توسيع enum |
+| `project` | 1.0.0 | عقد جديد: مشروع باسمه وهدفه وأعضائه (السياق 27، T-420) | جديد |
+| `task` | 1.0.0 | عقد جديد: مهمة بطلبها ومالكها البشري ومنفذها وتبعياتها (السياق 27، T-420) | جديد |
+| `audit-event` | 1.53.0 | `project.created` و `project.updated` و `project.status_changed` و `project.member_changed` و `task.created` و `task.updated` و `task.status_changed` (T-420) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

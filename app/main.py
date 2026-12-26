@@ -108,6 +108,7 @@ from app.studio.api import StudioService, StudioSettings, on_deployed, text_gate
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
 from app.subscribers import streams
+from app.work.routes import router as work_router
 from app.zero_bureaucracy.api import (
     BaselineService,
     RulesReviewService,
@@ -316,4 +317,5 @@ def create_app() -> FastAPI:
     app.include_router(holders_router)
     app.include_router(zb_router)
     app.include_router(measurement_router)
+    app.include_router(work_router)
     return app

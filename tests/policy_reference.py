@@ -36,6 +36,8 @@ from app.policy.capability.entitlement import (
 
 
 def _covers(scope: Scope, resource: Resource, action: str) -> bool:
+    if action in az.PROJECT_ROLES:  # T-420، لا من النص قبل OPA: العضوية مكان النطاق
+        return resource.project_role in az.PROJECT_ROLES[action]
     if action in az.ANY_SCOPE_ACTIONS:  # T-117، لا من النص قبل OPA
         return True
     if scope.kind is ScopeKind.TENANT:
@@ -233,6 +235,8 @@ class ReferenceEngine:
                 or (scope["kind"] == "department" and isinstance(path, list)
                     and scope["id"] in path)
             )  # fmt: skip
+            if action in az.PROJECT_ROLES:  # T-420
+                covers = resource.get("project_role") in az.PROJECT_ROLES[action]
             structure = grant.get("manages_structure") is True
             role, kind = az.Role(grant["role"]), ScopeKind(scope["kind"])
             if _holds(role, kind, action, structure) and covers:

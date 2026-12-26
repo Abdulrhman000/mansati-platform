@@ -23,3 +23,4 @@ CREATE SCHEMA IF NOT EXISTS "commercial";  -- 20: Commercial & Licensing
 CREATE SCHEMA IF NOT EXISTS "provisioning";  -- 21: Tenant Provisioning
 CREATE SCHEMA IF NOT EXISTS "maturity";  -- 22: Maturity & Promotion
 CREATE SCHEMA IF NOT EXISTS "cockpit";  -- 23: Executive Cockpit
+CREATE SCHEMA IF NOT EXISTS "work";  -- 27: Work

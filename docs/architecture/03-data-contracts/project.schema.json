@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:project:v1",
+  "x-version": "1.0.0",
+  "title": "Project",
+  "description": "مشروع (السياق 27، T-420): عمل بهدف يجمع مهامه وأعضاءه. لا يراه إلا أعضاؤه النشطون.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "status",
+    "name",
+    "goal",
+    "my_role",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "archived_by",
+    "archived_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "معرّف المشروع",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "الجهة",
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "archived"
+      ],
+      "description": "active مفتوح، و archived مغلق لا يُكتب فيه حتى يعيده مالكه",
+      "x-sensitivity": "internal"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "اسم المشروع، مشفر عند الحفظ",
+      "x-sensitivity": "confidential"
+    },
+    "goal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "هدف المشروع، مشفر عند الحفظ",
+      "x-sensitivity": "confidential"
+    },
+    "my_role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "member"
+      ],
+      "description": "دور القارئ في المشروع، لا دوره في المنصة",
+      "x-sensitivity": "internal"
+    },
+    "created_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "من أنشأه",
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "وقت الإنشاء",
+      "x-sensitivity": "internal"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "آخر تعديل للاسم أو الهدف أو الحالة",
+      "x-sensitivity": "internal"
+    },
+    "archived_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "من أرشفه",
+      "x-sensitivity": "internal"
+    },
+    "archived_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "منه تُحسب مدة الاحتفاظ",
+      "x-sensitivity": "internal"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "user_id",
+          "role",
+          "added_at"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "member"
+            ]
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "description": "الأعضاء النشطون؛ يغيب في القوائم",
+      "x-sensitivity": "internal"
+    }
+  }
+}

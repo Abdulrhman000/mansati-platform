@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mansati:contracts:task:v1",
+  "x-version": "1.0.0",
+  "title": "Task",
+  "description": "مهمة في مشروع (السياق 27، T-420؛ DS-10.R003): طلب بمالك بشري ومنفذ. حال العمل نفسه في التشغيل لا هنا.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tenant_id",
+    "project_id",
+    "status",
+    "title",
+    "owner_id",
+    "executor",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "assigned_by",
+    "assigned_at",
+    "closed_by",
+    "closed_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "معرّف المهمة",
+      "x-sensitivity": "internal"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "الجهة",
+      "x-sensitivity": "internal"
+    },
+    "project_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "مشروعها، ولا تنتقل منه",
+      "x-sensitivity": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "created",
+        "assigned",
+        "completed",
+        "cancelled"
+      ],
+      "description": "created مسودة طلب، و assigned كُلّف بها منفذها، و completed أغلقها إنسان منجزة (ليس اعتماداً رسمياً لمخرج)، و cancelled ألغاها إنسان",
+      "x-sensitivity": "internal"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "عنوان المهمة، مشفر عند الحفظ",
+      "x-sensitivity": "confidential"
+    },
+    "request": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "description": "نص الطلب، مشفر عند الحفظ؛ يغيب في القوائم",
+      "x-sensitivity": "confidential"
+    },
+    "goal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "هدف المهمة، مشفر عند الحفظ؛ يغيب في القوائم",
+      "x-sensitivity": "confidential"
+    },
+    "owner_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "المالك البشري المسؤول، عضو في المشروع",
+      "x-sensitivity": "internal"
+    },
+    "executor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "user_id",
+        "agent_id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "human",
+            "agent"
+          ]
+        },
+        "user_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "agent_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "description": "المنفذ: إنسان عضو في المشروع أو وكيل. مرجعه فارغ قبل التكليف فقط",
+      "x-sensitivity": "internal"
+    },
+    "depends_on": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "description": "مهام في المشروع نفسه تكتمل قبلها، بلا دوائر؛ يغيب في القوائم",
+      "x-sensitivity": "internal"
+    },
+    "created_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "من أنشأها",
+      "x-sensitivity": "internal"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "وقت الإنشاء",
+      "x-sensitivity": "internal"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "آخر تعديل",
+      "x-sensitivity": "internal"
+    },
+    "assigned_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "من كلّف بها",
+      "x-sensitivity": "internal"
+    },
+    "assigned_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "وقت التكليف",
+      "x-sensitivity": "internal"
+    },
+    "closed_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "من أغلقها، منجزة أو ملغاة",
+      "x-sensitivity": "internal"
+    },
+    "closed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "وقت الإغلاق",
+      "x-sensitivity": "internal"
+    }
+  }
+}

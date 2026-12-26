@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 BUNDLE_DIR = Path(__file__).with_name("rego")
-BUNDLE_REVISION = "1.41.0"
+BUNDLE_REVISION = "1.42.0"
 """إصدار الحزمة الذي يقبله هذا الكود. يُرفع مع كل تغيير في المنطق أو الجداول."""
 ROOT = "mansati"
 DATA_PATH = "mansati/tables/data.json"
@@ -79,6 +79,7 @@ def tables() -> dict[str, Any]:
         "licence_exempt": sorted(az.LICENCE_EXEMPT),
         "operations": {a: op.value for a, op in az.ACTION_OPERATIONS.items()},
         "permissions": {r.value: sorted(acts) for r, acts in az.PERMISSIONS.items()},
+        "project_roles": {a: sorted(roles) for a, roles in az.PROJECT_ROLES.items()},
         "revision": BUNDLE_REVISION,
         "separation_of_duties": sorted(az.SEPARATION_OF_DUTIES),
         "system_actions": sorted(az.SYSTEM_ACTIONS),

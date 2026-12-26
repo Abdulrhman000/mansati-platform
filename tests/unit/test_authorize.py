@@ -15,6 +15,7 @@ from app.policy.authorize import (
     DEPARTMENT_ACTIONS,
     LICENCE_EXEMPT,
     PERMISSIONS,
+    PROJECT_ROLES,
     SYSTEM_ACTIONS,
     SYSTEM_SAFETY_ACTIONS,
     TENANT_SCOPE,
@@ -62,7 +63,8 @@ EXPECTED = {
     },
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
-        "draft.read",
+        "draft.read", "project.create", "project.read", "project.manage",
+        "task.read", "task.create", "task.manage",
         "org.read", "framework.read", "evidence.lock", "evidence.replace",
         "evidence.unlock", "framework.published.read",
         "gap.read", "gap.run", "gap.link", "org.lesson.record", "framework.clause_assess",
@@ -79,7 +81,8 @@ EXPECTED = {
                                 "org.lesson.record", "advisor.proposal.read",
                                 "framework.published.read", "zb.procedure.read",
                                 "zb.procedure.manage", "zb.triage.run", "roi.read",
-                                "roi.entry.manage", "agent.supervise"},
+                                "roi.entry.manage", "agent.supervise",
+                                "project.read", "task.read", "task.create", "task.manage"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "evidence.conflict.resolve", "draft.read", "draft.review", "audit.read", "org.read",
@@ -94,7 +97,7 @@ EXPECTED = {
         "rnd.policy.approve", "rnd.scan.run", "rnd.study.read",
         "audit.siem.read", "audit.siem.approve",
         "audit.retention.read", "audit.retention.hold", "audit.retention.approve",
-        "audit.tenant_exit.read", "audit.tenant_exit.approve",
+        "audit.tenant_exit.read", "audit.tenant_exit.approve", "project.read", "task.read",
     },
 }  # fmt: skip
 
@@ -126,6 +129,7 @@ def test_full_matrix(role, action, scope, resource_criterion, tenant):
     expected = (
         tenant == TENANT
         and action in EXPECTED[role]
+        and action not in PROJECT_ROLES  # بلا عضوية: لا منحة تكفي (T-420)
         and (scope == TENANT_SCOPE or resource_criterion == scope.id or action in ANY_SCOPE_ACTIONS)
     )
     assert decision.allowed is expected, decision.reason
@@ -145,6 +149,28 @@ def test_only_the_published_names_are_read_at_any_scope(role):
     assert not authorize(_subject(), "framework.published.read", names).allowed
     system = Subject.for_system(TENANT, LicenseState.ACTIVE)
     assert not authorize(system, "framework.published.read", names).allowed
+
+
+MEMBERS = {"owner", "member", "task_owner"}
+PROJECT_EXPECTED = {
+    "project.create": {"owner"}, "project.read": MEMBERS, "project.manage": {"owner"},
+    "task.read": MEMBERS, "task.create": MEMBERS, "task.manage": {"owner", "task_owner"},
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("role", list(Role))
+@pytest.mark.parametrize("action", sorted(PROJECT_EXPECTED))
+def test_project_actions_need_the_role_and_the_membership(role, action):
+    """T-420: الدور في المنصة والدور في المشروع معاً، ونطاق المنحة لا يغير شيئاً."""
+    assert PROJECT_EXPECTED == PROJECT_ROLES
+    for scope, place in itertools.product((TENANT_SCOPE, CRITERION), (None, "x", *MEMBERS)):
+        subject, held = _subject(Grant(role, scope)), action in EXPECTED[role]
+        here = authorize(subject, action, Resource("t", TENANT, project_role=place))
+        assert here.allowed is (held and place in PROJECT_EXPECTED[action])
+        elsewhere = Resource("t", OTHER_TENANT, project_role=place)
+        assert not authorize(subject, action, elsewhere).allowed
+    system = Subject.for_system(TENANT, LicenseState.ACTIVE)
+    assert not authorize(system, action, Resource("t", TENANT, project_role="owner")).allowed
 
 
 def test_no_grants_and_unknown_actions_are_denied():
@@ -215,7 +241,8 @@ def test_every_action_has_one_operation_class():
 @pytest.mark.parametrize("action", sorted(ACTIONS - SYSTEM_ACTIONS))
 def test_licence_matrix_every_user_action_by_every_state(state, action):
     subject = _subject(*ALL_GRANTS, state=state)
-    decision = authorize(subject, action, Resource("thing", TENANT, "r", "1.2"))
+    resource = Resource("thing", TENANT, "r", "1.2", project_role="owner")
+    decision = authorize(subject, action, resource)
     permitted = RESTRICTED.get(state, {o.value for o in Operation})
     allowed = ACTION_OPERATIONS[action].value in permitted or action in LICENCE_EXEMPT
     assert decision.allowed is allowed, (state, action, decision.reason)
