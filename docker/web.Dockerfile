@@ -23,3 +23,6 @@ USER 101
 
 COPY --from=build /web/dist /usr/share/nginx/html
 COPY docker/web/default.conf.template /etc/nginx/templates/default.conf.template
+# هيكل الواجهة: classic ما لم يُضبط غيره عند التشغيل، بلا بناء جديد.
+ENV WEB_SHELL=classic
+COPY --chmod=0555 docker/web/05-web-shell.sh /docker-entrypoint.d/05-web-shell.sh

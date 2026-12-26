@@ -36,5 +36,8 @@ server {
         root /usr/share/nginx/html;
         # مسارات الواجهة (/invite و /mfa-reset و /sso/callback وغيرها) تعود إلى index.html.
         try_files $uri /index.html;
+        # هيكل الواجهة من WEB_SHELL (فحصه في 05-web-shell.sh): سطر index.html وحده يتغير، ولا سكربت مضمّن.
+        # nginx يسقط ETag و Last-Modified عن الصفحة المعدلة، فلا يبقى الهيكل السابق في المتصفح.
+        sub_filter 'name="mansati-shell" content="classic"' 'name="mansati-shell" content="${WEB_SHELL}"';
     }
 }
