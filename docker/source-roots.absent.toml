@@ -1,0 +1,3 @@
+# لا جذر مسموحاً في هذا التثبيت. وجود هذا الملف يبقي Compose يعمل، ولا يُقبل مصدر حتى يشير
+# SOURCE_ROOTS_FILE إلى ملف فيه جذر (المثال: docker/source-roots.example.toml).
+[roots]
