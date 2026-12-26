@@ -12,31 +12,46 @@
 - بعد الفحص: مسافات الوصل بين القطع، والأقواس المكتوبة معكوسة في سطر كل أقواسه معكوسة، وتنوين
   داخل «لا» في وسط الكلمة (خلل خط).
 
-حدود معروفة: مدى بشرطة (2020-2025) وخلايا أرقام متجاورة في سطر عربي تبقى من اليسار إلى اليمين كما
-رُسمت.
+**خلايا الجدول (T-407):** رقمان بينهما فراغ خلية يُقرآن من اليمين كما يُقرأ رأس الجدول، ولا يلتصقان.
+الحد من مواضع القطع وعرضها (``pdf_pieces``) لا من الكلمات:
+
+- الفراغ خلية إن بلغ 0.7 من حجم الخط، وزاد على مرة ونصف من أضيق فراغ بين كلمتين عربيتين في السطر
+  نفسه. فالسطر المضبوط الهوامش فراغاته متساوية، وليس جدولاً. وما بلغ ضعف حجم الخط خلية دائماً.
+- شرطة أو نقطتان أو شرطة مائلة منفردة بين رقمين في سطر بلا كلمتين عربيتين: مدى ما لم يبلغ الفراغ
+  ضعف حجم الخط.
+- إشارة ملاصقة قبل رقم الخلية (``-5`` و ``≥90``) منه، إلا في الخلية اليمنى فقد تكون ترقيماً (``5-``).
+- سطر أرقام بلا حرف عربي (رأس السنوات، أو المجموع) على أعمدة صف عربي قريب يُقرأ مثله.
+- وبالحد نفسه تُفصل خلايا الكلمات: ``المفهوم السعودية`` لا ``المفهومالسعودية``.
+
+حدود معروفة:
+
+- مدى بشرطة، وأرقام بينها فراغ دون حد الخلية، تبقى من اليسار إلى اليمين كما رُسمت. فمدى رسمه
+  البرنامج من اليمين (``2025 – 2020`` على الصفحة) يُقرأ كذلك.
+- لا يُميز فراغ دون 0.2 من حجم الخط بين رقمين عن رقم واحد، وسطر مضبوط بلغ فراغه ضعف حجم الخط يُقرأ
+  جدولاً، وجدول ضيق فراغات كلماته كفراغات أعمدته لا يُقرأ جدولاً (ورقماه منفصلان).
+- الخلية الفارغة لا أثر لها في النص، فلا يُعرف منه لأي عمود تعود القيمة الباقية.
+- **نص pypdf كما هو قد يعود فيه التصاق الأرقام وترتيبها القديم:** في صفحة بلا حرف عربي، وفي صفحة
+  أعادها فحص الأمان، وفي نص مدوّر، وفي قطع لا يُعرف عرضها (خط Type3، وأمرا الرسم ``'`` و ``"``).
 """
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any
 
 from pypdf import PageObject
 
+from app.integration.pdf_pieces import CELL_GAP, HAS_RTL, NUMERAL, RTL, WORD_GAP, Collector, Piece
+
 _LETTER = "\u0620-\u064a\u066e-\u06d3\u06fa-\u06ff\ufb50-\ufdff\ufe70-\ufefc"
-_RTL = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff"
-_NUMERAL = "\u0660-\u0669\u06f0-\u06f9"
 _ARABIC = re.compile(f"[{_LETTER}]")
-_HAS_RTL = re.compile(f"[{_RTL}]")
-_STRONG = re.compile("[^\x00-/:-@\u0660-\u066d\u06f0-\u06f9\u2000-\u206f\u20a0-\u21ff]")
-"""ما يحدد اتجاه القطعة عند pypdf 7.2: كل ما ليس محايداً عنده. والأرقام العربية محايدة عنده."""
-_LATIN = re.compile(rf"(?:(?![{_RTL}])[^\W_])+%?")
+_LATIN = re.compile(rf"(?:(?![{RTL}])[^\W_])+%?")
 """كلمة لاتينية أو رقم بالأرقام الغربية. و ``%`` الملاصقة بعد الرقم منه."""
-_GLUED_AFTER = re.compile(rf"[{_LETTER}]{{2}}(?![{_RTL}])[^\W_]")
-_GLUED_BEFORE = re.compile(rf"(?![{_RTL}])[^\W_][{_LETTER}]{{2}}")
-_NUMBER = re.compile(f"[{_NUMERAL}](?:[.,/:\u066b\u066c]?[{_NUMERAL}])+")
+_GLUED_AFTER = re.compile(rf"[{_LETTER}]{{2}}(?![{RTL}])[^\W_]")
+_GLUED_BEFORE = re.compile(rf"(?![{RTL}])[^\W_][{_LETTER}]{{2}}")
+_NUMBER = re.compile(f"[{NUMERAL}](?:[.,/:\u066b\u066c]?[{NUMERAL}])+")
 _TANWEEN = re.compile(f"(?<=ل)\u064b(?=[اأإآ][{_LETTER}])")
 _OPEN, _CLOSE = "([{«", ")]}»"
 _PAIR = dict(zip(_OPEN, _CLOSE, strict=True))
@@ -47,55 +62,24 @@ _AFTER_OPEN = re.compile(r"(?:(?<=([^\s(\[{«]))|(?<![^\s(\[{«]))([(\[{«])\s+(
 _BEFORE_CLOSE = re.compile(r"\s+([)\]}»])(?=(\w)?)")
 _SAME_LINE = 2.0
 """أقصى فرق ارتفاع بين قطع السطر الواحد، بوحدة الصفحة (1/72 بوصة)."""
-_SHOW = (b"Tj", b"TJ")
+_SURE_GAP = 2.0
+_JUSTIFIED = 1.5
+_JOIN_GAP = 0.2
+"""بحجم الخط `[تقدير]`: فراغ الخلية يقيناً، وأقصى نسبة لفراغ سطر مضبوط، وأصغر فاصل بين رقمين."""
+_ROW_REACH = 8.0
+"""أبعد صف يُلحق به سطر أرقام بلا حرف عربي، بحجم الخط."""
+_CELL = "\ufdd0"
+"""حد خلية: رمز غير مخصص لنص، وهو في مدى العربية فيقطع مقطع الأرقام."""
+_LINK = re.compile(r"[-–—/:]")
+_SIGNED = re.compile(r"([-+−–±<>≤≥])((?:\d[\d.,/\u066b\u066c]*)%?)")
+_LATIN_WORD = re.compile("[A-Za-z]{2}")
 
 
-@dataclass(frozen=True)
-class _Piece:
-    text: str
-    x: float
-    y: float
-    upright: bool
-    rtl: bool
-    """اتجاه pypdf عند القطعة: في اتجاه اليمين يضع كل محرف قبل ما سبقه، فالنص معكوس عن المرئي."""
-
-    @property
-    def visual(self) -> str:
-        text = self.text.replace("\n", " ")
-        return text[::-1] if self.rtl else text
-
-
-class _Collector:
-    """قطع الصفحة بمواضع بدايتها. موضع القطعة أول أمر رسم ساهم فيها: pypdf يسلّم القطعة عند تغير
-    الاتجاه بموضع الأمر التالي لا بموضعها."""
-
-    def __init__(self) -> None:
-        self.pieces: list[_Piece] = []
-        self._start: list[float] | None = None
-        self._here: list[float] | None = None
-        self._rtl = False
-
-    def before(self, operator: Any, _operands: Any, cm: list[float], tm: list[float]) -> None:
-        self._here = _matrix(tm, cm) if operator in _SHOW else None
-        self._start = self._start or self._here
-
-    def text(self, text: str, cm: list[float], tm: list[float], _font: Any, _size: Any) -> None:
-        a, b, _, d, x, y = self._start or _matrix(tm, cm)
-        self._start = self._here
-        if not text:
-            return
-        strong = _STRONG.search(text)
-        if strong is not None:
-            self._rtl = _HAS_RTL.match(strong[0]) is not None
-        elif not text.strip() and self.pieces:  # فراغ وحده لا يفتح سطراً
-            x, y = self.pieces[-1].x, self.pieces[-1].y
-        self.pieces.append(_Piece(text, x, y, a > 0 and d > 0 and abs(b) < 0.1 * a, self._rtl))
-
-
-def _matrix(m: list[float], n: list[float]) -> list[float]:
-    return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3],
-            m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3],
-            m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]  # fmt: skip
+@dataclass
+class _Cell:
+    visual: str
+    left: float
+    right: float
 
 
 def page_text(page: PageObject) -> str:
@@ -103,10 +87,11 @@ def page_text(page: PageObject) -> str:
     plain = page.extract_text()
     if _ARABIC.search(plain) is None:
         return plain
-    seen = _Collector()
+    seen = Collector()
     page.extract_text(visitor_operand_before=seen.before, visitor_text=seen.text)
-    lines = [(_logical(g), True) if _is_arabic(g) else ("".join(p.text for p in g), False)
-             for g in _lines(seen.pieces)]  # fmt: skip
+    groups = _lines(seen.pieces)
+    lines = [(_logical(g), True) if rtl else (_as_drawn(g), False)
+             for g, rtl in zip(groups, _from_the_right(groups), strict=True)]  # fmt: skip
     if _characters("".join(t for t, _ in lines)) != _characters(plain):
         return plain
     out = ""
@@ -122,8 +107,8 @@ def _characters(text: str) -> Counter[str]:
     return Counter("".join(text.split()))
 
 
-def _lines(pieces: list[_Piece]) -> list[list[_Piece]]:
-    found: list[list[_Piece]] = []
+def _lines(pieces: list[Piece]) -> list[list[Piece]]:
+    found: list[list[Piece]] = []
     for p in pieces:
         first = found[-1][0] if found else None
         if first and first.upright and p.upright and abs(first.y - p.y) <= _SAME_LINE:
@@ -133,24 +118,119 @@ def _lines(pieces: list[_Piece]) -> list[list[_Piece]]:
     return found
 
 
-def _is_arabic(line: list[_Piece]) -> bool:
+def _is_arabic(line: list[Piece]) -> bool:
     return line[0].upright and any(_ARABIC.search(p.text) for p in line)
 
 
-def _logical(line: list[_Piece]) -> str:
-    """السطر المرئي من اليسار، ثم معكوساً، مع بقاء مقاطع اللاتيني والأرقام بترتيبها."""
-    visual, last = "", None
-    for p in sorted(line, key=lambda p: p.x):  # الفرز ثابت: المتساوي بترتيب وروده
-        if last is not None and last.x != p.x and _glued(visual[-2:], p.visual[:2]):
-            visual += " "
-        visual += p.visual
+def _as_drawn(line: list[Piece]) -> str:
+    """سطر بلا عربي بترتيب pypdf. رقمان رُسم ثانيهما إلى اليسار بأمر آخر لا يلتصقان."""
+    text, last = "", None
+    for p in sorted(line, key=lambda p: p.turn):
+        if last is not None and text[-1:].isdigit() and p.text[:1].isdigit() and (
+            last.left - p.right >= _JOIN_GAP * p.size
+        ):  # fmt: skip
+            text += " "
+        text += p.text
         last = p
+    return text
+
+
+def _from_the_right(lines: list[list[Piece]]) -> list[bool]:
+    """أي الأسطر يُقرأ من اليمين: العربي، وسطر أرقام على أعمدة صف منه أو من سطر أُلحق به."""
+    rtl = [_is_arabic(line) for line in lines]
+    rows = [_numbers(line) if line[0].upright else [] for line in lines]
+    for order in (range(len(lines)), range(len(lines) - 1, -1, -1)):
+        near: int | None = None
+        for n in order:
+            if len(rows[n]) < 2:
+                continue
+            if near is not None and not rtl[n]:
+                away = abs(lines[n][0].y - lines[near][0].y)
+                shared = sum(any(a.left < b.right and b.left < a.right for b in rows[near])
+                             for a in rows[n])  # fmt: skip
+                reach = _ROW_REACH * max(p.size for p in lines[n] if p.size == p.size)
+                rtl[n] = shared >= 2 and away <= reach and not _reads_from_left(lines[n])
+            near = n if rtl[n] else None
+    return rtl
+
+
+def _numbers(line: list[Piece]) -> list[_Cell]:
+    return [c for c in _cells(line) if any(ch.isdigit() for ch in c.visual)]
+
+
+def _reads_from_left(line: list[Piece]) -> bool:
+    """أول السطر من اليسار كلمة لاتينية بلا رقم: صف جدول إنجليزي."""
+    first = _cells(line)[0].visual
+    return _LATIN_WORD.search(first) is not None and not any(c.isdigit() for c in first)
+
+
+def _word_gap(line: list[Piece]) -> float:
+    """أضيق فراغ بين كلمتين عربيتين في السطر المرتب من اليسار، داخل قطعة أو بين قطعتين."""
+    shown = [p for p in line if p.text.strip()]
+    between = [
+        q.left - p.right for p, q in zip(shown, shown[1:], strict=False)
+        if q.left - p.right >= WORD_GAP * q.size
+        and _ARABIC.match(p.visual.strip()[-1]) and _ARABIC.match(q.visual.strip()[0])
+    ]  # fmt: skip
+    return min([*between, *(p.word_gap for p in shown)], default=math.inf)
+
+
+def _cells(line: list[Piece]) -> list[_Cell]:
+    """خلايا السطر من اليسار بنصها المرئي؛ سطر الفقرة خلية واحدة."""
+    line = sorted(line, key=lambda p: p.x)  # الفرز ثابت: المتساوي بترتيب وروده
+    words = _word_gap(line)
+    cells = [_Cell("", math.nan, math.nan)]
+    last: Piece | None = None
+    linked = False
+    for p in line:
+        cell, token = cells[-1], p.visual.strip()
+        gap = p.left - cell.right if token else math.nan
+        link = _LINK.fullmatch(token) is not None
+        if _is_cell(gap, p.size, words, linked or link):
+            cells.append(cell := _Cell("", math.nan, math.nan))
+        elif last is not None and last.x != p.x and (
+            _glued(cell.visual[-2:], p.visual[:2]) or _apart(cell.visual, p.visual, gap, p.size)
+        ):  # fmt: skip
+            cell.visual += " "
+        cell.visual += p.visual
+        last = p
+        if token:
+            linked = link
+            known = cell.right == cell.right and p.right == p.right
+            cell.left = min(cell.left, p.left) if known else p.left
+            cell.right = max(cell.right, p.right) if known else p.right
+    return cells
+
+
+def _is_cell(gap: float, size: float, words: float, linked: bool) -> bool:
+    """``gap`` مجهول (``nan``) ليس حداً. ``words`` ما لا نهاية: لا كلمتين عربيتين في السطر."""
+    if gap >= _SURE_GAP * size:
+        return True
+    if words == math.inf:
+        return gap >= CELL_GAP * size and not linked
+    return gap >= CELL_GAP * size and gap > _JUSTIFIED * words
+
+
+def _apart(left: str, right: str, gap: float, size: float) -> bool:
+    """قطعتان بينهما فراغ ظاهر وليس طرفاهما حرفين عربيين: ``84`` و ``71`` لا ``8471``."""
+    edge = left[-1:] + right[:1]
+    return gap >= _JOIN_GAP * size and len(edge) == 2 and " " not in edge \
+        and _ARABIC.search(edge) is None  # fmt: skip
+
+
+def _logical(line: list[Piece]) -> str:
+    """السطر المرئي من اليسار، ثم معكوساً، مع بقاء مقاطع اللاتيني والأرقام بترتيبها."""
+    cells = [c.visual for c in _cells(line)]
+    for n, cell in enumerate(cells[:-1]):  # الإشارة تعود قبل رقمها بعد العكس
+        signed = _SIGNED.fullmatch(cell.strip())
+        cells[n] = signed[2] + signed[1] if signed else cell
+    visual = f" {_CELL} ".join(cells)
     out, at = [], 0
     for start, end in _forward_runs(visual):
         out += [visual[at:start][::-1], visual[start:end]]
         at = end
     out.append(visual[at:][::-1])
-    text = "".join(reversed(out))
+    text = "".join(reversed(out)).replace(_CELL, " ")
     return " ".join(_NUMBER.sub(lambda m: m[0][::-1], text).split())
 
 
@@ -169,7 +249,7 @@ def _forward_runs(visual: str) -> list[tuple[int, int]]:
     من اليسار قُسم المقطع عند الأقواس: ``)3( )2(`` رقمان لا مقطع واحد."""
     groups: list[list[tuple[int, int]]] = []
     for word in _LATIN.finditer(visual):
-        if groups and not _HAS_RTL.search(visual, groups[-1][-1][1], word.start()):
+        if groups and not HAS_RTL.search(visual, groups[-1][-1][1], word.start()):
             groups[-1].append(word.span())
         else:
             groups.append([word.span()])

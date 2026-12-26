@@ -80,8 +80,9 @@ def pdf(pages: list[str], order: Callable[[str], str] = visual) -> bytes:
     return pdf_of(pages, [lines(p) for p in pages])
 
 
-def pdf_of(pages: list[str], contents: list[Callable[[dict[str, int]], bytes]]) -> bytes:
-    """ملف بمحتوى صفحات يكتبه المستدعي برموز حروفه."""
+def pdf_of(pages: list[str], contents: list[Callable[[dict[str, int]], bytes]],
+           width: int | None = None) -> bytes:  # fmt: skip
+    """ملف بمحتوى صفحات يكتبه المستدعي برموز حروفه. ``width`` عرض كل حرف بجزء من ألف من حجم الخط."""
     letters = sorted({c for p in pages for c in p if c != "\n"})
     assert len(letters) < 200
     codes = {c: n for n, c in enumerate(letters, start=33)}
@@ -102,8 +103,13 @@ def pdf_of(pages: list[str], contents: list[Callable[[dict[str, int]], bytes]]) 
     unicode_map = stream(cmap(codes))
     objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
     objects[1] = b"<< /Type /Pages /Count %d /Kids [%s] >>" % (len(kids), b" ".join(kids))
-    objects[2] = (
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode %d 0 R >>" % unicode_map
+    widths = b""
+    if width is not None:
+        row = b" ".join([b"%d" % width] * len(codes))
+        widths = b"/FirstChar 33 /LastChar %d /Widths [%s] " % (32 + len(codes), row)
+    objects[2] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica %s/ToUnicode %d 0 R >>" % (
+        widths,
+        unicode_map,
     )
     out, offsets = b"%PDF-1.7\n", []
     for number, body in enumerate(objects, start=1):
