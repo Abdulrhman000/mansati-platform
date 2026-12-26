@@ -1,5 +1,6 @@
-"""``/projects`` و ``/tasks`` (T-420) و ``/runs`` (T-421، T-437). الصلاحية والتدقيق في
-``service.py`` و ``runs.py`` و ``control.py``، وهنا شكل الطلب والرد.
+"""``/projects`` و ``/tasks`` (T-420) و ``/runs`` (T-421، T-437) و ``/artifacts`` (T-426).
+الصلاحية والتدقيق في ``service.py`` و ``runs.py`` و ``control.py`` و ``artifacts.py``، وهنا شكل
+الطلب والرد.
 
 - لا عدد إجمالي في قائمة، والمؤشر معرّف آخر صف في الصفحة.
 - لا مسار حذف: المشروع يؤرشف، والمهمة تُلغى، والحذف لفئة الاحتفاظ وخروج الجهة.
@@ -19,6 +20,7 @@ from app.identity.api import ConnDep, SubjectDep, client_ip, now
 from app.policy.api import PermissionDenied, Subject, denial_detail
 from app.shared.config import load_defaults
 from app.shared.tenancy import Connection
+from app.work.artifacts import Artifacts
 from app.work.control import Control
 from app.work.runs import RunPorts, RunRequest, Runs
 from app.work.service import Page, Work, WorkRefused
@@ -283,3 +285,24 @@ def answer_wait(run_id: UUID, wait_id: UUID, request: Request, subject: SubjectD
                 body: AnswerBody) -> dict[str, Any]:  # fmt: skip
     with _http():
         return _control(request, subject, conn).answer(run_id, wait_id, body.answer)
+
+
+def _artifacts(request: Request, subject: Subject, conn: Connection) -> Artifacts:
+    return Artifacts(conn, subject, now, request.app.state.source_names, client_ip(request))
+
+
+@router.get("/artifacts/{artifact_id}")
+def read_artifact(artifact_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep,
+                  version: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
+                  ) -> dict[str, Any]:  # fmt: skip
+    """أحدث نسخة، أو ``version`` بعينها."""
+    with _http():
+        return _artifacts(request, subject, conn).read(artifact_id, version)
+
+
+@router.get("/artifacts/{artifact_id}/versions")
+def list_versions(artifact_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep,
+                  cursor: UUID | None = None, limit: Limit = None) -> dict[str, Any]:  # fmt: skip
+    size = _size(limit)
+    with _http():
+        return _listed(_artifacts(request, subject, conn).versions(artifact_id, cursor, size))

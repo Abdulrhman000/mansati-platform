@@ -59,6 +59,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | [task.schema.json](task.schema.json) | مهمة بطلبها ومالكها البشري ومنفذها وتبعياتها | Work (C39) |
 | [run.schema.json](run.schema.json) | تشغيل مهمة بلقطة الوكيل ومستواه | Work (C39) |
 | [run-step.schema.json](run-step.schema.json) | خطوة التشغيل بمراجع مداخلها ومخارجها | Work (C39) |
+| [artifact.schema.json](artifact.schema.json) | مخرج تشغيل بنسخه وكتله، ولكل حكم مصدر أو وسم | Work (C39) |
 
 ## تحديث الركائز الخمس (2026-12-09، CR-001 و D02)
 | العقد | الإصدار | التغيير | التوافق |
@@ -186,6 +187,8 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.57.0 | `run.paused` و `run.resumed` و `run.wait_opened` و `run.wait_answered` و `run.wait_overdue` (T-437) | MINOR: توسيع enum |
 | `audit-event` | 1.58.0 | `project.member_looked_up`: البحث عن شخص لإضافته إلى مشروع (T-430) | MINOR: توسيع enum |
 | `audit-event` | 1.59.0 | `source.file_excluded` و `source.file_included`: استبعاد ملف من القراءة وإعادته (T-411) | MINOR: توسيع enum |
+| `artifact` | 1.0.0 | عقد جديد: مخرج تشغيل بنسخه وكتله، ولكل حكم مصدر أو وسم (السياق 27، T-426). يُجرَّب على قالب عرض (X-05) قبل تثبيته | جديد |
+| `audit-event` | 1.60.0 | `artifact.version_written` (T-426) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

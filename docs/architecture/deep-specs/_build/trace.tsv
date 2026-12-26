@@ -237,7 +237,7 @@ P-20		منجز: تفويض سارٍ (D03)	مبني	غير مثبت	لا ينطب
 P-21		منجز: قرارات G1 مسجلة (D04)	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/source/D04.md، docs/architecture/g1-decisions.md، وتعديلات G1 في docs/decisions/ADR-000-governing-principles-and-scope.md. القرارات مسجلة، وتنفيذ SIEM حالته في C-15
 P-22	T-400;T-401;T-402;T-403;T-434		جزئي	غير مثبت	لم يصدر	مفحوص	docs/architecture/06-m1-execution.md، docs/change-requests/CR-006-first-workspace.md بحالة معتمد. نص D05 لم يدخل مصادر deep-specs وينتظر تشغيل المالك (docs/change-requests/CR-006-apply/D05.md.proposed)، ولا وسم لخط الأساس، و M1 لم يُقبل بعد
 P-23	T-424;T-431		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا سياق عمل ولا رسائل ولا شاشة مهمة في app و web/src
-P-24	T-422;T-438		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا نوع تشغيل تجريبي في migrations ولا app/policy؛ الاعتماد بشخصين مفروض في كل مسار
+P-24	T-422;T-426;T-438		جزئي	غير مثبت	لم يصدر	مفحوص	المخرج وحده يحمل نوع التشغيل trial في مفتاحه، ولا تقبل القاعدة اعتماده: migrations/0083_artifacts.sql؛ test_a_trial_artifact_never_becomes_approved_even_for_the_owner. ولا علامة للجهة ولا نوع على التشغيل نفسه (T-422)، ولا إطار تجربة (T-438)؛ والاعتماد بشخصين مفروض في كل مسار
 P-25	T-410;T-411;T-412;T-414;T-416;T-454		جزئي	غير مثبت	لم يصدر	مفحوص	سجل التغطية مبني: حالة واحدة وسبب لكل ملف في الجرد، ومجموعها يساوي الجرد: app/integration/sources/coverage.py، app/integration/sources/processing.py؛ test_the_database_keeps_no_file_without_a_state، test_the_sum_holds_while_scans_and_readings_race. باقٍ: لا متن لملفات الجهة يُقرأ (T-412)، فلا ملف حالته «قُرئ» في التشغيل بعد
 P-26	T-413		لم يبدأ	غير مثبت	لم يصدر	مفحوص	app/integration/sniff.py يرفض ZIP العام و DOC و XLS القديمة برمز unsupported_type عند رفع ملف واحد؛ لا فك ولا جرد يسميها
 P-27	T-450		جزئي	غير مثبت	لم يصدر	مفحوص	ربط دليل معتمد ببند آخر بلا رفع جديد وبمراجعة خاصة به: app/evidence/service.py، web/src/screens/EvidenceLinkForm.tsx؛ test_link_reuses_the_file_and_runs_its_own_cycle. لا اقتراح للربط
@@ -252,7 +252,7 @@ P-35	T-480		لم يبدأ	غير مثبت	لم يصدر	مستنتج
 P-36	T-418;T-465		لم يبدأ	غير مثبت	لم يصدر	مفحوص	app/reports/export/service.py يرفض PDF؛ لا تحويل ولا صورة صفحة
 P-37	T-461;X-05		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 P-38	T-460;T-463		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
-P-39	T-427;T-464		لم يبدأ	غير مثبت	لم يصدر	مفحوص	المسودة تُعدَّل أو تُعاد كاملة (app/drafting/routes.py)؛ لا إعادة لجزء ولا رجوع إلى نسخة
+P-39	T-426;T-427;T-464		جزئي	غير مثبت	لم يصدر	مفحوص	مخرج التشغيل كتل بمعرّفات ثابتة ونسخ لا تتغير، والرجوع نسخة جديدة بالمحتوى السابق تكتبها خطوة: app/work/artifacts.py، migrations/0083_artifacts.sql؛ test_a_second_version_with_one_changed_block، test_a_block_leaves_another_enters_and_the_old_version_returns_as_a_new_one. ولا تصحيح ولا حساب لما تأثر ولا إعادة له، ولا زر رجوع (T-427). والمسودة تُعدَّل أو تُعاد كاملة (app/drafting/routes.py)
 P-40	T-461		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 P-41	T-463		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 P-42	T-402		مبني	غير مثبت	لم يصدر	مفحوص	docs/architecture/deep-specs/_build/build.py، ومعه tests/unit/test_traceability.py؛ test_item_without_task_or_condition_is_named، test_closed_task_with_an_unfinished_item_needs_a_follow_up

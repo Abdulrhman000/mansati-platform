@@ -1700,3 +1700,33 @@ def without_coverage_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     yield _source_actions(tmp_path, monkeypatch, add=False, proposal=COVERAGE_PROPOSAL)
     monkeypatch.undo()
     _clear()
+
+
+# --- T-426: artifact 1.0.0 و audit-event 1.60.0 ---
+
+ARTIFACT_PROPOSAL = ROOT / ".pr" / "m1-artifacts-contracts.md"
+
+
+def _artifact_change(folder: Path, *, add: bool) -> None:
+    target = folder / "artifact.schema.json"
+    if not add:
+        target.unlink(missing_ok=True)
+    elif not target.exists():
+        text = json.dumps(_block(ARTIFACT_PROPOSAL, "artifact"), ensure_ascii=False)
+        target.write_text(text, encoding="utf-8")
+    _audit_names(folder, _block(ARTIFACT_PROPOSAL, "audit-actions"), add=add)
+    _clear()
+
+
+@pytest.fixture
+def artifact_contracts(control_contracts: Path) -> Path:
+    """مع عقود التشغيل، فالمخرج تكتبه خطوة."""
+    _artifact_change(control_contracts, add=True)
+    return control_contracts
+
+
+@pytest.fixture
+def without_artifact_contracts(control_contracts: Path) -> Path:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    _artifact_change(control_contracts, add=False)
+    return control_contracts
