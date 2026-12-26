@@ -28,6 +28,8 @@ from app.audit.api import DeadJob
 
 _TYPE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 JobClass = Literal["read", "export", "retention", "other"]
+MAIN_QUEUE = "main"
+_QUEUE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 JOB_CLASSES: tuple[JobClass, ...] = get_args(JobClass)
 
 
@@ -91,6 +93,8 @@ class JobType:
     on_dead: OnDead | None = None
     """يغلق حالة «جارٍ» لصاحب المهمة حين تموت. قاعدة بيانات وحدها: لا يحتاج خدمة قد يكون تعذّر
     بنائها سبب الموت."""
+    queue: str = MAIN_QUEUE
+    """لا يحجز عامل إلا من طابوره (T-410): ما لا يجوز لعامل النموذج تنفيذه في طابور آخر."""
 
     def validate(self, payload: Mapping[str, Any] | BaseModel) -> BaseModel:
         try:
@@ -115,6 +119,7 @@ class Registry:
         max_attempts: int | None = None,
         job_class: JobClass = "other",
         on_dead: OnDead | None = None,
+        queue: str = MAIN_QUEUE,
     ) -> JobType:
         if not _TYPE.match(name):
             raise ValueError(f"اسم نوع المهمة يجب أن يكون <سياق>.<اسم>: {name!r}")
@@ -124,7 +129,9 @@ class Registry:
             raise ValueError("max_attempts يجب أن يكون موجباً")
         if job_class not in JOB_CLASSES:
             raise ValueError(f"فئة نوع المهمة غير معروفة: {job_class!r}")
-        job_type = JobType(name, payload_model, handler, max_attempts, job_class, on_dead)
+        if not _QUEUE.match(queue):
+            raise ValueError(f"اسم طابور غير صالح: {queue!r}")
+        job_type = JobType(name, payload_model, handler, max_attempts, job_class, on_dead, queue)
         self._types[name] = job_type
         return job_type
 

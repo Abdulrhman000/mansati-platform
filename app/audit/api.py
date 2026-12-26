@@ -89,15 +89,15 @@ def register_job(
     name: str, payload_model: type[BaseModel], handler: Callable[[Any, Any], None], *,
     max_attempts: int | None = None,
     job_class: Literal["read", "export", "retention", "other"] = "other",
-    on_dead: Callable[[DeadJob], None] | None = None,
+    on_dead: Callable[[DeadJob], None] | None = None, queue: str = "main",
 ) -> None:  # fmt: skip
     """يسجل نوع مهمة في سجل الطابور (``app.audit.jobs.REGISTRY``) مرة واحدة لكل اسم. المعالج
     يتلقى ``JobContext`` والحمولة بعد التحقق منها. ``on_dead`` ينهي حالة «جارٍ» لصاحب المهمة إن
-    ماتت لأي سبب، في معاملة موتها وبلا خدمة."""
+    ماتت لأي سبب، في معاملة موتها وبلا خدمة. ``queue``: عمال هذا الطابور وحدهم يحجزونه."""
     from app.audit.jobs import REGISTRY
 
     REGISTRY.register(name, payload_model, handler, max_attempts=max_attempts, job_class=job_class,
-                      on_dead=on_dead)  # fmt: skip
+                      on_dead=on_dead, queue=queue)  # fmt: skip
 
 
 def enqueue_job(

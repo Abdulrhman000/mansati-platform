@@ -27,6 +27,8 @@
 **الرخصة (Q-71، T-014-cont):** قبل المعالج يُسأل ``authorize()`` بفئة النوع (``licence.py``)؛ الرفض
 يعيد المهمة إلى ``queued`` بعد ``jobs.license_deferral_seconds`` دون احتساب المحاولة (``deferred``).
 
+**الطابور (T-410):** ``queue`` من نوع المهمة، والعامل يحجز من طابوره وحده. العامل القائم ``main``.
+
 **الحمولة مشفرة (DS-10.R031، T-024):** تُخزن في ``payload_enc`` بمفتاح بيانات المستأجر، والبيانات
 المرتبطة المستأجر و ``audit.jobs.payload`` ومعرّف المهمة (app/shared/keyring.py). مفتاح idempotency
 يبقى صريحاً لأنه قيد فريد، فلا يحمل بيانات حساسة: معرّف حدث أو موعد، لا محتوى.
@@ -46,7 +48,7 @@ from pydantic import BaseModel
 
 from app.audit.api import Actor, DeadJob, append
 from app.audit.jobs.licence import LicenseStates, job_decision
-from app.audit.jobs.registry import JobContext, JobError, LeaseLost, Registry
+from app.audit.jobs.registry import MAIN_QUEUE, JobContext, JobError, LeaseLost, Registry
 from app.audit.jobs.settings import JobSettings
 from app.shared.keyring import JOB_PAYLOAD_COLUMN, decrypt_json, encrypt_json
 from app.shared.tenancy import Connection, tenant_scope
@@ -92,8 +94,8 @@ def enqueue(
     with tenant_scope(conn, tenant_id):
         row = conn.execute(
             "INSERT INTO audit.jobs (tenant_id, id, job_type, payload_enc, idempotency_key,"
-            " max_attempts, run_at, schedule_id, created_at)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
+            " max_attempts, run_at, schedule_id, created_at, queue)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING id",
             (
                 tenant_id,
@@ -105,6 +107,7 @@ def enqueue(
                 run_at or now,
                 schedule_id,
                 now,
+                registry.get(job_type).queue,
             ),
         ).fetchone()
         if row is not None:
@@ -146,7 +149,9 @@ class JobRunner:
         worker_id: str,
         licensing: LicenseStates,
         clock: Clock = utc_now,
+        queue: str = MAIN_QUEUE,
     ) -> None:
+        self.queue = queue
         self.registry = registry
         self.settings = settings
         self.worker_id = worker_id
@@ -156,8 +161,8 @@ class JobRunner:
     def claim(self, conn: Connection) -> Claim | None:
         now = self.clock()
         row = conn.execute(
-            "SELECT tenant_id, id, claim_token FROM audit.jobs_claim(%s, %s, %s)",
-            (self.worker_id, now, self.settings.lease_seconds),
+            "SELECT tenant_id, id, claim_token FROM audit.jobs_claim(%s, %s, %s, %s)",
+            (self.worker_id, now, self.settings.lease_seconds, self.queue),
         ).fetchone()
         return None if row is None else Claim(row[0], row[1], row[2], now)
 
@@ -193,8 +198,9 @@ class JobRunner:
         return reaped
 
     def run_once(self, conn: Connection) -> RunResult | None:
-        """يحجز مهمة مستحقة واحدة وينفذها. ``None`` إن لم تكن هناك مهمة."""
-        self.reap(conn)
+        """يحجز مهمة مستحقة واحدة من طابوره وينفذها. ``None`` إن لم تكن هناك مهمة."""
+        if self.queue == MAIN_QUEUE:  # يدفن ميت كل طابور: قاعدة وحدها، ويعرف كل ``on_dead``
+            self.reap(conn)
         claim = self.claim(conn)
         return None if claim is None else self.execute(conn, claim)
 

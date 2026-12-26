@@ -230,6 +230,9 @@ class Decision:
 # و ``audit.retention.hold`` لهما: الحجز يمنع الحذف، وفئته تدقيق فيبقى بعد انتهاء الرخصة [افتراض].
 # خروج الجهة (C12، T-213-cont): مدير النظام يطلب التصدير أو الحذف، والمراجع يعتمد ما لم يطلبه
 # [افتراض]. الفئة تصدير فتبقى بعد انتهاء الرخصة: الجهة تأخذ بياناتها حين ينتهي اشتراكها.
+# مصادر الملفات (C19، T-410): ``source.manage`` لمدير النظام وحده: يضيف مجلداً من قائمة المشغّل بإقرار
+# G5، ويطلب جرده. و ``source.read`` للدور نفسه لأن الجرد يكشف أسماء الملفات [افتراض]، وفئتها
+# قراءة كي لا يحجبها انتهاء الرخصة (Q-59).
 PERMISSIONS: Mapping[Role, frozenset[str]] = {
     Role.SYSTEM_ADMIN: frozenset(
         {
@@ -301,6 +304,8 @@ PERMISSIONS: Mapping[Role, frozenset[str]] = {
             "zb.procedure.manage",
             "zb.triage.run",
             "zb.ruleset.manage",
+            "source.manage",
+            "source.read",
         }
     ),
     Role.CRITERION_OWNER: frozenset(
@@ -467,6 +472,7 @@ ACTION_OPERATIONS: Mapping[str, Operation] = {
     "model.generate": Operation.TASK_START,
     "engine.run": Operation.TASK_START, "decision_record.read": _R,
     "connector.import": _W, "imported_file.read": _R,
+    "source.read": _R, "source.manage": _W,
     "org.read": _R, "org.import": _W, "org.manage": _W, "org.personal.read": _R,
     "org.lexicon.manage": _W, "org.lexicon.approve": _W,
     "org.lesson.record": _W, "org.lesson.approve": _W,

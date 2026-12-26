@@ -159,6 +159,8 @@
     "roi.reference.manage": "write",
     "settings.manage": "write",
     "settings.read": "read",
+    "source.manage": "write",
+    "source.read": "read",
     "sso.provider.manage": "write",
     "sso.provider.read": "read",
     "studio.approve": "write",
@@ -357,6 +359,8 @@
       "rnd.policy.manage",
       "settings.manage",
       "settings.read",
+      "source.manage",
+      "source.read",
       "sso.provider.manage",
       "sso.provider.read",
       "studio.approve",
@@ -403,7 +407,7 @@
       "task_owner"
     ]
   },
-  "revision": "1.42.0",
+  "revision": "1.43.0",
   "separation_of_duties": [
     "agent.promotion.approve",
     "agent.supervise",

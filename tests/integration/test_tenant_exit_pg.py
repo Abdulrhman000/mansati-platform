@@ -92,7 +92,7 @@ def test_an_export_carries_everything_the_tenant_owns_and_nothing_else(w, tmp_pa
     assert {n: c for n, c in names.items() if c} == {
         n: c for n, c in rows.items() if n in names}  # fmt: skip
     assert len([c for c in names.values() if c]) >= 15
-    assert found["complete"] and found["evidence"] == 3  # دليلان وملف الإطار
+    assert found["complete"] and found["evidence"] == 4  # دليلان وملف الإطار وملف مصدر
     # الدليل الأصلي بايتاً ببايت، ومعه اسمه
     index = [json.loads(x) for x in (target / "evidence.jsonl").read_bytes().splitlines()]
     assert json.loads(read(target, "framework.extractions")[0]["text"]) == {
@@ -116,6 +116,21 @@ def test_an_export_carries_everything_the_tenant_owns_and_nothing_else(w, tmp_pa
     assert (done.status, done.result["manifest_sha256"]) == ("done", found["manifest_sha256"])
     assert [a for a, _ in w.events()][-3:] == [
         "tenant.exit_requested", "tenant.exit_approved", "tenant.exported"]  # fmt: skip
+
+
+def test_a_file_source_leaves_with_its_declaration_and_readable_paths(w, tmp_path):
+    """T-410: المصدر وجرده في التصدير بأسمائهما، وبلا بصمات المسارات ولا مؤشر الجرد."""
+    target = tmp_path / "out"
+    exported(w, target)
+    [item] = read(target, "integration.source_items")
+    source = next(x for x in read(target, "integration.sources") if x["id"] == item["source_id"])
+    assert (source["name"], source["root"]) == ("وثائق تجريبية", "documents")
+    assert (
+        source["declaration_ar"] and source["declared_by"] and source["folder"].startswith("مجلد/")
+    )
+    assert item["path"].startswith("تقارير/")
+    assert not {"folder_mac", "scan_cursor", "scan_cursor_enc"} & set(source)
+    assert not {"path_mac", "path_enc"} & set(item)
 
 
 def test_no_secret_leaves_with_the_export(w, tmp_path):
@@ -275,7 +290,7 @@ def test_deletion_removes_the_tenant_and_leaves_the_other_byte_for_byte(w, tmp_p
     removed = {k: v[0] for k, v in mine.items()
                if k not in catalogue.KEPT and v[0] and "/" not in k}  # fmt: skip
     assert found["removed"]["tables"] == removed
-    assert found["removed"]["files"] == len([k for k in mine if "/" in k]) == 3
+    assert found["removed"]["files"] == len([k for k in mine if "/" in k]) == 4
     assert not (w.files / str(w.leaving)).exists()
     # الجهة الباقية تعمل: دليلها يُفتح بمفتاحها
     from app.integration.api import FileStore

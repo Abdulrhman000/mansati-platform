@@ -9,6 +9,7 @@ from typing import Any
 
 from psycopg import sql
 
+from app.integration.sources import record as sources
 from app.shared import keyring
 
 CLOSED = ("completed", "cancelled")
@@ -93,8 +94,9 @@ def seed_project(database: Any, tenant: uuid.UUID, owner: uuid.UUID, at: datetim
         project = add_project(conn, tenant, owner, at)
         first, second = (add_task(conn, tenant, project, owner, at) for _ in range(2))
         link(conn, tenant, project, second, first, owner, at)
-    with database.owner_conn() as conn:  # لا كتابة لدور التطبيق على المصادر قبل T-410
-        row(conn, "project_sources", tenant_id=tenant, project_id=project, source_id=uuid.uuid4(),
+        folder = str(uuid.uuid4())  # لا معرّف المشروع: ذكره في حقل مشفر استشهاد يبقيه
+        source = sources.insert(conn, tenant, "مصدر", "documents", folder, "إقرار", owner, at)
+        row(conn, "project_sources", tenant_id=tenant, project_id=project, source_id=source,
             added_by=owner, added_at=at)  # fmt: skip
     if archived:
         with database.app_scope(tenant) as conn:
