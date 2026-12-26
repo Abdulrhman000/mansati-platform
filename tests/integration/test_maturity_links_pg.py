@@ -11,9 +11,10 @@ from datetime import timedelta
 import psycopg
 import pytest
 
+from app.agents.api import load_agent
 from app.audit.jobs import REGISTRY, JobContext, fire_due
 from app.maturity import jobs, service
-from app.maturity.api import configure_jobs
+from app.maturity.api import configure_jobs, lapse_code
 from app.policy.api import Role
 from app.shared.tenancy import tenant_scope
 from tests.evidence_helpers import ledger, publish_framework
@@ -164,6 +165,20 @@ def test_evidence_that_no_longer_counts_opens_a_proposal(held, scheduled):
     assert desk.level()[:4] == ("L2", "L2", "dry_run", "deployed") and held.mandate() is None
     fire(desk, jobs.watch)
     assert held.open() == []  # L2 لا يلزمه تفويض
+
+
+def test_the_code_that_stops_a_run_names_why_the_delegation_does_not_hold(held):
+    """ما يسأل عنه منفذ الخطوات (T-435): لا شيء ما دام سارياً، ثم سبب سقوطه."""
+    desk = held.desk
+
+    def seen(moment=desk.clock.now):
+        with desk.db.app_scope(desk.org.id) as conn:
+            return lapse_code(conn, load_agent(conn, desk.agent), moment)
+
+    assert seen() is None
+    assert seen(desk.clock.now + timedelta(days=40000)) == "delegation_expired"
+    ok(held.withdraw())
+    assert seen() == "delegation_withdrawn"
 
 
 def test_the_level_stays_only_with_another_delegation_in_force(held):

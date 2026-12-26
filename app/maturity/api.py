@@ -3,6 +3,7 @@
 from app.agents.api import AgentNotFound
 from app.evidence.api import EvidenceNotFound
 from app.maturity.base import MaturityConflict, MaturityInvalid, MaturityNotFound
+from app.maturity.delegation import lapse_code
 from app.maturity.gate import MaturityService
 from app.maturity.jobs import configure as configure_jobs
 from app.maturity.policy import PolicyService, RndPolicyService
@@ -21,4 +22,5 @@ __all__ = [
     "RndPolicyService",
     "RndService",
     "configure_jobs",
+    "lapse_code",
 ]

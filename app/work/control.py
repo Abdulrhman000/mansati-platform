@@ -40,6 +40,8 @@ BLOCKED = {
     "membership_lost": "من بدأ التشغيل لم يعد عضواً في المشروع",
     "role_lost": "من بدأ التشغيل لم يعد يملك تشغيل هذه المهمة",
     "task_closed": "المهمة أُغلقت، فلا يكمل تشغيلها",
+    "autonomy_lowered": "انخفض مستوى الوكيل عما بدأ به التشغيل، فلا يكمل. ألغه وابدأ غيره بمستواه"
+                        " الحالي",
 }  # fmt: skip
 """ما يمنع الاستئناف برموز ``steps.blocked``؛ وغيرها من مصدر الوكيل."""
 
@@ -159,7 +161,9 @@ class Control(Runs):
     def _ready(self, run: store.Row) -> None:
         code = steps.blocked(self.conn, self.ports, run, self.subject.license_state)
         if code is not None:
-            raise RunRefused(code, BLOCKED.get(code, "الوكيل غير متاح، فلا يكمل التشغيل"))
+            lapsed = code.startswith("delegation_")
+            other = "تفويض مستوى الوكيل غير سارٍ" if lapsed else "الوكيل غير متاح"
+            raise RunRefused(code, BLOCKED.get(code, f"{other}، فلا يكمل التشغيل"))
 
     def _continue(self, run: store.Row) -> None:
         turn = moves.proceed(self.conn, run)

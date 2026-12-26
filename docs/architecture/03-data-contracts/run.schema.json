@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:run:v1",
-  "x-version": "1.1.0",
+  "x-version": "1.2.0",
   "title": "Run",
   "description": "تشغيل مهمة بوكيل على لقطة ثابتة (السياق 27، T-421؛ DS-10.R007). حالاته ليست حالات المهمة، والمنتهي لا يتغير. وتنفيذ خطواته مهام في الطابور.",
   "type": "object",
@@ -56,7 +56,7 @@
         "failed",
         "stopped"
       ],
-      "description": "running قائم، و waiting واقف وسببه في reason ولا تعمل له خطوة، و succeeded اكتملت خطواته كلها، و failed توقف ورمزه في reason، و stopped ألغاه إنسان وما تم من خطواته باقٍ",
+      "description": "running قائم، و waiting واقف وسببه في reason ولا تعمل له خطوة، و succeeded اكتملت خطواته التي يسمح بها مستواه وتُركت البقية skipped، و failed توقف ورمزه في reason، و stopped ألغاه إنسان وما تم من خطواته باقٍ. ونجاح تشغيل L2 ليس اعتماداً: مخرجه draft حتى يعتمده إنسان",
       "x-sensitivity": "internal"
     },
     "reason": {
@@ -65,7 +65,7 @@
         "null"
       ],
       "pattern": "^[a-z][a-z0-9_]{0,63}$",
-      "description": "رمز ثابت، بلا نص خطأ. في waiting: paused أوقفه إنسان، و person ينتظر جواباً. وفي stopped: cancelled. وفي failed من التشغيل: account_inactive و membership_lost و role_lost و task_closed و pipeline_changed و step_error و question_repeated و answerer_not_member، ومن مصدر الوكيل مثل agent_suspended، أو رمز سمته خطوة المسار",
+      "description": "رمز ثابت، بلا نص خطأ. في waiting: paused أوقفه إنسان، و person ينتظر جواباً. وفي stopped: cancelled. وفي failed من التشغيل: account_inactive و membership_lost و role_lost و task_closed و pipeline_changed و autonomy_lowered و step_above_level و step_error و question_repeated و answerer_not_member، ومن مصدر الوكيل مثل agent_suspended و delegation_withdrawn و delegation_expired، أو رمز سمته خطوة المسار",
       "x-sensitivity": "internal"
     },
     "agent": {
@@ -287,9 +287,14 @@
             "L1",
             "L2"
           ]
+        },
+        "meaning_ar": {
+          "type": "string",
+          "minLength": 1,
+          "description": "معنى المستوى الفعلي بجملة واحدة تُعرض كما هي"
         }
       },
-      "description": "المستوى المطلوب والمستوى الذي عمل به: أدنى المطلوب واستقلالية الوكيل ونضجه وسقف كل مهارة فيه. فوق L2 يُرفض قبل البدء",
+      "description": "المستوى المطلوب والمستوى الذي عمل به: أدنى المطلوب واستقلالية الوكيل ونضجه وسقف كل مهارة فيه. فوق L2 يُرفض قبل البدء، ولا يتغير بعده وإن رُفع مستوى الوكيل. ولا مستوى هنا يأذن بأثر خارج المنصة",
       "x-sensitivity": "internal"
     },
     "started_by": {

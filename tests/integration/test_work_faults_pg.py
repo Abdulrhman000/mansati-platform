@@ -43,7 +43,7 @@ class Scenario:
         self.receiver = receiver or Receiver()
         name = f"faults_{uuid.uuid4().hex[:8]}"
         bench.pipelines.register(Pipeline(name, "1.0.0", tuple(
-            Step(n, "deterministic", self.handler(n)) for n in NAMES)))  # fmt: skip
+            Step(n, "deterministic", self.handler(n), needs="L0") for n in NAMES)))  # fmt: skip
         self.item = bench.started(bench.assigned(bench.build()), pipeline=name)
         self.before = self.revision()
 
@@ -214,7 +214,7 @@ def test_the_coordinator_takes_under_a_second_between_two_steps(bench):
         return StepResult(data={"n": len(marks)})
 
     bench.pipelines.register(Pipeline("timed", "1.0.0", tuple(
-        Step(f"s{n}", "deterministic", stamp) for n in range(20))))  # fmt: skip
+        Step(f"s{n}", "deterministic", stamp, needs="L0") for n in range(20))))  # fmt: skip
     item = bench.started(bench.assigned(bench.build()), pipeline="timed")
     assert bench.finish(item)["status"] == "succeeded"
     gaps = sorted(b - a for a, b in zip(marks, marks[1:], strict=False))

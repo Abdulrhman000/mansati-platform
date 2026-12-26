@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mansati:contracts:run-step:v1",
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "title": "RunStep",
   "description": "خطوة في تشغيل مهمة (السياق 27، T-421). المنتهية لا تتغير، وتنفيذها مهمة واحدة في الطابور.",
   "type": "object",
@@ -75,14 +75,29 @@
       "description": "كود، أو استدعاء نموذج",
       "x-sensitivity": "internal"
     },
+    "needs": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        null
+      ],
+      "description": "أدنى مستوى تعمل به: L0 تعرض حقائق، و L1 تقترح، و L2 تجهز المخرج كاملاً. فارغ لخطوة كُتبت قبل هذا الإصدار",
+      "x-sensitivity": "internal"
+    },
     "status": {
       "type": "string",
       "enum": [
         "pending",
         "succeeded",
-        "failed"
+        "failed",
+        "skipped"
       ],
-      "description": "pending لم تنته: أولها في تشغيل قائم هي الجارية أو التالية، وفي تشغيل منتهٍ لم تُنفذ",
+      "description": "pending لم تنته: أولها في تشغيل قائم هي الجارية أو التالية، وفي تشغيل منتهٍ لم تُنفذ. و skipped تُركت لأنها فوق مستوى التشغيل: لم تُنفذ ولا ناتج لها",
       "x-sensitivity": "internal"
     },
     "reason": {
@@ -91,7 +106,7 @@
         "null"
       ],
       "pattern": "^[a-z][a-z0-9_]{0,63}$",
-      "description": "رمز الفشل الثابت",
+      "description": "رمز الفشل الثابت، و above_level في skipped",
       "x-sensitivity": "internal"
     },
     "attempt": {

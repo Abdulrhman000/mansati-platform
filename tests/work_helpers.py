@@ -84,7 +84,7 @@ def archive(conn: Any, project: uuid.UUID, by: uuid.UUID, at: datetime) -> None:
 
 
 def add_run(conn: Any, tenant: uuid.UUID, project: uuid.UUID, task: uuid.UUID, user: uuid.UUID,
-            at: datetime, snapshot: uuid.UUID | None = None,
+            at: datetime, snapshot: uuid.UUID | None = None, needs: tuple[str, str] = ("L2", "L2"),
             **changes: Any) -> uuid.UUID:  # fmt: skip
     """تشغيل قائم بخطوتين لمهمة مكلّف بها وكيل، ولقطته جديدة إن لم تُمرر."""
     if snapshot is None:
@@ -99,11 +99,11 @@ def add_run(conn: Any, tenant: uuid.UUID, project: uuid.UUID, task: uuid.UUID, u
         "tenant_id": tenant, "id": item, "project_id": project, "task_id": task,
         "request_id": uuid.uuid4(), "snapshot_id": snapshot, "agent_kind": "registered",
         "agent_id": uuid.uuid4(), "agent_revision": 1, "pipeline_name": "sample",
-        "pipeline_version": "1.0.0", "pipeline_sha256": "0" * 64, "autonomy_requested": "L1",
-        "autonomy_effective": "L0", "started_by": user, "started_at": at} | changes)  # fmt: skip
+        "pipeline_version": "1.0.0", "pipeline_sha256": "0" * 64, "autonomy_requested": "L2",
+        "autonomy_effective": "L2", "started_by": user, "started_at": at} | changes)  # fmt: skip
     for position, name in enumerate(("read", "write"), 1):
         row(conn, "steps", tenant_id=tenant, id=uuid.uuid4(), run_id=item, position=position,
-            name=name, kind="deterministic")  # fmt: skip
+            name=name, kind="deterministic", needs=needs[position - 1])  # fmt: skip
     return item
 
 

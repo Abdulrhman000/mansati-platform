@@ -70,6 +70,8 @@ def last(ctx):
 
 
 class ArtifactBench(ControlBench):
+    needs = ("L2", "L2")
+
     def done(self, name, first, second=read, reason=None):
         item = self.finish(self.run(name, first=first, second=second))
         assert item["reason"] == reason, item
@@ -238,7 +240,8 @@ def test_a_later_run_of_the_task_continues_the_artifact(bench):
     item = bench.done("one", writes())
     artifact = bench.artifact(item)
     bench.pipelines.register(sample("two", first=writes(
-        artifact=lambda ctx: uuid.UUID(artifact), missing=None), second=read))  # fmt: skip
+        artifact=lambda ctx: uuid.UUID(artifact), missing=None),
+        second=read, needs=bench.needs))  # fmt: skip
     again = bench.finish(bench.started({"id": item["task_id"]}, pipeline="two"))
     assert again["status"] == "succeeded"
     two = bench.view(artifact)

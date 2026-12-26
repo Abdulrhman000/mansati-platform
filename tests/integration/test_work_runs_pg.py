@@ -29,6 +29,7 @@ from app.work.api import (
     StepResult,
     configure,
 )
+from app.work.levels import MEANING
 from app.work.snapshots import PARTS, SOURCE_PARTS
 from tests.integration.test_audit_api_pg import States
 from tests.integration.test_auth_pg import _member, _org
@@ -58,10 +59,11 @@ def write(ctx):
               "autonomy": ctx.autonomy})  # fmt: skip
 
 
-def sample(name="sample", version="1.0.0", first=read, second=write):
+def sample(name="sample", version="1.0.0", first=read, second=write, needs=("L0", "L1")):
     return Pipeline(name, version, (
-        Step("read", "deterministic", first),
-        Step("write", "model", second, prompt=PROMPT, task_type="draft_subcriterion")))  # fmt: skip
+        Step("read", "deterministic", first, needs=needs[0]),
+        Step("write", "model", second, needs=needs[1], prompt=PROMPT,
+             task_type="draft_subcriterion")))  # fmt: skip
 
 
 class Fixed:
@@ -77,6 +79,10 @@ class Fixed:
     def stopped(self, *args):
         return self.real.stopped(*args)
 
+    def ceiling(self, *args):
+        found = self.real.ceiling(*args)
+        return self.changes.get("ceiling", found)
+
 
 class Bench(Api):
     def __init__(self, database, tmp_path):
@@ -90,6 +96,10 @@ class Bench(Api):
         self.use(StudioAgents(self.studio.registry, lambda: load_routing("test")))
 
     def use(self, agents):
+        """المسودة ``L0``، ومهارات الكتالوج لا تتجاوز ``L1``. فمستوى الوكيل هنا ``L2`` مخترع كي تعمل
+        خطوات المسارات كلها؛ والمستويات نفسها في ``test_work_levels_pg.py`` بلا اختراع."""
+        if isinstance(agents, StudioAgents):
+            agents = Fixed(agents, autonomy="L2", ceiling="L2")
         self.agents = agents
         self.app.state.runs = RunPorts(agents, self.pipelines)
         configure(lambda: StepPorts(self.app.state.runs, self.licences))
@@ -192,7 +202,8 @@ def test_a_run_above_l2_is_refused_and_the_level_used_is_recorded(bench):
     assert [d["level"] for d in refused] == ["L3", "L4"]
     bench.use(Fixed(real, autonomy="L2", ceiling="L1"))
     item = bench.started(task)
-    assert item["autonomy"] == {"requested": "L2", "effective": "L1"}
+    assert item["autonomy"] == {
+        "requested": "L2", "effective": "L1", "meaning_ar": MEANING["L1"]}  # fmt: skip
     assert bench.finish(item)["status"] == "succeeded"
     assert bench.outputs(item)[1]["autonomy"] == "L1"
     started = [d for a, d, _ in bench.events(item["id"]) if a == "run.started"]
@@ -236,7 +247,7 @@ def test_a_repeated_request_returns_the_same_run(bench):
     task, request = bench.assigned(bench.build()), str(uuid.uuid4())
     first = bench.started(task, request_id=request)
     assert bench.started(task, request_id=request) == first and bench.count()[1:] == (1, 1)
-    reused = bench.start(task, request_id=request, autonomy="L2")
+    reused = bench.start(task, request_id=request, autonomy="L1")
     assert code(reused) == (409, "request_reused")
     other = bench.start(task, request_id=request, member="another_member")
     assert code(other) == (409, "request_reused")
@@ -516,7 +527,9 @@ def test_a_step_that_dies_closes_the_run_without_its_text(bench):
 def test_a_pipeline_changed_under_its_version_stops_the_run(bench):
     item = bench.started(bench.assigned(bench.build()))
     bench.pipelines = Pipelines()
-    bench.pipelines.register(Pipeline("sample", "1.0.0", (Step("read", "deterministic", read),)))
+    bench.pipelines.register(
+        Pipeline("sample", "1.0.0", (Step("read", "deterministic", read, needs="L0"),))
+    )
     bench.use(bench.agents)
     done = bench.finish(item)
     assert (done["status"], done["reason"]) == ("failed", "pipeline_changed")
