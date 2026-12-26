@@ -16,6 +16,7 @@ from app.audit.retention import runs
 from app.commercial.licensing.state import LicenseState
 from app.evidence.api import EvidenceService, EvidenceSettings
 from app.identity import web
+from app.integration.sources import record as sources
 from app.main import create_app
 from app.policy.api import Grant, Role, Subject
 from app.shared import keyring
@@ -30,12 +31,13 @@ NOW = datetime.now(UTC)
 OLD = NOW - timedelta(days=400)
 JOBS = JobSettings.from_defaults()
 CLASSES = ("evidence_unapproved", "drafts_unapproved", "model_invocations", "finished_jobs",
-           "domain_events", "persona_versions")  # fmt: skip
+           "domain_events", "persona_versions", "source_files")  # fmt: skip
 TABLES = {
     "evidence_unapproved": "evidence.items", "drafts_unapproved": "drafting.drafts",
     "model_invocations": "model_gateway.invocations", "finished_jobs": "audit.jobs",
     "domain_events": "audit.domain_events",
     "persona_versions": "organization.knowledge_versions",
+    "source_files": "integration.source_items",
 }  # fmt: skip
 
 
@@ -266,6 +268,35 @@ class Bench:
             if status == "approved":
                 svc.approve(conn, person(self.org, Role.REVIEWER), item)
         return item
+
+    def source(self) -> uuid.UUID:
+        """مصدر جُرد مرة ولم يبق له جرد جارٍ. لا مجلد وراءه على القرص."""
+        with self.db.app_scope(self.org.id) as conn:
+            made = sources.insert(conn, self.org.id, "وثائق تجريبية", "documents",
+                                  f"مجلد/{uuid.uuid4()}", "إقرار تجريبي", uuid.uuid4(),
+                                  OLD)  # fmt: skip
+            assert made is not None
+            sources.start(conn, sources.load(conn, self.org.id, made), uuid.uuid4(), OLD)
+            assert sources.close(conn, made, 1, None, OLD) == 0
+        return made
+
+    def _source_files(self, at: datetime, source: uuid.UUID | None = None,
+                      data: bytes | None = None,
+                      file_name: str = "a.png") -> uuid.UUID:  # fmt: skip
+        """ملف حُفظ من مصدر ثم زال منه في ``at``."""
+        source, path = source or self.source(), ("تقارير", f"{uuid.uuid4()}.png")
+        data = data or s.png() + os.urandom(8)
+        with self.db.app_conn() as conn:
+            kept = files(self.tmp).import_file(conn, self.system(), data, file_name).file
+        with self.db.app_scope(self.org.id) as conn:
+            paths = sources.Paths(conn, self.org.id, source)
+            paths.add(path, 1, "imported", "stored", len(data), at, kept.sha256, kept.id, 1, at)
+            item = paths.current([paths.mac(path)])[paths.mac(path)].id
+            sources.missing(conn, [item], at)
+        return item
+
+    def system(self) -> Subject:
+        return Subject.for_system(self.org.id, LicenseState.ACTIVE)
 
     def _drafts_unapproved(self, at: datetime, **changes: Any) -> uuid.UUID:
         world, item = self.world(), uuid.uuid4()
