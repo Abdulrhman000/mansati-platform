@@ -113,6 +113,14 @@ def load(conn: Connection, tenant_id: UUID, source_id: UUID, lock: str = "") -> 
     )  # fmt: skip
 
 
+def names(conn: Connection, tenant_id: UUID, ids: Sequence[UUID]) -> dict[UUID, str]:
+    """اسم كل مصدر موجود للجهة من ``ids``، وحده بلا مجلده."""
+    rows = conn.execute("SELECT id, name_enc FROM integration.sources WHERE id = ANY (%s)",
+                        (list(ids),)).fetchall()  # fmt: skip
+    key = data_key(conn, tenant_id, key_provider())
+    return {r[0]: open_field(key, tenant_id, NAME, r[0], r[1]).decode("utf-8") for r in rows}
+
+
 def lock(conn: Connection, tenant_id: UUID, source_id: UUID) -> Source | None:
     """``None``: دفعة تعمل على المصدر الآن."""
     try:

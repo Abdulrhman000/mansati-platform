@@ -1548,11 +1548,12 @@ def without_work_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
 SOURCE_PROPOSAL = ROOT / ".pr" / "m1-folder-source-contracts.md"
 
 
-def _source_actions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, add: bool) -> Path:
+def _source_actions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, add: bool,
+                    proposal: Path = SOURCE_PROPOSAL) -> Path:  # fmt: skip
     folder = contracts.CONTRACTS_DIR
     if folder.parent != tmp_path:  # مثبّت آخر نسخها قبله في الاختبار نفسه
         folder = _contracts_copy(tmp_path, monkeypatch)
-    _audit_names(folder, _block(SOURCE_PROPOSAL, "audit-actions"), add=add)
+    _audit_names(folder, _block(proposal, "audit-actions"), add=add)
     _clear()
     return folder
 
@@ -1602,3 +1603,25 @@ def without_run_contracts(work_contracts: Path) -> Path:
     """قبل الضم، حتى بعد أن يضمه المعماري."""
     _run_change(work_contracts, add=False)
     return work_contracts
+
+
+# --- T-410، الشريحة 3: حدثا ربط المصدر بالمشروع (audit-event 1.56.0) ---
+
+SOURCE_LINK_PROPOSAL = ROOT / ".pr" / "m1-extraction-worker-contracts.md"
+
+
+@pytest.fixture
+def source_link_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    yield _source_actions(tmp_path, monkeypatch, add=True, proposal=SOURCE_LINK_PROPOSAL)
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_source_link_contracts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    yield _source_actions(tmp_path, monkeypatch, add=False, proposal=SOURCE_LINK_PROPOSAL)
+    monkeypatch.undo()
+    _clear()

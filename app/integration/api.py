@@ -24,6 +24,7 @@ from app.integration.port import (
     ImportLimits,
 )
 from app.integration.sources import scan as _scan
+from app.integration.sources.record import names as source_names
 from app.integration.store import (
     FILES_DIR_ENV,
     AbsentFileStore,
@@ -41,6 +42,7 @@ SOURCES_QUEUE = _scan.QUEUE
 __all__ = [
     "SOURCES_QUEUE",
     "file_lock",
+    "source_names",
     "AbsentFileStore",
     "Book",
     "CAPABILITY",

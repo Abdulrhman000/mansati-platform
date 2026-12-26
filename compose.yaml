@@ -12,10 +12,15 @@
 # 5. docker compose up -d
 # بعد ذلك يكفي: docker compose up -d --build
 #
+# مجلد ملفات على هذا الجهاز (اختياري، T-410): app/integration/sources/README.md، ثم
+#    docker compose --profile sources up -d
+#
 # تصدير سجل التدقيق يحتاج مفتاحاً يولّده المشغّل خارج المستودع (O-13): app/audit/README.md.
 #
 # الشبكات:
 # - backend: داخلية (internal) بلا خروج إلى الإنترنت. api و worker و postgres و opa عليها وحدها.
+# - extraction: داخلية بلا خروج، لـ source-worker وما يلزمه وحده: postgres و opa. فلا يصل من يقرأ ملفات غير
+#   موثوقة إلى نموذج ولا إلى api أو web.
 # - edge: للواجهة فقط. web ينشر منفذه على 127.0.0.1 ويمرر /api/ إلى api داخلياً.
 # لا منفذ منشور لـ postgres أو opa أو api (منع الوصول المباشر لقواعد البيانات، DS-11.R014).
 # كل رقم (منافذ، ومدد) من .env (موثق في .env.example)؛ لا قيم افتراضية مخفية هنا.
@@ -58,6 +63,16 @@ x-keys-env: &keys-env
 x-policy-env: &policy-env
   MANSATI_OPA_URL: http://opa:${OPA_PORT:?}
 
+# جذور المصادر التي يسمح بها المشغّل (T-410): ملف واحد يقرؤه api ليعرض الأسماء ويرفض غيرها، و source-worker
+# ليجرد. بلا إعداد: الملف النائب بلا جذر، فلا مصدر مسموحاً والخدمات كلها تعمل كما كانت.
+x-source-roots: &source-roots
+  type: bind
+  source: ${SOURCE_ROOTS_FILE:-./docker/source-roots.absent.toml}
+  target: /srv/source-roots.toml
+  read_only: true
+  bind:
+    create_host_path: false
+
 services:
   postgres:
     <<: *hardening
@@ -74,7 +89,7 @@ services:
       POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
     volumes:
       - pgdata:/var/lib/postgresql/data
-    networks: [backend]
+    networks: [backend, extraction]
     healthcheck:
       <<: *healthcheck-timing
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "${POSTGRES_PORT:?}", "-U", "${POSTGRES_USER:?}", "-d", "${POSTGRES_DB:?}"]
@@ -87,7 +102,7 @@ services:
     command: ["run", "--server", "--addr", "0.0.0.0:${OPA_PORT:?}", "--skip-version-check"]
     read_only: true
     cap_drop: [ALL]
-    networks: [backend]
+    networks: [backend, extraction]
     healthcheck:
       <<: *healthcheck-timing
       # الصورة بلا shell ولا عميل HTTP؛ الفحص بـ opa نفسه: الاستعلام غير معرّف (فشل) إن لم تكن الحالة 200.
@@ -146,8 +161,11 @@ services:
       # مفتاح توقيع تصدير التدقيق (O-13، T-020): سر لـ api وحده. بلا مفتاح يحمل السر ملفاً نائباً ليس
       # مفتاحاً، فتقلع الخدمات كلها ويرد التصدير 503 (export_key_missing).
       MANSATI_AUDIT_EXPORT_KEY_FILE: /run/secrets/audit_export_key
+      # أسماء الجذور وحدها (T-410). مجلد المصدر نفسه لا يُركَّب هنا.
+      MANSATI_SOURCE_ROOTS_FILE: /srv/source-roots.toml
     volumes:
       - files:/srv/files
+      - *source-roots
     secrets: [local_master, audit_export_key]
     read_only: true
     cap_drop: [ALL]
@@ -184,6 +202,53 @@ services:
     healthcheck:
       <<: *healthcheck-timing
       test: ["CMD", "python", "-m", "app.worker", "--check"]
+
+  # عامل المصادر (T-410، الشريحة 3): يجرد مجلداً يسمح به المشغّل ويحفظ ملفاته مشفرة، من طابور sources وحده.
+  # يقرأ ملفات غير موثوقة، فهو غير العامل القائم: بلا إعداد نموذج ولا شبكة تصله به، وبحد ذاكرة ومعالج
+  # وعمليات. مجلد المصدر وملف الجذور للقراءة فقط.
+  # لا ينطلق مع up، بل: docker compose --profile sources up -d
+  # وبلا SOURCE_DIR يشير المصدر إلى مسار تحت ملف عادي، فيرفض Docker بدء هذه الخدمة وحدها. مسار غير موجود
+  # لا يكفي: Docker Desktop ينشئه فارغاً رغم create_host_path: false.
+  source-worker:
+    <<: *hardening
+    profiles: [sources]
+    image: mansati/python:dev
+    command: ["python", "-m", "app.source_worker"]
+    user: "10001"
+    environment:
+      <<: [*db-app-env, *keys-env, *policy-env]
+      MANSATI_FILES_DIR: /srv/files
+      MANSATI_SOURCE_ROOTS_FILE: /srv/source-roots.toml
+      WORKER_HEARTBEAT_PATH: /tmp/worker-heartbeat
+      WORKER_HEARTBEAT_INTERVAL_SECONDS: ${WORKER_HEARTBEAT_INTERVAL_SECONDS:?}
+      WORKER_HEARTBEAT_MAX_AGE_SECONDS: ${WORKER_HEARTBEAT_MAX_AGE_SECONDS:?}
+    volumes:
+      - files:/srv/files
+      - *source-roots
+      - type: bind
+        source: ${SOURCE_DIR:-./docker/source-roots.absent.toml/unset}
+        target: /srv/sources
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [local_master]
+    read_only: true
+    tmpfs: ["/tmp:size=${SOURCE_WORKER_TMP_SIZE:-64m},mode=1777,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    # memswap_limit مساوٍ للذاكرة: لا مبادلة، فلا يُكتب محتوى مفكوك على قرص المضيف.
+    mem_limit: ${SOURCE_WORKER_MEMORY:-1g}
+    memswap_limit: ${SOURCE_WORKER_MEMORY:-1g}
+    cpus: ${SOURCE_WORKER_CPUS:-1.0}
+    pids_limit: ${SOURCE_WORKER_PIDS:-64}
+    networks: [extraction]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      opa:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "python", "-m", "app.source_worker", "--check"]
 
   web:
     <<: *hardening
@@ -250,6 +315,8 @@ networks:
     ipam:
       config:
         - subnet: ${BACKEND_SUBNET:?}
+  extraction:
+    internal: true
   edge: {}
 
 volumes:

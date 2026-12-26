@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -28,11 +28,16 @@ CONTRACTS = {"project", "task"}
 ACTIONS = {"project.created", "project.updated", "project.status_changed",
            "project.member_changed", "task.created", "task.updated",
            "task.status_changed"}  # fmt: skip
+SOURCE_ACTIONS = {"project.source_linked", "project.source_unlinked"}
+"""الربط والفك وحدهما ينتظران ضم هذين (``audit-event`` 1.56.0)؛ بقية ``work`` تعمل قبله."""
+SourceNames = Callable[[Connection, UUID, Sequence[UUID]], Mapping[UUID, str]]
+"""منفذ: أسماء ما وُجد من المصادر للجهة. يحقنه ``app/main.py``، فلا يستورد ``work`` سياقها."""
 RULES = {
     "project_not_open": "المشروع مؤرشف. أعد فتحه أولاً",
     "project_has_open_tasks": "في المشروع مهام مفتوحة. أغلقها أو ألغها قبل الأرشفة",
     "last_owner": "للمشروع مالك واحد على الأقل. عيّن مالكاً آخر أولاً",
     "member_has_open_tasks": "لهذا العضو مهام مفتوحة. انقلها أو أغلقها قبل إخراجه",
+    "not_an_owner": "يربط المصدر مالك المشروع",
     "not_a_member": "المالك والمنفذ عضوان في المشروع. أضف الشخص إلى المشروع أولاً",
     "task_transition": "لا تنتقل المهمة من حالتها الحالية إلى هذه الحالة",
     "task_frozen": "لا يتغير هذا بعد التكليف أو الإغلاق. ألغ المهمة وأنشئ غيرها",
@@ -52,8 +57,13 @@ class WorkRefused(Exception):
 def _missing(kind: str) -> WorkRefused:
     text = {"project": "المشروع غير موجود، أو لست عضواً فيه",
             "task": "المهمة غير موجودة، أو لست عضواً في مشروعها",
-            "run": "التشغيل غير موجود، أو لست عضواً في مشروعه"}[kind]  # fmt: skip
+            "run": "التشغيل غير موجود، أو لست عضواً في مشروعه",
+            "source": "لا مصدر بهذا المعرّف في الجهة"}[kind]  # fmt: skip
     return WorkRefused(404, f"unknown_{kind}", text)
+
+
+def _audited(actions: set[str]) -> bool:
+    return actions <= set(load_schema("audit-event")["properties"]["action"]["enum"])
 
 
 @dataclass(frozen=True)
@@ -69,13 +79,12 @@ class Work:
     conn: Connection
     subject: Subject
     clock: Callable[[], datetime]
+    source_names: SourceNames
     ip: str | None = None
 
     @contextmanager
     def _scope(self) -> Iterator[None]:
-        if not CONTRACTS <= set(list_contracts()) or not ACTIONS <= set(
-            load_schema("audit-event")["properties"]["action"]["enum"]
-        ):
+        if not CONTRACTS <= set(list_contracts()) or not _audited(ACTIONS):
             raise WorkRefused(409, "contract_pending", "عقود المشروع والمهمة لم تُضم بعد")
         try:
             with tenant_scope(self.conn, self.subject.tenant_id):
@@ -219,6 +228,52 @@ class Work:
                 self._audit("project.member_changed", item, member_id=str(member),
                             role_from=current, role_to=role)  # fmt: skip
             return store.project(self.conn, tenant, item, user) if role else None
+
+    # --- مصادر المشروع (T-410) ---
+
+    def sources(self, project: UUID) -> list[dict[str, Any]]:
+        """أسماء المصادر المربوطة لكل عضو، بلا جذرها ولا مجلدها ولا ما فيها."""
+        with self._scope():
+            self._project("project.read", project)
+            return self._sources(project)
+
+    def link_source(self, project: UUID, source: UUID) -> list[dict[str, Any]]:
+        tenant = self.subject.tenant_id
+        with self._scope():
+            self._decides_source(project, source)
+            if source not in self.source_names(self.conn, tenant, [source]):
+                raise _missing("source")
+            self._write(project)
+            if source not in {r["source_id"] for r in store.source_links(self.conn, project)}:
+                store.insert(self.conn, "project_sources", {
+                    "tenant_id": tenant, "project_id": project, "source_id": source,
+                    "added_by": self.subject.user_id, "added_at": self.clock()})  # fmt: skip
+                self._audit("project.source_linked", project, source_id=str(source))
+            return self._sources(project)
+
+    def unlink_source(self, project: UUID, source: UUID) -> None:
+        with self._scope():
+            self._decides_source(project, source)
+            if store.drop_source(self.conn, project, source):
+                self._audit("project.source_unlinked", project, source_id=str(source))
+
+    def _decides_source(self, project: UUID, source: UUID) -> None:
+        """مالك المشروع وله إدارة المصادر على المنصة معاً: الربط يفتح المصدر لأعضاء المشروع."""
+        self._project("project.manage", project)
+        resource = Resource("file_source", self.subject.tenant_id, str(source))
+        decision = authorize(self.subject, "source.manage", resource)
+        if not decision.allowed:
+            raise PermissionDenied(decision)
+        if not _audited(SOURCE_ACTIONS):
+            raise WorkRefused(409, "contract_pending", "ربط المصادر ينتظر ضم أحداث تدقيقه")
+
+    def _sources(self, project: UUID) -> list[dict[str, Any]]:
+        links = store.source_links(self.conn, project)
+        ids = [r["source_id"] for r in links]
+        names = self.source_names(self.conn, self.subject.tenant_id, ids)
+        return [{"source_id": str(r["source_id"]), "name": names[r["source_id"]],
+                 "added_by": str(r["added_by"]), "added_at": r["added_at"].isoformat()}
+                for r in links]  # fmt: skip
 
     # --- المهام ---
 
