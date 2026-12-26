@@ -1,4 +1,5 @@
-"""``/projects`` و ``/tasks`` (T-420). الصلاحية والتدقيق في ``service.py``، وهنا شكل الطلب والرد.
+"""``/projects`` و ``/tasks`` (T-420) و ``/runs`` (T-421). الصلاحية والتدقيق في
+``service.py`` و ``runs.py``، وهنا شكل الطلب والرد.
 
 - لا عدد إجمالي في قائمة، والمؤشر معرّف آخر صف في الصفحة.
 - لا مسار حذف: المشروع يؤرشف، والمهمة تُلغى، والحذف لفئة الاحتفاظ وخروج الجهة.
@@ -6,7 +7,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
@@ -17,6 +19,7 @@ from app.identity.api import ConnDep, SubjectDep, client_ip, now
 from app.policy.api import PermissionDenied, Subject, denial_detail
 from app.shared.config import load_defaults
 from app.shared.tenancy import Connection
+from app.work.runs import RunPorts, RunRequest, Runs
 from app.work.service import Page, Work, WorkRefused
 
 router = APIRouter(tags=["work"])
@@ -93,13 +96,34 @@ class MoveBody(Body):
     to: Literal["assigned", "completed", "cancelled"]
 
 
-def _run[T](request: Request, subject: Subject, conn: Connection, work: Callable[[Work], T]) -> T:
+class RunBody(Body):
+    request_id: UUID
+    """يولّده الطالب: إعادة الطلب به تعيد التشغيل نفسه."""
+    pipeline: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.]{0,63}$")]
+    member: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")] | None = None
+    """عضو المسودة، إن كان منفذ المهمة مسودة فرقة بأكثر من عضو."""
+    autonomy: Literal["L0", "L1", "L2", "L3", "L4"] | None = None
+    """المستوى المطلوب؛ مستوى الوكيل المعلن إن غاب."""
+
+
+@contextmanager
+def _http() -> Iterator[None]:
     try:
-        return work(Work(conn, subject, now, client_ip(request)))
+        yield
     except PermissionDenied as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(exc.decision)) from exc
     except WorkRefused as exc:
         raise HTTPException(exc.status, {"code": exc.code, "message": exc.message}) from exc
+
+
+def _run[T](request: Request, subject: Subject, conn: Connection, work: Callable[[Work], T]) -> T:
+    with _http():
+        return work(Work(conn, subject, now, client_ip(request)))
+
+
+def _runs(request: Request, subject: Subject, conn: Connection) -> Runs:
+    ports: RunPorts = request.app.state.runs
+    return Runs(conn, subject, now, client_ip(request), ports=ports)
 
 
 def _size(limit: int | None) -> int:
@@ -186,3 +210,16 @@ def change_task(task_id: UUID, request: Request, subject: SubjectDep, conn: Conn
 def move_task(task_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep,
               body: MoveBody) -> dict[str, Any]:  # fmt: skip
     return _run(request, subject, conn, lambda w: w.move_task(task_id, body.to))
+
+
+@router.post("/tasks/{task_id}/runs", status_code=status.HTTP_201_CREATED)
+def start_run(task_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep,
+              body: RunBody) -> dict[str, Any]:  # fmt: skip
+    with _http():
+        return _runs(request, subject, conn).start(task_id, RunRequest(**body.model_dump()))
+
+
+@router.get("/runs/{run_id}")
+def read_run(run_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep) -> dict[str, Any]:
+    with _http():
+        return _runs(request, subject, conn).read(run_id)
