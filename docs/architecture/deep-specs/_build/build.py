@@ -2,7 +2,8 @@
 """Build deep-specs from source/ + _build/requirements.tsv and prove coverage.
 
 Usage (from repo root):  python docs/architecture/deep-specs/_build/build.py [--check]
---check: verify only (non-zero exit on any uncovered anchor / unknown ledger id / bad range).
+--check: verify only (non-zero exit on any uncovered anchor / unknown ledger id / bad range /
+ledger item without a task or condition / unknown or closed-but-unfinished task).
 """
 import re, sys, json, os, collections
 
@@ -12,6 +13,15 @@ SRC = os.path.join(DS_DIR, 'source')
 ARCH = os.path.dirname(DS_DIR)
 LEDGER = os.path.join(ARCH, '00-scope-accountability-ledger.md')
 TSV = os.path.join(HERE, 'requirements.tsv')
+TRACE = os.path.join(HERE, 'trace.tsv')
+HANDOFF = os.path.join(ARCH, '05-builder-handoff.md')
+PLANS = (HANDOFF, os.path.join(ARCH, '06-m1-execution.md'), os.path.join(ARCH, '07-backlog.md'))
+TRACE_VALUES = {
+    'impl': ('لم يبدأ', 'جزئي', 'مبني', 'لا ينطبق'),
+    'verif': ('غير مثبت', 'مثبت'),
+    'release': ('لم يصدر', 'صدر', 'لا ينطبق'),
+    'basis': ('مستنتج', 'مفحوص'),
+}
 
 DS_TITLES = collections.OrderedDict([
     ('DS-01', ('identity-principles', 'الهوية والمبادئ الحاكمة ودستور سرعة العائد')),
@@ -91,10 +101,142 @@ def expand(anchor, msgs):
         out.append(aid)
     return out
 
-def ledger_ids():
+def load_ledger():
+    """بند السجل ← (الاسم، خانة الإصدار). الخانة الرابعة هي الإصدار في كل جداول §5، والحالة في §5.12."""
     if not os.path.exists(LEDGER):
-        return set()
-    return set(re.findall(r'^\| ([A-Z]-\d{2}) \|', open(LEDGER, encoding='utf-8').read(), re.M))
+        return {}
+    out = collections.OrderedDict()
+    for line in open(LEDGER, encoding='utf-8'):
+        c = [x.strip() for x in line.split('|')]
+        if len(c) > 5 and re.fullmatch(r'[A-Z]-\d{2}', c[1]):
+            out[c[1]] = (c[2], c[4])
+    return out
+
+def versions(cell):
+    """الإصدارات السارية في خانة، بلا القيم السابقة المحفوظة في `_(...؛ كان: ...)_`."""
+    return set(re.findall(r'V\d\.\d', re.sub(r'_\(.*?\)_', '', cell)))
+
+def release_errors(reqs, ledger):
+    """موعد واحد لكل بند (T-404): إصدار المتطلب يطابق أحد بنوده، أو يحمل البند «موعد معلق: Q-…»."""
+    errors = []
+    for r in reqs:
+        cells = [ledger[x][1] for x in r['ledger'] if x in ledger]
+        dated = [c for c in cells if versions(c)]
+        if r['ver'] == 'منجز' or not dated or any('موعد معلق: Q-' in c for c in cells):
+            continue
+        if not any(r['ver'] in versions(c) for c in dated):
+            errors.append(f'{r["id"]}: الإصدار {r["ver"]} لا يطابق السجل في {"، ".join(r["ledger"])}')
+    return errors
+
+def load_tasks(paths=PLANS):
+    """كل مهمة معروفة ← إصداراتها ونص حالتها. الجداول التي عمودها الثاني «الحالة» حالات، وغيرها طوابير."""
+    tasks, statuses, errors = collections.OrderedDict(), {}, []
+    for path in paths:
+        header = []
+        for line in open(path, encoding='utf-8'):
+            if not line.startswith('|'):
+                header = []
+                continue
+            c = [x.strip() for x in line.strip().strip('|').split('|')]
+            if not header:
+                header = c
+                continue
+            m = re.match(r'([TX]-\d+[\w-]*)', c[0])
+            if not m or len(c) < 2 or header[0] not in ('#', 'المهمة'):
+                continue
+            if header[1] == 'الحالة':
+                statuses[m[1]] = c[1]
+            elif m[1] in tasks:
+                errors.append(f'{m[1]}: معرّفة مرتين في الطوابير')
+            else:
+                rel = c[header.index('الإصدار')] if 'الإصدار' in header else 'V1.0'
+                tasks[m[1]] = dict(versions=versions(rel), status=None)
+    for t, text in statuses.items():
+        parent = re.sub(r'(?<=\d)[a-z]$', '', t)
+        if parent == t:
+            tasks.setdefault(t, dict(versions={'V1.0'}, status=None))['status'] = text
+        elif parent in tasks:  # T-019a و T-019b: المهمة مغلقة بإغلاق أجزائها كلها
+            tasks[parent].setdefault('parts', []).append(text)
+    return tasks, errors
+
+def is_closed(task):
+    done = [bool(re.match(r'(مدموج|معتمد|الجزء الأول مدموج|الدفعة الأولى مدموجة)', x))
+            for x in (task.get('parts') or [task['status'] or ''])]
+    return all(done)
+
+def load_trace(path=TRACE):
+    rows, errors = collections.OrderedDict(), []
+    for i, raw in enumerate(open(path, encoding='utf-8').read().split('\n'), 1):
+        if not raw.strip() or raw.startswith('#'):
+            continue
+        c = [x.strip() for x in raw.split('\t')]
+        if len(c) != 8:
+            errors.append(f'trace.tsv سطر {i}: المتوقع 8 أعمدة، والموجود {len(c)}')
+        elif c[0] in rows:
+            errors.append(f'{c[0]}: مكرر في trace.tsv')
+        else:
+            rows[c[0]] = dict(tasks=[x for x in c[1].split(';') if x], condition=c[2], impl=c[3],
+                              verif=c[4], release=c[5], basis=c[6], evidence=c[7])
+    return rows, errors
+
+def trace_errors(ledger, tasks, rows):
+    """قواعد T-402: لا بند بلا مهمة أو شرط، ولا معرّف مجهول، ولا مهمة تُغلق وجزء من بندها باقٍ."""
+    errors = [f'{x}: بلا صف في trace.tsv (المطلوب مهمة أو شرط تأجيل أو قرار إلغاء)' for x in ledger if x not in rows]
+    for x, r in rows.items():
+        if x not in ledger:
+            named = '، '.join(r['tasks']) or 'بلا مهمة'
+            errors.append(f'{x}: متطلب غير موجود في السجل، تذكره {named}')
+            continue
+        for key, allowed in TRACE_VALUES.items():
+            if r[key] not in allowed:
+                errors.append(f'{x}: قيمة «{r[key]}» غير معروفة في {key}، والمسموح {" / ".join(allowed)}')
+        if r['verif'] == 'مثبت' and (r['basis'] != 'مفحوص' or not r['evidence'] or r['impl'] in ('لم يبدأ', 'لا ينطبق')):
+            errors.append(f'{x}: «مثبت» يحتاج حالة مفحوصة ودليلاً وتنفيذاً بدأ')
+        if r['release'] == 'صدر' and r['impl'] != 'مبني':
+            errors.append(f'{x}: «صدر» والتنفيذ {r["impl"]}')
+        if not r['tasks'] and not r['condition']:
+            errors.append(f'{x}: بلا مهمة ولا شرط تأجيل ولا قرار إلغاء')
+            continue
+        errors += [f'{x}: يذكر مهمة غير معروفة {t}' for t in r['tasks'] if t not in tasks]
+        mine = [tasks[t] for t in r['tasks'] if t in tasks]
+        due = versions(ledger[x][1])
+        for v in sorted(due):
+            if not any(v in t['versions'] for t in mine) and v not in r['condition'] and mine:
+                errors.append(f'{x}: موعد {v} في السجل بلا مهمة ولا شرط')
+        now = [t for t in mine if not due or min(due) in t['versions']]
+        if now and all(is_closed(t) for t in now) and r['impl'] != 'مبني' and not (due and min(due) in r['condition']):
+            errors.append(f'{x}: أُغلقت مهامه ({"، ".join(r["tasks"])}) والتنفيذ «{r["impl"]}»، بلا مهمة تكمل الباقي ولا شرط')
+    for t, d in tasks.items():
+        text = d['status'] or ''
+        if is_closed(d) and re.search(r'الجزء الأول مدموج|جزؤه الأول|الدفعة الأولى|المتبقي|الباقي|(?<![\w\u064b-\u0652])(?:بقي|عدا) |خارجها', text) \
+                and 'والأخير' not in text:
+            follow = {x for x in re.findall(r'[TX]-\d+(?:-[a-z]+\d*)?', text) if x != t}
+            if not any(x in tasks for x in follow):
+                errors.append(f'{t}: مغلقة وحالتها تذكر جزءاً باقياً، بلا مهمة متابعة معروفة')
+    return errors
+
+def render_trace(ledger, tasks, rows, key):
+    n = collections.Counter()
+    for r in rows.values():
+        n['task'] += bool(r['tasks']); n['cond'] += bool(r['condition']); n['only'] += not r['tasks']
+        n[r['basis']] += 1; n[r['impl']] += 1; n[r['verif']] += 1; n[r['release']] += 1
+    out = ['## بنود السجل ← المهام والحالات', '',
+           '> المصدر `_build/trace.tsv`، ومعاني القيم في `README.md`. «مستنتج» يعني من الوثائق بلا فحص للكود. التنفيذ يصف الجزء المستحق في أقرب إصدار للبند.', '',
+           f'**العدد:** {len(rows)} بنداً. بمهمة: {n["task"]}. بشرط أو قرار: {n["cond"]} (منها {n["only"]} بلا مهمة). '
+           f'الأساس: مستنتج {n["مستنتج"]}، مفحوص {n["مفحوص"]}.', '',
+           '**التنفيذ:** ' + '، '.join(f'{v} {n[v]}' for v in TRACE_VALUES['impl'][:3]) + f'. **الإثبات:** مثبت {n["مثبت"]}، غير مثبت {n["غير مثبت"]}. **الإصدار الفعلي:** صدر {n["صدر"]}.', '',
+           '| البند | الاسم | الإصدار | المهام (المغلقة بعلامة ✓) | الشرط أو القرار | التنفيذ | الإثبات | الإصدار الفعلي | الأساس |', '|---|---|---|---|---|---|---|---|---|']
+    back = collections.defaultdict(list)
+    for x in sorted(rows, key=key):
+        r = rows[x]
+        for t in r['tasks']: back[t].append(x)
+        ts = '، '.join(t + (' ✓' if is_closed(tasks[t]) else '') for t in r['tasks']) or '—'
+        out.append(f'| `{x}` | {ledger[x][0]} | {"، ".join(sorted(versions(ledger[x][1]))) or "—"} | {ts} | {r["condition"] or "—"} | {r["impl"]} | {r["verif"]} | {r["release"]} | {r["basis"]} |')
+    open_ = [t for t in tasks if not is_closed(tasks[t])]
+    out += ['', '## المهام المفتوحة ← بنود السجل', '', '| المهمة | البنود |', '|---|---|']
+    out += [f'| {t} | {"، ".join(f"`{x}`" for x in back[t])} |' for t in open_ if back[t]]
+    out += ['', '**مهام مفتوحة بلا بند مباشر** (تمكين أو قياس أو بوابة): ' + ('، '.join(t for t in open_ if not back[t]) or '—'), '']
+    return out
 
 def load_reqs(msgs):
     reqs, errors = [], []
@@ -165,12 +307,17 @@ def main():
     check_only = '--check' in sys.argv
     msgs, dups = load_sources()
     reqs, errors = load_reqs(msgs)
-    known = ledger_ids()
+    ledger = load_ledger()
+    known = set(ledger)
     if known:
         for r in reqs:
             for x in r['ledger']:
                 if x not in known:
                     errors.append(f'{r["id"]}: unknown ledger id {x}')
+    errors += release_errors(reqs, ledger)
+    tasks, task_errs = load_tasks()
+    rows, row_errs = load_trace()
+    errors += task_errs + row_errs + trace_errors(ledger, tasks, rows)
     cover = collections.defaultdict(list)
     for r in reqs:
         for a in r['anchors']:
@@ -192,7 +339,7 @@ def main():
     print(f'sources={len(msgs)} lines={total} reqs={len(reqs)} errors={len(errors)}')
     for e in errors[:80]:
         print('  ' + e)
-    if check_only:
+    if check_only or errors:
         sys.exit(1 if errors else 0)
 
     # DS files
@@ -200,7 +347,7 @@ def main():
     for ds, (slug, _) in DS_TITLES.items():
         txt, n = render_ds(ds, reqs, msgs, dups)
         counts[ds] = n
-        open(os.path.join(DS_DIR, f'{ds}-{slug}.md'), 'w', encoding='utf-8').write(txt)
+        open(os.path.join(DS_DIR, f'{ds}-{slug}.md'), 'w', encoding='utf-8', newline='\n').write(txt)
 
     req_file = {r['id']: f'{r["ds"]}-{DS_TITLES[r["ds"]][0]}.md#{r["id"].lower().replace(".", "")}' for r in reqs}
 
@@ -235,7 +382,7 @@ def main():
             f'## الأسطر المكررة حرفياً ({tot["DUP"]})', '',
             'سطر طوله المطبّع أكبر من 25 حرفاً ومطابق حرفياً لسطر سابق (غالباً تكرار Prompt 0 بين الرسائل). يرث تغطية أصله.', '', '| المرساة | الأصل |', '|---|---|']
     cov += [f'| `{a}` | `{status[a][1]}` |' for a in status if status[a][0] == 'DUP']
-    open(os.path.join(DS_DIR, '99-coverage.md'), 'w', encoding='utf-8').write('\n'.join(cov) + '\n')
+    open(os.path.join(DS_DIR, '99-coverage.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(cov) + '\n')
 
     # traceability
     by_led, by_comp = collections.defaultdict(list), collections.defaultdict(list)
@@ -253,11 +400,12 @@ def main():
     tr += ['', f'**بنود سجل بلا متطلب عميق مباشر:** {len(missing)}' + (' — ' + '، '.join(f'`{x}`' for x in missing) if missing else ''), '',
            '## المكونات ← المتطلبات', '', '| المكون | المتطلبات |', '|---|---|']
     tr += [f'| `{x}` | ' + '، '.join(f'[{i}]({req_file[i]})' for i in by_comp[x]) + ' |' for x in sorted(by_comp, key=k)]
-    open(os.path.join(DS_DIR, '98-traceability.md'), 'w', encoding='utf-8').write('\n'.join(tr) + '\n')
+    tr += [''] + render_trace(ledger, tasks, rows, k)
+    open(os.path.join(DS_DIR, '98-traceability.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(tr) + '\n')
     json.dump({'ledger': by_led, 'components': by_comp, 'files': req_file, 'missing_ledger': missing,
                'totals': {'lines': tot['lines'], 'REQ': tot['REQ'], 'DUP': tot['DUP'], 'EXCL': tot['EXCL'], 'NONE': tot['NONE'], 'reqs': len(reqs)},
                'versions': vc, 'per_ds': counts},
-              open(os.path.join(HERE, 'links.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+              open(os.path.join(HERE, 'links.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)
     print('built', len(reqs), 'requirements;', f'coverage {pct:.1f}%', 'missing ledger:', len(missing))
     sys.exit(1 if errors else 0)
 
