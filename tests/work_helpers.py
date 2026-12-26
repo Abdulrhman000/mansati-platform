@@ -94,7 +94,8 @@ def seed_project(database: Any, tenant: uuid.UUID, owner: uuid.UUID, at: datetim
         project = add_project(conn, tenant, owner, at)
         first, second = (add_task(conn, tenant, project, owner, at) for _ in range(2))
         link(conn, tenant, project, second, first, owner, at)
-        source = sources.insert(conn, tenant, "مصدر", "documents", str(project), "إقرار", owner, at)
+        folder = str(uuid.uuid4())  # لا معرّف المشروع: ذكره في حقل مشفر استشهاد يبقيه
+        source = sources.insert(conn, tenant, "مصدر", "documents", folder, "إقرار", owner, at)
         row(conn, "project_sources", tenant_id=tenant, project_id=project, source_id=source,
             added_by=owner, added_at=at)  # fmt: skip
     if archived:
