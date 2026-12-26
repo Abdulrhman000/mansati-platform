@@ -949,6 +949,20 @@ unit = "proposals"
 status = "تقدير"
 source = "DS-03.R018: سقف مقترحات تشغيل مهارة واحد كي لا يُغرق الصندوق؛ وما زاد يعاد عدده في findings_not_raised [تقدير]"
 
+# --- جرد مصدر المجلد المحلي (C19، T-410؛ CR-006 البند 5) ---
+
+[connectors.local_folder.batch_files]
+value = 50
+unit = "files"
+status = "تقدير"
+source = "T-410: ملفات الدفعة الواحدة، وهي معاملة واحدة؛ انقطاع في وسطها يعيدها وحدها [تقدير]"
+
+[connectors.local_folder.batch_bytes]
+value = 67108864
+unit = "bytes"
+status = "تقدير"
+source = "T-410: ما تقرؤه الدفعة إلى الذاكرة قبل أن تُغلق، ويزيد عليه ملف واحد بحد connectors.file_import.max_file_bytes [تقدير]"
+
 # --- مكتبة المراجع (C3، T-120؛ CR-005، DS-10.R015 بالكلمات وحده) ---
 
 [library.pack.max_files]
