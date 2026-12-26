@@ -1,0 +1,611 @@
+/*
+ * أنماط الديوان. لا لون ولا خط صريح هنا: كلها من tokens.css (يفحصه diwan-tokens.test.ts).
+ * الاتجاه بخصائص منطقية وحدها، فتنعكس مع لغة من اليسار بلا نسخة ثانية.
+ */
+
+/* الشاشات القائمة تأخذ متغيراتها من الرموز، فتتبع الهوية والمظهرين دون تعديلها. */
+[data-shell="diwan"] {
+  --fg: var(--c-ink);
+  --bg: var(--c-surface);
+  --muted: var(--c-ink-muted);
+  --accent: var(--c-action);
+  --accent-fg: var(--c-on-action);
+  --border: var(--c-edge);
+  --error-bg: var(--c-bad-soft);
+  --error-fg: var(--c-on-bad-soft);
+  --info-bg: var(--c-good-soft);
+  --focus: var(--c-focus);
+  --off-bg: var(--c-off);
+  --off-fg: var(--c-on-off);
+  --off-border: var(--c-edge);
+  --warn-bg: var(--c-wait-soft);
+  --warn-fg: var(--c-on-wait-soft);
+  background: var(--c-ground);
+  color: var(--c-ink);
+  font: var(--t-weight) var(--t-size-md) / var(--t-leading) var(--t-font);
+}
+:where([data-shell="diwan"]) :is(h1, h2, h3) {
+  line-height: var(--t-leading-tight);
+  font-weight: var(--t-weight-strong);
+}
+:where([data-shell="diwan"]) h1 {
+  font-size: var(--t-size-xl);
+  margin: 0 0 var(--t-space-3);
+}
+:where([data-shell="diwan"]) h2 {
+  font-size: var(--t-size-lg);
+}
+:where([data-shell="diwan"]) h3 {
+  font-size: var(--t-size-md);
+}
+:where([data-shell="diwan"]) button {
+  border-radius: var(--t-radius-control);
+  transition: background-color var(--t-motion);
+}
+[data-shell="diwan"] :is(input, select, textarea) {
+  background: var(--c-surface);
+  color: var(--c-ink);
+  border-color: var(--c-edge);
+  border-radius: var(--t-radius-control);
+}
+[data-shell="diwan"] .alert.info {
+  color: var(--c-on-good-soft);
+}
+[data-shell="diwan"] :is(bdi.latin, code) {
+  font-family: var(--t-font-code);
+  font-size: 0.93em;
+}
+/* الأرقام داخل جملة عربية بخط الجملة، وعزلها الاتجاهي باقٍ. */
+.dw-page bdi.latin,
+.dw-panel bdi.latin {
+  font-family: inherit;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- الهيكل --- */
+.dw {
+  display: grid;
+  grid-template: var(--t-topbar) 1fr / var(--t-rail) minmax(0, 1fr);
+  grid-template-areas: "top top" "rail main";
+  min-height: 100vh;
+}
+.dw-top {
+  grid-area: top;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--t-space-2);
+  padding-inline: var(--t-space-4);
+  background: var(--c-frame);
+  color: var(--c-on-frame);
+}
+.dw-top > p {
+  margin: 0;
+}
+.dw-brand {
+  font-size: var(--t-size-lg);
+  font-weight: var(--t-weight-strong);
+}
+.dw-org {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--c-on-frame-muted);
+  padding-inline-start: var(--t-space-4);
+}
+.dw-top > button,
+.dw-account > button {
+  margin: 0;
+  padding: var(--t-space-1) var(--t-space-3);
+  border-color: transparent;
+  background: var(--c-frame);
+  color: var(--c-on-frame);
+  white-space: nowrap;
+}
+.dw-top > button:hover,
+.dw-account > button:is(:hover, [aria-expanded="true"]) {
+  background: var(--c-frame-raised);
+}
+.dw-account {
+  position: relative;
+  min-width: 0;
+}
+.dw-account > button {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dw-account svg {
+  width: 1rem;
+  height: 1rem;
+  margin-inline-start: var(--t-space-1);
+  vertical-align: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.dw-rail {
+  grid-area: rail;
+  background: var(--c-frame);
+}
+.dw-rail > ul {
+  position: sticky;
+  top: var(--t-topbar);
+  display: flex;
+  flex-direction: column;
+  gap: var(--t-space-1);
+  margin: 0;
+  padding: var(--t-space-2);
+  list-style: none;
+}
+.dw-rail > ul > li > a,
+.dw-more > button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--t-space-1);
+  box-sizing: border-box;
+  width: 100%; /* claims-check: allow (عرض CSS، لا ادعاء) */
+  min-height: 4rem;
+  margin: 0;
+  padding: var(--t-space-1);
+  border: 0;
+  border-radius: var(--t-radius-control);
+  background: var(--c-frame);
+  color: var(--c-on-frame-muted);
+  font-size: var(--t-size-sm);
+  line-height: var(--t-leading-tight);
+  text-decoration: none;
+}
+.dw-rail svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dw-rail > ul > li > a:hover,
+.dw-more > button:is(:hover, [aria-expanded="true"]) {
+  background: var(--c-frame-raised);
+  color: var(--c-on-frame);
+}
+.dw-rail > ul > li > a[aria-current="page"],
+.dw-more > button[data-current] {
+  background: var(--c-ground);
+  color: var(--c-ink);
+  font-weight: var(--t-weight-strong);
+}
+.dw :is(.dw-top, .dw-rail) :focus-visible {
+  outline-color: var(--c-focus-frame);
+}
+.dw .dw-panel :focus-visible {
+  outline-color: var(--c-focus);
+}
+
+/* لوحة الحساب ولوحة الشاشات */
+.dw-panel {
+  position: absolute;
+  z-index: 4;
+  padding: var(--t-space-4);
+  border: 1px solid var(--c-line);
+  border-radius: var(--t-radius-surface);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  box-shadow: var(--e-raised);
+}
+.dw-panel[hidden] {
+  display: none;
+}
+.dw-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-panel h2 {
+  margin: 0 0 var(--t-space-2);
+  font-size: var(--t-size-md);
+}
+.dw-panel :is(a, .link-button) {
+  display: block;
+  margin: 0;
+  padding: var(--t-space-1) 0;
+  border: 0;
+  color: var(--c-link);
+}
+.dw-panel a[aria-current="page"] {
+  color: var(--c-ink);
+  font-weight: var(--t-weight-strong);
+}
+.dw-account .dw-panel {
+  inset-inline-end: 0;
+  top: calc(100% + var(--t-space-2)); /* claims-check: allow (موضع CSS، لا ادعاء) */
+  width: max-content;
+  max-width: min(20rem, 90vw);
+  overflow-wrap: anywhere;
+}
+.dw-account .dw-panel p {
+  margin: 0 0 var(--t-space-2);
+  color: var(--c-ink-muted);
+}
+.dw-more {
+  position: relative;
+}
+.dw-more .dw-panel {
+  inset-inline-start: calc(100% + var(--t-space-3)); /* claims-check: allow (موضع CSS، لا ادعاء) */
+  top: 0;
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: var(--t-space-6);
+}
+.dw-more .dw-panel[hidden] {
+  display: none;
+}
+
+.dw-main {
+  grid-area: main;
+  min-width: 0;
+  padding: var(--t-space-5) var(--t-space-6) var(--t-space-7);
+}
+.dw-main:focus-visible {
+  outline: none;
+}
+.dw-main a {
+  color: var(--c-link);
+}
+
+/* --- الصفحة --- */
+.dw-page {
+  max-width: 88rem;
+  margin-inline: auto;
+}
+.dw-page > :is(section, form, .dw-sheet),
+.dw-column > section {
+  margin-block-end: var(--t-space-5);
+}
+.dw-page p {
+  max-width: var(--t-measure);
+}
+.dw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--t-space-1) var(--t-space-4);
+  margin-block-end: var(--t-space-5);
+}
+.dw-head :is(h1, p) {
+  margin: 0;
+}
+.dw-head p,
+.dw-quiet {
+  color: var(--c-ink-muted);
+}
+.dw-quiet {
+  font-size: var(--t-size-sm);
+}
+
+/* ما ينتظرك: السطح الوحيد بحافة زعفرانية. */
+.dw-wait,
+.dw-sheet {
+  border-radius: var(--t-radius-surface);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  padding: var(--t-space-4) var(--t-space-5);
+}
+.dw-wait {
+  border-block-start: 5px solid var(--c-wait);
+}
+:is(.dw-wait, .dw-sheet) > :is(h2, h3):first-child {
+  margin-block-start: 0;
+}
+.dw-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-rows > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--t-space-4);
+  padding-block: var(--t-space-3);
+  border-block-start: 1px solid var(--c-line);
+}
+.dw-rows > li:first-child {
+  border-block-start: 0;
+}
+.dw-rows + .dw-rows {
+  border-block-start: 1px solid var(--c-line);
+}
+.dw-rows > li > div {
+  min-width: 0;
+}
+.dw-rows :is(h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.dw-rows p {
+  color: var(--c-ink-muted);
+  font-size: var(--t-size-sm);
+}
+.dw-rows > li > a {
+  flex: none;
+}
+.dw-empty,
+.dw-loading {
+  color: var(--c-ink-muted);
+}
+.dw-problem {
+  padding: var(--t-space-3) var(--t-space-4);
+  margin-block: var(--t-space-3);
+  border-radius: var(--t-radius-control);
+  background: var(--c-bad-soft);
+  color: var(--c-on-bad-soft);
+}
+.dw-problem p {
+  margin: 0 0 var(--t-space-1);
+  white-space: pre-line;
+}
+.dw-done:empty {
+  display: none;
+}
+.dw-done {
+  padding: var(--t-space-2) var(--t-space-4);
+  border-radius: var(--t-radius-control);
+  background: var(--c-good-soft);
+  color: var(--c-on-good-soft);
+}
+
+/* --- شريط المشروع: العنصر المميز. لونه يقول من يحمل العمل، ونصه يقوله أيضاً --- */
+.dw-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-bar a {
+  display: block;
+  box-sizing: border-box;
+  height: 100%; /* claims-check: allow (عرض CSS، لا ادعاء) */
+  min-height: 3.5rem;
+  padding: var(--t-space-1) var(--t-space-3);
+  border-radius: var(--t-radius-bar);
+  font-size: var(--t-size-sm);
+  line-height: var(--t-leading-tight);
+  text-decoration: none;
+}
+.dw-bar li:first-child a {
+  border-start-start-radius: var(--t-radius-surface);
+  border-end-start-radius: var(--t-radius-surface);
+}
+.dw-bar li:last-child a {
+  border-start-end-radius: var(--t-radius-surface);
+  border-end-end-radius: var(--t-radius-surface);
+}
+.dw-bar :is(b, span) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-block: 1px;
+}
+.dw-bar a:hover b {
+  text-decoration: underline;
+}
+.dw-bar [data-by="done"] a {
+  background: var(--c-done);
+  color: var(--c-on-done);
+}
+.dw-bar [data-by="moving"] a {
+  background: var(--c-moving);
+  color: var(--c-on-moving);
+}
+.dw-bar [data-by="wait"] a,
+.dw-state[data-by="wait"] {
+  background: var(--c-wait);
+  color: var(--c-on-wait);
+}
+.dw-bar [data-by="idle"] a {
+  background: var(--c-idle);
+  color: var(--c-on-idle);
+}
+.dw-bar [data-by="rest"] a {
+  background: var(--c-surface-raised);
+  color: var(--c-ink);
+}
+.dw-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--t-space-1) var(--t-space-4);
+  margin: var(--t-space-2) 0 0;
+  color: var(--c-ink-muted);
+  font-size: var(--t-size-sm);
+}
+.dw-key [data-by]::before {
+  content: "";
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline-end: var(--t-space-1);
+  border-radius: var(--t-radius-bar);
+  vertical-align: -1px;
+  background: var(--c-idle);
+}
+.dw-key [data-by="done"]::before {
+  background: var(--c-done);
+}
+.dw-key [data-by="moving"]::before {
+  background: var(--c-moving);
+}
+.dw-key [data-by="wait"]::before {
+  background: var(--c-wait);
+}
+.dw-state {
+  flex: none;
+  padding: 0 var(--t-space-2);
+  border-radius: var(--t-radius-control);
+  background: var(--c-surface-raised);
+  color: var(--c-ink);
+  font-size: var(--t-size-sm);
+}
+
+/* --- صفحة المشروع --- */
+.dw-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(17rem, 1fr);
+  gap: var(--t-space-5);
+  align-items: start;
+}
+.dw-today {
+  grid-template-columns: minmax(20rem, 1fr) minmax(0, 1.5fr);
+}
+.dw-column > :is(form, article) {
+  margin-block-end: var(--t-space-4);
+}
+.dw-today .dw-column > h2 {
+  margin-block-start: var(--t-space-1);
+}
+.dw-head > button {
+  margin-inline: auto 0;
+}
+.dw-back,
+.dw-goal {
+  margin-block: 0 var(--t-space-3);
+}
+.dw-goal,
+.dw-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.dw-note {
+  padding: var(--t-space-2) var(--t-space-4);
+  border-radius: var(--t-radius-control);
+  background: var(--c-wait-soft);
+  color: var(--c-on-wait-soft);
+}
+.dw-clip {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.dw-rows h2 {
+  margin: 0;
+  font-size: var(--t-size-md);
+}
+.dw-open {
+  border-inline-start: 5px solid var(--c-action);
+}
+.dw-open .dw-head {
+  margin-block-end: var(--t-space-2);
+}
+.dw-open .dw-head h2 {
+  margin: 0;
+}
+.dw-open .dw-head a {
+  margin-inline-start: auto;
+}
+.dw-open > .link-button {
+  margin-block-start: var(--t-space-3);
+}
+.dw-open h2:focus {
+  outline: none;
+}
+
+/* --- اللوحي --- */
+@media (max-width: 64rem) {
+  .dw-main {
+    padding-inline: var(--t-space-5);
+  }
+  .dw-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- الهاتف: التنقل شريط أسفل الشاشة، ولوحة الشاشات فوقه بعرضها --- */
+@media (max-width: 48rem) {
+  .dw {
+    grid-template: var(--t-topbar) 1fr / minmax(0, 1fr);
+    grid-template-areas: "top" "main";
+  }
+  .dw-rail {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 3;
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+  .dw-rail > ul {
+    position: static;
+    flex-direction: row;
+    padding: var(--t-space-1);
+  }
+  .dw-rail > ul > li {
+    flex: 1;
+  }
+  .dw-rail > ul > li > a,
+  .dw-more > button {
+    min-height: 3.25rem;
+  }
+  .dw-more {
+    position: static;
+  }
+  .dw-more .dw-panel {
+    inset-inline: var(--t-space-2);
+    top: auto;
+    bottom: calc(100% + var(--t-space-2)); /* claims-check: allow (موضع CSS، لا ادعاء) */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--t-space-4);
+    max-height: 70vh;
+    overflow: auto;
+  }
+  .dw-panel :is(a, .link-button) {
+    padding-block: var(--t-space-2);
+  }
+  /* جدول عريض في شاشة قائمة يُمرَّر داخل المحتوى، ولا يجر الرأس والتنقل معه. */
+  .dw-main {
+    overflow-x: auto;
+    padding: var(--t-space-4) var(--t-space-4) 6rem;
+  }
+  .dw-wait,
+  .dw-sheet {
+    padding-inline: var(--t-space-4);
+  }
+  /* القطع تصير صفوفاً، فيبقى عنوان كل مهمة مقروءاً. */
+  .dw-bar {
+    grid-auto-flow: row;
+    gap: 2px;
+  }
+  .dw-bar a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--t-space-3);
+    min-height: 2.75rem;
+  }
+  .dw-bar span {
+    flex: none;
+  }
+  .dw-bar li:is(:first-child, :last-child, *) a {
+    border-radius: var(--t-radius-bar);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-shell="diwan"] *,
+  [data-shell="diwan"] *::before,
+  [data-shell="diwan"] *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -120,7 +120,7 @@ B-09	T-504		لم يبدأ	غير مثبت	لم يصدر	مستنتج
 E-01	T-026;T-211;T-211-cont		مبني	غير مثبت	لم يصدر	مفحوص	الصندوق بخمسة وعشرين نوعاً، كل قرار عبر خدمته ولمن يملكه، بالسبب والحقائق: app/cockpit/inbox.py، web/src/screens/Approvals.tsx؛ test_submitted_evidence_waits_for_its_reviewer_alone، test_the_inbox_shows_a_decision_exactly_to_who_may_take_it. التعديل للمسودات وحدها في شاشتها (app/drafting/routes.py)
 E-02	T-117;T-210;T-304;T-445;T-210-cont;T-631		جزئي	غير مثبت	لم يصدر	مفحوص	حالة الرخصة والباقة وحدودها، ومستكشف التدقيق: web/src/screens/Capabilities.tsx، web/src/screens/Audit.tsx، app/commercial/licensing/routes.py. لا شاشة لتجديد الرخصة، ولا مستهلك مقابل الحد، ولا تكلفة لكل إدارة أو وكيل، وتصدير SIEM بلا طريق خروج (C-15)
 E-03	T-424;T-431	V1.3: بقية المساحة المقسومة يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبنية
-E-04	T-430		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+E-04	T-430		مبني	غير مثبت	لم يصدر	مفحوص	الفاتح والداكن بإعداد الجهاز أو باختيار المستخدم، في هيكل الديوان خلف علمه: web/src/diwan/tokens.css، web/src/diwan/theme.ts؛ وتباين AA محسوب للمظهرين في web/src/test/diwan-tokens.test.ts
 E-05	T-461;T-533		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبنية
 E-06	T-211;T-501;T-532;T-602;T-604;T-632		جزئي	غير مثبت	لم يصدر	مفحوص	الخريطة ثنائية الأبعاد بشدة محرك الفجوات والتلوين التتابعي: app/cockpit/atlas.py، web/src/screens/CockpitMap.tsx؛ test_the_map_colours_a_unit_by_the_engine_severity_of_its_own_gaps، test_a_change_reaches_who_depends_on_the_unit_not_what_it_depends_on. البشر غائبون عن الخريطة، وبطاقة الوكيل بلا مشرف ولا اختصاصات ولا أرقام إجراءات ولا مستهدفات
 E-07	T-208;T-211;T-421;T-483;T-602;T-604;T-632		جزئي	غير مثبت	لم يصدر	مفحوص	كود الوكيل ومستواه وأرقامه ودراسات تطويره في درج الخريطة: app/cockpit/atlas.py، app/maturity/service.py؛ test_each_agent_figure_names_its_records_and_the_unknown_is_not_zero. لا حجم يومي وشهري وسنوي ولا تصعيدات، ومستوى الخدمة بلا سجل، وطلب الترقية واجهة برمجية بلا شاشة
@@ -256,7 +256,7 @@ P-39	T-427;T-464		لم يبدأ	غير مثبت	لم يصدر	مفحوص	الم�
 P-40	T-461		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 P-41	T-463		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 P-42	T-402		مبني	غير مثبت	لم يصدر	مفحوص	docs/architecture/deep-specs/_build/build.py، ومعه tests/unit/test_traceability.py؛ test_item_without_task_or_condition_is_named، test_closed_task_with_an_unfinished_item_needs_a_follow_up
-P-43	T-430;T-466		لم يبدأ	غير مثبت	لم يصدر	مفحوص	ورقة أنماط واحدة بمتغيرات ألوان أساسية (web/src/styles.css)؛ لا نظام تصميم ولا وضع ليلي ولا شريط مشروع
+P-43	T-430;T-466		جزئي	غير مثبت	لم يصدر	مفحوص	رموز هوية بمظهرين، وهيكل و«اليوم» وصفحة مشروع بشريطها: web/src/diwan؛ web/src/test/diwan-projects.test.tsx. الشكل النهائي ينتظر مراجعة المالك
 P-44	T-500		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 P-45	T-431		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا شاشة مهمة في web/src/screens
 P-46	T-520		لم يبدأ	غير مثبت	لم يصدر	مستنتج	

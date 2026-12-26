@@ -13,6 +13,11 @@
   --error-fg: #8a1414;
   --info-bg: #e8f3f0;
   --focus: #b35c00;
+  --off-bg: #d9d9d9;
+  --off-fg: #404040;
+  --off-border: #8c8c8c;
+  --warn-bg: #fdf3e1;
+  --warn-fg: #6b3d00;
   color: var(--fg);
   background: var(--bg);
   font-family: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, "Geeza Pro", sans-serif;
@@ -123,9 +128,9 @@ button {
   cursor: pointer;
 }
 button:disabled {
-  background: #d9d9d9;
-  color: #404040;
-  border-color: #8c8c8c;
+  background: var(--off-bg);
+  color: var(--off-fg);
+  border-color: var(--off-border);
   cursor: not-allowed;
 }
 .link-button,
@@ -229,9 +234,9 @@ dl.facts dd {
   border-color: var(--error-fg);
 }
 .tag.medium {
-  background: #fdf3e1;
-  color: #6b3d00;
-  border-color: #6b3d00;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-color: var(--warn-fg);
 }
 /* غرفة القيادة: بطاقات، وخريطة بصناديق متداخلة. */
 .cards.grid {
@@ -260,7 +265,7 @@ dl.facts dd {
   border-inline-start-color: var(--error-fg);
 }
 .unit.medium {
-  border-inline-start-color: #6b3d00;
+  border-inline-start-color: var(--warn-fg);
 }
 .unit.none {
   border-inline-start-color: var(--accent);
