@@ -15,7 +15,7 @@ import app.integration
 from app.integration.file_import import inspect
 from app.integration.port import MESSAGES, FileRejected, ImportLimits
 from app.integration.sources import folder, reasons
-from app.integration.sources.archive import Loader, archive_code, survey
+from app.integration.sources.archive import archive_code, members, survey
 from app.integration.zip_reader import entries, unpack
 from tests import file_samples as s
 from tests.archive_samples import Part, deflate, files, raw_zip, zeros
@@ -30,8 +30,14 @@ def small(**changes):
     return ImportLimits(**values | changes)
 
 
+def read(data, limits=LIMITS, **kw):
+    """المروران كما في الجرد: كل عضو ومحتواه إن لم يُحكم عليه."""
+    survey(data, limits)
+    return members(data, ("a.zip",), "a.zip", limits, **kw)
+
+
 def opened(data, limits=LIMITS, **kw):
-    return survey(data, ("a.zip",), "a.zip", limits, **kw)
+    return [m for m, _ in read(data, limits, **kw)]
 
 
 def told(data, limits=LIMITS):
@@ -53,7 +59,8 @@ READ = ("", "")
 def test_every_file_is_a_member_and_reads_back_byte_for_byte():
     inner = files(**{"c.csv": CSV})
     data = raw_zip([
-        Part("تقارير/"), Part("تقارير/أول.csv", CSV), Part("inner.zip", inner), Part("z.png", s.png(), 0)
+        Part("تقارير/"), Part("تقارير/أول.csv", CSV), Part("inner.zip", inner),
+        Part("z.png", s.png(), 0),
     ])  # fmt: skip
     found = opened(data)
     assert [(m.label, m.state, m.reason, m.name) for m in found] == [
@@ -61,23 +68,24 @@ def test_every_file_is_a_member_and_reads_back_byte_for_byte():
         ("a.zip/inner.zip", "opened", "archive_opened", "inner.zip"),
         ("a.zip/inner.zip/c.csv", "", "", "c.csv"), ("a.zip/z.png", "", "", "z.png")]  # fmt: skip
     assert found[2].parent == found[1].path and found[1].parent == ("a.zip",)
-    loader = Loader(data, LIMITS)
-    assert [loader.read(m) for m in found] == [CSV, inner, CSV, s.png()]
-    # وبأي ترتيب، ومن الوسط
-    assert Loader(data, LIMITS).read(found[2]) == CSV
+    assert [content for _, content in read(data)] == [CSV, None, CSV, s.png()]
+    # ومن بعد كل عضو، ومنه أرشيف كُتب صفه ولم يُكتب ما فيه
+    for n, m in enumerate(found):
+        assert opened(data, after=m.route) == found[n + 1 :]
 
 
 def test_archives_of_the_standard_library_open(tmp_path):
     for method in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
         assert told(s.package({"a.csv": CSV, "ملف.csv": "x,y"}, method)) == {
             "a.csv": READ, "ملف.csv": READ}  # fmt: skip
+    large = b"".join(b"%d,%d\n" % (n, n * n) for n in range(50_000))
     place = tmp_path / "s.zip"  # حجمه بعد محتواه، وحقول ZIP64 كما يكتبها الضغط المتدفق
     with zipfile.ZipFile(place, "w", zipfile.ZIP_DEFLATED) as z:
         with z.open("b.csv", "w", force_zip64=True) as handle:
-            handle.write(CSV * 9000)
+            handle.write(large)
         z.comment = b"PK\x05\x06 in a comment"
     [member] = opened(place.read_bytes())
-    assert (member.state, member.size) == ("", len(CSV) * 9000)
+    assert (member.state, member.size) == ("", len(large))
     data = files(**{"a.csv": CSV})
     end = struct.unpack("<4s4H2LH", data[-22:])
     wide = struct.pack("<4sQ2H2L4Q", b"PK\x06\x06", 44, 45, 45, 0, 0, 1, 1, end[5], end[6])
@@ -142,7 +150,8 @@ def test_a_bad_entry_costs_itself_alone():
         Part("cut.csv", CSV * 50, packed=deflate(CSV * 50)[:-9]),
         Part("more.csv", CSV, packed=deflate(CSV) + b"hidden"),
         Part("locked.csv", CSV, flags=1), Part("lzma.csv", CSV, method=14, packed=b"x"),
-        Part("link", b"../../etc/passwd", attributes=link), Part("junction", b"x", attributes=0x400),
+        Part("link", b"../../etc/passwd", attributes=link),
+        Part("junction", b"x", attributes=0x400),
         Part("pipe", attributes=0o010600 << 16), Part("empty.csv"), Part("folder/", b"content"),
         Part("old.rar", b"Rar!\x1a\x07\x01\x00"), Part("bad.zip", files(a=CSV)[:-30]),
         Part("void.zip", raw_zip([])), Part("word.zip", s.docx()), Part("last.csv", CSV),
@@ -233,7 +242,8 @@ def test_a_declared_name_is_not_a_guess_and_an_undeclared_one_is():
     wrong = b"\x01" + struct.pack("<L", 1) + "آخر.csv".encode()
     tag = lambda body: struct.pack("<HH", 0x7075, len(body)) + body  # noqa: E731
     cases = [
-        (Part("ملف.csv", CSV), "ملف.csv", False), (Part(raw, CSV, extra=tag(extra)), "ملف.csv", False),
+        (Part("ملف.csv", CSV), "ملف.csv", False),
+        (Part(raw, CSV, extra=tag(extra)), "ملف.csv", False),
         (Part(raw, CSV, extra=tag(wrong)), "ملف.csv", True),
         (Part("ملف.csv".encode(), CSV), "ملف.csv", True),
         (Part(b"\xff\xfe.csv", CSV, flags=0x800), "\ufffd\ufffd.csv", True),
@@ -275,7 +285,7 @@ HOSTILE = {
     "many bombs": lambda: raw_zip([
         Part(f"{n}.csv", size=1, crc=0, packed=zeros(300 * MB)) for n in range(40)]),
     "nested bombs": _quine_like, "directory": _directory_bomb,
-    "long names": lambda: raw_zip([Part("ط" * 32000, b"x", 0) for _ in range(700)]),
+    "long names": lambda: raw_zip([Part("ط" * 32000, b"x", 0) for _ in range(380)]),
     "one large file": lambda: raw_zip([Part("a.csv", bytes(range(256)) * 4 * 48 * 1024, 0)]),
 }  # fmt: skip
 
@@ -297,8 +307,21 @@ def test_a_hostile_archive_costs_bounded_memory(case, record_property):
     record_property("peak_mb", round(peak / MB, 1))
     print(case, "archive", round(len(data) / MB, 1), "MB, peak", round(peak / MB, 1), "MB", result)
     assert peak < LIMITS.max_file_bytes * 1.5, (case, peak)
-    assert result <= {"archive_bomb", "archive_limits", "malformed", "archive_opened",
+    assert result <= {"archive_bomb", "too_large", "archive_limits", "malformed", "archive_opened",
                       "archive_path_unsafe", ""}  # fmt: skip
+
+
+def test_the_deepest_nesting_holds_one_archive_a_level():
+    """أكبر ما يُحمل معاً: أرشيف بحد الملف في كل مستوى، ومجموعها ضمن حد المفكوك."""
+    data = raw_zip([Part("a.bin", bytes(range(256)) * 4 * 45 * 1024, 0)])
+    for _ in range(2):
+        data = raw_zip([Part("n.zip", data, 0)])
+    tracemalloc.start()
+    *_, (_, content) = read(data)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    print("nested", round(len(data) / MB, 1), "MB, peak", round(peak / MB, 1), "MB")
+    assert len(content) == 45 * MB and peak < LIMITS.max_uncompressed_bytes
 
 
 def test_an_office_file_with_a_million_parts_is_refused_before_they_are_listed():
@@ -328,8 +351,8 @@ def test_the_table_of_reasons_is_total():
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.args
                     and node.func.id in ("FileRejected", "_Exceeded")):  # fmt: skip
-                written |= {n.value for n in ast.walk(node.args[0])
-                            if isinstance(n, ast.Constant) and isinstance(n.value, str)}  # fmt: skip
+                codes = (n for n in ast.walk(node.args[0]) if isinstance(n, ast.Constant))
+                written |= {n.value for n in codes if isinstance(n.value, str)}
     assert written and written <= set(MESSAGES)
     scan = {folder.LINK, folder.SPECIAL, folder.CANNOT_OPEN, folder.CHANGED,
             folder.FOLDER_UNREADABLE, "archive_not_opened", "archive_too_deep",

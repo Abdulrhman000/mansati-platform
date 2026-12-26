@@ -10,8 +10,6 @@ import pytest
 
 from app.integration.sources import folder as f
 from app.integration.sources import roots
-from app.integration.sources.scan import ARCHIVE, archive_code
-from tests import file_samples as s
 
 LIMIT = 1000
 WINDOWS = sys.platform == "win32"
@@ -227,18 +225,3 @@ def test_a_pipe_does_not_hang_and_a_name_that_is_not_utf8_is_kept(tmp_path):
         with pytest.raises(f.Unread) as refused:
             folder.read(("pipe",), LIMIT)
     assert refused.value.code == f.SPECIAL
-
-
-# --- الأرشيف ---
-
-
-@pytest.mark.parametrize(("data", "name", "code"), [
-    (s.package({"a.txt": "x"}), "a.zip", ARCHIVE), (s.package({"a.txt": "x"}), "a", ARCHIVE),
-    (b"Rar!\x1a\x07\x01\x00", "a.rar", ARCHIVE), (b"7z\xbc\xaf\x27\x1c", "b.bin", ARCHIVE),
-    (b"\x1f\x8b\x08", "a.tgz", ARCHIVE), (b"\0" * 257 + b"ustar", "x", ARCHIVE),
-    (s.docx(), "a.docx", None), (s.package({"a": "x"}), "a.docm", None),
-    (s.package({"a": "x"}), "a.pdf", "extension_mismatch"), (s.png(), "a.png", None),
-])  # fmt: skip
-def test_an_archive_is_known_without_opening_it(data, name, code, monkeypatch):
-    monkeypatch.setattr("zipfile.ZipFile", None)
-    assert archive_code(data, name) == code

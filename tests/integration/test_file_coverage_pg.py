@@ -129,7 +129,7 @@ def test_the_mapping_from_the_scan_is_total(bench):
     [(rule,)] = bench.rows("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid ="
                            " 'integration.source_items'::regclass"
                            " AND conname = 'source_items_state_check'")  # fmt: skip
-    known = {"imported", "rejected", "unreadable", "refused"}
+    known = {"imported", "rejected", "unreadable", "refused", "opened"}
     assert set(rule.split("'")[1::2]) == known
     with bench.db.app_scope(bench.org.id) as conn:
         for item, missing, excluded, twin, outcome in itertools.product(
@@ -140,6 +140,8 @@ def test_the_mapping_from_the_scan_is_total(bench):
                 expected = ("excluded", "excluded_by_person")
             elif missing:
                 expected = ("excluded", "missing_from_source")
+            elif item == "opened":  # حاوية: صفه خارج العدّ
+                expected = ("excluded", "why")
             elif item != "imported":
                 expected = ("failed", "why")
             else:
@@ -166,7 +168,7 @@ def test_every_scan_result_lands_in_one_state(bench):
     assert bench.states(source) == {
         "جدول.csv": ("waiting", "not_extracted_yet"), "ممسوح.pdf": ("waiting", "not_extracted_yet"),
         "نسخة/جدول.csv": ("duplicate", "same_content"), "فارغ.csv": ("failed", "empty"),
-        "حزمة.zip": ("failed", "archive_not_opened"), "رابط": ("failed", "link"),
+        "حزمة.zip/a.txt": ("failed", "unsupported_type"), "رابط": ("failed", "link"),
         "زال.csv": ("excluded", "missing_from_source")}  # fmt: skip
     view = bench.coverage(source)
     assert view["inventory"] == 7
