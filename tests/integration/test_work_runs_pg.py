@@ -592,3 +592,17 @@ def test_a_run_starts_in_under_a_second(bench):
         bench.started(task)
         spent.append(time.perf_counter() - began)
     assert sorted(spent)[2] < 1, spent
+
+
+def test_a_draft_whose_supervisor_left_is_refused(bench):
+    """فحوص التسجيل نفسها: لا وكيل بلا مشرف نشط، ولو مسودة."""
+    task = bench.assigned(bench.build())
+    _disable(bench, bench.supervisor, task)
+    assert code(bench.start(task)) == (409, "supervisor_inactive")
+    assert bench.count()[1:] == (0, 0)
+
+
+def test_run_steps_are_jobs_of_the_main_queue(bench):
+    """قد تستدعي الخطوة نموذجاً، فعاملها عامل النماذج لا عامل المجلدات (T-410)."""
+    bench.started(bench.assigned(bench.build()))
+    assert bench.rows("SELECT job_type, queue FROM audit.jobs") == [("work.run_step", "main")]
