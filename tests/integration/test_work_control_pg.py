@@ -7,6 +7,7 @@ import uuid
 
 import pytest
 
+from app.audit.api import Actor, append
 from app.commercial.licensing.state import LicenseState
 from app.policy.api import FAILURE_REASONS, Decision, PermissionDenied, Role
 from app.shared.contracts import validate
@@ -63,6 +64,21 @@ def test_a_pause_during_a_step_is_confirmed_at_once_and_nothing_starts_after(ben
     assert bench.live_jobs() == []
     [paused] = [d for a, d, _ in bench.events(item["id"]) if a == "run.paused"]
     assert paused["requested_by"] == str(bench.owner)
+
+
+def test_a_pause_does_not_wait_for_a_step_that_holds_the_audit_chain(bench):
+    """خطوة دققت ثم أطالت تقفل سلسلة تدقيق الجهة، والطلب يُكتب بلا حدث فلا ينتظرها ولا يتشابك معها."""
+    held = Held()
+
+    def audits(ctx):
+        append(ctx.conn, tenant_id=bench.org.id, actor=Actor(type="system", id="work.runs"),
+               action="run.paused", resource_type="step")  # fmt: skip
+        return held(ctx)
+
+    item = bench.run("chain", first=audits)
+    with bench.working(held) as outcome:
+        assert bench.pressed(item, "pause")["code"] == "pause_requested" and outcome == []
+    assert outcome == ["succeeded"] and bench.read(item)["reason"] == "paused"
 
 
 def test_a_pause_during_the_last_step_leaves_a_finished_run(bench):
@@ -461,6 +477,7 @@ def test_a_failure_during_a_requested_stop_stays_a_failure(bench):
     with bench.working(held):
         bench.pressed(item, "cancel")
     assert bench.statuses(item) == ("failed", "source_unreadable", ["failed", "pending"])
+    assert bench.events(item["id"])[-1][1]["requested_by"] == str(bench.owner)
 
 
 def test_a_denied_action_keeps_its_own_answer(bench):

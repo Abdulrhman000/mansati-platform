@@ -241,7 +241,7 @@ class _Execution:
     def _fail(self, run: store.Row, step: UUID, code: str, done: dict[str, Any]) -> None:
         ended = self.ports.clock()
         _fail_step(self.job.conn, step, code, ended, **done)
-        moves.finish(self.job.conn, run, code, ended)
+        moves.finish(self.job.conn, store.hold_run(self.job.conn, run["id"]), code, ended)
 
     def _ask(self, run: store.Row, ctx: StepContext, need: PersonNeeded) -> str | None:
         """يحفظ السؤال ويقف التشغيل، أو يعيد رمز سؤال لا يصح. الخطوة تبقى ``pending``."""

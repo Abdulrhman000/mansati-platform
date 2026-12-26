@@ -191,7 +191,7 @@ def test_a_run_resumed_after_a_day_gives_the_same_result(bench, monkeypatch):
     result["audit"].remove("run.wait_overdue")
     assert result == calm
     found = bench.read(later.item)
-    assert found["finished_at"][:10] > found["started_at"][:10]
+    assert found["steps"][2]["started_at"][:10] > found["started_at"][:10]
     print("FAULT day: same result one simulated day after the question and the pause")
 
 
