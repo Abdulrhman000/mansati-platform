@@ -5,7 +5,7 @@
 
 **لكل ملف حالة واحدة وسبب:** حُفظ (``imported``)، أو رُفض بقاعدة استيراد (``rejected``)، أو تعذر فتحه
 (``unreadable``)، أو ليس ملفاً عادياً (``refused``). العدّاد يزيد مع سرد المجلد، ويُقابَل عند الإتمام
-بعدد الصفوف. حالات قراءة المتن ليست هنا (T-411).
+بعدد الصفوف. وحالة التغطية تكتبها القاعدة مع كل صف (``coverage``، T-411).
 
 **التغيّر** ببصمة المحتوى: البصمة نفسها لا تكتب صفاً جديداً، وبصمة أخرى نسخة جديدة وملف جديد. وما لم
 يُر يُعلَّم مفقوداً ولا يُحذف. ومجلد لا يُفتح يوقف الجرد قبل أن يُعلَّم شيء.
@@ -30,7 +30,7 @@ from app.audit.api import Actor, DeadJob, append, enqueue_job, register_job
 from app.commercial.api import LicenseState
 from app.integration.file_import import CapabilityGate, FileImport, inspect
 from app.integration.port import ConnectorRefused, FileRejected
-from app.integration.sources import record
+from app.integration.sources import coverage, record
 from app.integration.sources.folder import (
     FOLDER_UNREADABLE,
     Content,
@@ -240,8 +240,10 @@ class _Batch:
             if known is not None:
                 record.supersede(self.conn, known.id, self.now)
                 version = known.version + 1
-            self.paths.add(found.path, version, state, reason, size, modified, sha256, file_id,
-                           self.scan_no, self.now)  # fmt: skip
+            added = self.paths.add(found.path, version, state, reason, size, modified, sha256,
+                                   file_id, self.scan_no, self.now)  # fmt: skip
+            if known is not None:
+                coverage.carry(self.conn, self.system.tenant_id, known.id, added)
             return
         record.update(self.conn, known.id, state, reason, size, modified, sha256, file_id,
                       self.scan_no, self.now)  # fmt: skip
