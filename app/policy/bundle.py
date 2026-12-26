@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 BUNDLE_DIR = Path(__file__).with_name("rego")
-BUNDLE_REVISION = "1.44.0"
+BUNDLE_REVISION = "1.46.0"
 """إصدار الحزمة الذي يقبله هذا الكود. يُرفع مع كل تغيير في المنطق أو الجداول."""
 ROOT = "mansati"
 DATA_PATH = "mansati/tables/data.json"

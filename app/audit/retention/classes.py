@@ -46,7 +46,8 @@ CLASSES = {
     "projects_archived": DataClass(
         "مشاريع مؤرشفة بمهامها وتشغيلاتها", "لا مدة في الوثائق (Q-358)",
         frozenset({"work.projects", "work.project_members", "work.project_sources", "work.tasks",
-                   "work.task_dependencies", "work.runs", "work.steps", "work.agent_snapshots"}),
+                   "work.task_dependencies", "work.runs", "work.steps", "work.run_waits",
+                   "work.agent_snapshots"}),
         "work.projects"),
     "source_files": DataClass(
         "ملفات زالت من مصدرها أو حلّت محلها نسخة أحدث", "لا مدة في الوثائق (Q-359)",

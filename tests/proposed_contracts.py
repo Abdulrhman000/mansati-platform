@@ -1627,6 +1627,41 @@ def without_source_link_contracts(
     _clear()
 
 
+# --- T-437: run 1.1.0 و audit-event 1.57.0 ---
+
+CONTROL_PROPOSAL = ROOT / ".pr" / "m1-run-control-contracts.md"
+
+
+def _control_change(folder: Path, *, add: bool) -> None:
+    fields = _block(CONTROL_PROPOSAL, "run-properties")
+
+    def change(schema: dict) -> None:  # type: ignore[type-arg]
+        for name in fields:
+            schema["properties"].pop(name, None)
+        if add:
+            schema["x-version"] = "1.1.0"
+            schema["properties"] |= fields
+            for name, text in _block(CONTROL_PROPOSAL, "run-descriptions").items():
+                schema["properties"][name]["description"] = text
+
+    _edit(folder, "run", change)
+    _audit_names(folder, _block(CONTROL_PROPOSAL, "audit-actions"), add=add)
+    _clear()
+
+
+@pytest.fixture
+def control_contracts(run_contracts: Path) -> Path:
+    _control_change(run_contracts, add=True)
+    return run_contracts
+
+
+@pytest.fixture
+def without_control_contracts(run_contracts: Path) -> Path:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    _control_change(run_contracts, add=False)
+    return run_contracts
+
+
 # --- T-411: حدثا استبعاد ملف وإعادته (audit-event 1.59.0) ---
 
 COVERAGE_PROPOSAL = ROOT / ".pr" / "m1-file-coverage-contracts.md"

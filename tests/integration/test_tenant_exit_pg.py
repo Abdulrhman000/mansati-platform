@@ -526,7 +526,7 @@ def test_a_table_nobody_listed_is_exported_deleted_and_certified(w, tmp_path):
     _row_in_every_table(w, w.staying)
     assert {"framework.added_later", "framework.extractions", "drafting.claims",
             "work.projects", "work.tasks",
-            "work.agent_snapshots", "work.steps"} <= set(marks)  # fmt: skip
+            "work.agent_snapshots", "work.steps", "work.run_waits"} <= set(marks)  # fmt: skip
     with w.owner.connect() as conn:
         tables = catalogue.owned(conn)
     # التشغيل بلا نص مشفر، فلا علامة له؛ وفحوص التصدير والحذف أدناه تشمله من الفهرس.

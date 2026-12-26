@@ -14,11 +14,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from app.policy.api import Subject
 from app.shared.tenancy import Connection
 
+QUESTION_MAX = 4000
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _PIPELINE = re.compile(r"^[a-z][a-z0-9_.]{0,63}$")
 _VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
@@ -39,6 +40,19 @@ class StepFailed(Exception):  # noqa: N818 - نتيجة خطوة لا خطأ
             raise ValueError("رمز فشل الخطوة: حروف إنجليزية صغيرة وأرقام وشرطة سفلية")
         super().__init__(code)
         self.code = code
+
+
+class PersonNeeded(Exception):  # noqa: N818 - توقف لا خطأ
+    """ترفعه الخطوة حين يلزمها جواب إنسان: يتراجع ما كتبته، ويقف التشغيل بلا حجز ولا معاملة، ثم
+    تُنفذ من أولها وجوابها في ``ctx.answers[key]``. السؤال الواحد بالاسم نفسه لا يُسأل مرتين.
+
+    ``for_user`` عضو في المشروع يجيب وحده؛ وبدونه يجيب من يملك إيقاف التشغيل."""
+
+    def __init__(self, key: str, question: str, for_user: UUID | None = None) -> None:
+        if not _NAME.match(key) or not 0 < len(question.strip()) <= QUESTION_MAX:
+            raise ValueError("السؤال باسم إنجليزي قصير ونص لا يتجاوز السقف")
+        super().__init__(key)  # النص لا يدخل رسالة الاستثناء
+        self.key, self.question, self.for_user = key, question, for_user
 
 
 @dataclass(frozen=True)
@@ -64,7 +78,8 @@ class StepResult:
 @dataclass(frozen=True)
 class StepContext:
     """ما تتلقاه الخطوة. اللقطة هي المصدر الوحيد لتعريف الوكيل ومهاراته وتعليماته ونماذجه: ما تغير
-    في الكتالوج بعد البدء لا يصل إليها. و ``conn`` في معاملة الجهة، بلا ``commit`` يدوي."""
+    في الكتالوج بعد البدء لا يصل إليها. و ``conn`` في معاملة الجهة، بلا ``commit`` يدوي. وحدث
+    التدقيق آخر ما تكتبه الخطوة: يقفل سلسلة الجهة حتى تنتهي، فينتظرها كل تدقيق آخر."""
 
     conn: Connection = field(repr=False)
     subject: Subject
@@ -82,6 +97,16 @@ class StepContext:
     previous: Mapping[str, Any] | None = field(default=None, repr=False)
     """``data`` الخطوة السابقة."""
     heartbeat: Callable[[], object] = field(default=lambda: None, repr=False)
+    answers: Mapping[str, str] = field(default_factory=dict, repr=False)
+    """أجوبة ما سألته هذه الخطوة (``PersonNeeded``) بأسماء أسئلتها."""
+
+    def effect_key(self, name: str = "step") -> UUID:
+        """مفتاح أثر سمته الخطوة: ثابت في كل محاولة وبعد كل انتظار أو استئناف، ولا يشاركه أثر آخر.
+
+        ما يُكتب عبر ``conn`` لا يحتاجه: يثبت مع نتيجة الخطوة في معاملة واحدة أو يتراجع معها. وما يقع
+        خارجها يقع مرة **إن رفض متلقيه مفتاحاً سبق**؛ وإلا فقد يتكرر إن مات العامل بعد الأثر وقبل
+        التثبيت، ولا تكشفه المنصة."""
+        return uuid5(self.step_id, name)
 
     def prompt(self, step: str) -> str:
         return next(str(p["text"]) for p in self.snapshot["prompts"] if p["step"] == step)
