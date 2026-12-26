@@ -82,37 +82,37 @@ A-09	T-483		لم يبدأ	غير مثبت	لم يصدر	مفحوص	المكتب�
 A-10	T-216		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
 A-11	T-205;T-205-cont		مبني	غير مثبت	لم يصدر	مفحوص	مبني؛ app/engines/shapley.py
 A-12	T-109;T-466		مبني	غير مثبت	لم يصدر	مستنتج	
-X-01	T-106;T-107;T-111		مبني	غير مثبت	لم يصدر	مستنتج	
-X-02	T-104;T-105		مبني	غير مثبت	لم يصدر	مستنتج	
-X-03	T-105;T-119;T-472		مبني	غير مثبت	لم يصدر	مستنتج	
-X-04	T-104;T-106		مبني	غير مثبت	لم يصدر	مستنتج	
-X-05	T-104;T-472		مبني	غير مثبت	لم يصدر	مستنتج	
-X-06	T-104;T-107		مبني	غير مثبت	لم يصدر	مستنتج	
-X-07	T-105-cont2;T-119		مبني	غير مثبت	لم يصدر	مستنتج	
-X-08	T-107;T-108		مبني	غير مثبت	لم يصدر	مستنتج	
-X-09	T-108		مبني	غير مثبت	لم يصدر	مستنتج	
+X-01	T-106;T-107;T-111;T-113		مبني	غير مثبت	لم يصدر	مفحوص	app/evidence/service.py، app/engines/coverage.py، app/drafting/generate.py، app/reports/export/service.py؛ test_coverage_from_the_ledger_counts_approved_evidence_only، test_evidence_outside_the_context_is_refused، test_approved_drafts_are_exported_with_their_evidence_annex
+X-02	T-104;T-105		مبني	غير مثبت	لم يصدر	مفحوص	config/framework_packs/adaep-model-2026-v2/framework.json عبر POST /framework-packs/{pack_id}/instantiate؛ test_adaep_structure_11_1_1_and_caps، test_every_pack_loads_as_draft_and_publishes_by_human
+X-03	T-105;T-119;T-472;T-616		جزئي	غير مثبت	لم يصدر	مفحوص	المحرك يقبل أي إطار بيانات: app/framework/packs.py، app/framework/xlsx.py؛ test_new_framework_without_code_abu_dhabi_shape، test_every_framework_type_is_data. من الأطر الخمسة حزمة أبوظبي وحدها في config/framework_packs
+X-04	T-104;T-105;T-106;T-608		جزئي	غير مثبت	لم يصدر	مفحوص	المبادرات المشتركة ثلاث حزم: config/framework_packs/adaep-collaborative-initiatives-2026؛ test_initiative_scorecard_weights. لا حقل لمعيار إدارة واحدة أو مشترك في app/framework/model.py، ولا نموذج لجائزة فردية
+X-05	T-104;T-105;T-472		مبني	غير مثبت	لم يصدر	مفحوص	config/framework_packs/internal-award-template، app/framework/model.py، app/framework/rubric.py؛ test_the_internal_award_publishes_only_with_the_tenants_weights، test_an_internal_award_shows_its_own_weights_as_the_tenants
+X-06	T-104;T-107;T-607		جزئي	غير مثبت	لم يصدر	مفحوص	أنواع البنود وربط سلسلة المؤشر بالبند: app/framework/model.py، app/evidence/kpi.py؛ test_kpi_series_values_need_approved_sources_in_the_same_tenant. لا وسم قائد أو متأخر، ولا رابط بين ممكن ونتيجة
+X-07	T-105-cont2;T-107;T-119;T-609		جزئي	غير مثبت	لم يصدر	مفحوص	المسطرة والمعايير بنسخها: app/framework/rubric.py، app/framework/registry.py؛ test_changes_create_a_new_version_and_diff. محرك maturity.rubric مسجل ومختبر (test_the_pack_rubric_drives_bands_and_caps) ولا يستدعيه مسار، ولا بيانات ADLI
+X-08	T-107;T-108;T-609		جزئي	غير مثبت	لم يصدر	مفحوص	التغطية والفجوات: app/gap_engine/service.py:155، POST /frameworks/{id}/gaps؛ test_gaps_come_from_the_real_sources_as_contract_documents. درجة النضج بالمسطرة لا مسار يحسبها، فلا خط أساس مقابل مستهدف
+X-09	T-108;T-114;T-610		جزئي	غير مثبت	لم يصدر	مفحوص	فجوات كل إدارة وإسناد المعيار إلى وحدته: app/gap_engine/scope.py، app/studio/plan.py؛ test_a_department_reads_its_units_gaps_and_no_other، test_advisor_team_follows_gaps_and_ownership. لا خطة زمنية ولا مهام للإدارات
 X-10	T-207;T-207-cont;T-460	V1.0: ملف التعقيب على ملاحظات المقيمين بلا مهمة، والموعد معلق (Q-360)	جزئي	غير مثبت	لم يصدر	مفحوص	ملف الترشح DOCX مبني؛ app/reports/premium
-X-11	T-106;T-106-cont;T-106-cont3;T-450		جزئي	غير مثبت	لم يصدر	مستنتج	
+X-11	T-106;T-106-cont;T-106-cont3;T-450;T-610		جزئي	غير مثبت	لم يصدر	مفحوص	قائمة الجاهزية والقفل: app/evidence/reads.py، app/evidence/decisions.py؛ test_readiness_checklist_counts_only_current_approved_evidence، test_locked_period_is_replaced_only_through_an_audited_event. لا إنذار بمهلة قبل موعد التسليم
 X-12	T-207-cont;T-216		جزئي	غير مثبت	لم يصدر	مفحوص	الإنذار مبني؛ المقيّم الداخلي مفتوح
 X-13	T-216		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
 X-14	T-506;T-531		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
-X-15	T-115;T-535		مبني	غير مثبت	لم يصدر	مستنتج	
-X-16	T-115;T-474;T-532;T-535		مبني	غير مثبت	لم يصدر	مستنتج	
-X-17	T-115		مبني	غير مثبت	لم يصدر	مستنتج	
-X-18	T-205;T-207		مبني	غير مثبت	لم يصدر	مستنتج	
+X-15	T-115;T-216;T-535		جزئي	غير مثبت	لم يصدر	مفحوص	المقارنة تعمل: app/advisor/skills/benchmarking.py عبر POST /advisor/skills/{skill_id}/run؛ test_benchmarking_compares_only_evidenced_values_and_declares_the_external_step. استشعار القضايا بلا انحراف ولا ترتيب (app/advisor/skills/core_issue_sensing.py:23)
+X-16	T-115;T-216;T-474;T-532;T-535;T-611		جزئي	غير مثبت	لم يصدر	مفحوص	سلسلة القيمة: app/advisor/skills/value_chain.py؛ test_value_chain_names_the_units_outside_it. السيناريوهات إنذار وتعرّض فقط (app/advisor/skills/proactive_scenarios.py:22)، بلا متفائل ومرجعي ومتشائم
+X-17	T-115;T-611		جزئي	غير مثبت	لم يصدر	مفحوص	app/advisor/skills/institutional_innovation.py يسرد البنود بلا ممارسة؛ test_innovation_lists_uncovered_nodes_and_writes_no_idea. لا تحليل قيود ولا مقياس أثر لكل مبادرة، وإشارات T-209 غير موصولة
+X-18	T-205;T-207;T-207-cont;T-418;T-462;T-463		جزئي	غير مثبت	لم يصدر	مفحوص	الحزمة DOCX بأرقام قبل وبعد وسجل أثر ببصماته: app/reports/premium/pack.py؛ test_before_and_after_come_from_the_record_of_each_month، test_the_register_ties_each_entry_to_its_record_and_hashes. لا PDF ولا Excel ولا رسوم
 X-19	T-103;T-433		جزئي	غير مثبت	لم يصدر	مفحوص	الدروس تُعتمد وتُقارن؛ لا يقرؤها تشغيل ولا صياغة؛ app/organization/knowledge.py
-O-01	T-105;T-105-cont3		مبني	غير مثبت	لم يصدر	مستنتج	
+O-01	T-105;T-105-cont3;T-612		جزئي	غير مثبت	لم يصدر	مفحوص	بنود 4 إلى 10 مفككة عناوين، ونسخة 2026 بإرشاد: config/framework_packs/iso-9001، config/framework_packs/iso-9001-2026؛ test_iso_2026_clauses_have_numbers_titles_pages_and_our_own_guidance. لا متطلبات أدلة ولا معلومات موثقة لأي بند
 O-02	T-503		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 O-03	T-503		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
-O-04	T-106;T-108;T-503		مبني	غير مثبت	لم يصدر	مستنتج	
+O-04	T-105-cont2;T-106;T-108;T-113;T-423;T-503;T-612		جزئي	غير مثبت	لم يصدر	مفحوص	حكم إنسان لكل بند وتقرير تدقيق: app/framework/clauses.py، app/reports/export/service.py؛ test_a_clause_status_is_stored_audited_and_kept_as_history، test_the_audit_report_states_findings_without_a_score. لا تدقيق للبند من الملفات، ولا قيمة لفجوة حرجة
 O-05	T-503		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 O-06	T-503		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
-O-07	T-115		مبني	غير مثبت	لم يصدر	مستنتج	
+O-07	T-108-cont2;T-115;T-613		جزئي	غير مثبت	لم يصدر	مفحوص	اقتراح بند للإجراء يؤكده إنسان: app/gap_engine/candidates.py؛ test_confirming_uses_the_existing_link_and_closes_the_gap. لا وسم لبند أيزو على عمل الوكيل أو مخرجه
 B-01	T-504		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 B-02	T-504;T-536		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
-B-03	T-201;T-202;T-211-screens		جزئي	غير مثبت	لم يصدر	مستنتج	
-B-04	T-202		مبني	غير مثبت	لم يصدر	مستنتج	
-B-05	T-201		مبني	غير مثبت	لم يصدر	مستنتج	
+B-03	T-201;T-202;T-203;T-204;T-211-screens		جزئي	غير مثبت	لم يصدر	مفحوص	المسارات والتسليم للمصنع واستيراد XLSX عبر الواجهات: app/zero_bureaucracy/triage.py، app/zero_bureaucracy/sheets.py، app/studio/spec_steps.py؛ test_a_procedure_covers_the_eight_paths_and_replays، test_an_approved_handoff_becomes_a_draft_and_only_the_factory_deploys_it. شاشتا الاستيراد والفرز غير مبنيتين
+B-04	T-202;T-614		جزئي	غير مثبت	لم يصدر	مفحوص	app/engines/mcda.py عبر POST /zb/portfolio؛ test_the_portfolio_ranks_current_triages_only، test_ranking_is_a_weighted_sum_of_percentiles. الجاهزية الرقمية بلا مقياس في config/zero_bureaucracy/ruleset-v2.json، والشكاوى غائبة
+B-05	T-201		مبني	غير مثبت	لم يصدر	مفحوص	app/zero_bureaucracy/estimates.py عبر POST /zb/procedures؛ test_observed_volume_is_annualised_and_never_high، test_every_number_carries_its_label_and_totals_take_the_weakest، test_peer_median_reads_frozen_measurements_of_the_unit
 B-06	T-442		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لم أجد أثراً للمراقب الظلي؛ بحث في app وconfig
 B-07	T-202;T-441		جزئي	غير مثبت	لم يصدر	مفحوص	الفرز والترتيب مبنيان؛ المخطط الجامع غير مبني؛ لا أثر في app
 B-08	T-504		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
@@ -145,7 +145,7 @@ F-07	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج
 F-08	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 F-09	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 F-10	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
-F-11	T-024;T-530		مبني	غير مثبت	لم يصدر	مستنتج	
+F-11	T-008;T-024;T-483;T-530;T-615		جزئي	غير مثبت	لم يصدر	مفحوص	الطابور والإعادة والتدهور: app/audit/jobs/queue.py، app/model_gateway/gateway.py؛ test_failures_back_off_then_dead_letter_at_max_attempts، test_every_fault_suspends_the_draft_once_and_the_service_return_finishes_it. الإنذار غير مبني: تعذر OPA حدث تدقيق لا ينبه أحداً (app/policy/health.py)
 F-12	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 F-13	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
 F-14	T-530		لم يبدأ	غير مثبت	لم يصدر	مستنتج	
