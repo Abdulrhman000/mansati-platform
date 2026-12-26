@@ -1541,3 +1541,35 @@ def without_work_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-421: run و run-step 1.0.0 و audit-event 1.55.0 ---
+
+RUN_PROPOSAL = ROOT / ".pr" / "m1-work-runs-contracts.md"
+RUN_CONTRACTS = ("run", "run-step")
+
+
+def _run_change(folder: Path, *, add: bool) -> None:
+    for name in RUN_CONTRACTS:
+        target = folder / f"{name}.schema.json"
+        if not add:
+            target.unlink(missing_ok=True)
+        elif not target.exists():
+            text = json.dumps(_block(RUN_PROPOSAL, name), ensure_ascii=False)
+            target.write_text(text, encoding="utf-8")
+    _audit_names(folder, _block(RUN_PROPOSAL, "audit-actions"), add=add)
+    _clear()
+
+
+@pytest.fixture
+def run_contracts(work_contracts: Path) -> Path:
+    """مع عقود T-420، فالتشغيل فوق المهمة."""
+    _run_change(work_contracts, add=True)
+    return work_contracts
+
+
+@pytest.fixture
+def without_run_contracts(work_contracts: Path) -> Path:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    _run_change(work_contracts, add=False)
+    return work_contracts
