@@ -1,0 +1,120 @@
+/*
+ * رموز هوية الواجهة: تغيير الشكل يبدأ من هذا الملف وحده وينتهي فيه.
+ * الألوان مرتان، للفاتح والداكن، بالأسماء نفسها. وكل زوج نص وخلفية مستعمل في diwan.css يفحص تباينه
+ * diwan-tokens.test.ts. الهوية النهائية قرار المالك، وما هنا قيم أولى.
+ */
+:root {
+  /* الخط: ما على الجهاز فقط، بلا ملف خط مشحون ولا طلب خارجي */
+  --t-font: "Dubai", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, "Geeza Pro", sans-serif;
+  --t-font-code: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --t-size-sm: 0.875rem;
+  --t-size-md: 1rem;
+  --t-size-lg: 1.1875rem;
+  --t-size-xl: 1.75rem;
+  --t-leading: 1.65;
+  --t-leading-tight: 1.35;
+  --t-weight: 400;
+  --t-weight-strong: 700;
+
+  /* المسافات: مضاعفات أربعة */
+  --t-space-1: 0.25rem;
+  --t-space-2: 0.5rem;
+  --t-space-3: 0.75rem;
+  --t-space-4: 1rem;
+  --t-space-5: 1.5rem;
+  --t-space-6: 2rem;
+  --t-space-7: 3rem;
+
+  /* الاستدارة: صغيرة لما يُضغط، وأكبر للسطح */
+  --t-radius-control: 6px;
+  --t-radius-surface: 10px;
+  --t-radius-bar: 2px;
+
+  /* الحركة: جواب عن فعل المستخدم فقط */
+  --t-motion: 160ms ease-out;
+
+  --t-rail: 5.5rem;
+  --t-topbar: 3.25rem;
+  --t-measure: 65ch;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  /* الإطار الثابت: الرأس والتنقل */
+  --c-frame: #0f3a45;
+  --c-frame-raised: #1b4d59;
+  --c-on-frame: #f4f9f9;
+  --c-on-frame-muted: #bfd5d9;
+  /* الأرضية والأسطح والنص */
+  --c-ground: #e8eeee;
+  --c-surface: #ffffff;
+  --c-surface-raised: #f3f7f7;
+  --c-ink: #13282d;
+  --c-ink-muted: #486067;
+  --c-line: #d0dadc;
+  --c-edge: #6d848a;
+  /* الفعل */
+  --c-action: #14505d;
+  --c-on-action: #ffffff;
+  --c-link: #0b5c6e;
+  --c-off: #d5dcde;
+  --c-on-off: #45565b;
+  /* الزعفراني معناه واحد: ينتظرك */
+  --c-wait: #f2a900;
+  --c-on-wait: #2a1d00;
+  --c-wait-soft: #fff4d6;
+  --c-on-wait-soft: #674500;
+  /* حال العمل في شريط المشروع */
+  --c-done: #14505d;
+  --c-on-done: #ffffff;
+  --c-moving: #2c7583;
+  --c-on-moving: #ffffff;
+  --c-idle: #c6d3d5;
+  --c-on-idle: #13282d;
+  /* الرسائل */
+  --c-good-soft: #e1f1ea;
+  --c-on-good-soft: #17593d;
+  --c-bad-soft: #fbe8e5;
+  --c-on-bad-soft: #8c2419;
+  /* حلقة التركيز على الأسطح وعلى الإطار */
+  --c-focus: #a65400;
+  --c-focus-frame: #ffc845;
+  --e-raised: 0 8px 28px #0f3a4533;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-frame: #08252c;
+  --c-frame-raised: #14404a;
+  --c-on-frame: #eaf3f4;
+  --c-on-frame-muted: #a9c1c5;
+  --c-ground: #0c1c21;
+  --c-surface: #14292f;
+  --c-surface-raised: #1a333a;
+  --c-ink: #e7f0f0;
+  --c-ink-muted: #a8bcc0;
+  --c-line: #2a454c;
+  --c-edge: #7b9399;
+  --c-action: #8fd0dc;
+  --c-on-action: #06262d;
+  --c-link: #8bd0dd;
+  --c-off: #2b3f45;
+  --c-on-off: #b3c2c5;
+  --c-wait: #f5b52e;
+  --c-on-wait: #2a1d00;
+  --c-wait-soft: #3a3012;
+  --c-on-wait-soft: #ffdb85;
+  --c-done: #1f5f6c;
+  --c-on-done: #ffffff;
+  --c-moving: #6bb3c0;
+  --c-on-moving: #06262d;
+  --c-idle: #38525a;
+  --c-on-idle: #eef5f5;
+  --c-good-soft: #17402f;
+  --c-on-good-soft: #a4e3c4;
+  --c-bad-soft: #472420;
+  --c-on-bad-soft: #ffbcb2;
+  --c-focus: #ffc845;
+  --c-focus-frame: #ffc845;
+  --e-raised: 0 8px 28px #00000080;
+}
