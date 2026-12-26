@@ -49,6 +49,9 @@ docker compose --profile sources ps source-worker
 | `POST /sources` | يضيف مصدراً باسم الجذر ومجلد فرعي، مع إقرارك بأن الملفات ليست من مشاريع عملاء سابقين |
 | `POST /sources/{id}/scan` | يطلب الجرد. وتكراره آمن: ما لم يتغير لا يُضاف ثانية |
 | `GET /sources/{id}/items` | العدد، وحالة كل ملف وسببها |
+| `GET /sources/{id}/coverage` | كم ملفاً قُرئ وكم ينتظر وكم تعذر ولماذا، وما تفعله. المجموع يساوي عدد الجرد دائماً |
+| `GET /sources/{id}/coverage/{state}` | ملفات حالة: `read` أو `partial` أو `failed` أو `duplicate` أو `excluded` أو `waiting` |
+| `POST /sources/{id}/items/{item}/exclude` و `.../include` | يستبعد ملفاً أو يعيده، بسبب تكتبه. يبقى الملف مستبعداً ولو تغيّر محتواه |
 | `PUT` و `DELETE /projects/{id}/sources/{id}` | يربط المصدر بمشروع أو يفكه، لمن هو مالك المشروع ومدير نظام معاً |
 
 إن توقف العامل أو الجهاز في منتصف الجرد فشغّله ثانية: يكمل من آخر دفعة، وقد ينتظر دقائق حتى تنتهي مهلة الدفعة المقطوعة.
@@ -77,6 +80,20 @@ docker compose --profile sources stop source-worker
 ولسحب الإذن: أفرغ `SOURCE_DIR` وأعد `SOURCE_ROOTS_FILE` إلى `./docker/source-roots.absent.toml`، ثم `docker compose --profile sources rm -sf source-worker` و `docker compose up -d api`. ما حُفظ من قبل يبقى مشفراً في المخزن.
 
 ---
+
+## للمطوّر: سجل التغطية (T-411)
+
+كل صف في `source_items` له صف في `file_processing` يكتبه مشغّل القاعدة في المعاملة نفسها. الحالة المعروضة لا يكتبها التطبيق، وتُحسب بهذا الترتيب:
+
+| ما في الجرد أو القرار | الحالة | السبب |
+|---|---|---|
+| استبعده شخص | `excluded` | `excluded_by_person` |
+| مفقود من المجلد | `excluded` | `missing_from_source` |
+| `rejected` أو `unreadable` أو `refused` | `failed` | رمز الجرد نفسه |
+| محفوظ، ومحتواه في ملف محسوب من المصدر نفسه | `duplicate` | `same_content` |
+| محفوظ | ما قاله المستخرج، و `waiting` قبله | `not_extracted_yet` ثم رمز النتيجة |
+
+رمز جديد يلزمه نص وخطوة في `reasons.py`. وواجهة المستخرج في `processing.py`: `claim` ثم `report` أو `fail` أو `abandon`، و `reopen` عند نسخة جديدة. كل كتابة تقفل صف المصدر أولاً.
 
 ## للمطوّر: عزل العامل
 

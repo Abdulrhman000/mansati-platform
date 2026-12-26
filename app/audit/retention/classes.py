@@ -51,7 +51,8 @@ CLASSES = {
         "work.projects"),
     "source_files": DataClass(
         "ملفات زالت من مصدرها أو حلّت محلها نسخة أحدث", "لا مدة في الوثائق (Q-359)",
-        frozenset({"integration.source_items", "integration.imported_files"}),
+        frozenset({"integration.source_items", "integration.file_processing",
+                   "integration.imported_files"}),
         "integration.source_items"),
 }  # fmt: skip
 NOT_DELETED = {

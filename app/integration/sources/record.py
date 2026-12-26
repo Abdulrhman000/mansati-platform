@@ -121,11 +121,16 @@ def names(conn: Connection, tenant_id: UUID, ids: Sequence[UUID]) -> dict[UUID, 
     return {r[0]: open_field(key, tenant_id, NAME, r[0], r[1]).decode("utf-8") for r in rows}
 
 
-def lock(conn: Connection, tenant_id: UUID, source_id: UUID) -> Source | None:
-    """``None``: دفعة تعمل على المصدر الآن."""
+def lock(conn: Connection, tenant_id: UUID, source_id: UUID, wait_ms: int) -> Source | None:
+    """ينتظر من يكتب في المصدر الآن (دفعة جرد أو نتيجة قراءة). ``None``: لم يفرغ في المهلة."""
+    before = conn.execute("SELECT current_setting('lock_timeout')").fetchone()
+    set_wait = "SELECT set_config('lock_timeout', %s, true)"
     try:
         with conn.transaction():
-            return load(conn, tenant_id, source_id, "FOR UPDATE NOWAIT")
+            conn.execute(set_wait, (f"{wait_ms}ms",))
+            source = load(conn, tenant_id, source_id, "FOR UPDATE")
+            conn.execute(set_wait, before)
+            return source
     except psycopg.errors.LockNotAvailable:
         return None
 
@@ -192,7 +197,7 @@ class Paths:
 
     def add(self, path: RelPath, version: int, state: str, reason: str, size: int | None,
             modified: datetime | None, sha256: str | None, file_id: UUID | None, scan_no: int,
-            now: datetime) -> None:  # fmt: skip
+            now: datetime) -> UUID:  # fmt: skip
         item_id = uuid4()
         self._conn.execute(
             "INSERT INTO integration.source_items (tenant_id, id, source_id, path_enc, path_mac,"
@@ -202,6 +207,7 @@ class Paths:
              encrypt_field(self._conn, self._tenant, PATH, item_id, shown(path)), self.mac(path),
              version, state, reason, size, modified, sha256, file_id, scan_no, now),
         )  # fmt: skip
+        return item_id
 
 
 def update(conn: Connection, item_id: UUID, state: str, reason: str, size: int | None,

@@ -3,12 +3,12 @@
 **G5:** لا مصدر بلا إقرار أن ملفاته ليست من مشاريع عملاء سابقين. يُحفظ نصه وصاحبه ووقته ولا يتغير.
 
 **التدقيق:** أحداث ``source.*`` في مقترح ``audit-event`` 1.54.0. قبل ضمها لا إضافة ولا جرد
-(``contract_pending``): لا جرد بلا أثر.
+(``contract_pending``): لا جرد بلا أثر. وكذلك الاستبعاد بحدثيه في 1.59.0 (T-411).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -16,7 +16,7 @@ from uuid import UUID
 from app.audit.api import Actor, append, enqueue_job
 from app.integration.file_import import CAPABILITY, CapabilityGate, audit_wired
 from app.integration.port import MESSAGES, ConnectorError, ConnectorRefused
-from app.integration.sources import record
+from app.integration.sources import coverage, record
 from app.integration.sources.folder import (
     CANNOT_OPEN,
     CHANGED,
@@ -24,6 +24,7 @@ from app.integration.sources.folder import (
     LINK,
     SPECIAL,
 )
+from app.integration.sources.reasons import explain
 from app.integration.sources.roots import Roots, SourceInvalid, folder_parts
 from app.integration.sources.scan import (
     ACTIONS,
@@ -36,6 +37,7 @@ from app.integration.sources.scan import (
     ScanPayload,
 )
 from app.policy.api import Resource, Subject, require
+from app.shared.config import load_defaults
 from app.shared.tenancy import Connection, tenant_scope
 
 MANAGE, READ, RESOURCE = "source.manage", "source.read", "file_source"
@@ -52,6 +54,7 @@ REASONS = MESSAGES | {
     CHANGED: "تغيّر الملف أثناء قراءته؛ أعد الجرد",
     FOLDER_UNREADABLE: "تعذر فتح المجلد الذي يحويه",
 }
+EXCLUDED_EVENT, INCLUDED_EVENT = "source.file_excluded", "source.file_included"
 SCAN_CODES = {
     "folder_unavailable": "المجلد غير موجود أو لا يُفتح؛ لم يُعدّ شيء مفقوداً",
     "root_not_allowed": "الجذر لم يعد في قائمة المشغّل",
@@ -71,6 +74,7 @@ class SourceService:
     def __init__(self, roots: Roots, capabilities: CapabilityGate, *,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:  # fmt: skip
         self.roots, self.capabilities, self._clock = roots, capabilities, clock
+        self.lock_wait_ms = int(load_defaults()["connectors.local_folder.lock_wait_ms"].value)
 
     def create(self, conn: Connection, subject: Subject, name: str, root: str, folder: str,
                ip: str | None = None) -> dict[str, Any]:  # fmt: skip
@@ -94,8 +98,10 @@ class SourceService:
         self._allowed(subject)
         tenant, now = subject.tenant_id, self._clock()
         with tenant_scope(conn, tenant):
-            source = record.lock(conn, tenant, source_id)
-            if source is None or source.scan_status in record.BUSY:
+            source = record.load(conn, tenant, source_id)
+            if source.scan_status not in record.BUSY:
+                source = self._lock(conn, tenant, source_id)
+            if source.scan_status in record.BUSY:
                 raise SourceConflict("scan_running", "جرد هذا المصدر لم يكتمل بعد")
             scan_no = record.start(conn, source, subject.user_id, now)
             self._audit(conn, subject, ip, STARTED, source_id, now, scan_no=scan_no)
@@ -120,13 +126,58 @@ class SourceService:
         return {**shown, "counts": counts, "missing": absent, "items": rows,
                 "next": rows[-1]["seq"] if len(rows) == limit else None}  # fmt: skip
 
-    def _allowed(self, subject: Subject) -> None:
+    def coverage(self, conn: Connection, subject: Subject, source_id: UUID) -> dict[str, Any]:
+        """عدد كل حالة وسبب. ``total`` مجموعها و ``inventory`` عدد الجرد، من لقطة واحدة."""
+        require(subject, READ, Resource(RESOURCE, subject.tenant_id))
+        with tenant_scope(conn, subject.tenant_id):
+            source = record.load(conn, subject.tenant_id, source_id)
+            return {**_view(source), "coverage": coverage.counts(conn, source_id)}
+
+    def covered(self, conn: Connection, subject: Subject, source_id: UUID, state: str,
+                reason: str | None, after: int, limit: int) -> dict[str, Any]:  # fmt: skip
+        """صفحة من ملفات حالة."""
+        require(subject, READ, Resource(RESOURCE, subject.tenant_id))
+        tenant = subject.tenant_id
+        with tenant_scope(conn, tenant):
+            record.load(conn, tenant, source_id)
+            rows = coverage.page(conn, tenant, source_id, state, reason, after, limit)
+        return {"state": state, "items": rows,
+                "next": rows[-1]["seq"] if len(rows) == limit else None}  # fmt: skip
+
+    def decide(self, conn: Connection, subject: Subject, source_id: UUID, item_id: UUID,
+               decision: str, reason: str, ip: str | None = None) -> dict[str, Any]:  # fmt: skip
+        """يستبعد ملفاً أو يعيده. نص السبب مشفر في السجل ولا يدخل التدقيق."""
+        excluding = decision == coverage.EXCLUDE
+        action = EXCLUDED_EVENT if excluding else INCLUDED_EVENT
+        self._allowed(subject, (EXCLUDED_EVENT, INCLUDED_EVENT))
+        tenant, now = subject.tenant_id, self._clock()
+        with tenant_scope(conn, tenant):
+            self._lock(conn, tenant, source_id)
+            before, _, last = coverage.current(conn, source_id, item_id)
+            if excluding and last == coverage.EXCLUDE:
+                raise SourceConflict("already_excluded", "الملف مستبعد من قبل")
+            if not excluding and last != coverage.EXCLUDE:
+                raise SourceConflict("not_excluded", "لم يستبعد أحد هذا الملف")
+            coverage.decide(conn, tenant, item_id, decision, reason, subject.user_id, now)
+            state, why, _ = coverage.current(conn, source_id, item_id)
+            self._audit(conn, subject, ip, action, source_id, now, item_id=str(item_id),
+                        state_before=before, state_after=state)  # fmt: skip
+        return {"id": str(item_id), "state": state, "reason": why, **explain(why)}
+
+    def _allowed(self, subject: Subject, actions: Sequence[str] = ACTIONS) -> None:
         require(subject, MANAGE, Resource(RESOURCE, subject.tenant_id))
-        if not all(map(audit_wired, ACTIONS)):
+        if not all(map(audit_wired, actions)):
             raise SourceConflict("contract_pending", "المصادر تنتظر ضم أحداث تدقيقها إلى العقد")
         decision = self.capabilities.capability_check(subject.tenant_id, CAPABILITY)
         if not decision.allowed:
             raise ConnectorRefused(decision.reason, decision.upgrade_tier)
+
+    def _lock(self, conn: Connection, tenant: UUID, source_id: UUID) -> record.Source:
+        source = record.lock(conn, tenant, source_id, self.lock_wait_ms)
+        if source is None:
+            raise SourceConflict("source_busy", "المنصة تعمل على ملفات هذا المصدر الآن؛"
+                                 " أعد المحاولة بعد لحظات")  # fmt: skip
+        return source
 
     @staticmethod
     def _audit(conn: Connection, subject: Subject, ip: str | None, action: str, source_id: UUID,

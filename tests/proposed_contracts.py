@@ -1680,3 +1680,23 @@ def without_lookup_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     yield _source_actions(tmp_path, monkeypatch, add=False, proposal=LOOKUP_PROPOSAL)
     monkeypatch.undo()
     _clear()
+
+
+# --- T-411: حدثا استبعاد ملف وإعادته (audit-event 1.59.0) ---
+
+COVERAGE_PROPOSAL = ROOT / ".pr" / "m1-file-coverage-contracts.md"
+
+
+@pytest.fixture
+def coverage_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    yield _source_actions(tmp_path, monkeypatch, add=True, proposal=COVERAGE_PROPOSAL)
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_coverage_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    yield _source_actions(tmp_path, monkeypatch, add=False, proposal=COVERAGE_PROPOSAL)
+    monkeypatch.undo()
+    _clear()
