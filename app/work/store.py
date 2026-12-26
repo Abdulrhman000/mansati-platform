@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -21,7 +22,7 @@ from app.shared.tenancy import Connection
 Row = dict[str, Any]
 TEXT_COLUMNS = frozenset(
     {"work.projects.name", "work.projects.goal", "work.tasks.title", "work.tasks.request",
-     "work.tasks.goal"}
+     "work.tasks.goal", "work.agent_snapshots.document", "work.steps.output"}
 )  # fmt: skip
 """النصوص المشفرة بأسماء بياناتها المرتبطة (AAD)."""
 
@@ -176,6 +177,96 @@ def task(conn: Connection, tenant: UUID, item: UUID) -> dict[str, Any]:
         "depends_on": sorted(map(str, depends_on(conn, item)))}  # fmt: skip
 
 
+# --- التشغيل (T-421) ---
+
+
+def task_texts(conn: Connection, tenant: UUID, item: UUID) -> dict[str, str | None]:
+    row, reader = task_row(conn, item), Reader(conn, tenant)
+    return {n: reader.text("tasks", row, n) for n in ("title", "request", "goal")}
+
+
+def snapshot_id(conn: Connection, sha256: str) -> UUID | None:
+    row = conn.execute("SELECT id FROM work.agent_snapshots WHERE sha256 = %s",
+                       (sha256,)).fetchone()  # fmt: skip
+    return None if row is None else row[0]
+
+
+def snapshot(conn: Connection, tenant: UUID, item: UUID) -> tuple[str, dict[str, Any]]:
+    """بصمة اللقطة ونصها كاملاً."""
+    [row] = _rows(conn, "SELECT id, sha256, document_enc FROM work.agent_snapshots WHERE id = %s",
+                  (item,))  # fmt: skip
+    text = Reader(conn, tenant).text("agent_snapshots", row, "document")
+    return row["sha256"], json.loads(text or "null")
+
+
+def run_place(conn: Connection, run: UUID, user: UUID) -> tuple[UUID, str] | None:
+    """مهمة التشغيل ودور المستخدم عليها."""
+    row = conn.execute("SELECT task_id FROM work.runs WHERE id = %s", (run,)).fetchone()
+    place = None if row is None else task_place(conn, row[0], user)
+    return None if row is None or place is None else (row[0], place[1])
+
+
+def run_row(conn: Connection, item: UUID) -> Row | None:
+    found = _rows(conn, "SELECT * FROM work.runs WHERE id = %s", (item,))
+    return found[0] if found else None
+
+
+def run_of_request(conn: Connection, task: UUID, request: UUID) -> Row | None:
+    found = _rows(conn, "SELECT * FROM work.runs WHERE task_id = %s AND request_id = %s",
+                  (task, request))  # fmt: skip
+    return found[0] if found else None
+
+
+def has_active_run(conn: Connection, task: UUID) -> bool:
+    return conn.execute("SELECT 1 FROM work.runs WHERE task_id = %s"
+                        " AND status IN ('running', 'waiting')", (task,)
+                        ).fetchone() is not None  # fmt: skip
+
+
+def step_rows(conn: Connection, run: UUID) -> list[Row]:
+    return _rows(conn, "SELECT * FROM work.steps WHERE run_id = %s ORDER BY position", (run,))
+
+
+def step_data(conn: Connection, tenant: UUID, row: Row) -> dict[str, Any] | None:
+    """ما حفظته الخطوة مشفراً عندها، إن وُجد."""
+    text = Reader(conn, tenant).text("steps", row, "output")
+    return None if text is None else json.loads(text)
+
+
+def run(conn: Connection, tenant: UUID, row: Row) -> dict[str, Any]:
+    """التشغيل بعقد ``run``: النسخ المثبتة بأرقامها وبصماتها، بلا نص الميثاق والتعليمات."""
+    sha, doc = snapshot(conn, tenant, row["snapshot_id"])
+    return {
+        "id": str(row["id"]), "tenant_id": str(tenant), "project_id": str(row["project_id"]),
+        "task_id": str(row["task_id"]), "status": row["status"], "reason": row["reason"],
+        "agent": {"kind": row["agent_kind"], "id": str(row["agent_id"]),
+                  "member": row["agent_member"], "revision": row["agent_revision"],
+                  "name": doc["definition"]["name_ar"]},
+        "snapshot": {
+            "id": str(row["snapshot_id"]), "sha256": sha,
+            "skills": [{n: s[n] for n in ("id", "version", "sha256")} for s in doc["skills"]],
+            "models": doc["models"], "engines": doc["engines"],
+            "policy_bundle": doc["policy_bundle"]},
+        "pipeline": doc["pipeline"],
+        "autonomy": {"requested": row["autonomy_requested"],
+                     "effective": row["autonomy_effective"]},
+        "started_by": str(row["started_by"]), "started_at": _iso(row["started_at"]),
+        "finished_at": _iso(row["finished_at"]),
+        "steps": [_step(tenant, row, s) for s in step_rows(conn, row["id"])],
+    }  # fmt: skip
+
+
+def _step(tenant: UUID, run: Row, row: Row) -> dict[str, Any]:
+    return {
+        "id": str(row["id"]), "tenant_id": str(tenant), "run_id": str(run["id"]),
+        "snapshot_id": str(run["snapshot_id"]), "agent_revision": run["agent_revision"],
+        "position": row["position"], "name": row["name"], "kind": row["kind"],
+        "status": row["status"], "reason": row["reason"], "attempt": row["attempt"],
+        "inputs": row["inputs"], "outputs": row["outputs"], "started_at": _iso(row["started_at"]),
+        "finished_at": _iso(row["finished_at"]),
+    }  # fmt: skip
+
+
 # --- الكتابة ---
 
 
@@ -187,12 +278,13 @@ def sealed(conn: Connection, tenant: UUID, table: str, item: UUID, texts: Mappin
             for name, text in texts.items()}  # fmt: skip
 
 
-def insert(conn: Connection, table: str, values: Row) -> None:
+def insert(conn: Connection, table: str, values: Row, *, unless_exists: bool = False) -> None:
     conn.execute(
-        sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+        sql.SQL("INSERT INTO {} ({}) VALUES ({}) {}").format(
             sql.Identifier("work", table),
             sql.SQL(", ").join(map(sql.Identifier, values)),
             sql.SQL(", ").join(sql.Placeholder() * len(values)),
+            sql.SQL("ON CONFLICT DO NOTHING" if unless_exists else ""),
         ),
         list(values.values()),
     )
