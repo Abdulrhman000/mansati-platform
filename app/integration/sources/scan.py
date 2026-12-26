@@ -7,6 +7,9 @@
 (``unreadable``)، أو ليس ملفاً عادياً (``refused``). العدّاد يزيد مع سرد المجلد، ويُقابَل عند الإتمام
 بعدد الصفوف. وحالة التغطية تكتبها القاعدة مع كل صف (``coverage``، T-411).
 
+**الأرشيف** (T-413) صف بحالة ``opened`` لا يُعد ملفاً، كالمجلد، وكل ملف فيه صف يشير إليه ويُعد. وما لم
+يُفتح يُعد ملفاً واحداً بسببه.
+
 **التغيّر** ببصمة المحتوى: البصمة نفسها لا تكتب صفاً جديداً، وبصمة أخرى نسخة جديدة وملف جديد. وما لم
 يُر يُعلَّم مفقوداً ولا يُحذف. ومجلد لا يُفتح يوقف الجرد قبل أن يُعلَّم شيء.
 
@@ -16,7 +19,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -31,20 +33,22 @@ from app.commercial.api import LicenseState
 from app.integration.file_import import CapabilityGate, FileImport, inspect
 from app.integration.port import ConnectorRefused, FileRejected
 from app.integration.sources import coverage, record
+from app.integration.sources.archive import OPENED
 from app.integration.sources.folder import (
     FOLDER_UNREADABLE,
-    Content,
-    Entry,
     Folder,
     FolderUnavailable,
-    Gone,
     RelPath,
-    Unread,
-    shown,
+)
+from app.integration.sources.reading import Found, ScanLimits, gather
+from app.integration.sources.reasons import (
+    ARCHIVE_UNREADABLE,
+    PARSER_FAILED,
+    STORAGE_FULL,
+    STORED,
 )
 from app.integration.sources.roots import Roots, folder_parts
 from app.policy.api import CapabilityDecision, Subject
-from app.shared.config import load_defaults
 from app.shared.tenancy import Connection
 
 JOB_TYPE, QUEUE = "integration.source_scan", "sources"
@@ -52,13 +56,6 @@ CREATED, STARTED = "source.created", "source.scan_started"
 COMPLETED, FAILED = "source.scan_completed", "source.scan_failed"
 ACTIONS = (CREATED, STARTED, COMPLETED, FAILED)
 ACTOR = Actor(type="system", id="integration.sources")
-STORED, ARCHIVE, PARSER_FAILED = "stored", "archive_not_opened", "parser_failed"
-_ARCHIVES = (b"PK\x03\x04", b"PK\x05\x06", b"Rar!\x1a\x07", b"7z\xbc\xaf\x27\x1c", b"\x1f\x8b",
-             b"BZh", b"\xfd7zXZ\x00", b"\x28\xb5\x2f\xfd")  # fmt: skip
-_ARCHIVE_NAMES = (".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".zst")
-_OFFICE_NAMES = tuple(f".{stem}{end}" for stem in ("doc", "dot", "xls", "xlt", "ppt", "pot", "pps")
-                      for end in "xm")  # fmt: skip
-_KNOWN_NAMES = (".pdf", ".csv", ".eml", ".msg", ".png", ".jpg", ".jpeg", ".webp")
 log = logging.getLogger(__name__)
 
 
@@ -70,18 +67,6 @@ class ScanPayload(BaseModel):
 
 class SourceScanNotConfigured(RuntimeError):  # noqa: N818 - اسم الحالة
     """عملية بلا مجلد ملفات ولا مجلد مصدر: لا تنفذ الجرد، والمهمة تُعاد لاحقاً."""
-
-
-@dataclass(frozen=True)
-class ScanLimits:
-    batch_files: int
-    batch_bytes: int
-
-    @classmethod
-    def from_defaults(cls) -> ScanLimits:
-        found = load_defaults()
-        return cls(*(int(found[f"connectors.local_folder.{name}"].value)
-                     for name in ("batch_files", "batch_bytes")))  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -100,71 +85,6 @@ _provider: Callable[[], Runner] | None = None
 def configure(provider: Callable[[], Runner] | None) -> None:
     global _provider
     _provider = provider
-
-
-# --- قراءة الدفعة، قبل أي كتابة ---
-
-
-@dataclass(frozen=True)
-class Found:
-    path: RelPath
-    state: str = ""
-    """فارغة: ملف قُرئ ولم يُحكم عليه بعد."""
-    reason: str = ""
-    size: int | None = None
-    modified: datetime | None = None
-    sha256: str | None = None
-    data: bytes | None = None
-
-
-def archive_code(data: bytes, name: str) -> str | None:
-    """الأرشيف يُعرف من أول بايتاته واسمه ولا يُفتح (T-413). ملفات Office وحدها ZIP يُفحص هنا."""
-    name = name.lower()
-    if name.endswith(_ARCHIVE_NAMES) or data[257:262] == b"ustar":
-        return ARCHIVE
-    if not data.startswith(_ARCHIVES) or name.endswith(_OFFICE_NAMES):
-        return None
-    return "extension_mismatch" if name.endswith(_KNOWN_NAMES) else ARCHIVE
-
-
-def _judge(entry: Entry, folder: Folder, max_bytes: int) -> Found | None:
-    """``None``: زال قبل فتحه، فليس مما وُجد."""
-    path = entry.path
-    if entry.problem is not None:
-        state = "unreadable" if entry.problem == FOLDER_UNREADABLE else "refused"
-        return Found(path, state, entry.problem)
-    try:
-        content: Content = folder.read(path, max_bytes)
-    except Gone:
-        return None
-    except Unread as exc:
-        refused = exc.code in ("link", "special_file")
-        return Found(path, "refused" if refused else "unreadable", exc.code)
-    size, modified, data = content.size, content.modified, content.data
-    if data is None:
-        return Found(path, "rejected", "too_large", size, modified)
-    digest = hashlib.sha256(data).hexdigest()
-    code = "empty" if not data else archive_code(data, path[-1])
-    if code is not None:
-        return Found(path, "rejected", code, size, modified, digest)
-    return Found(path, "", "", size, modified, digest, data)
-
-
-def _gather(folder: Folder, after: RelPath | None, runner: Runner,
-            beat: Callable[[], object]) -> tuple[list[Found], RelPath | None]:  # fmt: skip
-    """ملفات الدفعة وموضع آخرها، أو ``None`` إن انتهى المجلد."""
-    batch: list[Found] = []
-    held = 0
-    for entry in folder.walk(after):
-        found = _judge(entry, folder, runner.files.limits.max_file_bytes)
-        beat()
-        if found is None:
-            continue
-        batch.append(found)
-        held += len(found.data or b"")
-        if len(batch) >= runner.limits.batch_files or held >= runner.limits.batch_bytes:
-            return batch, found.path
-    return batch, None
 
 
 # --- كتابتها ---
@@ -190,6 +110,9 @@ class _Batch:
     paths: record.Paths
     scan_no: int
     now: datetime
+    room: record.Room
+    containers: dict[RelPath, UUID]
+    """معرّف صف كل أرشيف كُتب عضو منه في هذه الدفعة."""
 
     def write(self, found: Found, known: record.Item | None) -> None:
         state, reason, sha256, file_id = found.state, found.reason, found.sha256, None
@@ -205,12 +128,15 @@ class _Batch:
 
     def _import(self, found: Found, known: record.Item | None) -> tuple[str, str, UUID | None]:
         assert found.data is not None  # noqa: S101 - ``_judge``: بلا حالة ← قُرئ
-        name = shown(found.path[-1:])
+        name = found.name
         if known is not None and (known.state, known.sha256) == ("rejected", found.sha256):
             # مرفوض لم يتغير: يُعاد فحصه لأن الحدود قد تتغير، ولا يُكتب رفضه في التدقيق كل جرد.
             code = self._refusal(found.data, name)
             if code is not None:
                 return "rejected", code, None
+        if not self.room.takes(found.sha256, len(found.data)):
+            # سبب من الملف نفسه أولى: رفع الحد لا يصلحه.
+            return "rejected", self._refusal(found.data, name) or STORAGE_FULL, None
         try:
             stored = self.files.import_file(self.conn, self.system, found.data, name)
         except FileRejected as exc:
@@ -220,6 +146,7 @@ class _Batch:
             if self._refusal(found.data, name) != PARSER_FAILED:
                 raise
             return "rejected", PARSER_FAILED, None
+        self.room.add(found.sha256, len(found.data))
         return "imported", STORED, stored.file.id
 
     def _refusal(self, data: bytes, name: str) -> str | None:
@@ -235,31 +162,51 @@ class _Batch:
     def _save(self, found: Found, known: record.Item | None, state: str, reason: str,
               sha256: str | None, file_id: UUID | None) -> None:  # fmt: skip
         size, modified = found.size, found.modified
+        parent = None if found.parent is None else self._container(found.parent)
         if known is None or (known.file_id is not None and file_id != known.file_id):
             version = 1
             if known is not None:
                 record.supersede(self.conn, known.id, self.now)
                 version = known.version + 1
             added = self.paths.add(found.path, version, state, reason, size, modified, sha256,
-                                   file_id, self.scan_no, self.now)  # fmt: skip
+                                   file_id, self.scan_no, self.now, found.label, parent,
+                                   found.guessed)  # fmt: skip
             if known is not None:
                 coverage.carry(self.conn, self.system.tenant_id, known.id, added)
-            return
-        record.update(self.conn, known.id, state, reason, size, modified, sha256, file_id,
-                      self.scan_no, self.now)  # fmt: skip
+            current = added
+        else:
+            record.update(self.conn, known.id, state, reason, size, modified, sha256, file_id,
+                          self.scan_no, self.now, parent)  # fmt: skip
+            current = known.id
+        if state == OPENED:
+            self.containers[found.path] = current
+
+    def _container(self, path: RelPath) -> UUID:
+        """صف الأرشيف: كُتب قبل ما فيه، في هذه الدفعة أو في سابقة."""
+        if path not in self.containers:
+            [item] = self.paths.current([self.paths.mac(path)]).values()
+            self.containers[path] = item.id
+        return self.containers[path]
 
 
 def _finish(conn: Connection, source: record.Source, paths: record.Paths, now: datetime) -> int:
-    """يعلّم ما لم يُر. وما كان تحت مجلد لا يُفتح الآن «متعذر» لا مفقود، ويعيد عدده."""
-    closed = [f"{p}/" for p in record.seen_with(conn, paths, source.id, source.scan_no,
-                                                FOLDER_UNREADABLE)]  # fmt: skip
-    hidden: list[UUID] = []
+    """يعلّم ما لم يُر. وما كان تحت مجلد أو في أرشيف لا يُفتح الآن «متعذر» لا مفقود، ويعيد عدده."""
+    folders: list[str] = []
+    archives: list[str] = []
+    for path, reason in record.closed(conn, paths, source.id, source.scan_no):
+        (folders if reason == FOLDER_UNREADABLE else archives).append(f"{path}/")
+    in_folder: list[UUID] = []
+    in_archive: list[UUID] = []
     lost: list[UUID] = []
     for item_id, path in record.unseen(conn, paths, source.id, source.scan_no):
-        (hidden if path.startswith(tuple(closed)) else lost).append(item_id)
-    record.unreachable(conn, hidden, FOLDER_UNREADABLE, source.scan_no, now)
+        if path.startswith(tuple(folders)):
+            in_folder.append(item_id)
+        else:
+            (in_archive if path.startswith(tuple(archives)) else lost).append(item_id)
+    record.unreachable(conn, in_folder, FOLDER_UNREADABLE, source.scan_no, now)
+    record.unreachable(conn, in_archive, ARCHIVE_UNREADABLE, source.scan_no, now)
     record.missing(conn, lost, now)
-    return len(hidden)
+    return len(in_folder) + len(in_archive)
 
 
 def _fail(conn: Connection, tenant_id: UUID, source_id: UUID, scan_no: int, code: str,
@@ -288,17 +235,19 @@ def handle(ctx: Any, payload: ScanPayload) -> None:
     root = runner.roots.get(source.root)
     if root is None:
         return fail("root_not_allowed")
+    paths = record.Paths(conn, tenant, source.id)
     try:
         with Folder(root, folder_parts(source.folder)) as folder:
-            batch, last = _gather(folder, source.cursor, runner, ctx.extend_lease)
+            batch, last = gather(folder, source.cursor, runner.files.limits, runner.limits,
+                                 paths.barred, ctx.extend_lease)  # fmt: skip
             if last is None:
                 folder.check()
     except FolderUnavailable:
         return fail("folder_unavailable")
     system = Subject.for_system(tenant, runner.license_state(tenant))
     files = replace(runner.files, capabilities=_Once(runner.files.capabilities))
-    paths = record.Paths(conn, tenant, source.id)
-    writer = _Batch(conn, system, files, paths, source.scan_no, ctx.now)
+    room = record.Room(conn, source.id, runner.limits.stored_bytes)
+    writer = _Batch(conn, system, files, paths, source.scan_no, ctx.now, room, {})
     macs = [paths.mac(found.path) for found in batch]
     known = paths.current(macs)
     try:
@@ -309,7 +258,8 @@ def handle(ctx: Any, payload: ScanPayload) -> None:
     except ConnectorRefused:
         return fail("connector_refused")
     hidden = _finish(conn, source, paths, ctx.now) if last is None else 0
-    record.advance(conn, tenant, source, len(batch) + hidden, last)
+    files_found = sum(found.state != OPENED for found in batch)
+    record.advance(conn, tenant, source, files_found + hidden, last)
     if last is not None:
         enqueue_job(conn, tenant, JOB_TYPE, payload, now=ctx.now)
         return
@@ -320,7 +270,8 @@ def handle(ctx: Any, payload: ScanPayload) -> None:
     append(conn, tenant_id=tenant, actor=ACTOR, action=COMPLETED, resource_type="file_source",
            resource_id=str(source.id), now=ctx.now,
            details={"scan_no": source.scan_no, "found": total, "counts": states,
-                    "missing": record.absent(conn, source.id)})  # fmt: skip
+                    "missing": record.absent(conn, source.id),
+                    "archives": record.archives(conn, source.id)})  # fmt: skip
 
 
 def dead(job: DeadJob) -> None:

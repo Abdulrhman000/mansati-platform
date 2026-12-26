@@ -15,25 +15,15 @@ from uuid import UUID
 
 from app.audit.api import Actor, append, enqueue_job
 from app.integration.file_import import CAPABILITY, CapabilityGate, audit_wired
-from app.integration.port import MESSAGES, ConnectorError, ConnectorRefused
+from app.integration.port import ConnectorError, ConnectorRefused
 from app.integration.sources import coverage, record
-from app.integration.sources.folder import (
-    CANNOT_OPEN,
-    CHANGED,
-    FOLDER_UNREADABLE,
-    LINK,
-    SPECIAL,
-)
-from app.integration.sources.reasons import explain
+from app.integration.sources.reasons import explain, said
 from app.integration.sources.roots import Roots, SourceInvalid, folder_parts
 from app.integration.sources.scan import (
     ACTIONS,
-    ARCHIVE,
     CREATED,
     JOB_TYPE,
-    PARSER_FAILED,
     STARTED,
-    STORED,
     ScanPayload,
 )
 from app.policy.api import Resource, Subject, require
@@ -44,16 +34,6 @@ MANAGE, READ, RESOURCE = "source.manage", "source.read", "file_source"
 DECLARATION = (
     "أقر بأن ملفات هذا المجلد ليست من مشاريع عملاء سابقين، وأن لي حق استعمالها في هذه الجهة."
 )
-REASONS = MESSAGES | {
-    STORED: "حُفظ في المنصة",
-    ARCHIVE: "ملف مضغوط لم يُفتح؛ فك ضغطه في المجلد ثم أعد الجرد",
-    PARSER_FAILED: "تعذر فحص بنية الملف",
-    LINK: "رابط أو نقطة إعادة توجيه، ولا تُتبع خارج المجلد",
-    SPECIAL: "ليس ملفاً عادياً",
-    CANNOT_OPEN: "تعذر الفتح: الملف مقفل في برنامج آخر أو لا صلاحية لقراءته",
-    CHANGED: "تغيّر الملف أثناء قراءته؛ أعد الجرد",
-    FOLDER_UNREADABLE: "تعذر فتح المجلد الذي يحويه",
-}
 EXCLUDED_EVENT, INCLUDED_EVENT = "source.file_excluded", "source.file_included"
 SCAN_CODES = {
     "folder_unavailable": "المجلد غير موجود أو لا يُفتح؛ لم يُعدّ شيء مفقوداً",
@@ -119,11 +99,13 @@ class SourceService:
             rows = record.page(conn, record.Paths(conn, tenant, source_id), source_id, after, limit)
             found, counts = record.counts(conn, source_id)
             absent = record.absent(conn, source_id)
+            archives = record.archives(conn, source_id)
         for row in rows:
-            row["reason_ar"] = REASONS[row["reason"]]
+            row["reason_ar"] = said(row["reason"])
         shown = _view(source)
         shown["scan"]["found"] = found
-        return {**shown, "counts": counts, "missing": absent, "items": rows,
+        return {**shown, "counts": counts, "missing": absent, "archives": archives,
+                "items": rows,
                 "next": rows[-1]["seq"] if len(rows) == limit else None}  # fmt: skip
 
     def coverage(self, conn: Connection, subject: Subject, source_id: UUID) -> dict[str, Any]:
@@ -153,6 +135,8 @@ class SourceService:
         tenant, now = subject.tenant_id, self._clock()
         with tenant_scope(conn, tenant):
             self._lock(conn, tenant, source_id)
+            if coverage.is_open_archive(conn, source_id, item_id):
+                raise SourceConflict("archive_opened", "هذا أرشيف مفتوح، وكل ملف فيه يُستبعد وحده")
             before, _, last = coverage.current(conn, source_id, item_id)
             if excluding and last == coverage.EXCLUDE:
                 raise SourceConflict("already_excluded", "الملف مستبعد من قبل")

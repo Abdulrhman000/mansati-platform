@@ -74,6 +74,7 @@ def serve(config: WorkerConfig, roots: Mapping[str, Path], stop: threading.Event
     from app.commercial.api import LicenseService
     from app.integration.api import SOURCES_QUEUE, FileImport, FileStore, ImportLimits
     from app.integration.sources import scan
+    from app.integration.sources.reading import ScanLimits
     from app.policy import decision_log
     from app.policy.api import CapabilityService
     from app.shared.db import DbSettings
@@ -82,7 +83,7 @@ def serve(config: WorkerConfig, roots: Mapping[str, Path], stop: threading.Event
     licensing = LicenseService.from_env()
     files = FileImport(ImportLimits.from_defaults(), FileStore.from_env(),
                        CapabilityService.from_env(licensing))  # fmt: skip
-    runner = scan.Runner(files, roots, licensing.state_for, scan.ScanLimits.from_defaults())
+    runner = scan.Runner(files, roots, licensing.state_for, ScanLimits.from_defaults())
     scan.configure(lambda: runner)
     log_settings = decision_log.WriterSettings.from_defaults()
     jobs = JobWorker(DbSettings.from_env("app").connect, REGISTRY, settings, licensing=licensing,

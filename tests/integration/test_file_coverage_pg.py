@@ -22,6 +22,7 @@ from app.audit.api import enqueue_job
 from app.commercial.licensing.state import LicenseState
 from app.integration.sources import folder as f
 from app.integration.sources import processing, record, scan
+from app.integration.sources.reading import ScanLimits
 from app.integration.sources.reasons import STATES
 from app.policy.api import Role
 from app.shared import migrate
@@ -293,7 +294,7 @@ def test_files_scanned_before_the_migration_get_their_states(database):
 
 def test_the_sum_holds_while_scans_and_readings_race(bench):
     """عاملان على الجرد نفسه بمهمة مكررة، وجرد ثان يُطلب، ومستخرج يقرأ، وقارئ يعد طول الوقت."""
-    bench.limits = scan.ScanLimits(4, 10**9)
+    bench.limits = ScanLimits(4, 10**9)
     for n in range(40):
         bench.write(f"{n % 3}/{n:03}.csv", sheet(n % 25))  # منها محتوى مكرر
     source = bench.source()

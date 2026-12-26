@@ -12,6 +12,7 @@ from app.audit.jobs import REGISTRY, JobSettings, JobWorker
 from app.identity import web
 from app.integration.api import SOURCES_QUEUE
 from app.integration.sources import scan
+from app.integration.sources.reading import ScanLimits
 from app.integration.sources.service import SourceService
 from app.integration.store import NAME_COLUMN
 from app.main import create_app
@@ -37,7 +38,7 @@ class Bench:
         self.app.state.sources = SourceService({"documents": self.root}, self.gate)
         self.http = TestClient(self.app, base_url="https://testserver")
         self.licence = StaticLicence()
-        self.limits = scan.ScanLimits(batch, 64 * 1024 * 1024)
+        self.limits = ScanLimits(batch, 64 * 1024 * 1024)
         self.roots = {"documents": self.root}
 
     def use(self) -> None:

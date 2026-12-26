@@ -21,6 +21,7 @@ from app.commercial.api import LicenseService
 from app.integration.api import FileStore
 from app.integration.sources import folder as f
 from app.integration.sources import record, scan
+from app.integration.sources.reading import ScanLimits
 from app.policy.api import CapabilityService
 from app.shared.db import DbSettings
 from app.shared.heartbeat import WorkerConfig, is_healthy
@@ -273,7 +274,7 @@ def test_a_parser_that_breaks_costs_one_file(bench, monkeypatch):
 
 
 def test_killed_between_two_batches_it_resumes_without_a_duplicate(bench):
-    bench.limits = scan.ScanLimits(4, 10**9)
+    bench.limits = ScanLimits(4, 10**9)
     fill(bench, 11)
     source = bench.source()
     bench.start(source)
@@ -292,7 +293,7 @@ def test_killed_between_two_batches_it_resumes_without_a_duplicate(bench):
 
 @pytest.mark.parametrize("where", ["import", "row", "cursor"])
 def test_killed_inside_a_batch_it_repeats_that_batch_only(bench, monkeypatch, where):
-    bench.limits = scan.ScanLimits(4, 10**9)
+    bench.limits = ScanLimits(4, 10**9)
     fill(bench, 11)
     source = bench.source()
     bench.start(source)
