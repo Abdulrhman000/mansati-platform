@@ -60,6 +60,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/projects",
         "/projects/{project_id}",
         "/projects/{project_id}/members/{user_id}",
+        "/projects/{project_id}/sources",
+        "/projects/{project_id}/sources/{source_id}",
         "/projects/{project_id}/tasks",
         "/tasks/{task_id}",
         "/tasks/{task_id}/status",

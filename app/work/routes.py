@@ -95,7 +95,7 @@ class MoveBody(Body):
 
 def _run[T](request: Request, subject: Subject, conn: Connection, work: Callable[[Work], T]) -> T:
     try:
-        return work(Work(conn, subject, now, client_ip(request)))
+        return work(Work(conn, subject, now, request.app.state.source_names, client_ip(request)))
     except PermissionDenied as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, denial_detail(exc.decision)) from exc
     except WorkRefused as exc:
@@ -153,6 +153,25 @@ def put_member(project_id: UUID, user_id: UUID, request: Request, subject: Subje
 def remove_member(project_id: UUID, user_id: UUID, request: Request, subject: SubjectDep,
                   conn: ConnDep) -> None:  # fmt: skip
     _run(request, subject, conn, lambda w: w.set_member(project_id, user_id, None))
+
+
+@router.get("/projects/{project_id}/sources")
+def list_sources(
+    project_id: UUID, request: Request, subject: SubjectDep, conn: ConnDep
+) -> dict[str, Any]:
+    return {"items": _run(request, subject, conn, lambda w: w.sources(project_id))}
+
+
+@router.put("/projects/{project_id}/sources/{source_id}")
+def link_source(project_id: UUID, source_id: UUID, request: Request, subject: SubjectDep,
+                conn: ConnDep) -> dict[str, Any]:  # fmt: skip
+    return {"items": _run(request, subject, conn, lambda w: w.link_source(project_id, source_id))}
+
+
+@router.delete("/projects/{project_id}/sources/{source_id}", status_code=status.HTTP_204_NO_CONTENT)
+def unlink_source(project_id: UUID, source_id: UUID, request: Request, subject: SubjectDep,
+                  conn: ConnDep) -> None:  # fmt: skip
+    _run(request, subject, conn, lambda w: w.unlink_source(project_id, source_id))
 
 
 @router.post("/projects/{project_id}/tasks", status_code=status.HTTP_201_CREATED)
