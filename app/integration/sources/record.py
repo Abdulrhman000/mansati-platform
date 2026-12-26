@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 import psycopg
 
 from app.integration.port import ConnectorError
-from app.integration.sources.folder import RelPath, raw
+from app.integration.sources.folder import RelPath, raw, shown
 from app.shared.crypto import KeyProvider, key_provider
 from app.shared.keyring import data_key, decrypt_field, encrypt_field, mac, mac_key, open_field
 from app.shared.tenancy import Connection
@@ -204,7 +204,7 @@ class Paths:
 
     def add(self, path: RelPath, version: int, state: str, reason: str, size: int | None,
             modified: datetime | None, sha256: str | None, file_id: UUID | None, scan_no: int,
-            now: datetime, label: str, parent_id: UUID | None = None,
+            now: datetime, label: str | None = None, parent_id: UUID | None = None,
             name_guessed: bool = False) -> UUID:  # fmt: skip
         """``label`` المسار كما يُعرض، و ``path`` هويته: يختلفان لما في أرشيف وحده."""
         item_id = uuid4()
@@ -214,7 +214,8 @@ class Paths:
             " updated_at, parent_id, name_guessed) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
             " %s, %s, %s, %s, %s, %s)",
             (self._tenant, item_id, self._source,
-             encrypt_field(self._conn, self._tenant, PATH, item_id, label), self.mac(path),
+             encrypt_field(self._conn, self._tenant, PATH, item_id, label or shown(path)),
+             self.mac(path),
              version, state, reason, size, modified, sha256, file_id, scan_no, now,
              parent_id, name_guessed),
         )  # fmt: skip

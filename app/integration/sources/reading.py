@@ -1,6 +1,6 @@
 """قراءة دفعة من المجلد ومن الأرشيف الذي فيه، قبل أي كتابة (C19، T-410 و T-413).
 
-**المؤشر** مسار آخر ملف قُرئ. وفي وسط أرشيف يزيد عليه بصمته ورقم العضو التالي، فالدفعة التالية تفتحه
+**المؤشر** مسار آخر ملف قُرئ. وفي وسط أرشيف يزيد عليه بصمته وموضع آخر عضو، فالدفعة التالية تفتحه
 من جديد وتكمل. وإن تغيّر بين دفعتين فهو «تغيّر أثناء قراءته»، ولا يُخلط محتوى نسختين منه.
 """
 
@@ -17,9 +17,9 @@ from app.integration.sources.archive import (
     INSIDE,
     OPENED,
     Barred,
-    Loader,
     Member,
     archive_code,
+    members,
     survey,
 )
 from app.integration.sources.folder import (
@@ -121,31 +121,12 @@ class _Batch:
                 or self.held >= self.limits.batch_bytes)  # fmt: skip
 
 
-def _members(outer: Found, start: int, limits: ImportLimits, barred: Barred,
-             beat: Callable[[], object]) -> Iterator[tuple[Found, int]]:  # fmt: skip
-    """الأرشيف ثم أعضاؤه من ``start``، ومع كل منها رقم ما يليه (صفر بعد الأخير)."""
-    data = outer.data or b""
-    try:
-        members = survey(data, outer.path, outer.label, limits, barred, beat)
-    except FileRejected as exc:
-        yield replace(outer, state="rejected", reason=exc.code, data=None), 0
-        return
-    if not start:
-        yield replace(outer, data=None), 1  # العضو رقم 1 هو الأول
-    loader = Loader(data, limits)
-    for number in range(max(start, 1), len(members) + 1):
-        m = members[number - 1]
-        content = None if m.state else loader.read(m)
-        yield (Found(m.path, m.state, m.reason, m.size, None, m.sha256, content, m),
-               number + 1 if number < len(members) else 0)  # fmt: skip
-
-
-def _place(cursor: RelPath | None) -> tuple[RelPath | None, str | None, int]:
-    """مسار آخر ملف، وبصمة الأرشيف الذي لم يكتمل ورقم العضو التالي فيه."""
+def _place(cursor: RelPath | None) -> tuple[RelPath | None, str | None, tuple[int, ...]]:
+    """مسار آخر ملف، وبصمة الأرشيف الذي لم يكتمل وموضع آخر عضو كُتب منه."""
     if cursor is None or INSIDE not in cursor:
-        return cursor, None, 0
+        return cursor, None, ()
     at = cursor.index(INSIDE)
-    return cursor[:at], cursor[at + 1], int(cursor[at + 2])
+    return cursor[:at], cursor[at + 1], tuple(map(int, cursor[at + 2 :]))
 
 
 def gather(folder: Folder, cursor: RelPath | None, limits: ImportLimits, batch_limits: ScanLimits,
@@ -177,10 +158,19 @@ def gather(folder: Folder, cursor: RelPath | None, limits: ImportLimits, batch_l
             if batch.add(replace(found, state=stay[0], reason=stay[1], data=None)):
                 return batch.found, found.path
             continue
-        begin, start = (start if resumed is not None else 0), 0
-        for part, following in _members(found, begin, limits, barred, beat):
+        data, mark = found.data or b"", (*found.path, INSIDE, found.sha256 or "")
+        if resumed is None:
+            try:
+                survey(data, limits, beat)
+            except FileRejected as exc:
+                if batch.add(replace(found, state="rejected", reason=exc.code, data=None)):
+                    return batch.found, found.path
+                continue
+            if batch.add(replace(found, data=None)):
+                return batch.found, mark
+        for m, content in members(data, found.path, found.label, limits, barred,
+                                  start if resumed is not None else ()):  # fmt: skip
             beat()
-            if batch.add(part):
-                after = (INSIDE, found.sha256 or "", str(following)) if following else ()
-                return batch.found, (*found.path, *after)
+            if batch.add(Found(m.path, m.state, m.reason, m.size, None, m.sha256, content, m)):
+                return batch.found, (*mark, *map(str, m.route))
     return batch.found, None

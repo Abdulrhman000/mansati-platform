@@ -1,8 +1,9 @@
 """فتح ZIP وجده الجرد: كل ملف فيه عضو بحالته ومساره داخل الأرشيف (T-413؛ DS-11.R007).
 
 **مروران.** ``survey`` يفك الأرشيف كله مرة ولا يُبقي من محتواه شيئاً، فيُعرف قبل أول كتابة أن المجموع
-ضمن الحد. ما تجاوزه يُرفض أرشيفاً كاملاً بسبب واحد، ولا يُفتح بعضه ويسقط بعضه. ثم ``Loader`` يقرأ ملفات
-الدفعة وحدها. والحدود على ما فُك فعلاً لا على ما أعلنه الأرشيف، ومشتركة بينه وبين ما تداخل فيه.
+ضمن الحد. ما تجاوزه يُرفض أرشيفاً كاملاً بسبب واحد، ولا يُفتح بعضه ويسقط بعضه. ثم ``members`` تقرأ
+الأعضاء واحداً واحداً، من حيث وقفت الدفعة السابقة. والحدود على ما فُك فعلاً لا
+على ما أعلنه الأرشيف، ومشتركة بينه وبين ما تداخل فيه.
 
 **الهوية** بايتات الاسم كما في الأرشيف وترتيب تكرارها، فلا يندمج ملفان وإن تطابق اسماهما المعروضان.
 والاسم المعروض للقراءة: ما لم يعلن ترميزه يُخمَّن ويوسم ``guessed``.
@@ -19,8 +20,8 @@ import stat
 import unicodedata
 import zlib
 from collections import Counter
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
 
 from app.integration.port import FileRejected, ImportLimits
 from app.integration.sources.folder import LINK, SPECIAL, RelPath
@@ -74,7 +75,8 @@ class Member:
     size: int | None
     sha256: str | None
     route: tuple[int, ...]
-    """رقم المدخل في كل أرشيف حتى هذا."""
+    """رقم المدخل في كل أرشيف حتى هذا، ومنه يُستأنف. لا ترتيبه في القائمة: استبعاد أرشيف داخلي بين
+    دفعتين يغيّرها."""
 
     @property
     def parent(self) -> RelPath:
@@ -189,119 +191,120 @@ def _kind(entry: ZipEntry) -> str | None:
     return None if kind in (0, stat.S_IFREG) else SPECIAL
 
 
-# --- المرور الأول ---
+# --- الأعضاء ---
 
 
-@dataclass
-class _Survey:
+@dataclass(frozen=True, slots=True)
+class _Listed:
+    """مدخل عُرف اسمه وهويته ولم يُقرأ محتواه."""
+
+    number: int
+    entry: ZipEntry
+    key: RelPath
+    shown: str
+    name: str
+    guessed: bool
+    refused: str | None
+
+
+def _listed(data: bytes, limits: ImportLimits, budget: _Budget | None) -> list[_Listed]:
+    """ملفات الأرشيف بترتيبه، بلا مجلداته كما لا يُعد المجلد في الجرد."""
+    found = entries(data, limits.max_archive_entries)
+    if budget is not None:
+        budget.count(len(found))
+    names = _names(found)
+    if any(text == "[Content_Types].xml" for text, _ in names):
+        raise FileRejected("extension_mismatch")  # وثيقة Office باسم أرشيف
+    seen: Counter[bytes] = Counter()
+    repeats: Counter[str] = Counter()
+    shown: set[str] = set()
+    listed: list[_Listed] = []
+    for number, (entry, (text, guessed)) in enumerate(zip(found, names, strict=True)):
+        folder = text.endswith(("/", "\\"))
+        if folder and not entry.size and entry.packed <= 2:
+            continue
+        seen[entry.raw_name] += 1
+        unsafe = _leaves(entry, text)
+        clean = _clean(text.replace("\\", "/"))
+        if unsafe:
+            clean = clean[:_SHOWN_WHEN_UNSAFE]
+        else:
+            clean = "/".join(p for p in clean.split("/") if p not in ("", ".")) or "?"
+        label = clean
+        while label in shown:
+            repeats[clean] += 1
+            label = f"{clean} (اسم مكرر {repeats[clean] + 1})"
+        shown.add(label)
+        key = (INSIDE, hashlib.sha256(entry.raw_name).hexdigest(), str(seen[entry.raw_name]))
+        refused = UNSAFE_PATH if unsafe else SPECIAL if folder else _kind(entry)
+        listed.append(_Listed(number, entry, key, label, clean.rsplit("/", 1)[-1], guessed,
+                              refused))  # fmt: skip
+    if not listed:
+        raise FileRejected("empty")
+    return listed
+
+
+@dataclass(frozen=True)
+class _Walk:
     limits: ImportLimits
     barred: Barred
-    beat: Callable[[], object]
-    budget: _Budget
-    found: list[Member] = field(default_factory=list)
+    after: tuple[int, ...] = ()
+    budget: _Budget | None = None
 
-    def inside(self, data: bytes, path: RelPath, label: str, route: tuple[int, ...],
-               depth: int) -> None:  # fmt: skip
-        listed = entries(data, self.limits.max_archive_entries)
-        self.budget.count(len(listed))
-        names = _names(listed)
-        if any(text == "[Content_Types].xml" for text, _ in names):
-            raise FileRejected("extension_mismatch")  # وثيقة Office باسم أرشيف
-        seen: Counter[bytes] = Counter()
-        labels: Counter[str] = Counter()
-        shown: set[str] = set()
-        before = len(self.found)
-        for number, (entry, (text, guessed)) in enumerate(zip(listed, names, strict=True)):
-            self.beat()
-            folder = text.endswith(("/", "\\"))
-            if folder and not entry.size and entry.packed <= 2:
-                continue  # مجلد، كما لا يُعد المجلد في الجرد
-            seen[entry.raw_name] += 1
-            unsafe = _leaves(entry, text)
-            clean = _clean(text.replace("\\", "/"))
-            if unsafe:
-                clean = clean[:_SHOWN_WHEN_UNSAFE]
+    def inside(self, data: bytes, listed: list[_Listed], path: RelPath, label: str,
+               route: tuple[int, ...]) -> Iterator[tuple[Member, bytes | None]]:  # fmt: skip
+        take = self.budget.take if self.budget else lambda _: None
+        for one in listed:
+            here = (*route, one.number)
+            if here < self.after[: len(here)]:
+                continue
+            state, reason, size, digest = "", "", None, None
+            content: bytes | None = None
+            inner: list[_Listed] = []
+            place, name = (*path, *one.key), f"{label}/{one.shown}"
+            if one.refused:
+                state, reason = "refused", one.refused
             else:
-                clean = "/".join(p for p in clean.split("/") if p not in ("", ".")) or "?"
-            shown_as = clean
-            while shown_as in shown:
-                labels[clean] += 1
-                shown_as = f"{clean} (اسم مكرر {labels[clean] + 1})"
-            shown.add(shown_as)
-            digest = hashlib.sha256(entry.raw_name).hexdigest()
-            refused = UNSAFE_PATH if unsafe else SPECIAL if folder else _kind(entry)
-            self._member(data, entry, refused, Member(
-                (*path, INSIDE, digest, str(seen[entry.raw_name])), f"{label}/{shown_as}",
-                clean.rsplit("/", 1)[-1], guessed, "", "", None, None, (*route, number)),
-                depth)  # fmt: skip
-        if len(self.found) == before:
-            raise FileRejected("empty")
+                try:
+                    content = _read(data, one.entry, self.limits, take)
+                    size, digest = len(content), hashlib.sha256(content).hexdigest()
+                    state, reason, inner = self._judge(content, one.name, place, len(here))
+                except _Exceeded:
+                    raise
+                except FileRejected as exc:
+                    state, reason = "rejected", exc.code
+            if here > self.after:
+                member = Member(place, name, one.name, one.guessed, state, reason, size, digest,
+                                here)  # fmt: skip
+                yield member, None if state else content
+            if content is not None and inner:
+                yield from self.inside(content, inner, place, name, here)
 
-    def _member(self, data: bytes, entry: ZipEntry, refused: str | None, m: Member,
-                depth: int) -> None:  # fmt: skip
-        if refused:
-            return self._add(m, "refused", refused)
-        try:
-            content = _read(data, entry, self.limits, self.budget.take)
-        except _Exceeded:
-            raise
-        except FileRejected as exc:
-            return self._add(m, "rejected", exc.code)
-        size, digest = len(content), hashlib.sha256(content).hexdigest()
-        code = archive_code(content, m.name)
+    def _judge(self, content: bytes, name: str, path: RelPath,
+               depth: int) -> tuple[str, str, list[_Listed]]:  # fmt: skip
+        code = archive_code(content, name)
         if code != OPENED:
-            return self._add(m, "rejected" if code else "", code or "", size, digest)
-        barred = self.barred(m.path)
+            return "rejected" if code else "", code or "", []
+        barred = self.barred(path)
         if barred is not None:
-            return self._add(m, *barred, size, digest)
+            return *barred, []
         if depth >= self.limits.max_nesting_depth:
-            return self._add(m, "rejected", TOO_DEEP, size, digest)
-        place = len(self.found)
-        self._add(m, OPENED, ARCHIVE_OPENED, size, digest)
-        try:
-            self.inside(content, m.path, m.label, m.route, depth + 1)
-        except _Exceeded:
-            raise
-        except FileRejected as exc:
-            del self.found[place:]
-            self._add(m, "rejected", exc.code, size, digest)
-
-    def _add(self, m: Member, state: str, reason: str, size: int | None = None,
-             digest: str | None = None) -> None:  # fmt: skip
-        self.found.append(Member(m.path, m.label, m.name, m.guessed, state, reason, size, digest,
-                                 m.route))  # fmt: skip
+            return "rejected", TOO_DEEP, []
+        return OPENED, ARCHIVE_OPENED, _listed(content, self.limits, self.budget)
 
 
-def survey(data: bytes, path: RelPath, label: str, limits: ImportLimits,
-           barred: Barred = lambda _: None,
-           beat: Callable[[], object] = lambda: None) -> list[Member]:  # fmt: skip
-    """كل ما في الأرشيف بترتيب ثابت، وكل حاوية قبل ما فيها. ``FileRejected``: لا يُفتح منه شيء.
-
-    ``barred``: حالة أرشيف استبعده شخص، فلا يُفتح."""
-    work = _Survey(limits, barred, beat,
-                   _Budget(limits.max_archive_entries, limits.max_uncompressed_bytes))  # fmt: skip
-    work.inside(data, path, label, (), 1)
-    return work.found
+def survey(data: bytes, limits: ImportLimits, beat: Callable[[], object] = lambda: None) -> None:
+    """يفك الأرشيف وما تداخل فيه كله ولا يُبقي شيئاً. ``FileRejected``: يُرفض كاملاً بسبب واحد."""
+    budget = _Budget(limits.max_archive_entries, limits.max_uncompressed_bytes)
+    walk = _Walk(limits, lambda _: None, budget=budget)
+    for _ in walk.inside(data, _listed(data, limits, budget), (), "", ()):
+        beat()
 
 
-class Loader:
-    """محتوى الأعضاء واحداً واحداً. يُبقي مفتوحاً ما تداخل حتى العضو الحالي وحده."""
+def members(data: bytes, path: RelPath, label: str, limits: ImportLimits,
+            barred: Barred = lambda _: None,
+            after: tuple[int, ...] = ()) -> Iterator[tuple[Member, bytes | None]]:  # fmt: skip
+    """أعضاء أرشيف اجتاز ``survey``، وكل حاوية قبل ما فيها، ومع ما لم يُحكم عليه محتواه.
 
-    def __init__(self, data: bytes, limits: ImportLimits) -> None:
-        self._limits = limits
-        self._open = [(data, entries(data, limits.max_archive_entries))]
-        self._route: tuple[int, ...] = ()
-
-    def read(self, member: Member) -> bytes:
-        *above, last = member.route
-        same = 0
-        while same < min(len(above), len(self._route)) and above[same] == self._route[same]:
-            same += 1
-        del self._open[same + 1 :]
-        for number in above[same:]:
-            data, listed = self._open[-1]
-            inner = _read(data, listed[number], self._limits)
-            self._open.append((inner, entries(inner, self._limits.max_archive_entries)))
-        self._route = tuple(above)
-        data, listed = self._open[-1]
-        return _read(data, listed[last], self._limits)
+    ``after``: موضع آخر عضو كُتب. ما قبله لا يُقرأ. و ``barred``: حالة أرشيف داخلي استبعده شخص."""
+    return _Walk(limits, barred, after).inside(data, _listed(data, limits, None), path, label, ())
