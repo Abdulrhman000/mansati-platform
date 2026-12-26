@@ -67,7 +67,7 @@ def test_a_pause_during_a_step_is_confirmed_at_once_and_nothing_starts_after(ben
 
 
 def test_a_pause_does_not_wait_for_a_step_that_holds_the_audit_chain(bench):
-    """خطوة دققت ثم أطالت تقفل سلسلة تدقيق الجهة، والطلب يُكتب بلا حدث فلا ينتظرها ولا يتشابك معها."""
+    """خطوة دققت ثم أطالت تقفل سلسلة تدقيق الجهة، والطلب يُكتب بلا حدث فلا ينتظرها."""
     held = Held()
 
     def audits(ctx):
