@@ -4,6 +4,7 @@ import type { JSX } from "react";
 import { AREAS } from "./areas";
 import { diwanOn } from "./diwan/flag";
 import { DiwanShell } from "./diwan/Shell";
+import { Projects } from "./diwan/Projects";
 import { useTheme } from "./diwan/theme";
 import { Today } from "./diwan/Today";
 import { ErrorAlert, Status } from "./components/ui";
@@ -80,7 +81,8 @@ export function App() {
   const Screen = SCREENS[pathname];
   const area = AREAS.find((a) => a.path === pathname);
   let page: JSX.Element;
-  if (pathname === "/" || pathname === "/login") page = diwan ? <Today /> : <Home info={info} />;
+  if (pathname === "/" || pathname === "/login") page = diwan ? <Today info={info} /> : <Home info={info} />;
+  else if (diwan && pathname === "/projects") page = <Projects info={info} />;
   else if (Screen) page = <Screen info={info} />;
   else if (area && !diwan) page = <Placeholder title={area.title} component={area.component} />;
   else if (pathname === "/users" && isSystemAdmin(info)) page = <Users selfId={info.user_id} />;

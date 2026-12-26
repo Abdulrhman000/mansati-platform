@@ -350,10 +350,169 @@
   color: var(--c-on-good-soft);
 }
 
+/* --- شريط المشروع: العنصر المميز. لونه يقول من يحمل العمل، ونصه يقوله أيضاً --- */
+.dw-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-bar a {
+  display: block;
+  box-sizing: border-box;
+  height: 100%; /* claims-check: allow (عرض CSS، لا ادعاء) */
+  min-height: 3.5rem;
+  padding: var(--t-space-1) var(--t-space-3);
+  border-radius: var(--t-radius-bar);
+  font-size: var(--t-size-sm);
+  line-height: var(--t-leading-tight);
+  text-decoration: none;
+}
+.dw-bar li:first-child a {
+  border-start-start-radius: var(--t-radius-surface);
+  border-end-start-radius: var(--t-radius-surface);
+}
+.dw-bar li:last-child a {
+  border-start-end-radius: var(--t-radius-surface);
+  border-end-end-radius: var(--t-radius-surface);
+}
+.dw-bar :is(b, span) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-block: 1px;
+}
+.dw-bar a:hover b {
+  text-decoration: underline;
+}
+.dw-bar [data-by="done"] a {
+  background: var(--c-done);
+  color: var(--c-on-done);
+}
+.dw-bar [data-by="moving"] a {
+  background: var(--c-moving);
+  color: var(--c-on-moving);
+}
+.dw-bar [data-by="wait"] a,
+.dw-state[data-by="wait"] {
+  background: var(--c-wait);
+  color: var(--c-on-wait);
+}
+.dw-bar [data-by="idle"] a {
+  background: var(--c-idle);
+  color: var(--c-on-idle);
+}
+.dw-bar [data-by="rest"] a {
+  background: var(--c-surface-raised);
+  color: var(--c-ink);
+}
+.dw-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--t-space-1) var(--t-space-4);
+  margin: var(--t-space-2) 0 0;
+  color: var(--c-ink-muted);
+  font-size: var(--t-size-sm);
+}
+.dw-key [data-by]::before {
+  content: "";
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline-end: var(--t-space-1);
+  border-radius: var(--t-radius-bar);
+  vertical-align: -1px;
+  background: var(--c-idle);
+}
+.dw-key [data-by="done"]::before {
+  background: var(--c-done);
+}
+.dw-key [data-by="moving"]::before {
+  background: var(--c-moving);
+}
+.dw-key [data-by="wait"]::before {
+  background: var(--c-wait);
+}
+.dw-state {
+  flex: none;
+  padding: 0 var(--t-space-2);
+  border-radius: var(--t-radius-control);
+  background: var(--c-surface-raised);
+  color: var(--c-ink);
+  font-size: var(--t-size-sm);
+}
+
+/* --- صفحة المشروع --- */
+.dw-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(17rem, 1fr);
+  gap: var(--t-space-5);
+  align-items: start;
+}
+.dw-today {
+  grid-template-columns: minmax(20rem, 1fr) minmax(0, 1.5fr);
+}
+.dw-column > :is(form, article) {
+  margin-block-end: var(--t-space-4);
+}
+.dw-today .dw-column > h2 {
+  margin-block-start: var(--t-space-1);
+}
+.dw-head > button {
+  margin-inline: auto 0;
+}
+.dw-back,
+.dw-goal {
+  margin-block: 0 var(--t-space-3);
+}
+.dw-goal,
+.dw-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.dw-note {
+  padding: var(--t-space-2) var(--t-space-4);
+  border-radius: var(--t-radius-control);
+  background: var(--c-wait-soft);
+  color: var(--c-on-wait-soft);
+}
+.dw-clip {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.dw-rows h2 {
+  margin: 0;
+  font-size: var(--t-size-md);
+}
+.dw-open {
+  border-inline-start: 5px solid var(--c-action);
+}
+.dw-open .dw-head {
+  margin-block-end: var(--t-space-2);
+}
+.dw-open .dw-head h2 {
+  margin: 0;
+}
+.dw-open .dw-head a {
+  margin-inline-start: auto;
+}
+.dw-open h2:focus {
+  outline: none;
+}
+
 /* --- اللوحي --- */
 @media (max-width: 64rem) {
   .dw-main {
     padding-inline: var(--t-space-5);
+  }
+  .dw-two {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -403,6 +562,24 @@
   .dw-wait,
   .dw-sheet {
     padding-inline: var(--t-space-4);
+  }
+  /* القطع تصير صفوفاً، فيبقى عنوان كل مهمة مقروءاً. */
+  .dw-bar {
+    grid-auto-flow: row;
+    gap: 2px;
+  }
+  .dw-bar a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--t-space-3);
+    min-height: 2.75rem;
+  }
+  .dw-bar span {
+    flex: none;
+  }
+  .dw-bar li a {
+    border-radius: var(--t-radius-bar);
   }
 }
 

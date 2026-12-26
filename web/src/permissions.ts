@@ -43,7 +43,12 @@ export type Action =
   | "studio.design"
   | "agent.register"
   | "agent.manage"
-  | "zb.baseline.freeze";
+  | "zb.baseline.freeze"
+  | "project.create"
+  | "project.read"
+  | "project.manage"
+  | "task.create"
+  | "task.manage";
 
 const OWNER = "criterion_owner";
 const CONTRIBUTOR = "evidence_contributor";
@@ -88,6 +93,12 @@ export const ACTION_ROLES: Record<Action, readonly string[]> = {
   "agent.register": ["system_admin"],
   "agent.manage": ["system_admin"],
   "zb.baseline.freeze": [REVIEWER],
+  // دور المنصة وحده: ودور القارئ في المشروع يحسم الباقي، ويعيده الخادم في ``my_role``.
+  "project.create": [OWNER],
+  "project.read": [OWNER, CONTRIBUTOR, REVIEWER],
+  "project.manage": [OWNER],
+  "task.create": [OWNER, CONTRIBUTOR],
+  "task.manage": [OWNER, CONTRIBUTOR],
 };
 
 const holding = (info: SessionInfo, action: Action) =>

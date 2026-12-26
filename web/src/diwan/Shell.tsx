@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { SessionInfo } from "../api/identity";
 import { Latin, Link } from "../components/ui";
 import { navigate, usePathname, useQuery } from "../nav";
+import { can } from "../permissions";
 import { useSession } from "../session";
 import { PLATFORM_NAME } from "../strings";
 import { otherPlaces } from "./places";
@@ -131,6 +132,14 @@ export function DiwanShell({ info, theme, onTheme, children }: {
               اليوم
             </Link>
           </li>
+          {can(info, "project.read") ? (
+            <li>
+              <Link to="/projects">
+                <Icon name="projects" />
+                المشاريع
+              </Link>
+            </li>
+          ) : null}
           <li>
             <Link to="/approvals">
               <Icon name="approvals" />
