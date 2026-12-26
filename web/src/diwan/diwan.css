@@ -571,7 +571,9 @@
   .dw-panel :is(a, .link-button) {
     padding-block: var(--t-space-2);
   }
+  /* جدول عريض في شاشة قائمة يُمرَّر داخل المحتوى، ولا يجر الرأس والتنقل معه. */
   .dw-main {
+    overflow-x: auto;
     padding: var(--t-space-4) var(--t-space-4) 6rem;
   }
   .dw-wait,
