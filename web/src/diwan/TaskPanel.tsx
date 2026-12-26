@@ -12,7 +12,7 @@ import { Link } from "../components/ui";
 import { formatDay } from "./dates";
 import { Read, useSubmit } from "./feedback";
 import type { People } from "./people";
-import { TASK_STATUS, manages, placeOf } from "./tasks";
+import { TASK_STATUS, executorLabel, manages, placeOf } from "./tasks";
 
 interface PanelProps {
   id: string;
@@ -45,7 +45,7 @@ function Open({ task, info, project, people, act, busy }: Omit<PanelProps, "id" 
         {task.goal ? <div><dt>الهدف</dt><dd>{task.goal}</dd></div> : null}
         <div><dt>المالك</dt><dd>{people.name(task.owner_id)}</dd></div>
         <div>
-          <dt>المنفذ</dt>
+          <dt>{executorLabel(task)}</dt>
           <dd>{task.executor.kind === "agent" ? "وكيل" : task.executor.user_id ? people.name(task.executor.user_id) : "لم يُحدد"}</dd>
         </div>
         {task.assigned_at ? <div><dt>كُلّف بها</dt><dd>{formatDay(task.assigned_at)}</dd></div> : null}

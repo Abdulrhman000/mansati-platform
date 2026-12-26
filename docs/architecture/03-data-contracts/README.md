@@ -184,6 +184,7 @@ JSON Schema draft 2020-12، ملف لكل كيان. العقد يحكم: كود 
 | `audit-event` | 1.56.0 | `project.source_linked` و `project.source_unlinked`: ربط المصدر بالمشروع وفكه (T-410) | MINOR: توسيع enum |
 | `run` | 1.1.0 | `stop_request` و `waits`: طلب الوقف، وأسئلة الخطوات لإنسان وأجوبتها (T-437) | MINOR: حقلان اختياريان |
 | `audit-event` | 1.57.0 | `run.paused` و `run.resumed` و `run.wait_opened` و `run.wait_answered` و `run.wait_overdue` (T-437) | MINOR: توسيع enum |
+| `audit-event` | 1.58.0 | `project.member_looked_up`: البحث عن شخص لإضافته إلى مشروع (T-430) | MINOR: توسيع enum |
 
 لا كود يستهلك هذه العقود بعد (المرحلة 0 لم تبدأ)، فلا فترة دعم لإصدارين.
 

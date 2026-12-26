@@ -352,6 +352,27 @@ def test_web_image_builds_the_bundle_from_the_lockfile_and_serves_it_with_csp():
     assert {"web/node_modules", "web/dist"} <= set(ignore)
 
 
+def test_web_shell_is_a_checked_setting_of_the_container():
+    """T-430: الهيكل من WEB_SHELL بلا بناء: classic افتراضاً، وما عدا القيمتين يوقف الإقلاع."""
+    dockerfile = (ROOT / "docker/web.Dockerfile").read_text(encoding="utf-8")
+    nginx = (ROOT / "docker/web/default.conf.template").read_text(encoding="utf-8")
+    check = (ROOT / "docker/web/05-web-shell.sh").read_text(encoding="utf-8")
+    env = SERVICES["web"]["environment"]
+    assert (
+        env["WEB_SHELL"] == "${WEB_SHELL:-classic}" and "WEB_SHELL" in env["NGINX_ENVSUBST_FILTER"]
+    )
+    assert _env_example()["WEB_SHELL"][0] == "classic" and "ENV WEB_SHELL=classic" in dockerfile
+    # يسبق 20-envsubst-on-templates.sh في الصورة، وبإذن تشغيل، وإلا تجاهله nginx بصمت
+    assert "COPY --chmod=0555 docker/web/05-web-shell.sh /docker-entrypoint.d/" in dockerfile
+    assert "    classic | diwan) ;;" in check and "exit 1" in check
+    # ما يبحث عنه nginx هو سطر الصفحة نفسه
+    line = re.search(r"sub_filter '([^']+)' '([^']+)';", nginx)
+    assert line is not None
+    page = (ROOT / "web/index.html").read_text(encoding="utf-8")
+    assert page.count(line.group(1)) == 1
+    assert line.group(2) == line.group(1).replace("classic", "${WEB_SHELL}")
+
+
 def test_runtime_image_drops_the_installers_after_install():
     """Q-114 (T-026a): لا pip ولا setuptools ولا wheel في صورة api و worker، ولا عجلات ensurepip."""
     dockerfile = (ROOT / "docker/python.Dockerfile").read_text(encoding="utf-8")

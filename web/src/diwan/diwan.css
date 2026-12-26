@@ -468,10 +468,11 @@
 .dw-today {
   grid-template-columns: minmax(20rem, 1fr) minmax(0, 1.5fr);
 }
-.dw-column > :is(form, article) {
+.dw-column > :is(form, article),
+.dw-today article {
   margin-block-end: var(--t-space-4);
 }
-.dw-today .dw-column > h2 {
+.dw-today .dw-column h2 {
   margin-block-start: var(--t-space-1);
 }
 .dw-head > button {

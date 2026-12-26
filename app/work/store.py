@@ -33,6 +33,35 @@ _PROJECT = """SELECT p.*, m.role AS my_role FROM work.projects p JOIN work.proje
 _LISTED = """SELECT tenant_id, id, project_id, status, title_enc, owner_id, executor_kind,
  executor_user_id, executor_agent_id, created_by, created_at, updated_at, assigned_by, assigned_at,
  closed_by, closed_at FROM work.tasks WHERE project_id = %s"""
+_MINE = """SELECT t.tenant_id, t.id, t.project_id, t.status, t.title_enc, t.owner_id,
+ t.executor_kind, t.executor_user_id, t.executor_agent_id, t.created_by, t.created_at, t.updated_at,
+ t.assigned_by, t.assigned_at, t.closed_by, t.closed_at, p.name_enc, m.role AS my_role
+ FROM work.tasks t JOIN work.projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+ JOIN work.project_members m ON m.tenant_id = t.tenant_id AND m.project_id = t.project_id
+ AND m.user_id = %s AND m.removed_at IS NULL
+ WHERE t.status IN ('created', 'assigned') AND (t.executor_user_id = %s
+ OR (t.status = 'created' AND %s IN (t.created_by, t.owner_id)))
+ AND (%s::bigint IS NULL OR t.seq < %s) ORDER BY t.seq DESC LIMIT %s"""
+
+_BARS = """WITH held AS (
+ SELECT t.tenant_id, t.id, t.project_id, t.seq, CASE WHEN t.status = 'completed' THEN 'done'
+ WHEN t.status = 'assigned' THEN CASE WHEN t.executor_user_id = %s THEN 'wait' ELSE 'moving' END
+ WHEN t.owner_id = %s THEN 'wait' ELSE 'idle' END AS carrier
+ FROM work.tasks t WHERE t.project_id = ANY(%s) AND t.status <> 'cancelled'),
+ranked AS (
+ SELECT h.*, row_number() OVER (PARTITION BY project_id ORDER BY
+ array_position(ARRAY['wait', 'moving', 'idle', 'done'], carrier), seq DESC) AS pick,
+ count(*) FILTER (WHERE carrier = 'done') OVER p AS done,
+ count(*) FILTER (WHERE carrier = 'moving') OVER p AS moving,
+ count(*) FILTER (WHERE carrier = 'wait') OVER p AS wait,
+ count(*) FILTER (WHERE carrier = 'idle') OVER p AS idle
+ FROM held h WINDOW p AS (PARTITION BY project_id))
+SELECT r.project_id, r.id, r.carrier, r.done, r.moving, r.wait, r.idle, t.title_enc
+ FROM ranked r JOIN work.tasks t ON t.tenant_id = r.tenant_id AND t.id = r.id WHERE r.pick <= %s
+ ORDER BY array_position(ARRAY['done', 'moving', 'wait', 'idle'], r.carrier), r.seq"""
+"""شريط كل مشروع: يحتفظ عند الضيق بما ينتظر القارئ ثم ما عند غيره ثم غير المكلَّف به ثم المغلق، الأحدث
+قبل غيره، ويعرضه بترتيب الشريط من الأقدم. الملغاة خارجه. قاعدته الواحدة لـ«اليوم» وصفحة المشروع."""
+CARRIERS = ("done", "moving", "wait", "idle")
 
 
 def _rows(conn: Connection, query: str, params: Sequence[Any]) -> list[Row]:
@@ -121,12 +150,16 @@ class Reader:
 
 def project(conn: Connection, tenant: UUID, item: UUID, user: UUID) -> dict[str, Any]:
     [row] = _rows(conn, _PROJECT + " WHERE p.id = %s", (user, item))
-    members = _rows(conn, "SELECT user_id, role, added_at FROM work.project_members"
-                    " WHERE project_id = %s AND removed_at IS NULL ORDER BY added_at, user_id",
-                    (item,))  # fmt: skip
     return Reader(conn, tenant).project(row) | {
         "members": [{"user_id": str(m["user_id"]), "role": m["role"],
-                     "added_at": _iso(m["added_at"])} for m in members]}  # fmt: skip
+                     "added_at": _iso(m["added_at"])} for m in members(conn, item)]}  # fmt: skip
+
+
+def members(conn: Connection, item: UUID) -> list[Row]:
+    """الأعضاء النشطون بترتيب انضمامهم."""
+    return _rows(conn, "SELECT user_id, role, added_at FROM work.project_members"
+                 " WHERE project_id = %s AND removed_at IS NULL ORDER BY added_at, user_id",
+                 (item,))  # fmt: skip
 
 
 def projects(
@@ -159,6 +192,53 @@ def tasks(
                   " LIMIT %s", (project_id, after, after, size))  # fmt: skip
     reader = Reader(conn, tenant)
     return [reader.task(r) for r in found]
+
+
+def my_tasks(
+    conn: Connection, tenant: UUID, user: UUID, after: int | None, size: int
+) -> list[dict[str, Any]]:
+    """مهام القارئ المفتوحة عبر مشاريعه، ومع كل منها اسم مشروعها ودوره فيه (``tasks_open``)."""
+    found = _rows(conn, _MINE, (user, user, user, after, after, size))
+    reader = Reader(conn, tenant)
+    return [{"task": reader.task(r), "project": {
+                "id": str(r["project_id"]), "my_role": r["my_role"],
+                "name": reader.text("projects", r | {"id": r["project_id"]}, "name")}}
+            for r in found]  # fmt: skip
+
+
+def open_projects(conn: Connection, user: UUID, after: int | None, size: int) -> list[Row]:
+    return _rows(conn, _PROJECT + " WHERE p.status = 'active'"
+                 " AND (%s::bigint IS NULL OR p.seq < %s) ORDER BY p.seq DESC LIMIT %s",
+                 (user, after, after, size))  # fmt: skip
+
+
+def bars(
+    conn: Connection, tenant: UUID, user: UUID, wanted: Sequence[UUID], segments: int
+) -> dict[UUID, dict[str, Any]]:
+    """شريط كل مشروع في ``wanted`` باستعلام واحد. من يستدعيه تحقق من عضوية القارئ فيها."""
+    found: dict[UUID, dict[str, Any]] = {
+        p: {"counts": dict.fromkeys(CARRIERS, 0), "tasks": []} for p in wanted
+    }
+    reader = Reader(conn, tenant)
+    for r in _rows(conn, _BARS, (user, user, list(wanted), segments)):
+        bar = found[r["project_id"]]
+        bar["counts"] = {c: r[c] for c in CARRIERS}
+        bar["tasks"].append({"id": str(r["id"]), "title": reader.text("tasks", r, "title"),
+                             "carrier": r["carrier"]})  # fmt: skip
+    return found
+
+
+def project_heads(conn: Connection, tenant: UUID, rows: Sequence[Row]) -> list[dict[str, Any]]:
+    """المعرّف والاسم والدور من صفوف ``open_projects``، بلا الهدف."""
+    reader = Reader(conn, tenant)
+    return [{"id": str(r["id"]), "name": reader.text("projects", r, "name"),
+             "my_role": r["my_role"]} for r in rows]  # fmt: skip
+
+
+def my_task_position(conn: Connection, item: UUID, user: UUID) -> int | None:
+    """موضع مهمة في مشروع للقارئ، ولو أُغلقت بين صفحتين."""
+    place = task_place(conn, item, user)
+    return None if place is None else task_position(conn, item, place[0])
 
 
 def task_row(conn: Connection, item: UUID) -> Row:

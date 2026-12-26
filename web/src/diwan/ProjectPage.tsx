@@ -1,14 +1,13 @@
 /** صفحة المشروع: شريطه، ومهامه، وأعضاؤه، ومصادره. كل قسم بحالاته، وفشل واحد لا يُسقط غيره. */
 import { useCallback, useState } from "react";
 import { work } from "../api/work";
-import type { ProjectRole, ProjectView, Task } from "../api/work";
+import type { Person, ProjectRole, ProjectView, Task } from "../api/work";
 import type { SessionInfo } from "../api/identity";
 import { useLoad } from "../components/async";
 import { Select, TextArea } from "../components/pickers";
 import { Field, Link } from "../components/ui";
 import { navigate } from "../nav";
 import { can } from "../permissions";
-import { isSystemAdmin } from "../session";
 import { formatDay } from "./dates";
 import { Read, useSubmit } from "./feedback";
 import { usePaged } from "./paged";
@@ -16,7 +15,7 @@ import { usePeople } from "./people";
 import type { People } from "./people";
 import { ProjectBar } from "./ProjectBar";
 import { TaskPanel } from "./TaskPanel";
-import { TASK_STATUS, carrier, placeOf } from "./tasks";
+import { TASK_STATUS, carrier, executorLabel, placeOf } from "./tasks";
 
 function NewTask({ project, people, onMade, onClose, me }: {
   project: ProjectView;
@@ -43,8 +42,8 @@ function NewTask({ project, people, onMade, onClose, me }: {
       <Field label="العنوان" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
       <TextArea label="المطلوب" required maxLength={20000} rows={5} value={text} onChange={setText}
         hint="اكتب ما تريده وكيف تعرف أنه اكتمل. بعد التكليف لا يتغير هذا النص." />
-      <Select label="المنفذ" value={executor} onChange={setExecutor}
-        options={project.members.map((m) => [m.user_id, people.text(m.user_id)])} hint="من أعضاء المشروع." />
+      <Select label="المنفذ المقترح" value={executor} onChange={setExecutor}
+        options={project.members.map((m) => [m.user_id, people.text(m.user_id)])} hint="من أعضاء المشروع. لا يُكلَّف بها حتى تؤكد ذلك بعد إنشائها." />
       <button type="submit" disabled={busy || !title.trim() || !text.trim()}>
         أنشئ المهمة
       </button>
@@ -66,7 +65,7 @@ function TaskRow({ task, me, people, current }: { task: Task; me: string; people
           <Link to={placeOf(task.project_id, task.id)} current={current}><bdi>{task.title}</bdi></Link>
         </h3>
         <p>
-          المنفذ: {kind === "agent" ? "وكيل" : user_id ? people.name(user_id) : "لم يُحدد"}. أُنشئت <bdi>{formatDay(task.created_at)}</bdi>
+          {executorLabel(task)}: {kind === "agent" ? "وكيل" : user_id ? people.name(user_id) : "لم يُحدد"}. أُنشئت <bdi>{formatDay(task.created_at)}</bdi>
         </p>
       </div>
       <span className="dw-state" data-by={by ?? "off"}>
@@ -78,13 +77,58 @@ function TaskRow({ task, me, people, current }: { task: Task; me: string; people
 
 const ROLES: [ProjectRole, string][] = [["member", "عضو"], ["owner", "مالك المشروع"]];
 
-function Members({ info, project, people, onChange }: { info: SessionInfo; project: ProjectView; people: People; onChange: () => void }) {
-  const [user, setUser] = useState("");
+/** البحث ببريد كامل: الخادم يعيد اسماً واحداً، ولا قائمة تُتصفح. */
+function AddMember({ project, onAdded }: { project: ProjectView; onAdded: () => void }) {
+  const [email, setEmail] = useState("");
+  const [found, setFound] = useState<Person | null>(null);
   const [role, setRole] = useState<string>("member");
   const { busy, run, outcome } = useSubmit();
+  const inside = found !== null && project.members.some((m) => m.user_id === found.user_id);
+  return (
+    <>
+      <form aria-label="إضافة عضو"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(async () => {
+            if (!found) {
+              setFound(await work.findPerson(project.id, email.trim()));
+              return null;
+            }
+            await work.putMember(project.id, found.user_id, role as ProjectRole);
+            setFound(null);
+            setEmail("");
+            onAdded();
+            return "أُضيف العضو إلى المشروع.";
+          });
+        }}>
+        <Field label="أضف عضواً ببريده" type="email" latin required maxLength={254} autoComplete="off" readOnly={busy} value={email}
+          hint="اكتب بريده في المنصة كاملاً. يُسجَّل كل بحث."
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setFound(null);
+          }} />
+        {found ? (
+          <>
+            <p role="status">
+              <bdi>{found.name}</bdi>{inside ? " عضو في المشروع بالفعل." : ""}
+            </p>
+            {inside ? null : <Select label="دوره" value={role} onChange={setRole} options={ROLES} />}
+          </>
+        ) : null}
+        {inside ? null : (
+          <button type="submit" disabled={busy || !email.trim()}>
+            {found ? "أضفه إلى المشروع" : "ابحث"}
+          </button>
+        )}
+      </form>
+      {outcome}
+    </>
+  );
+}
+
+function Members({ info, project, people, onChange }: { info: SessionInfo; project: ProjectView; people: People; onChange: () => void }) {
+  const { busy, run, outcome } = useSubmit();
   const manages = project.my_role === "owner" && project.status === "active" && can(info, "project.manage");
-  const inside = new Set(project.members.map((m) => m.user_id));
-  const outside = people.users.filter((u) => u.status === "active" && !inside.has(u.id));
   return (
     <section className="dw-sheet" aria-labelledby="members">
       <h2 id="members">الأعضاء</h2>
@@ -108,29 +152,16 @@ function Members({ info, project, people, onChange }: { info: SessionInfo; proje
           </li>
         ))}
       </ul>
-      {manages && outside.length ? (
-        <form aria-label="إضافة عضو"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              await work.putMember(project.id, user, role as ProjectRole);
-              setUser("");
-              onChange();
-              return "أُضيف العضو إلى المشروع.";
-            });
-          }}>
-          <Select label="أضف عضواً" value={user} onChange={setUser} empty="اختر الشخص" required
-            options={outside.map((u) => [u.id, u.display_name])} />
-          <Select label="دوره" value={role} onChange={setRole} options={ROLES} />
-          <button type="submit" disabled={busy || !user}>
-            أضف إلى المشروع
+      {people.of.error ? (
+        <p className="dw-quiet">
+          تعذرت قراءة الأسماء.{" "}
+          <button type="button" className="link-button" onClick={people.of.reload}>
+            أعد قراءتها
           </button>
-        </form>
-      ) : null}
-      {manages && !isSystemAdmin(info) ? (
-        <p className="dw-quiet">إضافة عضو من هنا تحتاج قائمة المستخدمين، وهي لمدير النظام.</p>
+        </p>
       ) : null}
       {outcome}
+      {manages ? <AddMember project={project} onAdded={onChange} /> : null}
     </section>
   );
 }
@@ -160,7 +191,12 @@ function Sources({ project }: { project: string }) {
 export function ProjectPage({ info, id, task }: { info: SessionInfo; id: string; task: string | null }) {
   const project = useLoad(useCallback(() => work.project(id), [id]));
   const tasks = usePaged(useCallback((cursor: string | null) => work.tasks(id, cursor), [id]));
-  const people = usePeople(info);
+  const bar = useLoad(useCallback(() => work.bar(id), [id]));
+  const changed = () => {
+    tasks.reload();
+    bar.reload();
+  };
+  const people = usePeople(info, id);
   const [adding, setAdding] = useState(false);
   const older = useSubmit();
   const me = info.user_id;
@@ -182,22 +218,20 @@ export function ProjectPage({ info, id, task }: { info: SessionInfo; id: string;
             </header>
             {p.goal ? <p className="dw-goal">{p.goal}</p> : null}
             {p.status === "archived" ? <p className="dw-note">المشروع مؤرشف: يُقرأ ولا يُكتب فيه.</p> : null}
-            {tasks.data?.items.length ? (
-              <section className="dw-sheet" aria-label="شريط المشروع">
-                <ProjectBar project={id} tasks={tasks.data.items} me={me} more={tasks.data.next !== null} label="المهام بحسب من يحملها" />
-              </section>
-            ) : null}
+            <section className="dw-sheet" aria-label="شريط المشروع">
+              <Read of={bar} what="شريط المشروع">{(data) => <ProjectBar project={id} bar={data} label="المهام بحسب من يحملها" />}</Read>
+            </section>
             <div className="dw-two">
               <div className="dw-column">
                 {adding ? (
                   <NewTask project={p} people={people} me={me} onClose={() => setAdding(false)}
                     onMade={(made) => {
                       setAdding(false);
-                      tasks.reload();
+                      changed();
                       navigate(placeOf(id, made));
                     }} />
                 ) : null}
-                {task ? <TaskPanel key={task} id={task} info={info} project={p} people={people} onChange={tasks.reload} /> : null}
+                {task ? <TaskPanel key={task} id={task} info={info} project={p} people={people} onChange={changed} /> : null}
                 <section className="dw-sheet" aria-labelledby="tasks">
                   <h2 id="tasks">المهام</h2>
                   <Read of={tasks} what="المهام">
@@ -224,7 +258,10 @@ export function ProjectPage({ info, id, task }: { info: SessionInfo; id: string;
                 </section>
               </div>
               <div className="dw-column">
-                <Members info={info} project={p} people={people} onChange={project.reload} />
+                <Members info={info} project={p} people={people} onChange={() => {
+                  project.reload();
+                  people.of.reload();
+                }} />
                 <Sources project={id} />
               </div>
             </div>

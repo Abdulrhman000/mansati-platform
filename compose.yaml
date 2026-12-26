@@ -259,7 +259,8 @@ services:
     environment:
       WEB_PORT: ${WEB_PORT:?}
       API_PORT: ${API_PORT:?}
-      NGINX_ENVSUBST_FILTER: ^(WEB_PORT|API_PORT)$$
+      WEB_SHELL: ${WEB_SHELL:-classic}
+      NGINX_ENVSUBST_FILTER: ^(WEB_PORT|API_PORT|WEB_SHELL)$$
     cap_drop: [ALL]
     ports:
       - "127.0.0.1:${WEB_HOST_PORT:?}:${WEB_PORT:?}"

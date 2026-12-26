@@ -1188,3 +1188,27 @@ value = 24
 unit = "hours"
 status = "تقدير"
 source = "T-437: بعدها يُسجل حدث تذكير واحد لسؤال لم يُجب، ولا يُلغى التشغيل. لا مهلة في الوثائق، فالقيمة سؤال مفتوح (Q-363) [تقدير]"
+
+[work.bar.projects]
+value = 12
+unit = "items"
+status = "تقدير"
+source = "عدد المشاريع في صفحة GET /projects/bars؛ ما بعدها بالمؤشر، والشاشة تقول إن بقيت بقية (T-430) [تقدير]"
+
+[work.bar.segments]
+value = 7
+unit = "items"
+status = "تقدير"
+source = "أكثر ما يظهر من مهام في شريط مشروع، وما زاد في قطعة «غيرها» بعدده (T-430) [تقدير]"
+
+[work.member_lookup.limit]
+value = 20
+unit = "requests"
+status = "تقدير"
+source = "سقف بحث مالك المشروع عن شخص ببريده في النافذة، لكل مستخدم وعملية خادم (T-430، Q-366)؛ يكفي لتكوين فريق ولا يكفي لحصر حسابات الجهة [تقدير]"
+
+[work.member_lookup.window]
+value = 600
+unit = "seconds"
+status = "تقدير"
+source = "نافذة حد البحث الثابتة؛ تتجاوز 429 مع Retry-After (RFC 6585 §4) [تقدير]"
