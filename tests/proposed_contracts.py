@@ -1502,3 +1502,42 @@ def without_tenant_exit_contracts(
     yield folder
     monkeypatch.undo()
     _clear()
+
+
+# --- T-420: project و task 1.0.0 و audit-event 1.53.0 ---
+
+WORK_PROPOSAL = ROOT / ".pr" / "m1-work-projects-contracts.md"
+WORK_CONTRACTS = ("project", "task")
+
+
+def _work_change(folder: Path, *, add: bool) -> None:
+    for name in WORK_CONTRACTS:
+        target = folder / f"{name}.schema.json"
+        if not add:
+            target.unlink(missing_ok=True)
+        elif not target.exists():
+            text = json.dumps(_block(WORK_PROPOSAL, name), ensure_ascii=False)
+            target.write_text(text, encoding="utf-8")
+    _audit_names(folder, _block(WORK_PROPOSAL, "audit-actions"), add=add)
+    _clear()
+
+
+@pytest.fixture
+def work_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    folder = _contracts_copy(tmp_path, monkeypatch)
+    _work_change(folder, add=True)
+    yield folder
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_work_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _work_change(folder, add=False)
+    yield folder
+    monkeypatch.undo()
+    _clear()
