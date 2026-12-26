@@ -1602,3 +1602,38 @@ def without_run_contracts(work_contracts: Path) -> Path:
     """قبل الضم، حتى بعد أن يضمه المعماري."""
     _run_change(work_contracts, add=False)
     return work_contracts
+
+
+# --- T-437: run 1.1.0 و audit-event 1.57.0 ---
+
+CONTROL_PROPOSAL = ROOT / ".pr" / "m1-run-control-contracts.md"
+
+
+def _control_change(folder: Path, *, add: bool) -> None:
+    fields = _block(CONTROL_PROPOSAL, "run-properties")
+
+    def change(schema: dict) -> None:  # type: ignore[type-arg]
+        for name in fields:
+            schema["properties"].pop(name, None)
+        if add:
+            schema["x-version"] = "1.1.0"
+            schema["properties"] |= fields
+            for name, text in _block(CONTROL_PROPOSAL, "run-descriptions").items():
+                schema["properties"][name]["description"] = text
+
+    _edit(folder, "run", change)
+    _audit_names(folder, _block(CONTROL_PROPOSAL, "audit-actions"), add=add)
+    _clear()
+
+
+@pytest.fixture
+def control_contracts(run_contracts: Path) -> Path:
+    _control_change(run_contracts, add=True)
+    return run_contracts
+
+
+@pytest.fixture
+def without_control_contracts(run_contracts: Path) -> Path:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    _control_change(run_contracts, add=False)
+    return run_contracts

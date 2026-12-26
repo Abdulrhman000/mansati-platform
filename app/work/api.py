@@ -2,6 +2,7 @@
 
 from app.work.pipelines import (
     PIPELINES,
+    PersonNeeded,
     Pipeline,
     Pipelines,
     Reference,
@@ -20,6 +21,7 @@ __all__ = [
     "AgentRefused",
     "AgentSource",
     "Capture",
+    "PersonNeeded",
     "Pipeline",
     "Pipelines",
     "Reference",

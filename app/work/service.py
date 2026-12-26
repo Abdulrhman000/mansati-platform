@@ -115,9 +115,11 @@ class Work:
     def _write(self, project: UUID) -> None:
         store.lock_project(self.conn, self.subject.tenant_id, project)
 
+    def _actor(self) -> Actor:
+        return Actor(type="user", id=str(self.subject.user_id), ip=self.ip)
+
     def _audit(self, action: str, item: UUID, **details: Any) -> None:
-        append(self.conn, tenant_id=self.subject.tenant_id,
-               actor=Actor(type="user", id=str(self.subject.user_id), ip=self.ip), action=action,
+        append(self.conn, tenant_id=self.subject.tenant_id, actor=self._actor(), action=action,
                resource_type=action.split(".", 1)[0], resource_id=str(item), details=details,
                now=self.clock())  # fmt: skip
 
