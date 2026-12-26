@@ -9,6 +9,7 @@ from hashlib import sha256
 from typing import Any
 
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
 from app.integration.sources import record as sources
 from app.shared import keyring
@@ -106,6 +107,37 @@ def add_run(conn: Any, tenant: uuid.UUID, project: uuid.UUID, task: uuid.UUID, u
     return item
 
 
+def add_artifact(conn: Any, tenant: uuid.UUID, run: uuid.UUID, at: datetime) -> uuid.UUID:
+    """مخرج بنسخة واحدة من كتلة واحدة، تكتبه الخطوة الجارية."""
+    item = uuid.uuid4()
+    row(conn, "artifacts", tenant_id=tenant, id=item, run_id=run, created_at=at)
+    add_version(conn, tenant, run, item, 1, [add_block(conn, tenant, item)], at)
+    return item
+
+
+def add_block(conn: Any, tenant: uuid.UUID, artifact: uuid.UUID, text: str = "نص الكتلة",
+              block: uuid.UUID | None = None, **changes: Any) -> dict[str, str]:  # fmt: skip
+    """محتوى كتلة، ومرجعه كما تذكره النسخة."""
+    item, block, sha = uuid.uuid4(), block or uuid.uuid4(), sha256(text.encode()).hexdigest()
+    row(conn, "artifact_blocks", **{
+        "tenant_id": tenant, "artifact_id": artifact, "block_id": block, "sha256": sha,
+        "id": item, "type": "paragraph", "content_enc": keyring.encrypt_field(
+            conn, tenant, "work.artifact_blocks.content", item, text)} | changes)  # fmt: skip
+    return {"id": str(block), "sha256": sha}
+
+
+def add_version(conn: Any, tenant: uuid.UUID, run: uuid.UUID, artifact: uuid.UUID, number: int,
+                blocks: list[dict[str, str]], at: datetime, **changes: Any) -> None:  # fmt: skip
+    [step] = conn.execute("SELECT id FROM work.steps WHERE run_id = %s AND status = 'pending'"
+                          " ORDER BY position LIMIT 1", (run,)).fetchone()  # fmt: skip
+    item = uuid.uuid4()
+    row(conn, "artifact_versions", **{
+        "tenant_id": tenant, "artifact_id": artifact, "version": number, "id": item,
+        "step_id": step, "sha256": sha256(str(blocks).encode()).hexdigest(),
+        "blocks": Jsonb(blocks), "created_at": at, "title_enc": keyring.encrypt_field(
+            conn, tenant, "work.artifact_versions.title", item, "عنوان")} | changes)  # fmt: skip
+
+
 def end_step(conn: Any, tenant: uuid.UUID, run: uuid.UUID, position: int, at: datetime) -> None:
     [step] = conn.execute("SELECT id FROM work.steps WHERE run_id = %s AND position = %s",
                           (run, position)).fetchone()  # fmt: skip
@@ -129,8 +161,8 @@ class Seeded:
 
 def seed_project(database: Any, tenant: uuid.UUID, owner: uuid.UUID, at: datetime,
                  archived: bool = True) -> Seeded:  # fmt: skip
-    """مشروع بمهمتين ملغاتين بينهما تبعية ومصدر واحد وتشغيل منتهٍ لأولاهما، مؤرشف في
-    ``at`` إلا إن طُلب غيره."""
+    """مشروع بمهمتين ملغاتين بينهما تبعية ومصدر واحد وتشغيل منتهٍ بمخرج لأولاهما،
+    مؤرشف في ``at`` إلا إن طُلب غيره."""
     with database.app_scope(tenant) as conn:
         project = add_project(conn, tenant, owner, at)
         agent = {"executor_kind": "agent", "executor_user_id": None,
@@ -140,6 +172,7 @@ def seed_project(database: Any, tenant: uuid.UUID, owner: uuid.UUID, at: datetim
         link(conn, tenant, project, second, first, owner, at)
         move(conn, first, "assigned", owner, at)
         run = add_run(conn, tenant, project, first, owner, at)
+        add_artifact(conn, tenant, run, at)
         for position in (1, 2):
             end_step(conn, tenant, run, position, at)
         end_run(conn, run, at)

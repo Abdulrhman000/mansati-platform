@@ -44,10 +44,11 @@ CLASSES = {
         "نسخ قديمة من الملفات القيادية", "لا مدة في الوثائق (Q-294)",
         frozenset({"organization.knowledge_versions"}), "organization.knowledge_versions"),
     "projects_archived": DataClass(
-        "مشاريع مؤرشفة بمهامها وتشغيلاتها", "لا مدة في الوثائق (Q-358)",
+        "مشاريع مؤرشفة بمهامها وتشغيلاتها ومخرجاتها", "لا مدة في الوثائق (Q-358)",
         frozenset({"work.projects", "work.project_members", "work.project_sources", "work.tasks",
                    "work.task_dependencies", "work.runs", "work.steps", "work.run_waits",
-                   "work.agent_snapshots"}),
+                   "work.agent_snapshots", "work.artifacts", "work.artifact_blocks",
+                   "work.artifact_versions"}),
         "work.projects"),
     "source_files": DataClass(
         "ملفات زالت من مصدرها أو حلّت محلها نسخة أحدث", "لا مدة في الوثائق (Q-359)",

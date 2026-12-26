@@ -1,0 +1,131 @@
+{
+  "id": "11111111-1111-4111-8111-111111111101",
+  "tenant_id": "11111111-1111-4111-8111-111111111102",
+  "project_id": "11111111-1111-4111-8111-111111111103",
+  "task_id": "11111111-1111-4111-8111-111111111104",
+  "run_kind": "trial",
+  "latest_version": 2,
+  "version": {
+    "id": "11111111-1111-4111-8111-111111111105",
+    "number": 2,
+    "status": "draft",
+    "title": "مراجعة معيار تجريبي",
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "run_id": "11111111-1111-4111-8111-111111111106",
+    "step_id": "11111111-1111-4111-8111-111111111107",
+    "restored_from": null,
+    "created_at": "2026-12-26T12:00:00+00:00",
+    "changes": {
+      "new": 1,
+      "changed": 1,
+      "unchanged": 3,
+      "dropped": 1
+    }
+  },
+  "blocks": [
+    {
+      "id": "11111111-1111-4111-8111-111111111108",
+      "type": "paragraph",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "change": "unchanged",
+      "content": {
+        "text": "قُرئت 3 ملفات",
+        "numbers": [
+          {
+            "number_text": "3",
+            "offset": 6,
+            "source": {
+              "type": "decision_record",
+              "id": "11111111-1111-4111-8111-111111111121",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "place": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111109",
+      "type": "table",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "change": "changed",
+      "content": {
+        "caption": "التغطية",
+        "columns": [
+          "البند",
+          "النسبة"
+        ],
+        "rows": [
+          [
+            {
+              "text": "1.1",
+              "source": null
+            },
+            {
+              "text": "50%",
+              "source": {
+                "type": "decision_record",
+                "id": "11111111-1111-4111-8111-111111111121",
+                "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "place": null
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111110",
+      "type": "finding",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "change": "unchanged",
+      "content": {
+        "subject": "البند 1.1",
+        "text": "الإجراء موثق ومعتمد",
+        "status": "met",
+        "basis": "source",
+        "sources": [
+          {
+            "type": "file_segment",
+            "id": "11111111-1111-4111-8111-111111111120",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "place": "صفحة 3، الفقرة 2"
+          }
+        ],
+        "numbers": []
+      }
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "type": "finding",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "change": "new",
+      "content": {
+        "subject": "البند 1.2",
+        "text": "لا يكفي ما قُرئ",
+        "status": "insufficient",
+        "basis": "missing_evidence",
+        "sources": [],
+        "numbers": []
+      }
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111112",
+      "type": "gap",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "change": "unchanged",
+      "content": {
+        "subject": "البند 1.2",
+        "text": "لا محضر اعتماد",
+        "numbers": []
+      }
+    }
+  ],
+  "dropped": [
+    {
+      "id": "11111111-1111-4111-8111-111111111113",
+      "type": "paragraph",
+      "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  ]
+}

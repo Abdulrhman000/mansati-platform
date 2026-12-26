@@ -25,6 +25,12 @@ SEMVER = re.compile(r"^(?P<major>0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 # سبب الرفض المتوقع لكل مثال غير صالح: (الكلمة المفتاحية، نص يظهر في المسار أو الرسالة).
 INVALID_EXPECTED = {
+    "artifact/unknown-block-type": ("enum", "type"),
+    "artifact/finding-without-source-or-mark": ("minItems", "sources"),
+    "artifact/finding-without-basis": ("required", "basis"),
+    "artifact/assumption-with-sources": ("maxItems", "sources"),
+    "artifact/approved-trial": ("enum", "status"),
+    "artifact/number-without-source": ("required", "source"),
     "project/unknown-role": ("enum", "my_role"),
     "task/run-status": ("enum", "status"),
     "run/above-l2": ("enum", "effective"),
@@ -106,7 +112,7 @@ def _key(path):
 
 
 def test_every_contract_is_discovered():
-    assert len(NAMES) == 38
+    assert len(NAMES) == 39
 
 
 @pytest.mark.parametrize("name", NAMES)

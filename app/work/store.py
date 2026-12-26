@@ -24,7 +24,8 @@ Row = dict[str, Any]
 TEXT_COLUMNS = frozenset(
     {"work.projects.name", "work.projects.goal", "work.tasks.title", "work.tasks.request",
      "work.tasks.goal", "work.agent_snapshots.document", "work.steps.output",
-     "work.run_waits.question", "work.run_waits.answer"}
+     "work.run_waits.question", "work.run_waits.answer",
+     "work.artifact_versions.title", "work.artifact_blocks.content"}
 )  # fmt: skip
 """النصوص المشفرة بأسماء بياناتها المرتبطة (AAD)."""
 
@@ -417,6 +418,66 @@ def _step(tenant: UUID, run: Row, row: Row) -> dict[str, Any]:
         "inputs": row["inputs"], "outputs": row["outputs"], "started_at": _iso(row["started_at"]),
         "finished_at": _iso(row["finished_at"]),
     }  # fmt: skip
+
+
+# --- المخرج ونسخه (T-426) ---
+
+_VERSION = """SELECT v.*, s.run_id, r.project_id, r.task_id FROM work.artifact_versions v
+ JOIN work.steps s ON s.tenant_id = v.tenant_id AND s.id = v.step_id
+ JOIN work.runs r ON r.tenant_id = s.tenant_id AND r.id = s.run_id"""
+
+
+def artifact_row(conn: Connection, item: UUID) -> Row | None:
+    found = _rows(conn, "SELECT * FROM work.artifacts WHERE id = %s", (item,))
+    return found[0] if found else None
+
+
+def latest_version(conn: Connection, artifact: UUID) -> int:
+    """رقم أحدث نسخة، أو صفر."""
+    [row] = conn.execute("SELECT coalesce(max(version), 0) FROM work.artifact_versions"
+                         " WHERE artifact_id = %s", (artifact,)).fetchall()  # fmt: skip
+    return int(row[0])
+
+
+def version_row(conn: Connection, artifact: UUID, version: int) -> Row | None:
+    found = _rows(conn, _VERSION + " WHERE v.artifact_id = %s AND v.version = %s",
+                  (artifact, version))  # fmt: skip
+    return found[0] if found else None
+
+
+def version_of_key(conn: Connection, key: UUID) -> Row | None:
+    found = _rows(conn, "SELECT artifact_id, sha256 FROM work.artifact_versions WHERE id = %s",
+                  (key,))  # fmt: skip
+    return found[0] if found else None
+
+
+def version_position(conn: Connection, artifact: UUID, item: UUID) -> int | None:
+    row = conn.execute("SELECT version FROM work.artifact_versions WHERE artifact_id = %s"
+                       " AND id = %s", (artifact, item)).fetchone()  # fmt: skip
+    return None if row is None else int(row[0])
+
+
+def version_rows(conn: Connection, artifact: UUID, after: int | None, size: int) -> list[Row]:
+    return _rows(conn, _VERSION + " WHERE v.artifact_id = %s"
+                 " AND (%s::integer IS NULL OR v.version < %s) ORDER BY v.version DESC LIMIT %s",
+                 (artifact, after, after, size))  # fmt: skip
+
+
+def has_block(conn: Connection, artifact: UUID, block: UUID, sha256: str) -> bool:
+    return conn.execute("SELECT 1 FROM work.artifact_blocks WHERE artifact_id = %s"
+                        " AND block_id = %s AND sha256 = %s", (artifact, block, sha256)
+                        ).fetchone() is not None  # fmt: skip
+
+
+def block_rows(conn: Connection, artifact: UUID, version: int) -> list[Row]:
+    """محتويات كتل النسخة، بلا ترتيب: ترتيبها في صف النسخة."""
+    return _rows(conn, "SELECT b.id, b.block_id, b.sha256, b.content_enc"
+                 " FROM work.artifact_versions v, jsonb_array_elements(v.blocks) e"
+                 " JOIN work.artifact_blocks b ON b.block_id = (e ->> 'id')::uuid"
+                 " AND b.sha256 = e ->> 'sha256'"
+                 " WHERE v.artifact_id = %s AND v.version = %s AND e ->> 'change' <> 'dropped'"
+                 " AND b.tenant_id = v.tenant_id AND b.artifact_id = v.artifact_id",
+                 (artifact, version))  # fmt: skip
 
 
 # --- الكتابة ---
