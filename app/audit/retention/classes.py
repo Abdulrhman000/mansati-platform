@@ -44,9 +44,10 @@ CLASSES = {
         "نسخ قديمة من الملفات القيادية", "لا مدة في الوثائق (Q-294)",
         frozenset({"organization.knowledge_versions"}), "organization.knowledge_versions"),
     "projects_archived": DataClass(
-        "مشاريع مؤرشفة بمهامها", "لا مدة في الوثائق (Q-358)",
+        "مشاريع مؤرشفة بمهامها وتشغيلاتها", "لا مدة في الوثائق (Q-358)",
         frozenset({"work.projects", "work.project_members", "work.project_sources", "work.tasks",
-                   "work.task_dependencies"}), "work.projects"),
+                   "work.task_dependencies", "work.runs", "work.steps", "work.agent_snapshots"}),
+        "work.projects"),
 }  # fmt: skip
 NOT_DELETED = {
     "سجل التدقيق": "ADR-005 يفترض 5 سنوات بعد أرشفة تُسلَّم للجهة، و D04 يذكر 365 يوماً. لا حذف"
