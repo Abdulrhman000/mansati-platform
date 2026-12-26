@@ -231,6 +231,16 @@ def display_names(conn: Connection, user_ids: Collection[UUID]) -> dict[UUID, st
     return {r[0]: str(r[1]) for r in rows}
 
 
+def active_by_email(conn: Connection, email: str) -> tuple[UUID, str] | None:
+    """المعرّف واسم العرض لحساب نشط ببريده كاملاً، لسياق صرّح لمن يبحث وداخل ``tenant_scope``
+    (إضافة عضو إلى مشروع، T-430). المعطل والمجهول سواء."""
+    row = conn.execute(
+        "SELECT id, display_name FROM identity.users WHERE email = %s AND status = 'active'",
+        (email.strip().lower(),),
+    ).fetchone()
+    return None if row is None else (row[0], str(row[1]))
+
+
 def permitted_names(
     conn: Connection, reader: Subject, action: str, resource: Resource
 ) -> list[tuple[UUID, str]]:

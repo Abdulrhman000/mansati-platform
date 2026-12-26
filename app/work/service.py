@@ -58,7 +58,8 @@ def _missing(kind: str) -> WorkRefused:
     text = {"project": "المشروع غير موجود، أو لست عضواً فيه",
             "task": "المهمة غير موجودة، أو لست عضواً في مشروعها",
             "run": "التشغيل غير موجود، أو لست عضواً في مشروعه",
-            "source": "لا مصدر بهذا المعرّف في الجهة"}[kind]  # fmt: skip
+            "source": "لا مصدر بهذا المعرّف في الجهة",
+            "person": "لا حساب نشطاً بهذا البريد في الجهة"}[kind]  # fmt: skip
     return WorkRefused(404, f"unknown_{kind}", text)
 
 

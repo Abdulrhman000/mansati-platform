@@ -31,6 +31,15 @@ _PROJECT = """SELECT p.*, m.role AS my_role FROM work.projects p JOIN work.proje
 _LISTED = """SELECT tenant_id, id, project_id, status, title_enc, owner_id, executor_kind,
  executor_user_id, executor_agent_id, created_by, created_at, updated_at, assigned_by, assigned_at,
  closed_by, closed_at FROM work.tasks WHERE project_id = %s"""
+_MINE = """SELECT t.tenant_id, t.id, t.project_id, t.status, t.title_enc, t.owner_id,
+ t.executor_kind, t.executor_user_id, t.executor_agent_id, t.created_by, t.created_at, t.updated_at,
+ t.assigned_by, t.assigned_at, t.closed_by, t.closed_at, p.name_enc, m.role AS my_role
+ FROM work.tasks t JOIN work.projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+ JOIN work.project_members m ON m.tenant_id = t.tenant_id AND m.project_id = t.project_id
+ AND m.user_id = %s AND m.removed_at IS NULL
+ WHERE t.status IN ('created', 'assigned') AND (t.executor_user_id = %s
+ OR (t.status = 'created' AND %s IN (t.created_by, t.owner_id)))
+ AND (%s::bigint IS NULL OR t.seq < %s) ORDER BY t.seq DESC LIMIT %s"""
 
 
 def _rows(conn: Connection, query: str, params: Sequence[Any]) -> list[Row]:
@@ -119,12 +128,16 @@ class Reader:
 
 def project(conn: Connection, tenant: UUID, item: UUID, user: UUID) -> dict[str, Any]:
     [row] = _rows(conn, _PROJECT + " WHERE p.id = %s", (user, item))
-    members = _rows(conn, "SELECT user_id, role, added_at FROM work.project_members"
-                    " WHERE project_id = %s AND removed_at IS NULL ORDER BY added_at, user_id",
-                    (item,))  # fmt: skip
     return Reader(conn, tenant).project(row) | {
         "members": [{"user_id": str(m["user_id"]), "role": m["role"],
-                     "added_at": _iso(m["added_at"])} for m in members]}  # fmt: skip
+                     "added_at": _iso(m["added_at"])} for m in members(conn, item)]}  # fmt: skip
+
+
+def members(conn: Connection, item: UUID) -> list[Row]:
+    """الأعضاء النشطون بترتيب انضمامهم."""
+    return _rows(conn, "SELECT user_id, role, added_at FROM work.project_members"
+                 " WHERE project_id = %s AND removed_at IS NULL ORDER BY added_at, user_id",
+                 (item,))  # fmt: skip
 
 
 def projects(
@@ -157,6 +170,24 @@ def tasks(
                   " LIMIT %s", (project_id, after, after, size))  # fmt: skip
     reader = Reader(conn, tenant)
     return [reader.task(r) for r in found]
+
+
+def my_tasks(
+    conn: Connection, tenant: UUID, user: UUID, after: int | None, size: int
+) -> list[dict[str, Any]]:
+    """مهام القارئ المفتوحة عبر مشاريعه، ومع كل منها اسم مشروعها ودوره فيه (``tasks_open``)."""
+    found = _rows(conn, _MINE, (user, user, user, after, after, size))
+    reader = Reader(conn, tenant)
+    return [{"task": reader.task(r), "project": {
+                "id": str(r["project_id"]), "my_role": r["my_role"],
+                "name": reader.text("projects", r | {"id": r["project_id"]}, "name")}}
+            for r in found]  # fmt: skip
+
+
+def my_task_position(conn: Connection, item: UUID, user: UUID) -> int | None:
+    """موضع مهمة في مشروع للقارئ، ولو أُغلقت بين صفحتين."""
+    place = task_place(conn, item, user)
+    return None if place is None else task_position(conn, item, place[0])
 
 
 def task_row(conn: Connection, item: UUID) -> Row:

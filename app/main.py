@@ -33,6 +33,7 @@ T-111: ``/drafts`` (الطلب والقراءة والتحرير والبت؛ ا
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from uuid import UUID
 
 from fastapi import FastAPI
@@ -75,7 +76,14 @@ from app.framework.library.routes import router as library_router
 from app.framework.routes import router as framework_router
 from app.gap_engine.api import GapService, GapSettings
 from app.gap_engine.routes import router as gap_router
-from app.identity.api import TenantMarkets, on_market_change
+from app.identity.api import (
+    RateLimiter,
+    TenantMarkets,
+    active_by_email,
+    display_names,
+    now,
+    on_market_change,
+)
 from app.identity.auth_routes import router as auth_router
 from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
@@ -114,12 +122,15 @@ from app.reports.premium.routes import router as reports_router
 from app.reports.premium.service import ReportService
 from app.reports.premium.sources import Sources
 from app.shared import http_errors
+from app.shared.config import load_defaults
 from app.shared.db import DbSettings
 from app.studio.api import StudioAgents, StudioService, StudioSettings, on_deployed, text_gate
 from app.studio.api import enqueue as enqueue_proposal
 from app.studio.routes import router as studio_router
 from app.subscribers import streams
 from app.work.api import RunPorts
+from app.work.people import Directory
+from app.work.people_routes import router as people_router
 from app.work.routes import router as work_router
 from app.zero_bureaucracy.api import (
     BaselineService,
@@ -293,6 +304,14 @@ def _decision_writer(app: FastAPI) -> decision_log.Writer | None:
     return writer
 
 
+def _work_directory() -> Directory:
+    """منفذ work إلى أسماء حسابات الجهة، وحد البحث بينها (T-430)."""
+    settings = load_defaults()
+    limit, window = (settings[f"work.member_lookup.{n}"].value for n in ("limit", "window"))
+    return Directory(display_names, active_by_email,
+                     RateLimiter(int(limit), timedelta(seconds=int(window)), now))  # fmt: skip
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         lifespan=lifespan,
@@ -304,6 +323,7 @@ def create_app() -> FastAPI:
     )
     http_errors.install(app)
     app.state.source_names = source_names  # منفذ work إلى أسماء المصادر (T-410)
+    app.state.work_directory = _work_directory()
     app.include_router(auth_router)
     app.include_router(users_router)
     app.include_router(sso_router)
@@ -335,5 +355,6 @@ def create_app() -> FastAPI:
     app.include_router(holders_router)
     app.include_router(zb_router)
     app.include_router(measurement_router)
+    app.include_router(people_router)  # ``/tasks/mine`` قبل ``/tasks/{task_id}``
     app.include_router(work_router)
     return app

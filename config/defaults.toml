@@ -1182,3 +1182,15 @@ value = 200
 unit = "items"
 status = "تقدير"
 source = "سقف حجم الصفحة؛ الأكبر يُرفض 422 لا يُقصّ. 200 مهمة في أقل من ثانية معيار T-420 [تقدير]"
+
+[work.member_lookup.limit]
+value = 20
+unit = "requests"
+status = "تقدير"
+source = "سقف بحث مالك المشروع عن شخص ببريده في النافذة، لكل مستخدم وعملية خادم (T-430، Q-366)؛ يكفي لتكوين فريق ولا يكفي لحصر حسابات الجهة [تقدير]"
+
+[work.member_lookup.window]
+value = 600
+unit = "seconds"
+status = "تقدير"
+source = "نافذة حد البحث الثابتة؛ تتجاوز 429 مع Retry-After (RFC 6585 §4) [تقدير]"
