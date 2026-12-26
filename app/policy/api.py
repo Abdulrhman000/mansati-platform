@@ -3,6 +3,7 @@
 
 from app.policy.attribution import Attribution, Operation, Split, attribution_check
 from app.policy.authorize import (
+    FAILURE_REASONS,
     TENANT_SCOPE,
     Decision,
     Grant,
@@ -17,6 +18,7 @@ from app.policy.authorize import (
     require,
     roles_with,
 )
+from app.policy.bundle import BUNDLE_REVISION
 from app.policy.capability.catalog import CatalogInvalid, TierCatalog
 from app.policy.capability.entitlement import Decision as CapabilityDecision
 from app.policy.capability.entitlement import ThresholdRule
@@ -25,6 +27,8 @@ from app.policy.deciding import Awaiting, Deciding, Verdict
 from app.policy.promotion import promotion_check
 
 __all__ = [
+    "BUNDLE_REVISION",
+    "FAILURE_REASONS",
     "TENANT_SCOPE",
     "Attribution",
     "Awaiting",

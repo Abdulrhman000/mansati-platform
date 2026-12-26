@@ -546,14 +546,14 @@ test_the_ledger_is_approved_by_another_person if {
 	}
 }
 
-# المشروع والمهمة (السياق 27، T-420؛ الحزمة 1.42.0): الدور والعضوية معاً، ومنحة الجهة كلها لا تكفي.
+# المشروع والمهمة (السياق 27، T-420؛ الحزمة 1.42.0؛ والتشغيل T-421، 1.44.0): الدور والعضوية معاً، ومنحة الجهة كلها لا تكفي.
 project_at(action, role, place) := json.patch(
 	req(action, [{"role": role, "scope": {"kind": "tenant", "id": null}}], "active", null),
 	[{"op": "add", "path": "/resource/project_role", "value": place}],
 )
 
 test_a_project_opens_to_its_members_only if {
-	every action in ["project.create", "project.read", "project.manage", "task.read", "task.create", "task.manage"] {
+	every action in ["project.create", "project.read", "project.manage", "task.read", "task.create", "task.manage", "run.read", "run.start"] {
 		decide(project_at(action, "criterion_owner", "owner")).allowed == true
 		decide(project_at(action, "criterion_owner", null)).code == "no_grant"
 		decide(project_at(action, "criterion_owner", "stranger")).code == "no_grant"
@@ -566,4 +566,16 @@ test_a_project_opens_to_its_members_only if {
 	decide(project_at("project.create", "evidence_contributor", "owner")).code == "no_grant"
 	decide(project_at("task.read", "reviewer", "member")).allowed == true
 	decide(project_at("task.create", "reviewer", "member")).code == "no_grant"
+	decide(project_at("run.read", "reviewer", "member")).allowed == true
+	decide(project_at("run.start", "reviewer", "owner")).code == "no_grant"
+	decide(project_at("run.start", "evidence_contributor", "task_owner")).code == "no_grant"
+	decide(project_at("run.start", "criterion_owner", "task_owner")).allowed == true
+	decide(project_at("run.start", "criterion_owner", "member")).code == "no_grant"
+}
+
+test_a_run_starts_under_a_working_licence_only if {
+	owner := {"role": "criterion_owner", "scope": {"kind": "tenant", "id": null}}
+	place := [{"op": "add", "path": "/resource/project_role", "value": "owner"}]
+	decide(json.patch(req("run.start", [owner], "expired", null), place)).allowed == false
+	decide(json.patch(req("run.read", [owner], "expired", null), place)).allowed == true
 }

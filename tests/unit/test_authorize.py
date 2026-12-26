@@ -64,7 +64,7 @@ EXPECTED = {
     Role.CRITERION_OWNER: {
         "criterion.read", "evidence.read", "evidence.link", "draft.request", "draft.approve",
         "draft.read", "project.create", "project.read", "project.manage",
-        "task.read", "task.create", "task.manage",
+        "task.read", "task.create", "task.manage", "run.read", "run.start",
         "org.read", "framework.read", "evidence.lock", "evidence.replace",
         "evidence.unlock", "framework.published.read",
         "gap.read", "gap.run", "gap.link", "org.lesson.record", "framework.clause_assess",
@@ -82,7 +82,8 @@ EXPECTED = {
                                 "framework.published.read", "zb.procedure.read",
                                 "zb.procedure.manage", "zb.triage.run", "roi.read",
                                 "roi.entry.manage", "agent.supervise",
-                                "project.read", "task.read", "task.create", "task.manage"},
+                                "project.read", "task.read", "task.create", "task.manage",
+                                "run.read"},
     Role.REVIEWER: {
         "criterion.read", "evidence.read", "evidence.approve", "evidence.reject",
         "evidence.conflict.resolve", "draft.read", "draft.review", "audit.read", "org.read",
@@ -98,6 +99,7 @@ EXPECTED = {
         "audit.siem.read", "audit.siem.approve",
         "audit.retention.read", "audit.retention.hold", "audit.retention.approve",
         "audit.tenant_exit.read", "audit.tenant_exit.approve", "project.read", "task.read",
+        "run.read",
     },
 }  # fmt: skip
 
@@ -155,6 +157,7 @@ MEMBERS = {"owner", "member", "task_owner"}
 PROJECT_EXPECTED = {
     "project.create": {"owner"}, "project.read": MEMBERS, "project.manage": {"owner"},
     "task.read": MEMBERS, "task.create": MEMBERS, "task.manage": {"owner", "task_owner"},
+    "run.read": MEMBERS, "run.start": {"owner", "task_owner"},
 }  # fmt: skip
 
 

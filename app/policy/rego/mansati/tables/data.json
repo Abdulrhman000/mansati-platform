@@ -157,6 +157,8 @@
     "roi.read": "read",
     "roi.reference.approve": "write",
     "roi.reference.manage": "write",
+    "run.read": "read",
+    "run.start": "task_start",
     "settings.manage": "write",
     "settings.read": "read",
     "sso.provider.manage": "write",
@@ -222,6 +224,8 @@
       "roi.entry.manage",
       "roi.read",
       "roi.reference.manage",
+      "run.read",
+      "run.start",
       "studio.design",
       "studio.read",
       "studio.supervise",
@@ -247,6 +251,7 @@
       "project.read",
       "roi.entry.manage",
       "roi.read",
+      "run.read",
       "studio.supervise",
       "task.create",
       "task.manage",
@@ -297,6 +302,7 @@
       "roi.entry.approve",
       "roi.read",
       "roi.reference.approve",
+      "run.read",
       "studio.read",
       "studio.supervise",
       "task.read",
@@ -388,6 +394,15 @@
       "owner",
       "task_owner"
     ],
+    "run.read": [
+      "member",
+      "owner",
+      "task_owner"
+    ],
+    "run.start": [
+      "owner",
+      "task_owner"
+    ],
     "task.create": [
       "member",
       "owner",
@@ -403,7 +418,7 @@
       "task_owner"
     ]
   },
-  "revision": "1.42.0",
+  "revision": "1.44.0",
   "separation_of_duties": [
     "agent.promotion.approve",
     "agent.supervise",
