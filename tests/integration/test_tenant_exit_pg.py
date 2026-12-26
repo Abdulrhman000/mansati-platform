@@ -131,6 +131,10 @@ def test_a_file_source_leaves_with_its_declaration_and_readable_paths(w, tmp_pat
     assert item["path"].startswith("تقارير/")
     assert not {"folder_mac", "scan_cursor", "scan_cursor_enc"} & set(source)
     assert not {"path_mac", "path_enc"} & set(item)
+    [state] = read(target, "integration.file_processing")
+    assert (state["id"], state["state"], state["decision_reason"]) == (
+        item["id"], "excluded", "ملف شخصي")  # fmt: skip
+    assert not {"attempt_id", "attempt_until"} & set(state)
 
 
 def test_no_secret_leaves_with_the_export(w, tmp_path):

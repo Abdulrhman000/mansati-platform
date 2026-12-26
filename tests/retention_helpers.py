@@ -16,6 +16,7 @@ from app.audit.retention import runs
 from app.commercial.licensing.state import LicenseState
 from app.evidence.api import EvidenceService, EvidenceSettings
 from app.identity import web
+from app.integration.sources import coverage
 from app.integration.sources import record as sources
 from app.main import create_app
 from app.policy.api import Grant, Role, Subject
@@ -300,6 +301,8 @@ class Bench:
             paths.add(path, 1, "imported", "stored", len(data), at, kept.sha256, kept.id, 1, at)
             item = paths.current([paths.mac(path)])[paths.mac(path)].id
             sources.missing(conn, [item], at)
+            coverage.decide(conn, self.org.id, item, coverage.EXCLUDE, "ملف شخصي", uuid.uuid4(),
+                            at)  # fmt: skip
         return item
 
     def system(self) -> Subject:
