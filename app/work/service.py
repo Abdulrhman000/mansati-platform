@@ -49,8 +49,9 @@ class WorkRefused(Exception):
 
 
 def _missing(kind: str) -> WorkRefused:
-    noun = "المشروع غير موجود" if kind == "project" else "المهمة غير موجودة"
-    return WorkRefused(404, f"unknown_{kind}", f"{noun}، أو لست عضواً في مشروعها")
+    text = {"project": "المشروع غير موجود، أو لست عضواً فيه",
+            "task": "المهمة غير موجودة، أو لست عضواً في مشروعها"}[kind]  # fmt: skip
+    return WorkRefused(404, f"unknown_{kind}", text)
 
 
 @dataclass(frozen=True)
