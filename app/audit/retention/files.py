@@ -30,10 +30,11 @@ def waiting(conn: Connection) -> int:
 
 
 def _held(conn: Connection) -> bool:
-    """حجز على كل بيانات الجهة أو على فئة الأدلة كلها يوقف المحو أيضاً."""
+    """حجز على كل بيانات الجهة أو على فئة ملفات كلها يوقف المحو أيضاً."""
     row = conn.execute(
         "SELECT 1 FROM audit.retention_holds WHERE released_at IS NULL AND item_id IS NULL"
-        " AND (class IS NULL OR class = 'evidence_unapproved')").fetchone()  # fmt: skip
+        " AND (class IS NULL OR class IN ('evidence_unapproved', 'source_files'))"
+    ).fetchone()
     return row is not None
 
 

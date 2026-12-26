@@ -8,11 +8,21 @@ import psycopg
 import pytest
 from psycopg import sql
 
+from app.integration.sources import record as sources
 from app.policy.api import Grant, Role
 from app.shared.tenancy import tenant_scope
 from tests.integration.test_auth_pg import _member, _org
 from tests.retention_helpers import Bench
-from tests.work_helpers import add_member, add_project, add_task, archive, link, move, seed_project
+from tests.work_helpers import (
+    add_member,
+    add_project,
+    add_task,
+    archive,
+    link,
+    move,
+    row,
+    seed_project,
+)
 
 STATES = ("created", "assigned", "completed", "cancelled")
 ALLOWED = {("created", "assigned"), ("created", "cancelled"),
@@ -227,8 +237,6 @@ def test_tables_are_closed_to_other_tenants_and_to_deletion(database, org, other
         for name in names:
             assert on("SELECT count(*) FROM {}", name, conn).fetchone()[0] > 0
             refused(conn, "42501", lambda n=name: on("DELETE FROM {}", n, conn))
-        refused(conn, "42501", lambda: conn.execute(
-            "INSERT INTO work.project_sources SELECT * FROM work.project_sources"))  # fmt: skip
         assert conn.execute("SELECT work.drop_dependency(%s, %s)",
                             seeded.tasks[::-1]).fetchone()[0]  # fmt: skip
     with database.owner_conn() as conn:
@@ -238,15 +246,27 @@ def test_tables_are_closed_to_other_tenants_and_to_deletion(database, org, other
     assert forced
 
 
-def test_project_sources_accept_the_foreign_key_a_later_migration_adds(database, org):
-    """T-410 تضيف المفتاح على integration.sources بلا تغيير في الجدول؛ جدول بديل مؤقت يثبته."""
-    with database.owner_conn() as conn:
-        with conn.transaction(force_rollback=True):
-            conn.execute("DELETE FROM work.project_sources")
-            conn.execute("CREATE TABLE integration.sources_sample (tenant_id uuid, id uuid,"
-                         " PRIMARY KEY (tenant_id, id))")  # fmt: skip
-            conn.execute("ALTER TABLE work.project_sources ADD FOREIGN KEY (tenant_id, source_id)"
-                         " REFERENCES integration.sources_sample (tenant_id, id)")  # fmt: skip
+def test_a_project_takes_a_source_of_its_own_tenant_only(database, org, other):
+    """مفتاح 0077 (T-410): المصدر موجود وللجهة نفسها، ودور التطبيق يضيف الربط ولا يحذفه."""
+
+    def source(tenant):
+        with database.app_scope(tenant) as conn:
+            return sources.insert(conn, tenant, "مصدر", "documents", str(uuid.uuid4()), "إقرار",
+                                  uuid.uuid4(), clock())  # fmt: skip
+
+    mine, theirs = source(org.id), source(other.id)
+    with database.app_scope(org.id) as conn:
+        project = add_project(conn, org.id, org.admin_id, clock())
+
+        def attach(item):
+            row(conn, "project_sources", tenant_id=org.id, project_id=project, source_id=item,
+                added_by=org.admin_id, added_at=clock())  # fmt: skip
+
+        for item in (theirs, uuid.uuid4()):
+            refused(conn, "23503", lambda i=item: attach(i))
+        attach(mine)
+        assert conn.execute("SELECT source_id FROM work.project_sources WHERE project_id = %s",
+                            (project,)).fetchall() == [(mine,)]  # fmt: skip
 
 
 def test_retention_takes_an_archived_project_whole_and_spares_an_open_one(database, org):

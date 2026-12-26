@@ -64,7 +64,7 @@ G-21	T-114;T-115;T-482		مبني	غير مثبت	لم يصدر	مفحوص	app/ad
 G-22	T-115;T-439;T-472;T-642		جزئي	غير مثبت	لم يصدر	مفحوص	ثماني مهارات من أكثر من عشرين؛ skills/excellence
 G-23	T-115;T-458		جزئي	غير مثبت	لم يصدر	مفحوص	المنهجيات إطار بيانات؛ لا محرك يطبقها؛ config/framework_packs/domain-ontology
 G-24	T-212		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
-G-25	T-212;T-410		لم يبدأ	غير مثبت	لم يصدر	مفحوص	غير مبني
+G-25	T-212;T-410		جزئي	غير مثبت	لم يصدر	مفحوص	جذور المشغّل والاحتواء والجرد دفعات والاستيراد مبنية: app/integration/sources/roots.py، app/integration/sources/folder.py، app/integration/sources/scan.py؛ test_a_path_outside_the_allowed_roots_is_refused، test_a_folder_link_is_named_and_never_entered، test_an_unchanged_folder_creates_no_row. لا عامل يشغّل الجرد في Compose بعد (الشريحة 3)
 G-26	T-108;T-108-cont;T-108-cont2;T-216;T-473		جزئي	غير مثبت	لم يصدر	مفحوص	الفجوات مبنية
 G-27	T-114;T-211-studio;T-422;T-476;T-606		جزئي	غير مثبت	لم يصدر	مفحوص	الخطوات الأربع وقوالب أربعة مجالات: app/studio/service.py، config/studio/blueprints/hr.json؛ test_goal_becomes_a_human_approved_deployed_agent، test_dry_run_reports_80_15_5_and_executes_nothing. زمن المعالج لا يُقاس، والتشغيل الجاف لا يشغّل الوكيل
 G-28	T-114;T-457		جزئي	غير مثبت	لم يصدر	مفحوص	تصنيف 80/15/5 قبل النشر مبني؛ الاكتشاف الحي غير مبني؛ app/studio/dryrun.py
@@ -213,7 +213,7 @@ D-07		منجز: الخريطة في DS-14.R010	مبني	غير مثبت	لا ي�
 D-08	T-012		مبني	غير مثبت	لم يصدر	مفحوص	docs/architecture/04-tech-stack-and-dependencies.md؛ test_every_python_direct_dependency_is_documented_at_lock_version، test_every_pinned_image_is_documented_with_its_digest
 D-09		مستبدل: هذا السجل يحل محله	لا ينطبق	غير مثبت	لا ينطبق	مفحوص	docs/architecture/00-scope-accountability-ledger.md يحمل كل البنود بموعد واحد لكل إصدار
 D-10		مستبدل: نص واحد في `05`	لا ينطبق	غير مثبت	لا ينطبق	مفحوص	نص واحد في القسم 6 من docs/architecture/05-builder-handoff.md
-I-01	T-016;T-410;T-212;T-501	V1.3: RPA يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	مستورد الملفات مبني: app/integration/file_import.py عبر رفع الأدلة؛ test_every_format_round_trips، test_file_import_is_an_inbound_tenant_connector_without_secret. قراءة OpenAPI والمجلد المحلي في T-212 و T-410
+I-01	T-016;T-410;T-212;T-501	V1.3: RPA يُفتح مع الإصدار وتُكتب مهمته عندئذ `[افتراض]`	جزئي	غير مثبت	لم يصدر	مفحوص	مستورد الملفات مبني: app/integration/file_import.py عبر رفع الأدلة؛ test_every_format_round_trips، test_file_import_is_an_inbound_tenant_connector_without_secret. والمجلد المحلي للقراءة فقط: app/integration/sources/folder.py، وعامله في الشريحة 3 من T-410. وقراءة OpenAPI في T-212
 P-01	T-205;T-109;T-640		جزئي	غير مثبت	لم يصدر	مفحوص	الأرقام في config/defaults.toml بمصدر ووحدة لكل رقم: app/shared/config.py؛ test_defaults_file_loads_and_every_setting_is_documented. تبقى أرقام تشغيل في الكود: محاولات المهام (app/drafting/jobs.py، app/studio/jobs.py)، وأشهر مراجعة المرجع (app/framework/registry.py)، ولا فحص يمنع الجديد
 P-02		منجز: التعريف في ADR-000 والسجل	مبني	غير مثبت	لا ينطبق	مفحوص	docs/decisions/ADR-000-governing-principles-and-scope.md؛ التعريف وحده، وحالة كل ركيزة في P-03 و P-04 و P-07 و P-08 و P-11
 P-03	T-101;T-102;T-103;T-433;T-421;T-602		جزئي	غير مثبت	لم يصدر	مفحوص	الهيكل والاختصاصات و RACI بالاستيراد: app/organization/service.py، app/organization/duties.py؛ test_full_import_writes_the_matrix_audits_and_publishes. القاموس والدروس لا يقرؤها تشغيل ولا صياغة، والوكيل بلا اختصاص ولا RACI
@@ -231,14 +231,14 @@ P-14	T-639	منجز: deep-specs وفحص تغطيتها في CI	جزئي	غير 
 P-15		منجز: إغلاق G0	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/README.md؛ build.py --check: 67 مصدراً و 222 متطلباً بلا خطأ
 P-16		منجز: اعتماد CR-001 و ADR-000	مبني	غير مثبت	لا ينطبق	مفحوص	docs/change-requests/CR-001-full-vision-phasing.md بحالة معتمد، docs/decisions/ADR-000-governing-principles-and-scope.md بحالة Accepted، docs/architecture/deep-specs/source/D02.md
 P-17	T-016;T-016-cont;T-106		مبني	غير مثبت	لم يصدر	مفحوص	سُجل في الفحص اليدوي منفذاً ومختبراً، ويُثبته T-406؛ الصيغ والبصمة والبيانات الوصفية؛ app/integration
-P-18	T-106;T-212;T-410;T-414;T-443;T-454;T-455		جزئي	غير مثبت	لم يصدر	مفحوص	فهرس بيانات وصفية بـ Polars مبني؛ المجلد غير مبني؛ المتن لا يُفهرس؛ app/evidence/index.py
+P-18	T-106;T-212;T-410;T-414;T-443;T-454;T-455		جزئي	غير مثبت	لم يصدر	مفحوص	فهرس بيانات وصفية بـ Polars مبني؛ جرد المجلد وحفظه دفعات مبني بلا عامل في Compose: app/integration/sources/scan.py، test_a_large_folder_is_counted_whole؛ المتن لا يُفهرس؛ app/evidence/index.py
 P-19		منجز: تفويض سارٍ (D02)	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/source/D02.md، والعمل به في docs/architecture/05-builder-handoff.md
 P-20		منجز: تفويض سارٍ (D03)	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/source/D03.md، CLAUDE.md
 P-21		منجز: قرارات G1 مسجلة (D04)	مبني	غير مثبت	لا ينطبق	مفحوص	docs/architecture/deep-specs/source/D04.md، docs/architecture/g1-decisions.md، وتعديلات G1 في docs/decisions/ADR-000-governing-principles-and-scope.md. القرارات مسجلة، وتنفيذ SIEM حالته في C-15
 P-22	T-400;T-401;T-402;T-403;T-434		جزئي	غير مثبت	لم يصدر	مفحوص	docs/architecture/06-m1-execution.md، docs/change-requests/CR-006-first-workspace.md بحالة معتمد. نص D05 لم يدخل مصادر deep-specs وينتظر تشغيل المالك (docs/change-requests/CR-006-apply/D05.md.proposed)، ولا وسم لخط الأساس، و M1 لم يُقبل بعد
 P-23	T-424;T-431		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا سياق عمل ولا رسائل ولا شاشة مهمة في app و web/src
 P-24	T-422;T-438		لم يبدأ	غير مثبت	لم يصدر	مفحوص	لا نوع تشغيل تجريبي في migrations ولا app/policy؛ الاعتماد بشخصين مفروض في كل مسار
-P-25	T-410;T-411;T-412;T-414;T-416;T-454		لم يبدأ	غير مثبت	لم يصدر	مفحوص	الموجود بيانات وصفية للدليل (app/evidence/index.py) ونص وثيقة الإطار وحدها (app/framework/jobs.py)؛ لا متن لملفات الجهة ولا سجل تغطية
+P-25	T-410;T-411;T-412;T-414;T-416;T-454		لم يبدأ	غير مثبت	لم يصدر	مفحوص	الموجود بيانات وصفية للدليل (app/evidence/index.py) ونص وثيقة الإطار وحدها (app/framework/jobs.py)؛ لا متن لملفات الجهة ولا سجل تغطية. ملفات المجلد تُجرد وتُحفظ بحالة وسبب بلا قراءة متنها (app/integration/sources/scan.py)
 P-26	T-413		لم يبدأ	غير مثبت	لم يصدر	مفحوص	app/integration/sniff.py يرفض ZIP العام و DOC و XLS القديمة برمز unsupported_type عند رفع ملف واحد؛ لا فك ولا جرد يسميها
 P-27	T-450		جزئي	غير مثبت	لم يصدر	مفحوص	ربط دليل معتمد ببند آخر بلا رفع جديد وبمراجعة خاصة به: app/evidence/service.py، web/src/screens/EvidenceLinkForm.tsx؛ test_link_reuses_the_file_and_runs_its_own_cycle. لا اقتراح للربط
 P-28	T-451;T-452		لم يبدأ	غير مثبت	لم يصدر	مفحوص	تعارض الأرقام بين الأدلة مبني (app/evidence/conflicts.py) ويخص G-07؛ لا مقارنة للمتون ولا كشف لنسخة قديمة

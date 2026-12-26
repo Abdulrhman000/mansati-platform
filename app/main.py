@@ -8,6 +8,7 @@ T-014-cont: ``/admin/tenant/settings``؛ T-017: ``/agents``؛ T-020: ``/audit``�
 نوع مهمته، T-104-cont)؛ T-105:
 ``/framework-packs`` بـ ``enabled_packs`` من خدمة القدرات؛ T-106: ``/evidence`` و ``/kpi-series``
 (مثل ``/org``)، ومنفذ ``EvidenceLookup`` للمدقق الرقمي في ``app.state.evidence_lookup`` (Q-233).
+T-410: ``/sources`` (مصدر المجلد المحلي؛ الجرد نفسه في طابور ``sources`` لا هنا).
 T-103: ``/org/lexicon`` و ``/org/lessons`` و ``/org/personas``.
 T-115: ``/advisor`` (الصندوق والعدستان والمهارات؛ الرادار نفسه مشترك في العامل).
 T-113: ``/frameworks/{id}/exports`` (ملفات DOCX و XLSX).
@@ -80,6 +81,9 @@ from app.identity.routes import router as users_router
 from app.identity.sso_routes import router as sso_router
 from app.identity.tenant_routes import router as tenant_router
 from app.integration.api import ConnectorError, FileImport, FileStore, ImportLimits
+from app.integration.sources import roots as source_roots
+from app.integration.sources.routes import router as sources_router
+from app.integration.sources.service import SourceService
 from app.maturity.api import MaturityService, PolicyService, RndPolicyService
 from app.maturity.routes import router as maturity_router
 from app.measurement.api import LedgerService, RoiSettings
@@ -145,6 +149,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.agents = AgentRegistry(SkillCatalog.load(), app.state.capabilities, settings)
     if getattr(app.state, "runs", None) is None:  # بدء تشغيل المهام؛ خطواته في العامل (T-421)
         app.state.runs = RunPorts(StudioAgents(app.state.agents))
+    if getattr(app.state, "sources", None) is None:  # ملف جذور تالف ← لا إقلاع
+        app.state.sources = SourceService(source_roots.load(), app.state.capabilities)
     if getattr(app.state, "org", None) is None:
         app.state.org = _org_service(app)
     if getattr(app.state, "frameworks", None) is None and app.state.org is not None:
@@ -305,6 +311,7 @@ def create_app() -> FastAPI:
     app.include_router(retention_router)
     app.include_router(tenant_exit_router)
     app.include_router(org_router)
+    app.include_router(sources_router)
     app.include_router(framework_router)
     app.include_router(library_router)
     app.include_router(conflict_router)  # قبل ``/evidence/{id}``

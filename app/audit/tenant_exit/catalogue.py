@@ -41,6 +41,8 @@ WITHHELD = {
     "identity.users.locked_until": _WORK,
     "identity.sso_providers.client_secret_enc": _LOGIN,
     "audit.siem_destinations.client_key_enc": "مفتاح خاص لاتصال الجهة بخادمها",
+    "integration.sources.folder_mac": _WORK, "integration.sources.scan_cursor_enc": _WORK,
+    "integration.source_items.path_mac": _WORK,
 }  # fmt: skip
 OUTSIDE = {
     "نصوص مكتبة الأدلة المرجعية": "مرخصة للمنصة ولا يحق للجهة توزيعها، وأسماؤها في سجلاتها",

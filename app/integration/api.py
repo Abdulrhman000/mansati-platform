@@ -23,6 +23,7 @@ from app.integration.port import (
     FileRejected,
     ImportLimits,
 )
+from app.integration.sources import scan as _scan
 from app.integration.store import (
     FILES_DIR_ENV,
     AbsentFileStore,
@@ -33,7 +34,12 @@ from app.integration.store import (
 )
 from app.integration.tables import Book, Cell, Table
 
+SOURCES_QUEUE = _scan.QUEUE
+"""طابور جرد المصادر. تسجيل النوع هنا يعرّفه لكل عملية: ``api`` يدرجه، والعامل القائم يدفن ميته ولا
+يحجزه."""
+
 __all__ = [
+    "SOURCES_QUEUE",
     "file_lock",
     "AbsentFileStore",
     "Book",

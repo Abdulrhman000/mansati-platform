@@ -15,10 +15,11 @@ from psycopg import sql
 
 from app.audit.api import Actor, append
 from app.integration.api import FileStore, ImportedFile
+from app.integration.sources import record as sources
 from app.integration.store import insert
 from app.shared import keyring, migrate
 from app.shared.db import DbSettings
-from app.shared.tenancy import tenant_scope
+from app.shared.tenancy import Connection, tenant_scope
 from tests.work_helpers import add_project, add_task, link
 
 T0 = datetime(2027, 1, 5, 9, tzinfo=UTC)
@@ -84,6 +85,7 @@ def fill(db: DbSettings, files: Path, *, tenants: int = 2, events: int = 5, docu
                     name = f"ملف-{n}.txt"
                     insert(conn, ImportedFile(uuid4(), tenant_id, sha, "text/plain", len(data),
                                               name, {"rows": n}, None, 0, T0))  # fmt: skip
+                _source(conn, tenant_id, user_id)
             for start in range(0, events, 500):
                 with tenant_scope(conn, tenant_id):
                     for n in range(start, min(start + 500, events)):
@@ -92,3 +94,13 @@ def fill(db: DbSettings, files: Path, *, tenants: int = 2, events: int = 5, docu
                                details={"n": n, "note": "سطر\nوعلامة \\ وفاصل\t"},
                                now=T0 + timedelta(seconds=n))  # fmt: skip
     return Source(db, files, ids)
+
+
+def _source(conn: Connection, tenant_id: UUID, user_id: UUID) -> None:
+    """مصدر مجلد في وسط جرده، بملف مجرود ومؤشر (T-410)."""
+    made = sources.insert(conn, tenant_id, "وثائق", "documents", "مجلد", "إقرار", user_id, T0)
+    assert made is not None
+    sources.start(conn, sources.load(conn, tenant_id, made), user_id, T0)
+    sources.Paths(conn, tenant_id, made).add(
+        ("رابط",), 1, "refused", "link", None, None, None, None, 1, T0)  # fmt: skip
+    sources.advance(conn, tenant_id, sources.load(conn, tenant_id, made), 1, ("رابط",))

@@ -1543,6 +1543,35 @@ def without_work_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
     _clear()
 
 
+# --- T-410: أحداث مصدر المجلد المحلي ---
+
+SOURCE_PROPOSAL = ROOT / ".pr" / "m1-folder-source-contracts.md"
+
+
+def _source_actions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, add: bool) -> Path:
+    folder = contracts.CONTRACTS_DIR
+    if folder.parent != tmp_path:  # مثبّت آخر نسخها قبله في الاختبار نفسه
+        folder = _contracts_copy(tmp_path, monkeypatch)
+    _audit_names(folder, _block(SOURCE_PROPOSAL, "audit-actions"), add=add)
+    _clear()
+    return folder
+
+
+@pytest.fixture
+def source_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    yield _source_actions(tmp_path, monkeypatch, add=True)
+    monkeypatch.undo()
+    _clear()
+
+
+@pytest.fixture
+def without_source_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """قبل الضم، حتى بعد أن يضمه المعماري."""
+    yield _source_actions(tmp_path, monkeypatch, add=False)
+    monkeypatch.undo()
+    _clear()
+
+
 # --- T-421: run و run-step 1.0.0 و audit-event 1.55.0 ---
 
 RUN_PROPOSAL = ROOT / ".pr" / "m1-work-runs-contracts.md"
