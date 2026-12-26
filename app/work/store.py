@@ -1,0 +1,227 @@
+"""صفوف المشروع والمهمة وفك نصوصها (T-420). كل استدعاء داخل ``tenant_scope``.
+
+لا صلاحية هنا ولا عدّ إجمالي: ``service.py`` يقرر من يرى، والقاعدة تفرض الحالات والتبعيات
+(``migrations/0076_work.sql``).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from psycopg import sql
+from psycopg.rows import dict_row
+
+from app.shared import keyring
+from app.shared.crypto import key_provider
+from app.shared.tenancy import Connection
+
+Row = dict[str, Any]
+TEXT_COLUMNS = frozenset(
+    {"work.projects.name", "work.projects.goal", "work.tasks.title", "work.tasks.request",
+     "work.tasks.goal"}
+)  # fmt: skip
+"""النصوص المشفرة بأسماء بياناتها المرتبطة (AAD)."""
+
+_PROJECT = """SELECT p.*, m.role AS my_role FROM work.projects p JOIN work.project_members m
+ ON m.tenant_id = p.tenant_id AND m.project_id = p.id AND m.user_id = %s AND m.removed_at IS NULL"""
+_LISTED = """SELECT tenant_id, id, project_id, status, title_enc, owner_id, executor_kind,
+ executor_user_id, executor_agent_id, created_by, created_at, updated_at, assigned_by, assigned_at,
+ closed_by, closed_at FROM work.tasks WHERE project_id = %s"""
+
+
+def _rows(conn: Connection, query: str, params: Sequence[Any]) -> list[Row]:
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query, params).fetchall()
+
+
+def _iso(value: datetime | None) -> str | None:
+    return None if value is None else value.isoformat()
+
+
+def _id(value: UUID | None) -> str | None:
+    return None if value is None else str(value)
+
+
+# --- الدور في المشروع ---
+
+
+def project_role(conn: Connection, project: UUID, user: UUID) -> str | None:
+    """``owner`` أو ``member`` لعضو نشط، و ``None`` لغيره ولمشروع لا وجود له."""
+    row = conn.execute(
+        "SELECT role FROM work.project_members WHERE project_id = %s AND user_id = %s"
+        " AND removed_at IS NULL", (project, user)).fetchone()  # fmt: skip
+    return None if row is None else str(row[0])
+
+
+def task_place(conn: Connection, task: UUID, user: UUID) -> tuple[UUID, str] | None:
+    """مشروع المهمة وأقوى دور للمستخدم عليها، أو ``None`` لغير العضو ولمهمة لا وجود لها."""
+    row = conn.execute(
+        "SELECT t.project_id, CASE WHEN m.role = 'owner' THEN 'owner'"
+        " WHEN t.owner_id = m.user_id THEN 'task_owner' ELSE m.role END"
+        " FROM work.tasks t JOIN work.project_members m ON m.tenant_id = t.tenant_id"
+        " AND m.project_id = t.project_id AND m.removed_at IS NULL"
+        " WHERE t.id = %s AND m.user_id = %s", (task, user)).fetchone()  # fmt: skip
+    return None if row is None else (row[0], str(row[1]))
+
+
+def lock_project(conn: Connection, tenant: UUID, project: UUID) -> None:
+    """يقفل المشروع لهذه الكتابة، ويرفض المؤرشف (``project_not_open``)."""
+    conn.execute("SELECT work.touch_project(%s, %s)", (tenant, project))
+
+
+def hold_project(conn: Connection, project: UUID) -> None:
+    """قفل بلا شرط الفتح: لتعديل المشروع نفسه، ومنه إعادة فتحه."""
+    conn.execute("SELECT 1 FROM work.projects WHERE id = %s FOR UPDATE", (project,))
+
+
+# --- القراءة ---
+
+
+class Reader:
+    """يفك نصوص صفوف كثيرة بمفتاح واحد."""
+
+    def __init__(self, conn: Connection, tenant: UUID) -> None:
+        self.tenant, self.key = tenant, keyring.data_key(conn, tenant, key_provider())
+
+    def text(self, table: str, row: Row, column: str) -> str | None:
+        blob = row[f"{column}_enc"]
+        if blob is None:
+            return None
+        label = f"work.{table}.{column}"
+        return keyring.open_field(self.key, self.tenant, label, row["id"], blob).decode("utf-8")
+
+    def project(self, row: Row) -> dict[str, Any]:
+        return {
+            "id": str(row["id"]), "tenant_id": str(self.tenant), "status": row["status"],
+            "name": self.text("projects", row, "name"), "goal": self.text("projects", row, "goal"),
+            "my_role": row["my_role"], "created_by": str(row["created_by"]),
+            "created_at": _iso(row["created_at"]), "updated_at": _iso(row["updated_at"]),
+            "archived_by": _id(row["archived_by"]), "archived_at": _iso(row["archived_at"]),
+        }  # fmt: skip
+
+    def task(self, row: Row) -> dict[str, Any]:
+        return {
+            "id": str(row["id"]), "tenant_id": str(self.tenant),
+            "project_id": str(row["project_id"]), "status": row["status"],
+            "title": self.text("tasks", row, "title"), "owner_id": str(row["owner_id"]),
+            "executor": {"kind": row["executor_kind"], "user_id": _id(row["executor_user_id"]),
+                         "agent_id": _id(row["executor_agent_id"])},
+            "created_by": str(row["created_by"]), "created_at": _iso(row["created_at"]),
+            "updated_at": _iso(row["updated_at"]), "assigned_by": _id(row["assigned_by"]),
+            "assigned_at": _iso(row["assigned_at"]), "closed_by": _id(row["closed_by"]),
+            "closed_at": _iso(row["closed_at"]),
+        }  # fmt: skip
+
+
+def project(conn: Connection, tenant: UUID, item: UUID, user: UUID) -> dict[str, Any]:
+    [row] = _rows(conn, _PROJECT + " WHERE p.id = %s", (user, item))
+    members = _rows(conn, "SELECT user_id, role, added_at FROM work.project_members"
+                    " WHERE project_id = %s AND removed_at IS NULL ORDER BY added_at, user_id",
+                    (item,))  # fmt: skip
+    return Reader(conn, tenant).project(row) | {
+        "members": [{"user_id": str(m["user_id"]), "role": m["role"],
+                     "added_at": _iso(m["added_at"])} for m in members]}  # fmt: skip
+
+
+def projects(
+    conn: Connection, tenant: UUID, user: UUID, after: int | None, size: int
+) -> list[dict[str, Any]]:
+    """مشاريع العضو، الأحدث أولاً."""
+    found = _rows(conn, _PROJECT + " WHERE (%s::bigint IS NULL OR p.seq < %s)"
+                  " ORDER BY p.seq DESC LIMIT %s", (user, after, after, size))  # fmt: skip
+    reader = Reader(conn, tenant)
+    return [reader.project(r) for r in found]
+
+
+def project_position(conn: Connection, item: UUID, user: UUID) -> int | None:
+    """موضع مشروع في قائمة العضو؛ الرقم لا يخرج من الخادم لأنه يكشف كم أنشأ غيره."""
+    found = _rows(conn, _PROJECT + " WHERE p.id = %s", (user, item))
+    return found[0]["seq"] if found else None
+
+
+def task_position(conn: Connection, item: UUID, project_id: UUID) -> int | None:
+    row = conn.execute("SELECT seq FROM work.tasks WHERE id = %s AND project_id = %s",
+                       (item, project_id)).fetchone()  # fmt: skip
+    return None if row is None else int(row[0])
+
+
+def tasks(
+    conn: Connection, tenant: UUID, project_id: UUID, after: int | None, size: int
+) -> list[dict[str, Any]]:
+    """مهام المشروع بلا نص الطلب والهدف والتبعيات، الأحدث أولاً."""
+    found = _rows(conn, _LISTED + " AND (%s::bigint IS NULL OR seq < %s) ORDER BY seq DESC"
+                  " LIMIT %s", (project_id, after, after, size))  # fmt: skip
+    reader = Reader(conn, tenant)
+    return [reader.task(r) for r in found]
+
+
+def task_row(conn: Connection, item: UUID) -> Row:
+    return _rows(conn, "SELECT * FROM work.tasks WHERE id = %s", (item,))[0]
+
+
+def depends_on(conn: Connection, item: UUID) -> set[UUID]:
+    return {r[0] for r in conn.execute(
+        "SELECT depends_on_id FROM work.task_dependencies WHERE task_id = %s",
+        (item,)).fetchall()}  # fmt: skip
+
+
+def task(conn: Connection, tenant: UUID, item: UUID) -> dict[str, Any]:
+    row, reader = task_row(conn, item), Reader(conn, tenant)
+    return reader.task(row) | {
+        "request": reader.text("tasks", row, "request"),
+        "goal": reader.text("tasks", row, "goal"),
+        "depends_on": sorted(map(str, depends_on(conn, item)))}  # fmt: skip
+
+
+# --- الكتابة ---
+
+
+def sealed(conn: Connection, tenant: UUID, table: str, item: UUID, texts: Mapping[str, str | None],
+           ) -> Row:  # fmt: skip
+    """النصوص بأسماء أعمدتها المشفرة."""
+    return {f"{name}_enc": None if text is None else keyring.encrypt_field(
+                conn, tenant, f"work.{table}.{name}", item, text)
+            for name, text in texts.items()}  # fmt: skip
+
+
+def insert(conn: Connection, table: str, values: Row) -> None:
+    conn.execute(
+        sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+            sql.Identifier("work", table),
+            sql.SQL(", ").join(map(sql.Identifier, values)),
+            sql.SQL(", ").join(sql.Placeholder() * len(values)),
+        ),
+        list(values.values()),
+    )
+
+
+def update(conn: Connection, table: str, item: UUID, values: Row) -> None:
+    conn.execute(
+        sql.SQL("UPDATE {} SET {} WHERE id = %s").format(
+            sql.Identifier("work", table),
+            sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(c)) for c in values),
+        ),
+        [*values.values(), item],
+    )
+
+
+def drop_dependency(conn: Connection, item: UUID, on: UUID) -> None:
+    conn.execute("SELECT work.drop_dependency(%s, %s)", (item, on))
+
+
+def member_row(conn: Connection, project_id: UUID, user: UUID) -> Row | None:
+    found = _rows(conn, "SELECT role, removed_at FROM work.project_members WHERE project_id = %s"
+                  " AND user_id = %s", (project_id, user))  # fmt: skip
+    return found[0] if found else None
+
+
+def set_member(conn: Connection, project_id: UUID, user: UUID, values: Row) -> None:
+    conn.execute(
+        sql.SQL("UPDATE work.project_members SET {} WHERE project_id = %s AND user_id = %s").format(
+            sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(c)) for c in values)
+        ),
+        [*values.values(), project_id, user],
+    )

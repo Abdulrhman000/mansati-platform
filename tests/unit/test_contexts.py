@@ -9,7 +9,7 @@ from app.shared.context import ContextDefinitionError, ContextInfo, discover_con
 
 APP_DIR = Path(__file__).resolve().parents[2] / "app"
 
-# منقولة من docs/architecture/01-bounded-contexts.md §1 (سياقات V1.0: 1–23).
+# منقولة من docs/architecture/01-bounded-contexts.md §1 (سياقات V1.0: 1–23، و 27).
 EXPECTED = {
     1: ("identity", "kernel", ("C1", "C37")),
     2: ("policy", "kernel", ("C21", "C15")),
@@ -34,6 +34,7 @@ EXPECTED = {
     21: ("provisioning", "pillar_5", ("C29", "C37")),
     22: ("maturity", "governance", ("C24",)),
     23: ("cockpit", "governance", ("C30", "C14")),
+    27: ("work", "kernel", ("C39",)),  # CR-006؛ رقم المكون افتراض (Q-358)
 }
 
 # سياقات لاحقة (01 §9): ممنوع بناؤها قبل إصدارها.

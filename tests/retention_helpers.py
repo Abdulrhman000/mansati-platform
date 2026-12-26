@@ -25,17 +25,19 @@ from tests.evidence_helpers import KEY, files, person, publish_framework
 from tests.integration.test_audit_api_pg import States
 from tests.integration.test_auth_pg import _org
 from tests.licensing_helpers import StaticLicence
+from tests.work_helpers import seed_project
 
 NOW = datetime.now(UTC)
 OLD = NOW - timedelta(days=400)
 JOBS = JobSettings.from_defaults()
 CLASSES = ("evidence_unapproved", "drafts_unapproved", "model_invocations", "finished_jobs",
-           "domain_events", "persona_versions")  # fmt: skip
+           "domain_events", "persona_versions", "projects_archived")  # fmt: skip
 TABLES = {
     "evidence_unapproved": "evidence.items", "drafts_unapproved": "drafting.drafts",
     "model_invocations": "model_gateway.invocations", "finished_jobs": "audit.jobs",
     "domain_events": "audit.domain_events",
     "persona_versions": "organization.knowledge_versions",
+    "projects_archived": "work.projects",
 }  # fmt: skip
 
 
@@ -232,6 +234,10 @@ class Bench:
                 "reason_enc": self.enc("organization.knowledge_versions.reason", made[1],
                                        "سبب")})  # fmt: skip
         return made[0]
+
+    def _projects_archived(self, at: datetime, **changes: Any) -> uuid.UUID:
+        """مشروع مؤرشف بمهمتين بينهما تبعية."""
+        return seed_project(self.db, self.org.id, self.org.admin_id, at, **changes).id
 
     def person(self) -> uuid.UUID:
         with self.db.owner_conn() as conn:

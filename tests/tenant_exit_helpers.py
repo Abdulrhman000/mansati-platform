@@ -125,7 +125,7 @@ def _fill(bench: Bench) -> None:
     """مستخدم بكلمة مرور و TOTP، وإطار ودليلان ومسودة، ونسخ شخصيات، وحدث مشفر، ومهمة، وقرار."""
     _member(bench.db, bench.org, Grant(Role.REVIEWER))
     for name in ("model_invocations", "finished_jobs", "persona_versions", "evidence_unapproved",
-                 "drafts_unapproved"):  # fmt: skip
+                 "drafts_unapproved", "projects_archived"):  # fmt: skip
         bench.seed(name)
     item = uuid.uuid4()
     payload = bench.enc("audit.domain_events.payload", item, {"note": "حدث\nبسطرين"})

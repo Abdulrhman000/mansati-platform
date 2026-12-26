@@ -19,6 +19,7 @@ from app.integration.store import insert
 from app.shared import keyring, migrate
 from app.shared.db import DbSettings
 from app.shared.tenancy import tenant_scope
+from tests.work_helpers import add_project, add_task, link
 
 T0 = datetime(2027, 1, 5, 9, tzinfo=UTC)
 
@@ -73,6 +74,9 @@ def fill(db: DbSettings, files: Path, *, tenants: int = 2, events: int = 5, docu
                     (tenant_id, uuid4(), user_id, secrets.token_hex(32), secrets.token_hex(32),
                      T0 + timedelta(days=1)),
                 )  # fmt: skip
+                project = add_project(conn, tenant_id, user_id, T0)
+                first, second = (add_task(conn, tenant_id, project, user_id, T0) for _ in "ab")
+                link(conn, tenant_id, project, second, first, user_id, T0)
                 for n in range(documents):
                     data = f"ملف {number} {n} ".encode() + secrets.token_bytes(document_bytes)
                     sha = hashlib.sha256(data).hexdigest()
