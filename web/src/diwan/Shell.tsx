@@ -20,6 +20,7 @@ const ICONS = {
   today: "M4 11.5 12 5l8 6.5M6.5 10v9h11v-9M10 19v-5h4v5",
   projects: "M4 7h5l2 2h9v10H4z",
   approvals: "M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5",
+  open: "M6 9l6 6 6-6",
   more: "M5 6h5v5H5zM14 6h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z",
 };
 
@@ -107,7 +108,7 @@ export function DiwanShell({ info, theme, onTheme, children }: {
         <button type="button" onClick={onTheme}>
           {theme === "dark" ? "المظهر الفاتح" : "المظهر الداكن"}
         </button>
-        <Disclosure className="dw-account" label={<bdi>{info.display_name}</bdi>} place={place}>
+        <Disclosure className="dw-account" label={<><bdi>{info.display_name}</bdi><Icon name="open" /></>} place={place}>
           <p>
             <Latin>{info.email}</Latin>
           </p>

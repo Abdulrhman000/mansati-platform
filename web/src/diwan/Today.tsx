@@ -58,7 +58,7 @@ function MyTasks({ of, me }: { of: Mine; me: string }) {
               <div>
                 <h3><bdi>{task.title}</bdi></h3>
                 <p>
-                  {task.status === "assigned" ? "كُلّفت بها" : "تنتظر أن تكلّف بها أحداً"} <bdi>{formatDay(task.assigned_at ?? task.created_at)}</bdi>، في <bdi>{project.name}</bdi>
+                  {task.status === "assigned" ? "كُلّفت بها" : "تنتظر أن تكلّف بها أحداً"} <bdi>{formatDay(task.assigned_at ?? task.created_at)}</bdi>، ضمن مشروع <bdi>{project.name}</bdi>
                 </p>
               </div>
               <Link to={placeOf(project.id, task.id)}>{task.status === "assigned" ? "افتحها" : "كلّف بها"}</Link>

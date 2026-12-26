@@ -140,6 +140,6 @@ describe("اليوم: قرارات الاعتماد", () => {
     renderAt("/");
     expect(await screen.findByRole("alert")).toHaveTextContent("لم يكتمل الطلب");
     await userEvent.click(screen.getByRole("button", { name: "إعادة المحاولة" }));
-    expect(await screen.findByText("لا قرار ينتظرك الآن.")).toBeInTheDocument();
+    expect(await screen.findByText("لا قرار ينتظرك.")).toBeInTheDocument();
   });
 });

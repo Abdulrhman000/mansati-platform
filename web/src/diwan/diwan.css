@@ -120,6 +120,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.dw-account svg {
+  width: 1rem;
+  height: 1rem;
+  margin-inline-start: var(--t-space-1);
+  vertical-align: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
 .dw-rail {
   grid-area: rail;
   background: var(--c-frame);
@@ -256,7 +265,7 @@
   max-width: 88rem;
   margin-inline: auto;
 }
-.dw-page > section,
+.dw-page > :is(section, form, .dw-sheet),
 .dw-column > section {
   margin-block-end: var(--t-space-5);
 }
@@ -310,6 +319,9 @@
 }
 .dw-rows > li:first-child {
   border-block-start: 0;
+}
+.dw-rows + .dw-rows {
+  border-block-start: 1px solid var(--c-line);
 }
 .dw-rows > li > div {
   min-width: 0;
@@ -502,6 +514,9 @@
 .dw-open .dw-head a {
   margin-inline-start: auto;
 }
+.dw-open > .link-button {
+  margin-block-start: var(--t-space-3);
+}
 .dw-open h2:focus {
   outline: none;
 }
@@ -578,7 +593,7 @@
   .dw-bar span {
     flex: none;
   }
-  .dw-bar li a {
+  .dw-bar li:is(:first-child, :last-child, *) a {
     border-radius: var(--t-radius-bar);
   }
 }

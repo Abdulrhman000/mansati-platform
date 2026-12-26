@@ -27,7 +27,9 @@ export function ProjectBar({ project, tasks, me, more, label }: {
   });
   if (held.length === 0) return <p className="dw-empty">{more ? "لا مهمة مفتوحة في أحدث ما قُرئ." : "لا مهام فيه بعد."}</p>;
   const kept = new Set(KEPT.flatMap((by) => held.filter((h) => h.by === by)).slice(0, SEGMENTS));
-  const shown = CARRIERS.flatMap(([by]) => held.filter((h) => h.by === by && kept.has(h)));
+  // الخادم يعيد الأحدث أولاً، والشريط يُقرأ من الأقدم.
+  const oldest = [...held].reverse();
+  const shown = CARRIERS.flatMap(([by]) => oldest.filter((h) => h.by === by && kept.has(h)));
   const rest = held.length - shown.length;
   return (
     <>

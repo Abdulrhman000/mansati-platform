@@ -67,24 +67,26 @@ function List({ info }: { info: SessionInfo }) {
             </p>
           ) : (
             <>
-              <ul className="dw-rows dw-sheet" aria-labelledby={id}>
-                {items.map((p) => (
-                  <li key={p.id}>
-                    <div>
-                      <h2>
-                        <Link to={placeOf(p.id)}><bdi>{p.name}</bdi></Link>
-                      </h2>
-                      {p.goal ? <p className="dw-clip">{p.goal}</p> : null}
-                    </div>
-                    <p>
-                      {ROLE_IN[p.my_role]}
-                      {p.status === "archived" ? "، مؤرشف" : ""}
-                      <br />
-                      <bdi>{formatDay(p.updated_at)}</bdi>
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <div className="dw-sheet">
+                <ul className="dw-rows" aria-labelledby={id}>
+                  {items.map((p) => (
+                    <li key={p.id}>
+                      <div>
+                        <h2>
+                          <Link to={placeOf(p.id)}><bdi>{p.name}</bdi></Link>
+                        </h2>
+                        {p.goal ? <p className="dw-clip">{p.goal}</p> : null}
+                      </div>
+                      <p>
+                        {ROLE_IN[p.my_role]}
+                        {p.status === "archived" ? "، مؤرشف" : ""}
+                        <br />
+                        <bdi>{formatDay(p.updated_at)}</bdi>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
               {cursor ? (
                 <button type="button" disabled={next.busy} onClick={() => void next.run(async () => (await found.more(), null))}>
                   اعرض مشاريع أقدم
