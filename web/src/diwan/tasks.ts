@@ -34,6 +34,9 @@ export function carrier(task: Task, me: string): Carrier | null {
   }
 }
 
+/** قبل التكليف لا منفذ بعد، بل من اقتُرح لها. */
+export const executorLabel = (task: Task) => (task.assigned_at ? "المنفذ" : "المنفذ المقترح");
+
 /** مالك المهمة أو مالك المشروع، في مشروع مفتوح. عرض لا حراسة. */
 export const manages = (info: SessionInfo, project: Project, task: Task): boolean =>
   project.status === "active" && can(info, "task.manage") && (project.my_role === "owner" || task.owner_id === info.user_id);

@@ -11,6 +11,16 @@ export interface Member {
   added_at: string;
 }
 
+export interface NamedMember extends Member {
+  name: string;
+}
+
+/** صاحب بريد بحساب نشط: اسمه وحده. */
+export interface Person {
+  user_id: string;
+  name: string;
+}
+
 export interface Project {
   id: string;
   status: "active" | "archived";
@@ -49,6 +59,12 @@ export interface TaskView extends Task {
   goal: string | null;
 }
 
+/** مهمة للقارئ ومشروعها، من ``GET /tasks/mine``. */
+export interface MyTask {
+  task: Task;
+  project: Pick<Project, "id" | "name" | "my_role">;
+}
+
 export interface LinkedSource {
   source_id: string;
   name: string;
@@ -65,12 +81,15 @@ export const work = {
   projects: (cursor: string | null) => request<PageOf<Project>>("GET", withQuery("/projects", { cursor })),
   project: (id: string) => request<ProjectView>("GET", `/projects/${id}`),
   createProject: (name: string, goal: string) => request<ProjectView>("POST", "/projects", { name, goal: goal || null }),
+  members: (project: string) => request<{ items: NamedMember[] }>("GET", `/projects/${project}/members`),
+  findPerson: (project: string, email: string) => request<Person>("POST", `/projects/${project}/member-lookup`, { email }),
   putMember: (project: string, user: string, role: ProjectRole) =>
     request<ProjectView>("PUT", `/projects/${project}/members/${user}`, { role }),
   removeMember: (project: string, user: string) => request<undefined>("DELETE", `/projects/${project}/members/${user}`),
   sources: (project: string) => request<{ items: LinkedSource[] }>("GET", `/projects/${project}/sources`),
   tasks: (project: string, cursor: string | null) =>
     request<PageOf<Task>>("GET", withQuery(`/projects/${project}/tasks`, { cursor })),
+  myTasks: (cursor: string | null) => request<PageOf<MyTask>>("GET", withQuery("/tasks/mine", { cursor })),
   task: (id: string) => request<TaskView>("GET", `/tasks/${id}`),
   createTask: (project: string, title: string, text: string, executor: string) =>
     request<TaskView>("POST", `/projects/${project}/tasks`, { title, request: text, executor: human(executor) }),

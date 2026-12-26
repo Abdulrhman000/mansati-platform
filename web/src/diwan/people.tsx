@@ -1,32 +1,31 @@
-/**
- * أسماء أعضاء المشروع. الخادم يعيدها معرّفات، وقائمة الأسماء لمدير النظام وحده؛ فغيره يرى «أنت» وأول
- * المعرّف، ولا يُخترع اسم.
- */
+/** أسماء أعضاء المشروع كما يعيدها الخادم لعضو فيه. من لا اسم له هنا يظهر بأول معرّفه، ولا يُخترع اسم. */
+import { useCallback } from "react";
 import type { ReactNode } from "react";
-import { identity } from "../api/identity";
-import type { SessionInfo, User } from "../api/identity";
+import type { SessionInfo } from "../api/identity";
+import { work } from "../api/work";
+import type { NamedMember } from "../api/work";
 import { useLoad } from "../components/async";
+import type { Loaded } from "../components/async";
 import { ShortId } from "../components/pickers";
-import { isSystemAdmin } from "../session";
 
 export interface People {
-  /** من يُختار منهم عضو جديد؛ فارغة لمن لا يقرأ القائمة. */
-  users: User[];
+  of: Loaded<{ items: NamedMember[] }>;
   name: (id: string) => ReactNode;
   /** الاسم نصاً لخيار قائمة أو اسم زر. */
   text: (id: string) => string;
 }
 
-export function usePeople(info: SessionInfo): People {
-  const loaded = useLoad(identity.listUsers, isSystemAdmin(info));
-  const users = loaded.data ?? [];
-  const known = (id: string) => (id === info.user_id ? "أنت" : users.find((u) => u.id === id)?.display_name);
+export function usePeople(info: SessionInfo, project: string): People {
+  const of = useLoad(useCallback(() => work.members(project), [project]));
+  const known = (id: string) => (id === info.user_id ? "أنت" : of.data?.items.find((m) => m.user_id === id)?.name);
+  // من ذُكر في مهمة ولم يرد بين الأعضاء كان عضواً وخرج.
+  const kind = of.data ? "عضو سابق" : "عضو";
   return {
-    users,
+    of,
     name: (id) => {
       const found = known(id);
-      return found ? <bdi>{found}</bdi> : <>عضو <ShortId id={id} /></>;
+      return found ? <bdi>{found}</bdi> : <>{kind} <ShortId id={id} /></>;
     },
-    text: (id) => known(id) ?? `عضو \u2066${id.slice(0, 8)}\u2069`,
+    text: (id) => known(id) ?? `${kind} \u2066${id.slice(0, 8)}\u2069`,
   };
 }

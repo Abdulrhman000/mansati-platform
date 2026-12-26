@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import projectSchema from "../../../docs/architecture/03-data-contracts/project.schema.json?raw";
 import taskSchema from "../../../docs/architecture/03-data-contracts/task.schema.json?raw";
-import type { Project, ProjectView, Task, TaskView } from "../api/work";
+import type { MyTask, Project, ProjectView, Task, TaskView } from "../api/work";
 import { ROLE_IN } from "../diwan/Projects";
 import { TASK_STATUS } from "../diwan/tasks";
 import { withDiwan } from "./diwan-helpers";
@@ -29,6 +29,10 @@ const task = (n: number, over: Partial<Task> = {}): Task => ({
   id: uid(n), project_id: P1, status: "assigned", title: `مهمة ${n}`, owner_id: ME, executor: { kind: "human", user_id: OTHER, agent_id: null },
   created_at: `2026-12-${String(n).padStart(2, "0")}T08:00:00Z`, assigned_at: "2026-12-20T08:00:00Z", closed_at: null, ...over,
 });
+const names = (...extra: [string, string][]) => ({
+  status: 200,
+  json: { items: [[ME, "اسمي"], [OTHER, "عمر خالد"], ...extra].map(([user_id, name]) => ({ user_id, name, role: "member", added_at: "2026-12-01T08:00:00Z" })) },
+});
 const full = (t: Task): TaskView => ({ ...t, request: "اكتب الفقرة", goal: null });
 const page = (items: unknown[], next_cursor: string | null = null) => ({ status: 200, json: { items, next_cursor } });
 const mine = { kind: "human", user_id: ME, agent_id: null } as const;
@@ -39,6 +43,7 @@ const base = (tasks: Task[], extra: Routes = {}): Routes => ({
   "GET /auth/session": as("criterion_owner"),
   [`GET /projects/${P1}`]: { status: 200, json: view() },
   [`GET /projects/${P1}/tasks`]: page(tasks),
+  [`GET /projects/${P1}/members`]: names(),
   [`GET /projects/${P1}/sources`]: { status: 200, json: { items: [] } },
   ...Object.fromEntries(tasks.map((t) => [`GET /tasks/${t.id}`, { status: 200, json: full(t) }])),
   ...extra,
@@ -122,7 +127,7 @@ describe("صفحة المشروع", () => {
 
   it("الشريط بمن يحمل كل مهمة، والملغاة خارجه، ولا حال تشغيل لم يرد", async () => {
     mockApi(base([
-      task(5, { status: "created", owner_id: OTHER }), task(4, { executor: mine }), task(3),
+      task(5, { status: "created", owner_id: OTHER, assigned_at: null }), task(4, { executor: mine }), task(3),
       task(2, { status: "completed" }), task(1, { status: "cancelled" }), task(6, { executor: { kind: "agent", user_id: null, agent_id: uid(99) } }),
     ], { [`GET /projects/${P1}/sources`]: { status: 200, json: { items: [{ source_id: uid(50), name: "مجلد الجودة" }] } } }));
     const { container } = renderAt(HERE);
@@ -133,11 +138,12 @@ describe("صفحة المشروع", () => {
     const tasks = screen.getByRole("region", { name: "المهام" });
     expect(within(tasks).getByText("أُلغيت")).toBeInTheDocument();
     expect(within(tasks).getByRole("link", { name: "مهمة 6" }).closest("li")).toHaveTextContent("المنفذ: وكيل");
+    // قبل التكليف لا منفذ، بل من اقتُرح.
+    expect(within(tasks).getByRole("link", { name: "مهمة 5" }).closest("li")).toHaveTextContent(/المنفذ المقترح: عمر خالد.*لم يُكلَّف بها/);
+    expect(within(tasks).getByRole("link", { name: "مهمة 3" }).closest("li")).toHaveTextContent("المنفذ: عمر خالد");
     expect(await screen.findByText("مجلد الجودة")).toBeInTheDocument();
     expect(screen.queryByText(/يعمل الآن|تشغيل/)).toBeNull();
-    // القارئ ليس مدير النظام: لا اسم يُخترع، ولا نموذج إضافة لا يعمل.
-    expect(screen.getByRole("region", { name: "الأعضاء" })).toHaveTextContent(`عضو ${OTHER.slice(0, 8)}`);
-    expect(screen.queryByRole("form", { name: "إضافة عضو" })).toBeNull();
+    expect(screen.getByRole("region", { name: "الأعضاء" })).toHaveTextContent("أنت");
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -171,7 +177,7 @@ describe("صفحة المشروع", () => {
     await user.click(screen.getByRole("button", { name: "مهمة جديدة" }));
     await user.type(screen.getByLabelText("العنوان"), "قياس الرضا");
     await user.type(screen.getByLabelText("المطلوب"), "اكتب الفقرة");
-    await user.selectOptions(screen.getByLabelText("المنفذ"), OTHER);
+    await user.selectOptions(screen.getByLabelText("المنفذ المقترح"), OTHER);
     expect(await axeViolations(container)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "أنشئ المهمة" }));
     const panel = await screen.findByRole("region", { name: "المهمة المفتوحة" });
@@ -226,26 +232,73 @@ describe("صفحة المشروع", () => {
     expect(await screen.findByRole("link", { name: "افتحها فيه" })).toHaveAttribute("href", `/projects?project=${P2}&task=${t.id}`);
   });
 
-  it("الأعضاء لمن يقرأ القائمة: أسماء، وإضافة، وإخراج يرفضه الخادم بسببه", async () => {
-    const third = { ...USER, id: uid(70), display_name: "ليلى حسن" };
-    const { find } = mockApi(base([], {
-      "GET /auth/session": as("criterion_owner", "system_admin"),
-      "GET /users": { status: 200, json: [USER, third, { ...USER, id: uid(71), display_name: "معطل", status: "disabled" }] },
-      [`PUT /projects/${P1}/members/${third.id}`]: { status: 200, json: view() },
+  it("إضافة عضو: بحث ببريده كاملاً، ثم اسمه، ثم دوره، بلا قائمة مستخدمين", async () => {
+    const third = uid(70);
+    const looked = `POST /projects/${P1}/member-lookup`;
+    const added = view({ members: [...view().members, { user_id: third, role: "owner", added_at: "2026-12-03T08:00:00Z" }] });
+    const { find, calls } = mockApi(base([], {
+      [`GET /projects/${P1}`]: [{ status: 200, json: view() }, { status: 200, json: added }],
+      [`GET /projects/${P1}/members`]: [names(), names([third, "ليلى حسن"])],
+      [looked]: [
+        { status: 404, json: { detail: { code: "unknown_person", message: "لا حساب نشطاً بهذا البريد في الجهة" } } },
+        { status: 200, json: { user_id: third, name: "ليلى حسن" } },
+        { status: 200, json: { user_id: OTHER, name: "عمر خالد" } },
+      ],
+      [`PUT /projects/${P1}/members/${third}`]: { status: 200, json: added },
+    }));
+    const { container } = renderAt(HERE);
+    const user = userEvent.setup();
+    const members = await screen.findByRole("region", { name: "الأعضاء" });
+    expect(await within(members).findByText("عمر خالد")).toBeInTheDocument();
+    const email = within(members).getByLabelText("أضف عضواً ببريده");
+    await user.type(email, "layla@entity.test");
+    await user.click(within(members).getByRole("button", { name: "ابحث" }));
+    const alert = await within(members).findByRole("alert");
+    expect(alert).toHaveTextContent("لا حساب نشطاً بهذا البريد");
+    expect(alert).not.toHaveTextContent("unknown_person");
+    await user.click(within(members).getByRole("button", { name: "ابحث" }));
+    expect(await within(members).findByText("ليلى حسن")).toBeInTheDocument();
+    expect(find(`PUT /projects/${P1}/members/${third}`)).toEqual([]); // لا يُضاف أحد قبل أن يُرى اسمه
+    expect(await axeViolations(container)).toEqual([]);
+    await user.selectOptions(within(members).getByLabelText("دوره"), "owner");
+    await user.click(within(members).getByRole("button", { name: "أضفه إلى المشروع" }));
+    expect(await within(members).findByText("أُضيف العضو إلى المشروع.")).toBeInTheDocument();
+    expect(find(looked)[0]?.body).toEqual({ email: "layla@entity.test" });
+    expect(find(`PUT /projects/${P1}/members/${third}`)[0]?.body).toEqual({ role: "owner" });
+    expect(await within(members).findByRole("button", { name: "أخرج ليلى حسن من المشروع" })).toBeInTheDocument();
+    expect(calls.some((c) => c.path.startsWith("/users"))).toBe(false);
+    // من هو عضو يُقال إنه عضو، وتغيير البريد يُسقط الاسم السابق
+    await user.type(email, "omar@entity.test");
+    await user.click(within(members).getByRole("button", { name: "ابحث" }));
+    expect(await within(members).findByText(/عضو في المشروع بالفعل/)).toBeInTheDocument();
+    expect(within(members).queryByRole("button", { name: /أضفه|ابحث/ })).toBeNull();
+    await user.type(email, "x");
+    expect(within(members).queryByText(/عضو في المشروع بالفعل/)).toBeNull();
+  });
+
+  it("العضو يقرأ الأسماء ولا يضيف، ومن خرج يظهر بمعرّفه لا باسم مخترع", async () => {
+    mockApi(base([task(3, { status: "completed", executor: { kind: "human", user_id: uid(80), agent_id: null } })], {
+      [`GET /projects/${P1}`]: { status: 200, json: view({ my_role: "member" }) },
+    }));
+    renderAt(HERE);
+    const members = await screen.findByRole("region", { name: "الأعضاء" });
+    expect(await within(members).findByText("عمر خالد")).toBeInTheDocument();
+    expect(within(members).queryByRole("form")).toBeNull();
+    expect((await screen.findByRole("link", { name: "مهمة 3" })).closest("li")).toHaveTextContent(`عضو سابق ${uid(80).slice(0, 8)}`);
+  });
+
+  it("تعذر الأسماء لا يُسقط الصفحة، وتُعاد قراءتها؛ والإخراج يرفضه الخادم بسببه", async () => {
+    mockApi(base([], {
+      [`GET /projects/${P1}/members`]: [{ status: 503 }, names()],
       [`DELETE /projects/${P1}/members/${OTHER}`]: [{ status: 409, json: { detail: { code: "member_has_open_tasks", message: "لهذا العضو مهام مفتوحة. انقلها أو أغلقها قبل إخراجه" } } }, { status: 204 }],
     }));
     renderAt(HERE);
     const user = userEvent.setup();
     const members = await screen.findByRole("region", { name: "الأعضاء" });
-    expect(await within(members).findByText("عمر خالد")).toBeInTheDocument();
-    const pick = within(members).getByLabelText("أضف عضواً");
-    expect(within(pick).getAllByRole("option").map((o) => o.textContent)).toEqual(["اختر الشخص", "ليلى حسن"]);
-    await user.selectOptions(pick, third.id);
-    await user.selectOptions(within(members).getByLabelText("دوره"), "owner");
-    await user.click(within(members).getByRole("button", { name: "أضف إلى المشروع" }));
-    expect(await within(members).findByText("أُضيف العضو إلى المشروع.")).toBeInTheDocument();
-    expect(find(`PUT /projects/${P1}/members/${third.id}`)[0]?.body).toEqual({ role: "owner" });
-    const out = within(members).getByRole("button", { name: "أخرج عمر خالد من المشروع" });
+    expect(await within(members).findByText(/تعذرت قراءة الأسماء/)).toBeInTheDocument();
+    expect(members).toHaveTextContent(`عضو ${OTHER.slice(0, 8)}`);
+    await user.click(within(members).getByRole("button", { name: "أعد قراءتها" }));
+    const out = await within(members).findByRole("button", { name: "أخرج عمر خالد من المشروع" });
     await user.click(out);
     expect(await within(members).findByRole("alert")).toHaveTextContent("لهذا العضو مهام مفتوحة");
     await user.click(out);
@@ -253,51 +306,68 @@ describe("صفحة المشروع", () => {
   });
 });
 
+const row = (t: Task, over: Partial<Project> = {}): MyTask => {
+  const { id, name, my_role } = project(over);
+  return { task: t, project: { id, name, my_role } };
+};
+const today = (extra: Routes): Routes => ({
+  "GET /auth/session": as("criterion_owner"), "GET /cockpit/inbox": NO_INBOX, "GET /projects": page([project()]), "GET /tasks/mine": page([]), ...extra,
+});
+
 describe("اليوم: المهام", () => {
   withDiwan();
 
-  it("ما كُلّفت به أولاً ثم ما ينتظر التكليف، بلا ما عند غيرك، ثم المشاريع بأشرطتها", async () => {
-    mockApi({
-      "GET /auth/session": as("criterion_owner"), "GET /cockpit/inbox": NO_INBOX, "GET /projects": page([project(), project({ id: P2, status: "archived" })]),
-      [`GET /projects/${P1}/tasks`]: page([task(5, { status: "created", assigned_at: null }), task(4, { executor: mine }), task(3)]),
-    });
+  it("ما كُلّفت به أولاً ثم ما ينتظر تكليفك، وما ينتظر غيرك منفصل، بلا قراءة مشروع مشروع", async () => {
+    const made = { status: "created", assigned_at: null } as const;
+    const { calls } = mockApi(today({
+      "GET /projects": page([project(), project({ id: P2, name: "الثاني", my_role: "member" }), project({ id: uid(90), name: "قديم", status: "archived" })]),
+      "GET /tasks/mine": page([
+        row(task(7, { ...made, owner_id: OTHER })), row(task(6, { ...made, owner_id: OTHER, executor: mine })),
+        row(task(5, made)), row(task(4, { executor: mine }), { id: P2, name: "الثاني" }),
+      ]),
+    }));
     const { container } = renderAt("/");
     const waiting = await screen.findByRole("region", { name: "ينتظرك" });
     await within(waiting).findByRole("heading", { name: "مهمة 4" });
-    expect(within(waiting).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["مهمة 4", "مهمة 5"]);
+    const items = within(waiting).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(items).toEqual(["مهمة 4", "مهمة 5"]);
+    const others = screen.getByRole("region", { name: "تنتظر تكليفاً من غيرك" });
+    const line = (name: string, where = others) => within(where).getByRole("heading", { name }).closest("li");
+    expect(line("مهمة 4", waiting)).toHaveTextContent(/كُلّفت بها .*ضمن مشروع الثاني/);
     expect(within(waiting).getByRole("link", { name: "كلّف بها" })).toHaveAttribute("href", `${HERE}&task=${uid(5)}`);
-    expect(waiting).not.toHaveTextContent("لم تُقرأ كل مهامك");
-    expect(screen.getByRole("list", { name: "مهام ملف التقييم بحسب من يحملها" })).toBeInTheDocument();
+    expect(line("مهمة 6")).toHaveTextContent("اقتُرحت لتنفذها");
+    expect(line("مهمة 7")).toHaveTextContent("أنشأتها وتنتظر تكليف مالكها");
+    expect(waiting).not.toHaveTextContent("لم تُقرأ كلها");
+    const projects = screen.getByRole("region", { name: "مشاريعك" });
+    const lines = () => within(projects).getAllByRole("listitem").map((li) => li.textContent);
+    await waitFor(() => expect(lines()).toEqual(["ملف التقييممالك المشروع، تنتظرك فيه مهام: 1", "الثانيعضو، تنتظرك فيه مهام: 1"]));
+    expect(calls.filter((c) => /^\/projects\/|^\/users/.test(c.path))).toEqual([]);
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("مشروع تعذرت قراءته لا يُسقط الشاشة، ولا تقول إنه لا شيء ينتظر", async () => {
-    mockApi({
-      "GET /auth/session": as("criterion_owner"), "GET /cockpit/inbox": NO_INBOX, "GET /projects": page([project(), project({ id: P2, name: "الثاني" })]),
-      [`GET /projects/${P1}/tasks`]: { status: 500 }, [`GET /projects/${P2}/tasks`]: page([task(1, { status: "cancelled" })]),
-    });
+  it("تعذر المهام لا يُسقط المشاريع، ولا يُقال إنه لا شيء ينتظر", async () => {
+    mockApi(today({ "GET /tasks/mine": { status: 500 } }));
     renderAt("/");
-    expect(await screen.findByText(/تعذرت قراءة مهامه/)).toBeInTheDocument();
-    expect(screen.getByText("لا مهمة تنتظرك فيما قُرئ.")).toBeInTheDocument();
-    expect(screen.getByText(/لم تُقرأ كل مهامك هنا/)).toBeInTheDocument();
-    expect(screen.getByText("لا مهام فيه بعد.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("لم يكتمل الطلب");
+    expect(await screen.findByRole("link", { name: "ملف التقييم" })).toHaveAttribute("href", HERE);
+    expect(screen.queryByText(/لا مهمة تنتظرك/)).toBeNull();
+    expect(screen.queryByText(/تنتظرك فيه/)).toBeNull();
   });
 
   it("قراءة محدودة: بعد السقف يُقال إن هناك بقية", async () => {
-    const { find } = mockApi({
-      "GET /auth/session": as("criterion_owner"), "GET /cockpit/inbox": NO_INBOX, "GET /projects": page([project()]),
-      [`GET /projects/${P1}/tasks`]: page([task(1)], uid(1)),
-    });
+    const { find } = mockApi(today({ "GET /tasks/mine": page([row(task(1, { status: "created", assigned_at: null, owner_id: OTHER }))], uid(1)), "GET /projects": page([], P1) }));
     renderAt("/");
-    expect(await screen.findByText(/لم تُقرأ كل مهامك هنا/)).toBeInTheDocument();
-    expect(find(`GET /projects/${P1}/tasks`)).toHaveLength(4);
+    expect(await screen.findByText("لا مهمة تنتظرك فيما قُرئ.")).toBeInTheDocument();
+    expect(screen.getByText(/لم تُقرأ كلها هنا/)).toBeInTheDocument();
+    expect(await screen.findByText(/لا مشروع مفتوحاً فيما قُرئ/)).toBeInTheDocument();
+    expect(find("GET /tasks/mine")).toHaveLength(4);
+    expect(find("GET /tasks/mine")[1]?.path).toBe(`/tasks/mine?cursor=${uid(1)}`);
   });
 
-  it("رفض قراءة المشاريع والرخصة المنتهية يُقالان", async () => {
-    mockApi({ "GET /auth/session": as("criterion_owner"), "GET /cockpit/inbox": NO_INBOX, "GET /projects": EXPIRED });
+  it("الرخصة المنتهية تُقال، وما لا يحتاجها يبقى", async () => {
+    mockApi(today({ "GET /projects": EXPIRED, "GET /tasks/mine": EXPIRED }));
     renderAt("/");
-    expect(await screen.findByRole("alert")).toHaveTextContent("الرخصة لا تسمح بهذا الآن");
+    expect((await screen.findAllByRole("alert"))[0]).toHaveTextContent("الرخصة لا تسمح بهذا الآن");
     expect(await screen.findByText("لا قرار ينتظرك.")).toBeInTheDocument();
-    expect(screen.getByText("تظهر حين تكتمل القراءة.")).toBeInTheDocument();
   });
 });
