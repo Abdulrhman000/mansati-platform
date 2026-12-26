@@ -91,10 +91,32 @@ def expand(anchor, msgs):
         out.append(aid)
     return out
 
-def ledger_ids():
+def load_ledger():
+    """بند السجل ← (الاسم، خانة الإصدار). الخانة الرابعة هي الإصدار في كل جداول §5، والحالة في §5.12."""
     if not os.path.exists(LEDGER):
-        return set()
-    return set(re.findall(r'^\| ([A-Z]-\d{2}) \|', open(LEDGER, encoding='utf-8').read(), re.M))
+        return {}
+    out = collections.OrderedDict()
+    for line in open(LEDGER, encoding='utf-8'):
+        c = [x.strip() for x in line.split('|')]
+        if len(c) > 5 and re.fullmatch(r'[A-Z]-\d{2}', c[1]):
+            out[c[1]] = (c[2], c[4])
+    return out
+
+def versions(cell):
+    """الإصدارات السارية في خانة، بلا القيم السابقة المحفوظة في `_(...؛ كان: ...)_`."""
+    return set(re.findall(r'V\d\.\d', re.sub(r'_\(.*?\)_', '', cell)))
+
+def release_errors(reqs, ledger):
+    """موعد واحد لكل بند (T-404): إصدار المتطلب يطابق أحد بنوده، أو يحمل البند «موعد معلق: Q-…»."""
+    errors = []
+    for r in reqs:
+        cells = [ledger[x][1] for x in r['ledger'] if x in ledger]
+        dated = [c for c in cells if versions(c)]
+        if r['ver'] == 'منجز' or not dated or any('موعد معلق: Q-' in c for c in cells):
+            continue
+        if not any(r['ver'] in versions(c) for c in dated):
+            errors.append(f'{r["id"]}: الإصدار {r["ver"]} لا يطابق السجل في {"، ".join(r["ledger"])}')
+    return errors
 
 def load_reqs(msgs):
     reqs, errors = [], []
@@ -165,12 +187,14 @@ def main():
     check_only = '--check' in sys.argv
     msgs, dups = load_sources()
     reqs, errors = load_reqs(msgs)
-    known = ledger_ids()
+    ledger = load_ledger()
+    known = set(ledger)
     if known:
         for r in reqs:
             for x in r['ledger']:
                 if x not in known:
                     errors.append(f'{r["id"]}: unknown ledger id {x}')
+    errors += release_errors(reqs, ledger)
     cover = collections.defaultdict(list)
     for r in reqs:
         for a in r['anchors']:
@@ -200,7 +224,7 @@ def main():
     for ds, (slug, _) in DS_TITLES.items():
         txt, n = render_ds(ds, reqs, msgs, dups)
         counts[ds] = n
-        open(os.path.join(DS_DIR, f'{ds}-{slug}.md'), 'w', encoding='utf-8').write(txt)
+        open(os.path.join(DS_DIR, f'{ds}-{slug}.md'), 'w', encoding='utf-8', newline='\n').write(txt)
 
     req_file = {r['id']: f'{r["ds"]}-{DS_TITLES[r["ds"]][0]}.md#{r["id"].lower().replace(".", "")}' for r in reqs}
 
@@ -235,7 +259,7 @@ def main():
             f'## الأسطر المكررة حرفياً ({tot["DUP"]})', '',
             'سطر طوله المطبّع أكبر من 25 حرفاً ومطابق حرفياً لسطر سابق (غالباً تكرار Prompt 0 بين الرسائل). يرث تغطية أصله.', '', '| المرساة | الأصل |', '|---|---|']
     cov += [f'| `{a}` | `{status[a][1]}` |' for a in status if status[a][0] == 'DUP']
-    open(os.path.join(DS_DIR, '99-coverage.md'), 'w', encoding='utf-8').write('\n'.join(cov) + '\n')
+    open(os.path.join(DS_DIR, '99-coverage.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(cov) + '\n')
 
     # traceability
     by_led, by_comp = collections.defaultdict(list), collections.defaultdict(list)
@@ -253,11 +277,11 @@ def main():
     tr += ['', f'**بنود سجل بلا متطلب عميق مباشر:** {len(missing)}' + (' — ' + '، '.join(f'`{x}`' for x in missing) if missing else ''), '',
            '## المكونات ← المتطلبات', '', '| المكون | المتطلبات |', '|---|---|']
     tr += [f'| `{x}` | ' + '، '.join(f'[{i}]({req_file[i]})' for i in by_comp[x]) + ' |' for x in sorted(by_comp, key=k)]
-    open(os.path.join(DS_DIR, '98-traceability.md'), 'w', encoding='utf-8').write('\n'.join(tr) + '\n')
+    open(os.path.join(DS_DIR, '98-traceability.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(tr) + '\n')
     json.dump({'ledger': by_led, 'components': by_comp, 'files': req_file, 'missing_ledger': missing,
                'totals': {'lines': tot['lines'], 'REQ': tot['REQ'], 'DUP': tot['DUP'], 'EXCL': tot['EXCL'], 'NONE': tot['NONE'], 'reqs': len(reqs)},
                'versions': vc, 'per_ds': counts},
-              open(os.path.join(HERE, 'links.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+              open(os.path.join(HERE, 'links.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)
     print('built', len(reqs), 'requirements;', f'coverage {pct:.1f}%', 'missing ledger:', len(missing))
     sys.exit(1 if errors else 0)
 
