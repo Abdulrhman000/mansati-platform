@@ -1,5 +1,7 @@
-"""الواجهة العامة لسياق work (C39): تسجيل المسارات من خارجه، ومصدر الوكيل، وتهيئة العامل (T-421)."""
+"""الواجهة العامة لسياق work (C39): تسجيل المسارات من خارجه، ومصدر الوكيل،
+وتهيئة العامل (T-421)، وكتابة المخرج (T-426)."""
 
+from app.work.artifacts import Block, restore_artifact, write_artifact
 from app.work.pipelines import (
     PIPELINES,
     PersonNeeded,
@@ -20,6 +22,7 @@ __all__ = [
     "PIPELINES",
     "AgentRefused",
     "AgentSource",
+    "Block",
     "Capture",
     "PersonNeeded",
     "Pipeline",
@@ -33,4 +36,6 @@ __all__ = [
     "StepResult",
     "configure",
     "digest",
+    "restore_artifact",
+    "write_artifact",
 ]

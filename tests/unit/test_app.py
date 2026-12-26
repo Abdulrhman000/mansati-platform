@@ -76,6 +76,8 @@ def test_app_routes_are_only_the_reviewed_ones():
         "/runs/{run_id}/resume",
         "/runs/{run_id}/cancel",
         "/runs/{run_id}/waits/{wait_id}/answer",
+        "/artifacts/{artifact_id}",
+        "/artifacts/{artifact_id}/versions",
         "/audit/tenant-exit",
         "/audit/tenant-exit/{exit_id}/approve",
         "/audit/tenant-exit/{exit_id}/withdraw",
